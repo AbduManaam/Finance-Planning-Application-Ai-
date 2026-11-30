@@ -8,7 +8,7 @@ junit = "4.13.2"
 detekt = "1.23.8"
 # detekt 1.23.x is compiled against this Kotlin version; forced for the detekt classpath only.
 detekt-kotlin = "2.0.21"
-ktlint-gradle = "13.0.0"
+ktlint-gradle = "14.2.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
