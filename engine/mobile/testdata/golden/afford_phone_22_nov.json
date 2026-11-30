@@ -1,0 +1,17 @@
+{
+  "method": "afford",
+  "request": {
+    "price": 1800000,
+    "spendLeft": 405000,
+    "daysLeft": 9,
+    "floor": 20000
+  },
+  "response": {
+    "result": {
+      "verdict": "not_now",
+      "spendLeftAfter": -1395000,
+      "dailyBefore": 45000,
+      "dailyAfter": 0
+    }
+  }
+}

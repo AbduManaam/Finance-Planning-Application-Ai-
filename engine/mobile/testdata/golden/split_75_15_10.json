@@ -1,0 +1,52 @@
+{
+  "method": "split",
+  "request": {
+    "toPlan": 2700000,
+    "rule": {
+      "id": "r75",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1000
+        }
+      ]
+    }
+  },
+  "response": {
+    "result": {
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "amount": 2025000
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "amount": 405000
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "amount": 270000
+        }
+      ],
+      "totals": {
+        "spend": 2025000,
+        "invest": 405000,
+        "save": 270000
+      }
+    }
+  }
+}

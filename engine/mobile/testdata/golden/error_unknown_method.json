@@ -1,0 +1,10 @@
+{
+  "method": "doesNotExist",
+  "request": {},
+  "response": {
+    "error": {
+      "code": "unknown_method",
+      "message": "unknown method \"doesNotExist\""
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "method": "salaryCredit",
+  "request": {
+    "scheduled": "2026-12-01",
+    "date": "2026-11-28"
+  },
+  "response": {
+    "result": {
+      "timing": "early"
+    }
+  }
+}

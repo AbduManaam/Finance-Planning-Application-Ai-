@@ -1,0 +1,13 @@
+{
+  "method": "rollover",
+  "request": {
+    "unspent": 31000,
+    "to": "save"
+  },
+  "response": {
+    "result": {
+      "toSave": 31000,
+      "toNextSpend": 0
+    }
+  }
+}

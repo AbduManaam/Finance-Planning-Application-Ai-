@@ -41,7 +41,10 @@ make lint             # golangci-lint (engine, backend) + eslint
 make tokens           # regenerate design tokens; CI fails if output differs
 make up / make down   # local Postgres 16 + Redis (docker compose)
 cd android && ./gradlew check   # needs the Android SDK (CI has it)
+cd android && ./gradlew resolveAndLockAll --write-locks   # refresh gradle.lockfile after dependency changes
 ```
+
+Android dependencies are locked (`android/*/gradle.lockfile`). After any dependency change, including Dependabot Gradle PRs, refresh the lockfiles locally or with the manual **Gradle lockfiles** workflow (Actions tab) and commit them; otherwise CI fails on the mismatch.
 
 The cloud dev container cannot reach `dl.google.com`, so Android is built and tested only in GitHub Actions.
 

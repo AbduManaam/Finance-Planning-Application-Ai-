@@ -23,6 +23,7 @@ Required status checks (names appear after the first CI run on a PR):
 - `Go (engine)`
 - `Go (backend)`
 - `Engine fuzz (short)`
+- `Engine AAR (gomobile)`
 - `Admin web`
 - `Design tokens (contrast + drift)`
 - `Android`

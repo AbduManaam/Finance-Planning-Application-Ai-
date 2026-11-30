@@ -1,0 +1,14 @@
+{
+  "method": "periods",
+  "request": {
+    "amount": 2025000,
+    "days": 30
+  },
+  "response": {
+    "result": {
+      "month": 2025000,
+      "week": 472500,
+      "day": 67500
+    }
+  }
+}

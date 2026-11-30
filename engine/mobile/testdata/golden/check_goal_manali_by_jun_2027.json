@@ -1,0 +1,139 @@
+{
+  "method": "checkGoalDate",
+  "request": {
+    "start": "2026-11",
+    "target": "2027-06",
+    "goalIndex": 1,
+    "goals": [
+      {
+        "name": "Emergency fund",
+        "target": 5400000,
+        "saved": 0
+      },
+      {
+        "name": "Manali trip",
+        "target": 4000000,
+        "saved": 0
+      }
+    ],
+    "toPlan": 2700000,
+    "current": {
+      "id": "r75",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1000
+        }
+      ]
+    },
+    "extraMonthly": 200000,
+    "investCounts": true,
+    "daysInCycle": 30,
+    "floor": 20000,
+    "candidates": [
+      {
+        "id": "r75",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 7500
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 1500
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 1000
+          }
+        ]
+      },
+      {
+        "id": "custom",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 7000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 1500
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 1500
+          }
+        ]
+      },
+      {
+        "id": "custom",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 6000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 2000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 2000
+          }
+        ]
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "outcome": "custom_split",
+      "monthsLeft": 7,
+      "neededPerMonth": 1343000,
+      "currentPerMonth": 875000,
+      "rule": {
+        "id": "custom",
+        "amounts": {
+          "invest": 405000,
+          "save": 738000
+        }
+      },
+      "split": {
+        "spend": 1557000,
+        "invest": 405000,
+        "save": 738000
+      },
+      "approxPercent": [
+        58,
+        15,
+        27
+      ],
+      "dailySpend": 51900,
+      "readyByNow": {
+        "name": "Manali trip",
+        "readyBy": "2027-09",
+        "alreadyReached": false,
+        "reachable": true
+      }
+    }
+  }
+}
