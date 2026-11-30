@@ -24,7 +24,7 @@
 
 ## 3. Mid-month change (FR-48, C3, C4)
 
-For each bucket: `moved = floor((new bp − old bp) × to_plan × days_left ÷ (days_in_cycle × 10,000))`. Money already spent stays recorded. Spend left after = Spend left before − amount moved out of Spend. Invest/Save already set aside stay.
+For each kind (Spend, Invest, Save): `moved = (new bp − old bp) × to_plan × days_left ÷ (days_in_cycle × 10,000)`, **truncated toward zero to the whole rupee** (so a move out of Spend and the matching move into Save have the same size), then any rupee the truncation leaves over goes to Save, so the moves always sum to ₹0 (property-tested). Moves are per kind, so a change between rules with several Spend buckets (e.g. to 6 Jars) is shown per kind. Money already spent stays recorded. Spend left after = Spend left before + the Spend move. Invest/Save already set aside stay.
 
 Fixture: 10 Dec, 75·15·10 → 70·15·15, to plan ₹27,000, 22 of 31 days left: 5% × 27,000 × 22 ÷ 31 = ₹958.06 → **₹958**; Spend left ₹13,700 → ₹12,742; ₹622 → ₹579/day.
 

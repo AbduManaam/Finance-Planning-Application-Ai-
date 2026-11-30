@@ -2,7 +2,17 @@
 
 All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
-## [Unreleased] — M0: foundations
+## [Unreleased] — M1: money engine
+
+### Added
+- Engine (`engine/`): split by basis points with rupee flooring and leftover to Save (FR-24), preset rules with bucket kinds (FR-19), custom validation (FR-22), zero-based plans (FR-23), fixed-cost monthly set-aside and income shortfall (FR-12, FR-40), emergency fund target (FR-15), pay-day cycles with early/late salary (FR-36–38), daily safe to spend and month/week/day amounts (FR-20), mid-month re-plan that conserves every rupee (FR-48), month-by-month goal simulation (FR-16), goal-date check with standard rule → custom split → later date and the ₹200 floor (FR-17, FR-18), afford-check verdicts (FR-54), month-end rollover (FR-52), rule recommendation (FR-21).
+- Every `CLAUDE.md` fixture as a named must-pass test; property tests (no rupee lost, moves sum to zero, more savings never later) and fuzz targets for split, re-plan and the bridge.
+- `engine/mobile` gomobile bridge with JSON contract and golden files (ADR-0004); CI builds the Android AAR with a 20 MB budget.
+
+### Changed
+- ADR-0003 §3: mid-month moves are truncated toward zero per kind, remainder to Save.
+
+## [0.1.0] — M0: foundations
 
 ### Added
 - Monorepo layout: `engine/`, `backend/`, `android/`, `admin-web/`, `design/`, `docs/`.
