@@ -2,7 +2,13 @@
 
 All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
-## [Unreleased] — M1: money engine
+## [Unreleased]
+
+### Changed
+- Android toolchain: AGP 9.5.3, Gradle 9.9.2, compileSdk 37.1, Kotlin 2.4.21 (built-in Kotlin, no `kotlin-android` plugin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
+- CI actions updated (checkout v7, setup-go v7, upload-artifact v7, gitleaks-action v3, setup-gradle v6); Dependabot groups Actions and the Android toolchain.
+
+## [0.2.0] — M1: money engine
 
 ### Added
 - Engine (`engine/`): split by basis points with rupee flooring and leftover to Save (FR-24), preset rules with bucket kinds (FR-19), custom validation (FR-22), zero-based plans (FR-23), fixed-cost monthly set-aside and income shortfall (FR-12, FR-40), emergency fund target (FR-15), pay-day cycles with early/late salary (FR-36–38), daily safe to spend and month/week/day amounts (FR-20), mid-month re-plan that conserves every rupee (FR-48), month-by-month goal simulation (FR-16), goal-date check with standard rule → custom split → later date and the ₹200 floor (FR-17, FR-18), afford-check verdicts (FR-54), month-end rollover (FR-52), rule recommendation (FR-21).
