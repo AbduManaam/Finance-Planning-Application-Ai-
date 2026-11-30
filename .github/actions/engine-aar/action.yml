@@ -1,0 +1,32 @@
+name: Build engine AAR
+description: Builds the Go money engine for Android with gomobile and installs it into android/.engine-repo.
+inputs:
+  ndk-version:
+    description: Android NDK version
+    default: 27.2.12479018 # NDK r27c
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: engine/go.mod
+        cache-dependency-path: engine/go.sum
+    - name: Install Android NDK
+      shell: bash
+      run: |
+        set -euo pipefail
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        # `yes` dies of SIGPIPE when sdkmanager stops reading; that is expected.
+        (yes || true) | "$sdkmanager" --licenses > /dev/null || true
+        "$sdkmanager" --install "ndk;${{ inputs.ndk-version }}" > /dev/null
+        test -d "$ANDROID_HOME/ndk/${{ inputs.ndk-version }}"
+        echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${{ inputs.ndk-version }}" >> "$GITHUB_ENV"
+    - name: Install gomobile and gobind (versions from engine/go.mod)
+      shell: bash
+      working-directory: engine
+      run: |
+        go install tool
+        gomobile init
+    - name: Build and install the AAR
+      shell: bash
+      run: engine/scripts/build-android-aar.sh

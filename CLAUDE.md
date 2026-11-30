@@ -40,7 +40,9 @@ make backend-test
 make lint             # golangci-lint (engine, backend) + eslint
 make tokens           # regenerate design tokens; CI fails if output differs
 make up / make down   # local Postgres 16 + Redis (docker compose)
+make engine-aar       # build the engine AAR into android/.engine-repo (needs the NDK); required before any Android build
 cd android && ./gradlew check   # needs the Android SDK (CI has it)
+cd android && ./gradlew connectedDebugAndroidTest   # device tests, incl. the engine golden replay
 cd android && ./gradlew resolveAndLockAll --write-locks   # refresh gradle.lockfile after dependency changes
 ```
 

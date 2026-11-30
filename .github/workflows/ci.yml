@@ -67,52 +67,29 @@ jobs:
     name: Engine AAR (gomobile)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: engine
     env:
-      NDK_VERSION: 27.2.12479018 # NDK r27c
       # NFR-4: the whole APK must stay under 30 MB; the engine gets 20 MB of
       # AAR (Play delivers one ABI per device from the App Bundle).
       AAR_MAX_BYTES: 20971520
+      AAR: android/.engine-repo/app/payplan/payplan-engine/1.0.0/payplan-engine-1.0.0.aar
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: engine/go.mod
-          cache-dependency-path: engine/go.sum
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
-      - name: Install Android NDK
-        run: |
-          set -euo pipefail
-          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          # `yes` dies of SIGPIPE when sdkmanager stops reading; that is expected.
-          (yes || true) | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" --install "ndk;${NDK_VERSION}"
-          test -d "$ANDROID_HOME/ndk/${NDK_VERSION}"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
-      - name: Install gomobile and gobind (versions from engine/go.mod)
-        run: |
-          go install tool
-          gomobile init
       - name: Build AAR (arm64, arm, x86_64; min SDK 26)
-        run: |
-          gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 26 \
-            -javapkg app.payplan.engine -trimpath -ldflags="-s -w" \
-            -o "$RUNNER_TEMP/payplan-engine.aar" ./mobile
+        uses: ./.github/actions/engine-aar
       - name: Check size budget
         run: |
-          size=$(stat -c %s "$RUNNER_TEMP/payplan-engine.aar")
+          size=$(stat -c %s "$AAR")
           echo "AAR size: $size bytes"
-          unzip -l "$RUNNER_TEMP/payplan-engine.aar" | grep -E '\.so$'
+          unzip -l "$AAR" | grep -E '\.so$'
           test "$size" -le "$AAR_MAX_BYTES"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: payplan-engine-aar
-          path: ${{ runner.temp }}/payplan-engine.aar
+          path: ${{ env.AAR }}
           retention-days: 14
 
   web:
@@ -158,6 +135,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Build the engine AAR the app depends on
+        uses: ./.github/actions/engine-aar
       - name: Set up Gradle (validates the wrapper jar)
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Lint, detekt, ktlint, unit tests, release build (R8)
@@ -168,6 +147,68 @@ jobs:
         with:
           name: android-reports
           path: android/**/build/reports/
+          retention-days: 7
+
+  android-device:
+    name: Android device tests (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the engine AAR
+        uses: ./.github/actions/engine-aar
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Free disk space for the emulator
+        # The AVD's data partition needs several GB; the runner's preinstalled
+        # .NET, Haskell, Boost and CodeQL toolchains are not used by this job.
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h /
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instrumented tests on API 34 (x86_64)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          disk-size: 2048M
+          working-directory: android
+          script: ./gradlew --stacktrace connectedDebugAndroidTest
+      - name: Summarise device test results (fail if none ran)
+        if: success() || failure()
+        run: |
+          python3 - <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          files = glob.glob("android/**/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          total = failed = skipped = 0
+          for f in files:
+              for case in ET.parse(f).getroot().iter("testcase"):
+                  total += 1
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      failed += 1
+                  elif case.find("skipped") is not None:
+                      skipped += 1
+                  else:
+                      print("PASS", case.get("classname"), case.get("name"))
+          print(f"device tests: {total} run, {failed} failed, {skipped} skipped ({len(files)} result files)")
+          sys.exit(1 if total == 0 or failed else 0)
+          PY
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-device-reports
+          path: android/**/build/reports/androidTests/
           retention-days: 7
 
   secrets:

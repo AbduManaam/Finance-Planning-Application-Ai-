@@ -17,6 +17,12 @@ The Go engine (`engine/`) must run on the phone (ADR-0001). gomobile can only ex
 - Golden files in `engine/mobile/testdata/golden/` pin the contract. Go tests replay them now; the Android `engine-bridge` module will replay the same files against the AAR in M2.
 - CI builds the AAR with gomobile (arm64, arm, x86_64; min SDK 26; NDK r27c; `-trimpath -s -w`) under a 20 MB budget, and uploads it as an artifact. gomobile/gobind versions are pinned through `tool` directives in `engine/go.mod`.
 
+## Delivery to the Android build (M2.1)
+
+- `engine/scripts/build-android-aar.sh` (or `make engine-aar`) builds the AAR and installs it as `app.payplan:payplan-engine:1.0.0` in the project-local Maven repository `android/.engine-repo/` (gitignored). A library module cannot depend on a raw `.aar` file, so a repository is the supported route; it is scoped to the `app.payplan` group only.
+- The `engine-bridge` module wraps the binding: `PayPlanEngine.call(method, json)` returns `EngineResult.Ok` or `EngineResult.Err` (with `shortfall`/`left`), and `checkContract()` fails fast on a contract mismatch. Consumer R8 rules keep the JNI-called classes.
+- CI builds the AAR with one composite action (`.github/actions/engine-aar`) before every Android job, and a new **Android device tests (emulator)** job replays all golden files against the real native engine on API 34 (x86_64).
+
 ## Consequences
 
 - Plus: one stable entry point; contract tests shared by Go and Kotlin; engine structs can evolve behind the JSON shape.
