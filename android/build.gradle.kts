@@ -16,6 +16,23 @@ val detektKotlinVersion =
         .get()
 
 subprojects {
+    // Lock every resolved dependency version in <module>/gradle.lockfile so
+    // builds are reproducible and OSV-Scanner can check Android libraries
+    // (ADR-0002 T-13). Update with: ./gradlew resolveAndLockAll --write-locks
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+    tasks.register("resolveAndLockAll") {
+        description = "Resolves every resolvable configuration so --write-locks records them."
+        notCompatibleWithConfigurationCache("Resolves configurations at execution time")
+        doFirst {
+            require(gradle.startParameter.isWriteDependencyLocks) { "Run with --write-locks" }
+        }
+        doLast {
+            configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+        }
+    }
+
     apply(plugin = "io.gitlab.arturbosch.detekt")
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
 
