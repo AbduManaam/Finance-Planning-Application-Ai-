@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">PayPlan</string>
+    <string name="tagline">Plan each income before you spend it.</string>
+</resources>
