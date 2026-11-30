@@ -12,6 +12,10 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ### Changed
 - ADR-0003 §3: mid-month moves are truncated toward zero per kind, remainder to Save.
 
+### Security
+- Every GitHub Action pinned to a commit SHA (version kept in a comment for Dependabot).
+- Android dependency locking (`android/*/gradle.lockfile`) for the shipped and unit-test classpaths; OSV-Scanner now checks Android libraries. Manual **Gradle lockfiles** workflow regenerates them.
+
 ## [0.1.0] — M0: foundations
 
 ### Added
