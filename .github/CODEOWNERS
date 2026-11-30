@@ -1,0 +1,7 @@
+# Every change needs the product owner's review.
+*                 @AbduManaam
+
+# Money numbers and security-sensitive areas (founder approval required).
+/engine/          @AbduManaam
+/docs/adr/        @AbduManaam
+/.github/         @AbduManaam

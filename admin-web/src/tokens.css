@@ -1,0 +1,57 @@
+/* GENERATED from design/tokens.json by design/generate.mjs. Do not edit. */
+:root {
+  --pp-color-primary: #1F5C45;
+  --pp-color-on-primary: #FFFFFF;
+  --pp-color-primary-container: #CDEBDC;
+  --pp-color-on-primary-container: #0A2B1F;
+  --pp-color-secondary: #55624F;
+  --pp-color-on-secondary: #FFFFFF;
+  --pp-color-background: #FBF7EF;
+  --pp-color-on-background: #1C1B17;
+  --pp-color-surface: #FFFDF8;
+  --pp-color-on-surface: #1C1B17;
+  --pp-color-surface-variant: #ECE6DA;
+  --pp-color-on-surface-variant: #4A473F;
+  --pp-color-outline: #7A766C;
+  --pp-color-error: #B3261E;
+  --pp-color-on-error: #FFFFFF;
+  --pp-color-success: #1E6B3A;
+  --pp-color-on-success: #FFFFFF;
+  --pp-color-warning: #8A5300;
+  --pp-color-on-warning: #FFFFFF;
+  --pp-space-xs: 4px;
+  --pp-space-sm: 8px;
+  --pp-space-md: 12px;
+  --pp-space-lg: 16px;
+  --pp-space-xl: 24px;
+  --pp-space-xxl: 32px;
+  --pp-radius-sm: 8px;
+  --pp-radius-md: 12px;
+  --pp-radius-lg: 16px;
+  --pp-radius-pill: 999px;
+  --pp-size-min-touch-target: 48px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pp-color-primary: #9FD5BA;
+    --pp-color-on-primary: #06301F;
+    --pp-color-primary-container: #164532;
+    --pp-color-on-primary-container: #CDEBDC;
+    --pp-color-secondary: #BCCBB3;
+    --pp-color-on-secondary: #273422;
+    --pp-color-background: #141412;
+    --pp-color-on-background: #E7E2D9;
+    --pp-color-surface: #1C1B18;
+    --pp-color-on-surface: #E7E2D9;
+    --pp-color-surface-variant: #4A473F;
+    --pp-color-on-surface-variant: #D0CABE;
+    --pp-color-outline: #969185;
+    --pp-color-error: #F2B8B5;
+    --pp-color-on-error: #601410;
+    --pp-color-success: #8FD6A4;
+    --pp-color-on-success: #0B3A1C;
+    --pp-color-warning: #F5C07A;
+    --pp-color-on-warning: #3F2600;
+  }
+}

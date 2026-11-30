@@ -1,14 +1,16 @@
-# \[APP NAME\] — Software Requirements Specification (SRS) v1.0
+# PayPlan — Software Requirements Specification (SRS) v1.1
 
-2026-11-29 · Abdu Manam
+2026-11-30 · Abdu Manam
+
+> v1.1 (2026-11-30): open decisions D-1…D-6 and review questions Q-A…Q-D decided (§8); review fixes C1–C13 and T1–T4 applied. Rounding and formulas: `docs/adr/0003-money-and-rounding.md`.
 
 ## 1. Introduction
 
-This document states what \[APP NAME\] must do and how well it must do it, so that the founder, developers, testers and designers build and check the same product.
+This document states what PayPlan must do and how well it must do it, so that the founder, developers, testers and designers build and check the same product.
 
 ### 1.1 Purpose
 
-\[APP NAME\] is an Android app for people in India that plans each income before it is spent. It pays fixed costs first, splits the rest by a chosen rule, plans goals with dates, tracks spending, and answers "Can I afford this?". This SRS is the agreed reference for building and testing v1, and for planning v1.5 and v2.
+PayPlan is an Android app for people in India that plans each income before it is spent. It pays fixed costs first, splits the rest by a chosen rule, plans goals with dates, tracks spending, and answers "Can I afford this?". This SRS is the agreed reference for building and testing v1, and for planning v1.5 and v2.
 
 ### 1.2 Scope
 
@@ -49,6 +51,7 @@ This document states what \[APP NAME\] must do and how well it must do it, so th
 | To plan          | Income minus fixed costs: the amount the rule splits                                        |
 | Rule             | A way to split "to plan" into buckets (e.g. 75·15·10 = Spend, Invest, Save)                 |
 | Bucket           | A part of the split with its own limit (Spend, Invest, Save, a Jar, a Zero-based job)       |
+| Bucket kind      | spend, invest or save. Only invest and save kinds count toward goals (D-3, config flag)     |
 | Cycle            | The plan month: from the user's pay day to the day before the next pay day                  |
 | Safe to spend    | Spend left ÷ days left in the cycle                                                         |
 | Goal             | A target amount, with or without a target date                                              |
@@ -59,7 +62,7 @@ This document states what \[APP NAME\] must do and how well it must do it, so th
 
 ### 1.6 References
 
-- \[APP NAME\] — Final App Spec (v1.0): full product and engineering details.
+- PayPlan — Final App Spec (v1.0): full product and engineering details.
 
 - Walkthrough videos v1 and v2: screen-by-screen demo of the user journey.
 
@@ -69,14 +72,14 @@ This document states what \[APP NAME\] must do and how well it must do it, so th
 
 ## 2. Overall description
 
-\[APP NAME\] is a new, standalone Android app with a small backend. It plans and records money; it never holds, moves or pays it.
+PayPlan is a new, standalone Android app with a small backend. It plans and records money; it never holds, moves or pays it.
 
 ### 2.1 Product perspective
 
 ```
  User ──────────────┐
                     ▼
- Bank / UPI SMS ──► [APP NAME] Android app ◄──TLS──► Backend (Go API) ◄── Admin panel (web)
+ Bank / UPI SMS ──► PayPlan Android app ◄──TLS──► Backend (Go API) ◄── Admin panel (web)
  (read on phone)    (plans, tracks,                     │
                      engine on phone)                   ├──► OTP gateway
  User's UPI app ◄──►    ▲                               ├──► Push (FCM)
@@ -85,7 +88,7 @@ This document states what \[APP NAME\] must do and how well it must do it, so th
  Money never moves through the app. Admins see totals only, never a user's money data.
 ```
 
-The phone holds the user's data and runs all calculations, so the app works offline. The backend handles login, encrypted backup, alerts, the admin panel and (in v2) the cloud assistant.
+The phone holds the user's data and runs all calculations, so the app works offline. The backend handles login, an **end-to-end encrypted backup** (encrypted on the phone; the server stores a blob it cannot read), parser rules and app config, announcements, the admin panel and (in v2) the cloud assistant. Money alerts (near-limit, salary day, bill due, weekly summary) are computed and shown on the phone.
 
 ### 2.2 User classes
 
@@ -124,7 +127,7 @@ The phone holds the user's data and runs all calculations, so the app works offl
 
 - Android's built-in speech recognition and text-to-speech support English and Malayalam on target phones.
 
-- An OTP SMS provider and, for v2, an AI model provider are available.
+- An OTP SMS provider (MSG91, data stays in India) and, for v2, an AI model provider are available.
 
 ## 3. Release scope
 
@@ -160,7 +163,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-2 | The app shall auto-fill the OTP from the SMS when possible.                                                   | Should   | OTP fills without typing on a supported phone                                  |
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fallback.                | Must     | With lock on, reopening the app asks for unlock; turning it off needs unlock   |
 | FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later.                       | Must     | Every screen shows in the chosen language                                      |
-| FR-5 | The user shall be able to export their data (CSV/PDF) and delete their account.                               | Must     | Export file contains all records; delete removes phone and server data         |
+| FR-5 | The user shall be able to export their data (CSV/PDF) and delete their account.                               | Must     | Export file contains all records; delete removes phone data, the server account and the encrypted backup |
 
 ### 4.2 Onboarding and income
 
@@ -200,6 +203,19 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-22 | Custom shall only save when parts total 100%.                                                                                | Must     | 105% shows an error and a fix suggestion                                 |
 | FR-23 | Zero-based shall let the user give every rupee a named job until ₹0 is left.                                                 | Must     | Save enabled only at ₹0 left                                             |
 | FR-24 | The split shall pay fixed costs first, floor each bucket to the rupee and put leftover rupees into Save.                     | Must     | Engine fixtures pass with no rupee lost                                  |
+| FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may change any time.                        | Should   | A second rule change on the same day is blocked with a message           |
+
+**Bucket kinds per rule** (decided Q-A). Only invest and save kinds count toward goals.
+
+| Rule                                   | Buckets (kind)                                                                                                   |
+|----------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| 75·15·10, 70·15·15, 60·20·20, Custom   | Spend (spend) · Invest (invest) · Save (save)                                                                    |
+| 50·30·20                               | Needs (spend) · Wants (spend) · Savings (save)                                                                   |
+| 80·20                                  | Spend (spend) · Save (save)                                                                                      |
+| 6 Jars 55·10·10·10·10·5                | Necessities (spend) · Play (spend) · Education (spend) · Long-term savings (save) · Financial freedom (invest) · Give (spend) |
+| Zero-based                             | Each job is given a kind by the user (spend or save)                                                             |
+
+On Arjun's ₹27,000 (plus ₹2,000 freelance to savings), standard rules save per month: 50·30·20, 80·20 and 6 Jars ₹7,400; 75·15·10 ₹8,750; 70·15·15 ₹10,100; 60·20·20 ₹12,800. The best standard rule (60·20·20) is short of the ₹13,430 needed for Manali by Jun 2027, so FR-17 offers the custom split.
 
 ### 4.6 Spend tracking
 
@@ -211,7 +227,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-28 | The SMS reader shall accept only known bank/UPI sender IDs and shall skip OTP and promotional messages.                                                                                            | Must     | OTP and promo test messages are never stored                                                     |
 | FR-29 | Only amount, merchant/person, date, account last 4 digits and an SMS hash shall be stored; SMS text shall never leave the phone.                                                                   | Must     | Network logs show no SMS text                                                                    |
 | FR-30 | A credit SMS shall never enter the plan without the user's choice: an income source, "Not part of my plan", or "Ask me later".                                                                     | Must     | An unknown ₹8,000 credit waits for a choice                                                      |
-| FR-31 | A debit shall offer "Don't track"; transfers between the user's own accounts shall be ignored automatically; refunds return to the original bucket; failed or reversed payments cancel the record. | Must     | Test SMS set gives the expected result for each case                                             |
+| FR-31 | A debit shall offer "Don't track"; transfers between the user's own accounts shall be ignored automatically; refunds return to the original bucket; failed or reversed payments cancel the record (status cancelled). | Must     | Test SMS set gives the expected result for each case                                             |
 | FR-32 | The user shall set "Always ignore" for a sender or person and choose which bank accounts are tracked.                                                                                              | Must     | Ignored sender creates no further prompts                                                        |
 | FR-33 | Unsorted items shall wait in a list with a weekly reminder.                                                                                                                                        | Should   | Items appear in Unsorted; reminder fires weekly                                                  |
 | FR-34 | The same spend from SMS and voice within ±2 hours and the same amount shall merge.                                                                                                                 | Should   | Duplicate test merges to one record                                                              |
@@ -243,7 +259,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-45 | The user shall change the plan (rule, percentages, incomes, fixed costs, goals) from the Plan screen at any time. | Must     | Change plan button always available                                      |
 | FR-46 | The user shall choose when the change starts: right now, next month, or a picked month up to 12 months ahead.     | Must     | All three options work                                                   |
 | FR-47 | Before saving, the app shall show before → after: spend left, daily spend, extra saved, and each goal's date.     | Must     | Preview always shown; nothing changes without Apply                      |
-| FR-48 | A change "right now" shall keep money already spent and apply the new rule only to the remaining amount and days. | Must     | 10 Dec to 70·15·15: ₹958 to Save; ₹622 → ₹579/day; Manali Nov → Oct 2027 |
+| FR-48 | A change "right now" shall keep money already spent and apply the new rule only to the remaining amount and days: each bucket moves by (new % − old %) × to plan × days left ÷ days in cycle, floored to the rupee (ADR-0003). | Must     | 10 Dec to 70·15·15: ₹958 to Save; ₹622 → ₹579/day; Manali Nov → Oct 2027 |
 | FR-49 | A future change shall show as Scheduled with Edit and Cancel until it starts.                                     | Must     | Scheduled card visible; cancel restores the current plan                 |
 | FR-50 | Every change shall create a new plan version; old versions are kept for history.                                  | Must     | History lists versions with dates                                        |
 
@@ -259,7 +275,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 
 | ID    | Requirement                                                                                                                      | Priority     | Acceptance                                                                  |
 |-------|----------------------------------------------------------------------------------------------------------------------------------|--------------|-----------------------------------------------------------------------------|
-| FR-54 | The assistant shall answer "Can I afford ₹X?" with a verdict (OK / Not now / Tight), the effect on Spend and goals, and options. | Must         | ₹18,000 phone on 22 Nov → Not now; phone fund option; Manali Sep → Nov 2027 |
+| FR-54 | The assistant shall answer "Can I afford ₹X?" with a verdict (OK / Not now / Tight), the effect on Spend and goals, and options. Not now: price is more than Spend left. Tight: daily spend after the purchase falls below the floor (FR-18). OK: otherwise (FR-65: ₹514 → ₹342/day is OK). | Must         | ₹18,000 phone on 22 Nov → Not now; phone fund option; Manali Sep → Nov 2027 |
 | FR-55 | All numbers in any answer shall come from the engine; the AI shall never calculate.                                              | Must         | Answers match engine output in the test set                                 |
 | FR-56 | The user shall choose Pro (clear, calm) or Buddy (casual, Manglish allowed) style.                                               | Must         | Same numbers, different wording                                             |
 | FR-57 | v1 shall answer fixed questions (afford check, today's spend, goal date, what-if) with engine + templates, at no AI cost.        | Must         | Works offline; no external AI call                                          |
@@ -267,7 +283,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-59 | The assistant shall accept voice input and speak replies using the phone's built-in speech.                                      | Must         | Voice works without sending audio to a server                               |
 | FR-60 | The assistant shall refuse off-topic requests and any investment, tax or legal advice, politely.                                 | Must         | Refusal test set passes                                                     |
 | FR-61 | On supported phones, free-form questions shall be answered by an on-device model.                                                | Later (v1.5) | Works offline on a supported phone                                          |
-| FR-62 | Free-form questions on any phone shall use a cloud model through the backend, with streaming, a Stop button and a daily limit.   | Later (v2)   | Limit reached → template answer + upgrade message                           |
+| FR-62 | Free-form questions on any phone shall use a cloud model through the backend, with streaming, a Stop button and a daily limit (3 free questions a day; more with the ₹49/month plan, D-2). The phone sends engine totals with each request. | Later (v2)   | Limit reached → template answer + upgrade message                           |
 | FR-63 | If the AI fails or times out, the assistant shall fall back to the engine/template answer.                                       | Must         | Simulated failure still returns an answer                                   |
 
 ### 4.12 Quick Ask bubble (v2)
@@ -293,7 +309,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | ID    | Requirement                                                                                                                                       | Priority | Acceptance                                     |
 |-------|---------------------------------------------------------------------------------------------------------------------------------------------------|----------|------------------------------------------------|
 | FR-72 | Admins shall never see any user's money data (amounts, merchants, buckets, goals).                                                                | Must     | No admin API returns per-user financial data   |
-| FR-73 | Admins shall see totals (signups, active users, retention, rule popularity) and manage accounts (search, block, force logout, delete on request). | Must     | Each action works and is logged                |
+| FR-73 | Admins shall see totals (signups, active users, retention, rule popularity from privacy-safe events with no amounts) and manage accounts (search, block, force logout, delete on request). | Must     | Each action works and is logged                |
 | FR-74 | Admins shall update SMS parser rules, presets, defaults, assistant prompts and feature flags without an app release.                              | Must     | A new bank format reaches apps within 24 h     |
 | FR-75 | Admins shall handle support tickets and data export/deletion requests with proof of completion.                                                   | Must     | Request status tracked to Done                 |
 | FR-76 | Every admin action shall be written to an append-only audit log; roles are Super admin, Support and Content; login uses 2FA.                      | Must     | Unauthorised role gets 403; all actions logged |
@@ -312,16 +328,16 @@ These set how fast, safe and reliable the app must be; each has a number a teste
 | NFR-6  | Accuracy        | SMS parsing on the test set                             | ≥ 98% correct for supported banks; unknown formats go to Unsorted                        |
 | NFR-7  | Offline         | Core features without internet                          | Home, entries, plan, templates all work offline; sync when online                        |
 | NFR-8  | Security        | Data on the phone                                       | Encrypted database; keys in Android Keystore                                             |
-| NFR-9  | Security        | Data in transit and at rest                             | TLS 1.3; server database encrypted; phone numbers hashed                                 |
+| NFR-9  | Security        | Data in transit and at rest                             | TLS 1.3 (API 26–28: TLS 1.2 with strong AEAD ciphers only); server database encrypted; backups end-to-end encrypted; phone numbers stored as HMAC-SHA256 with a server-held key |
 | NFR-10 | Security        | Sessions                                                | Access token 15 min, refresh token rotated; admin 2FA, 30-min admin sessions             |
 | NFR-11 | Privacy         | SMS handling                                            | Read on phone only; OTPs skipped; SMS text never uploaded                                |
-| NFR-12 | Privacy         | AI requests                                             | Only bucket totals and goal dates sent; never SMS text or merchant history               |
+| NFR-12 | Privacy         | AI requests                                             | Only bucket totals and goal dates, computed on the phone per request; never SMS text or merchant history |
 | NFR-13 | Privacy / legal | DPDP Act 2023                                           | Consent screen, data export, account delete within 30 days                               |
 | NFR-14 | Reliability     | Backend availability                                    | 99.5% monthly                                                                            |
 | NFR-15 | Reliability     | Backups                                                 | Daily database backup; restore tested monthly; recovery within 4 h                       |
 | NFR-16 | Reliability     | Background work                                         | SMS capture and alerts survive app close and phone restart on top 5 Indian phone brands  |
 | NFR-17 | Usability       | First plan                                              | New user reaches a ready plan in under 3 minutes                                         |
-| NFR-18 | Usability       | Languages and accessibility                             | English + Malayalam; scalable text; screen-reader labels; colour never the only signal   |
+| NFR-18 | Usability       | Languages and accessibility                             | English + Malayalam (i18n ready; Hindi after launch, D-6); scalable text; screen-reader labels; colour never the only signal |
 | NFR-19 | Compatibility   | Android versions                                        | Android 8.0 (API 26) and newer                                                           |
 | NFR-20 | Cost            | AI spend                                                | Monthly AI budget alert and hard limit; v1 needs no paid AI                              |
 | NFR-21 | Maintainability | Updates                                                 | Forced update for critical money-calculation fixes; parser rules updated from the server |
@@ -337,9 +353,9 @@ The app talks to six outside systems; all stored money data belongs to the user 
 |-----------------------------------------|--------------------|-------------------------------|-------------------------------------------------------------------|
 | Bank / UPI SMS                          | In (phone only)    | Auto-tracking                 | Optional permission; Play declaration: SMS-based money management |
 | User's UPI app                          | Out (UPI intent)   | Scan & Pay hand-off (v2)      | App never sees the PIN or moves money                             |
-| OTP SMS gateway                         | Out                | Login codes                   | Provider chosen at build time                                     |
-| Push service (Firebase Cloud Messaging) | Out                | Server-sent alerts            | Phone-side alerts work without it                                 |
-| AI model provider                       | Out (backend only) | Cloud assistant (v2)          | API key held on server; provider switchable                       |
+| OTP SMS gateway                         | Out                | Login codes                   | MSG91 (D-4), behind an interface; fake provider in development    |
+| Push service (Firebase Cloud Messaging) | Out                | Announcements, config refresh | Money alerts are computed on the phone and work without it        |
+| AI model provider                       | Out (backend only) | Cloud assistant (v2)          | Chosen later (D-4); interface + fake now; API key held on server  |
 | Android speech, text-to-speech, ML Kit  | On phone           | Voice in/out, receipt reading | Free; no audio or images leave the phone                          |
 
 ### 6.2 User interface
@@ -354,20 +370,24 @@ The app talks to six outside systems; all stored money data belongs to the user 
 
 | Entity          | Key fields                                                                                                                          |
 |-----------------|-------------------------------------------------------------------------------------------------------------------------------------|
-| User            | id, phone (hashed), language, assistant style, app-lock setting                                                                     |
+| User            | id, phone (HMAC), language, assistant style, app-lock setting                                                                       |
 | Income source   | type, name, amount, minimum, frequency, pay day, irregular flag                                                                     |
 | Fixed cost      | name, preset/custom, amount, due day, repeat months, paying income, end date                                                        |
 | Goal            | name, preset/custom, target, saved, target date (optional), priority, status                                                        |
-| Plan version    | rule, split, start date, reason (onboarding / next month / now / goal fix)                                                          |
-| Cycle           | start, end, status (waiting for salary / active / closed), plan version                                                             |
-| Bucket          | cycle, kind, name, planned, used                                                                                                    |
-| Transaction     | amount, direction, merchant, bucket, source (SMS / voice / manual / bubble / scan), status (pending / matched / ignored / unsorted) |
+| Plan version    | rule, split, start date (first cycle that starts in the chosen month), reason (onboarding / next_month / future_month / mid_month / goal_fix) |
+| Cycle           | start, end, status (waiting_salary / active / closed), plan version                                                                 |
+| Bucket          | cycle, kind (spend / invest / save), name, planned, used                                                                            |
+| Transaction     | amount, direction, merchant, bucket, source (SMS / voice / manual / bubble / scan), status (pending / matched / ignored / unsorted / cancelled) |
 | SMS rule        | match (sender or person), action (ignore / income / bucket)                                                                         |
 | Tracked account | bank, last 4 digits, tracked flag                                                                                                   |
 
 ### 6.4 Data rules
 
-- Money is stored as whole paise (64-bit integers); no decimals.
+- Money is stored as whole paise (64-bit integers); no decimals. Bucket amounts and daily amounts are floored to the rupee; leftover rupees go to Save.
+
+- Planned amounts are never negative. A bucket's "left" may go negative only after the user chooses "let it go negative".
+
+- The backup is encrypted on the phone before upload; the server cannot read it.
 
 - Plan versions are never edited, only added.
 
@@ -441,16 +461,26 @@ Five journeys cover most of the product; each lists the normal path and what hap
 
 ## 8. Open decisions and approval
 
-These decisions are still open and change the build; each needs an owner and a date before development starts.
+Decided by the product owner on 2026-11-30.
 
-| \#  | Decision                                   | Options                                                        | Affects                    |
-|-----|--------------------------------------------|----------------------------------------------------------------|----------------------------|
-| D-1 | App name                                   | Short invented name; check Play Store and trademark registry   | Branding, store listing    |
-| D-2 | Business model                             | Free / freemium / subscription (e.g. ₹49 a month for cloud AI) | FR-62, AI cost             |
-| D-3 | Does the Invest bucket count toward goals? | Yes (current assumption) / No                                  | Goal dates in FR-16, FR-17 |
-| D-4 | OTP SMS provider and AI provider           | Chosen at build time                                           | FR-1, FR-62                |
-| D-5 | Default daily spend floor                  | ₹200 (current) or other                                        | FR-18                      |
-| D-6 | Hindi as the third language                | Before or after launch                                         | NFR-18                     |
+| \#  | Decision                                   | Decided                                                                                                  | Affects                    |
+|-----|--------------------------------------------|----------------------------------------------------------------------------------------------------------|----------------------------|
+| D-1 | App name                                   | **PayPlan**; application ID `in.payplan.app`, set in one place. Play Store and trademark check by the founder before launch | Branding, store listing    |
+| D-2 | Business model                             | **Freemium**; cloud AI later as ₹49/month; 3 free cloud questions a day; kept gateable                   | FR-62, AI cost             |
+| D-3 | Does the Invest bucket count toward goals? | **Yes**, behind a config flag                                                                            | Goal dates in FR-16, FR-17 |
+| D-4 | OTP SMS provider and AI provider           | **MSG91** for OTP; AI provider later (interfaces + fakes)                                                | FR-1, FR-62                |
+| D-5 | Default daily spend floor                  | **₹200/day**, user-editable                                                                              | FR-18                      |
+| D-6 | Hindi as the third language                | **After launch**; i18n set up now                                                                        | NFR-18                     |
+| Q-A | Bucket kinds per rule                      | Table in §4.5; invest and save kinds count toward goals                                                 | FR-16, FR-17, FR-19        |
+| Q-B | Backup and sync model                      | **End-to-end encrypted backup**; engine runs on the phone; the v2 assistant gets totals from the phone per request | Architecture, FR-5, FR-62  |
+| Q-C | Sharing unknown SMS formats with admins    | **Dropped for v1**                                                                                       | FR-74, NFR-11              |
+| Q-E | Does a target date "Jun 2027" count June's own contribution? | **No**: the goal must be ready before June's cycle starts (ADR-0003 §6); ₹13,430/month and ≈ 58·15·27 stand | FR-17 fixture              |
+
+**Still open** (decide before M10):
+
+| \#  | Question                                                                                                  | Affects       |
+|-----|-----------------------------------------------------------------------------------------------------------|---------------|
+| Q-F | How is the backup key recovered on a new phone? See ADR-0001 §5.                                         | FR-5, restore |
 
 ### Approval
 

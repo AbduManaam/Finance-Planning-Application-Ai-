@@ -1,0 +1,37 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard            # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - gosec
+    - bodyclose
+    - errorlint
+    - misspell
+    - nolintlint
+    - revive
+    - unconvert
+    - forbidigo
+  settings:
+    misspell:
+      locale: UK
+    forbidigo:
+      forbid:
+        # Money must be integer paise (ADR-0003); floats are banned in the engine.
+        - pattern: '^float(32|64)$'
+          msg: "no floats in money code: use engine.Paise (ADR-0003)"
+        - pattern: '^time\.Now$'
+          msg: "the engine is pure: pass time in as an argument"
+  exclusions:
+    rules:
+      # forbidigo guards only the engine; the backend may use time and floats
+      # for non-money concerns.
+      - path: '^backend/'
+        linters: [forbidigo]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

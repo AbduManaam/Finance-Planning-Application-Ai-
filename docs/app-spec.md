@@ -1,10 +1,12 @@
-# \[APP NAME\] — Final App Spec (v1.0)
+# PayPlan — Final App Spec (v1.1)
 
-2026-11-28 · Abdu Manam
+2026-11-30 · Abdu Manam
+
+> v1.1 (2026-11-30): name PayPlan; decisions D-1…D-6 and Q-A…Q-D applied (see `srs.md` §8); end-to-end encrypted backup replaces server-side sync; mid-month formula and rounding fixed to match the fixtures (`adr/0003-money-and-rounding.md`).
 
 ## 1. Overview
 
-\[APP NAME\] is an Android money-planning app for India. It splits each income by a rule after fixed costs, plans goals with dates, tracks spending from bank SMS, and answers "can I afford this?" with an AI assistant. This is the build reference for v1; v2 items are marked.
+PayPlan is an Android money-planning app for India. It splits each income by a rule after fixed costs, plans goals with dates, tracks spending from bank SMS, and answers "can I afford this?" with an AI assistant. This is the build reference for v1; v2 items are marked.
 
 **Who it is for:** salaried people, freshers, freelancers and students in India who get money on a known day and want to know what is safe to spend.
 
@@ -88,9 +90,11 @@ If the user gives no date, the app calculates the ready-by date from the plan. I
 
 2.  **Short, but a standard rule fixes it:** suggest the rule that reaches the date while keeping the most to spend (e.g. 75·15·10 → 70·15·15).
 
-3.  **Short, and no standard rule fixes it:** suggest a **custom split** that moves only the gap from Spend to Save. Example: Arjun wants Manali by Jun 2027. The emergency fund (₹54,000) comes first, so both goals (₹94,000) must fill in 7 months: ₹13,430 a month against ₹8,750 today. Gap ₹4,680 a month → custom split about 58·15·27 (Spend ₹15,570 · ₹519 a day).
+3.  **Short, and no standard rule fixes it:** suggest a **custom split** that moves only the gap from Spend to Save. Example: Arjun wants Manali by Jun 2027. The emergency fund (₹54,000) comes first, so both goals (₹94,000) must fill in 7 months: ₹13,430 a month against ₹8,750 today. The best standard rule, 60·20·20, saves ₹12,800, still short. Gap ₹4,680 a month → custom split about 58·15·27 (Spend ₹15,570 · ₹519 a day). The suggested split is stored as exact amounts (57.67·15·27.33); whole percents would leave it ₹90 a month short.
 
 4.  **Not possible safely:** if the custom split leaves daily spend below a floor (default ₹200 a day, user-editable), do not suggest it. Offer instead: a later date, a smaller target, or pausing another goal.
+
+Only invest and save bucket kinds count toward goals (bucket kinds per rule: `srs.md` §4.5).
 
 Every suggestion shows before → after: Spend per day, each goal's date. The user taps Apply, Edit, or Keep my plan. The app never changes the plan without a tap.
 
@@ -110,7 +114,7 @@ What can change: the rule or custom percentages, income amounts, fixed costs (ad
 
 1.  User picks a start month (next month by default, up to 12 months ahead).
 
-2.  The app saves a new plan version with `effective_from` = the 1st of that month. The current month is untouched.
+2.  The app saves a new plan version with `effective_from` = the start of the first cycle that begins in that month (the user's pay day, not the 1st). The current cycle is untouched.
 
 3.  Home shows a small note: "New plan starts 1 Jan". It can be edited or cancelled until that day.
 
@@ -120,21 +124,21 @@ What can change: the rule or custom percentages, income amounts, fixed costs (ad
 
 1.  Money already spent stays where it was recorded. Nothing is undone.
 
-2.  Remaining = this month's planned income − fixed costs still due − spent so far.
+2.  Each bucket moves by (new % − old %) × to plan × days left ÷ days in the cycle, floored to the rupee. Days left include today. Spend left after the change = Spend left − amount moved out of Spend.
 
-3.  The new rule is applied to the **remaining** amount for the days left. Amounts already set aside in Invest / Save stay set aside unless the user moves them.
+3.  Amounts already set aside in Invest / Save stay set aside unless the user moves them.
 
 4.  If a bucket is already over its new limit, the app shows it and offers: take the excess from Save, or carry it into next month.
 
 5.  Safe-to-spend per day and goal dates are recalculated right away.
 
-Example: on 15 Nov Arjun switches from 75·15·10 to 70·15·15. He has ₹11,000 of Spend left; on the remaining half month the new rule moves about ₹675 from Spend to Save; 16 days left, so daily spend drops from ₹688 to about ₹645.
+Example (engine fixture): on 10 Dec (22 of 31 days left, ₹6,550 spent) Arjun switches from 75·15·10 to 70·15·15. 5% × ₹27,000 × 22 ÷ 31 = ₹958 moves from Spend to Save; Spend left ₹13,700 → ₹12,742; daily spend ₹622 → ₹579; Manali Nov → Oct 2027.
 
 **Rules for every change**
 
 - Each change creates a new `plan_version`; old versions are kept for history and month-end review.
 
-- Up to one rule change a day (prevents jitter); fixed costs and goals can change any time.
+- Up to one rule change a day (prevents jitter, FR-77); fixed costs and goals can change any time.
 
 - The assistant can propose a change ("switch to 70·15·15 for 3 months?") but only the user applies it.
 
@@ -192,7 +196,7 @@ Keeping it light for the user:
 
 - cycles: start_date set by the salary credit or by hand, not by the calendar; status (waiting_salary / active / closed).
 
-- transactions: status adds ignored and unsorted; direction (credit / debit).
+- transactions: status adds ignored, unsorted and cancelled (failed / reversed payment); direction (credit / debit).
 
 - New table sms_rules: id, user_id, match (sender or payee name), action (ignore / income_source_id / bucket_id), created_at.
 
@@ -205,17 +209,17 @@ The engine is one pure, deterministic Go package used by the server and compiled
 | Step                 | Rule                                                                                                                               |
 |----------------------|------------------------------------------------------------------------------------------------------------------------------------|
 | 1\. Fixed first      | to_plan = income − monthly fixed (non-monthly costs prorated)                                                                      |
-| 2\. Split            | each bucket = floor(to_plan × percent / 100) to the rupee; leftover rupees → Save                                                  |
+| 2\. Split            | each bucket = floor(to_plan × percent / 100) to the rupee; leftover rupees → Save. Percents are held in basis points (1% = 100)       |
 | 3\. Irregular income | planned on the stated minimum (default ₹500, can be ₹0); each payment is split by its own plan when it arrives                     |
-| 4\. Safe to spend    | Spend left ÷ days left in the cycle (cycle = the user's own pay day to the next; starts only when the salary is seen or confirmed) |
+| 4\. Safe to spend    | floor(Spend left ÷ days left) to the rupee, days left including today (cycle = the user's own pay day to the next; starts only when the salary is seen or confirmed) |
 | 5\. Near-limit       | alert once at 80% of a bucket used; again at 100%                                                                                  |
 | 6\. Goals            | month-by-month simulation, goals filled in priority order; emergency fund = 3 × fixed                                              |
 | 7\. Goal check       | gap per month (section 4); suggest rule → custom split → new date                                                                  |
-| 8\. Afford check     | purchase vs Spend left and days left; if it must come from Save, show each goal's new date                                         |
+| 8\. Afford check     | Not now if price > Spend left; Tight if daily after < floor; else OK. If it must come from Save, show each goal's new date |
 | 9\. Month end        | unspent Spend rolls to Save (default) or to next month's Spend (user choice)                                                       |
-| 10\. Re-plan         | apply new plan_version to the remaining amount and days (section 5)                                                                |
+| 10\. Re-plan         | move (new % − old %) × to_plan × days left ÷ days in cycle per bucket, floored (section 5)                                         |
 
-Test fixture (must always pass): ₹45,000 − ₹18,000 = ₹27,000; 75·15·10 → ₹20,250 / ₹4,050 / ₹2,700; ₹675 a day in a 30-day month; with ₹2,000 freelance save, emergency ₹54,000 by May 2027 and Manali by Sep 2027 (open decision: whether Invest counts toward goals).
+Test fixture (must always pass): ₹45,000 − ₹18,000 = ₹27,000; 75·15·10 → ₹20,250 / ₹4,050 / ₹2,700; ₹675 a day in a 30-day month; with ₹2,000 freelance save, emergency ₹54,000 by May 2027 and Manali by Sep 2027 (Invest counts toward goals: decided D-3, config flag). Full list: `CLAUDE.md`.
 
 ## 6A. Edge cases
 
@@ -244,7 +248,7 @@ Every case below must have a defined behaviour and an engine or UI test before v
 
 | Case                                   | Handling                                                                                  |
 |----------------------------------------|-------------------------------------------------------------------------------------------|
-| Spend runs out before month end        | Safe-to-spend shows ₹0; offer to take from Save (goal effect shown) or let it go negative |
+| Spend runs out before month end        | Safe-to-spend shows ₹0; offer to take from Save (goal effect shown) or let it go negative (only on the user's choice; planned amounts are never negative) |
 | One spend bigger than the whole bucket | Ask before recording: split across buckets or take from Save                              |
 | Cash withdrawn at an ATM               | Not counted as spent; moves to a cash wallet; each cash spend is counted                  |
 | Credit card spends                     | Counted on the swipe date, not when the card bill is paid (no double count)               |
@@ -273,7 +277,7 @@ Every case below must have a defined behaviour and an engine or UI test before v
 
 | Case                               | Handling                                                                              |
 |------------------------------------|---------------------------------------------------------------------------------------|
-| New phone or reinstall             | Restore from encrypted backup after OTP login; re-read SMS for the current cycle only |
+| New phone or reinstall             | Restore from the end-to-end encrypted backup after OTP login and key recovery (ADR-0001); re-read SMS for the current cycle only |
 | Offline for days                   | Everything works on the phone; sync when back online                                  |
 | Phone date or time changed by hand | Use server time when online; flag records with odd dates                              |
 | Account delete                     | Wipe phone and server data (DPDP Act)                                                 |
@@ -295,9 +299,8 @@ Admins run the system but **never see any user's money data**: no amounts, merch
 | Area                | Admin can                                                                                                                            |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------|
 | Dashboard           | See signups, daily active users, retention, crash rate, and which rules people pick (counts only)                                    |
-| Users               | Search by phone or user ID; see status, app version, last active; block, unblock, force logout, delete on request. No financial data |
+| Users               | Search by phone (matched by HMAC) or user ID; see status, app version, last active; block, unblock, force logout, delete on request. No financial data |
 | SMS parser rules    | Add or update bank and UPI sender IDs and SMS formats; push them to apps without a new release                                       |
-| Unknown SMS formats | Review formats the app could not read (users opt in to share; amounts and names hidden)                                              |
 | Rules and presets   | Edit rule text, fixed-cost and goal preset chips, the default ₹500 minimum, and the daily spend floor                                |
 | Assistant           | Edit Pro and Buddy prompts and guardrails; see refusal and error rates; set daily AI limits per user                                 |
 | Notifications       | Send announcements; manage templates in English and Malayalam                                                                        |
@@ -334,7 +337,7 @@ Admins run the system but **never see any user's money data**: no amounts, merch
 
 | \#  | Missing piece                                  | Why it matters                                                                                                                                                                                                                                                                                                                                              |
 |-----|------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 1   | Business model (free, freemium, subscription?) | Decides which features are paid. The AI costs money on every question, so free unlimited AI can sink the app                                                                                                                                                                                                                                                |
+| 1   | Business model: **decided** freemium, cloud AI ₹49/month later, 3 free cloud questions a day | Decides which features are paid. The AI costs money on every question, so free unlimited AI can sink the app                                                                                                                                                                                                                                                |
 | 2   | App lock (PIN, fingerprint, face)              | It's a money app. If someone picks up an unlocked phone, all the user's finances are visible. Optional but suggested in onboarding; uses the phone's biometrics with a PIN fallback                                                                                                                                                                         |
 | 3   | Backup plan if SMS reading is blocked          | "SMS-based money management" is on Google Play's allowed list, but approval is case by case via the declaration form. Keep SMS optional; tracking must also work by manual entry, voice and bank statement upload (PDF/CSV). Account Aggregator is only possible later through a partner, because data users must be regulated by RBI, SEBI, IRDAI or PFRDA |
 | 4   | Legal pages                                    | Privacy policy, terms of use, a "not financial advice" disclaimer, and DPDP consent text. Play Store won't publish without a privacy policy                                                                                                                                                                                                                 |
@@ -356,11 +359,11 @@ Admins run the system but **never see any user's money data**: no amounts, merch
 
 | \#  | Missing piece            | Why it matters                                                                                                                 |
 |-----|--------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| 13  | More languages           | Hindi first, then Tamil and others. Only English and Malayalam today limits the app to Kerala                                  |
+| 13  | More languages           | Decided: Hindi after launch; i18n set up in v1. Hindi first, then Tamil and others. Only English and Malayalam today limits the app to Kerala                                  |
 | 14  | Accessibility            | Big text, screen reader labels, colour that isn't the only signal. Good for older users and parents                            |
 | 15  | Product analytics        | Where users drop off in onboarding, and which features they use. No money data, only events                                    |
 | 16  | Launch plan              | Play Store listing, screenshots, beta testers, a referral idea                                                                 |
-| 17  | Name and trademark check | "\[APP NAME\]" is still open. Check the name is free on Play Store and in India's trademark registry before designing the logo |
+| 17  | Name and trademark check | Name decided: "PayPlan" (`in.payplan.app`). The founder checks Play Store and India's trademark registry before launch |
 
 ## 7. Engineering
 
@@ -373,13 +376,13 @@ Native Android app (Kotlin) that works offline first, a Go backend for sync, aut
 | Android app         | Kotlin, Jetpack Compose, Material 3, min SDK 26                                                            | SMS reading, overlay bubble and background work need native Android |
 | App architecture    | MVVM + clean layers (UI → ViewModel → UseCase → Repository), Hilt DI, Coroutines + Flow                    | testable, standard                                                  |
 | Local database      | Room (SQLite) encrypted with SQLCipher; keys in Android Keystore                                           | offline first, data safe on device                                  |
-| Background work     | WorkManager (sync, salary-day, bill reminders), BroadcastReceiver for SMS                                  | survives app close                                                  |
+| Background work     | WorkManager (backup, salary-day, bill reminders, alerts), BroadcastReceiver for SMS                        | survives app close                                                  |
 | Money engine        | Go package, built for Android with gomobile (.aar) and used by the server                                  | one source of truth for all math                                    |
-| Backend             | Go 1.22+, chi (REST for the app) + gRPC between internal services, sqlc, pgx                               | your stack                                                          |
+| Backend             | Go 1.22+, chi (REST), sqlc, pgx. No gRPC until there is a second internal service (ADR-0001)               | your stack                                                          |
 | Server database     | PostgreSQL 16                                                                                              | relational data, plan versions, ledger                              |
 | Cache / jobs        | Redis (sessions, rate limits, OTP throttle, job queue with asynq)                                          | fast, simple                                                        |
-| Auth                | Phone OTP via an SMS gateway (e.g. MSG91) or Firebase Auth; JWT access (15 min) + refresh tokens           | India phone-first login                                             |
-| Push                | Firebase Cloud Messaging                                                                                   | salary-day, near-limit, weekly summary                              |
+| Auth                | Phone OTP via MSG91 (decided D-4; data stays in India); JWT access (15 min) + rotating refresh tokens       | India phone-first login                                             |
+| Push                | Firebase Cloud Messaging                                                                                   | announcements and config refresh; money alerts are local            |
 | AI assistant        | LLM API behind the backend, with tool calls into the money engine                                          | LLM explains; the engine does the numbers                           |
 | Voice               | Android SpeechRecognizer (STT) + Android TextToSpeech, Malayalam and English                               | on device, no audio upload                                          |
 | Infra               | Docker, AWS (ECS Fargate, RDS Postgres, ElastiCache Redis, S3, CloudWatch), Mumbai region ap-south-1       | data stays in India                                                 |
@@ -388,14 +391,14 @@ Native Android app (Kotlin) that works offline first, a Go backend for sync, aut
 
 ### 7.2 Architecture
 
-The phone holds the real data and works offline; the server keeps an encrypted backup, sends notifications and runs the assistant. SMS text never leaves the phone.
+The phone holds the real data and works offline; the server keeps an end-to-end encrypted backup it cannot read, serves parser rules and config, sends announcements and (v2) runs the assistant on totals the phone sends. SMS text never leaves the phone.
 
 ```
 ┌──────────── Android phone (Kotlin) ────────────┐        ┌────── AWS ap-south-1 (Mumbai) ──────┐
 │ App UI · Jetpack Compose                        │  TLS   │ API · Go, REST /v1 (chi)             │
-│ Money engine · Go via gomobile   ◄── same code ──┼───────►│ PostgreSQL 16 (RDS)                  │
+│ Money engine · Go via gomobile   ◄── same code ──┼───────►│ PostgreSQL 16 (RDS) · accounts/config│
 │ Room + SQLCipher · local data                   │        │ Redis · sessions, rate limits, jobs  │
-│ WorkManager · sync, reminders                   │        │ Same Go money engine                 │
+│ WorkManager · backup, reminders                 │        │ S3 · encrypted backup blobs          │
 │ SMS parser · stays on device                    │        │ Assistant · LLM + engine tools       │
 └───────▲──────────────────────▲──────────────────┘        └──────────┬───────────────┬───────────┘
         │ Bank SMS             │ UPI intent (v2)                     │ totals only    │
@@ -418,42 +421,57 @@ Only the server talks to the LLM, and it sends bucket totals, never SMS text.
 | review       | month end, rollover, share card                                                                          |
 | bubble (v2)  | overlay service (SYSTEM_ALERT_WINDOW), Quick Ask                                                         |
 | scanpay (v2) | CameraX + ML Kit barcode, UPI intent hand-off, SMS match                                                 |
-| sync         | WorkManager push/pull with conflict rules                                                                |
+| backup       | WorkManager: encrypt on the phone, upload/restore the backup blob (ADR-0001)                             |
 
-### 7.4 Database (PostgreSQL; Room mirrors it)
+### 7.4 Database
+
+The phone (Room + SQLCipher) holds all money data. The server (PostgreSQL) holds only accounts, config and admin data, because the backup is end-to-end encrypted (decided Q-B).
+
+**Phone (Room)**
 
 | Table              | Key columns                                                                                                                                                    |
 |--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| users              | id, phone_hash, name, language, persona (pro/buddy), created_at                                                                                                |
-| profiles           | user_id, age_band, occupation, safe_daily_floor                                                                                                                |
-| income_sources     | id, user_id, type, name, amount_paise, min_paise, frequency, pay_day, is_irregular                                                                             |
-| fixed_costs        | id, user_id, name, icon, is_custom, amount_paise, due_day, repeat_months, paid_from_income_id, ends_on                                                         |
-| goals              | id, user_id, name, icon, is_custom, target_paise, saved_paise, target_date (nullable), priority, status                                                        |
-| plans              | id, user_id, income_source_id (null = all), mode                                                                                                               |
-| plan_versions      | id, plan_id, rule (r50/r75/r80/jars/custom/zero), split_json, effective_from, created_reason (onboarding/next_month/mid_month/goal_fix)                        |
-| cycles             | id, user_id, start_date, end_date, plan_version_id, income_paise                                                                                               |
-| buckets            | id, cycle_id, kind (spend/invest/save/jar/job), name, planned_paise, used_paise                                                                                |
-| transactions       | id, user_id, cycle_id, bucket_id, amount_paise, merchant, category, source (sms/voice/manual/bubble/scan), sms_ref_hash, status (pending/matched), occurred_at |
+| profile            | language, persona (pro/buddy), age_band, occupation, safe_daily_floor, app_lock                                                                                |
+| income_sources     | id, type, name, amount_paise, min_paise, frequency, pay_day, is_irregular                                                                                      |
+| fixed_costs        | id, name, icon, is_custom, amount_paise, due_day, repeat_months, paid_from_income_id, ends_on                                                                  |
+| goals              | id, name, icon, is_custom, target_paise, saved_paise, target_date (nullable), priority, status                                                                 |
+| plans              | id, income_source_id (null = all), mode                                                                                                                        |
+| plan_versions      | id, plan_id, rule (r50/r75/r80/jars/custom/zero), split_json (basis points or exact amounts), effective_from, created_reason (onboarding/next_month/future_month/mid_month/goal_fix) |
+| cycles             | id, start_date, end_date, status (waiting_salary/active/closed), plan_version_id, income_paise                                                                 |
+| buckets            | id, cycle_id, kind (spend/invest/save), name, planned_paise, used_paise                                                                                        |
+| transactions       | id, cycle_id, bucket_id, amount_paise, direction, merchant, category, source (sms/voice/manual/bubble/scan), sms_ref_hash, status (pending/matched/ignored/unsorted/cancelled), occurred_at |
 | goal_contributions | id, goal_id, cycle_id, amount_paise                                                                                                                            |
-| suggestions        | id, user_id, type, payload_json, status (shown/applied/dismissed)                                                                                              |
-| assistant_sessions | id, user_id, persona, created_at (messages kept on device only by default)                                                                                     |
-| notifications      | id, user_id, type, sent_at, opened_at                                                                                                                          |
+| sms_rules          | id, match, action (ignore / income_source_id / bucket_id), created_at                                                                                          |
+| tracked_accounts   | id, bank, last4, tracked                                                                                                                                       |
+| suggestions        | id, type, payload_json, status (shown/applied/dismissed)                                                                                                       |
 
-Rules: all money in paise (BIGINT); soft delete with deleted_at; every row has updated_at for sync; plan_versions are never edited, only added.
+**Server (PostgreSQL)**
+
+| Table                  | Key columns                                                                    |
+|------------------------|--------------------------------------------------------------------------------|
+| users                  | id, phone_hmac, language, status, created_at, deleted_at                       |
+| devices                | id, user_id, fcm_token, app_version, last_seen_at                              |
+| refresh_tokens         | id, user_id, device_id, token_hash, family_id, expires_at, revoked_at          |
+| backups                | user_id, version, object_key (S3), size_bytes, sha256, created_at              |
+| parser_rules, app_config, feature_flags | versioned JSON, updated_by, updated_at                        |
+| admins, admin_roles, audit_log (append-only), support_tickets, data_requests | see section 6B |
+| assistant_usage (v2)   | user_id, day, cloud_questions                                                  |
+
+Rules: all money in paise (BIGINT / Long); soft delete with deleted_at; plan_versions are never edited, only added; no server table holds amounts, merchants, buckets or goals.
 
 ### 7.5 API (REST, JSON, /v1)
 
 | Endpoint                                              | Purpose                                                         |
 |-------------------------------------------------------|-----------------------------------------------------------------|
-| POST /auth/otp, POST /auth/verify, POST /auth/refresh | login                                                           |
-| GET/PUT /me                                           | profile, language, persona                                      |
-| CRUD /incomes, /fixed-costs, /goals                   | including custom items                                          |
-| GET /plans, POST /plans/{id}/versions                 | change plan (effective_from = next month or now)                |
-| POST /plans/preview                                   | before → after numbers for any proposed change                  |
-| POST /goals/{id}/check                                | on track / rule / custom split / new date                       |
-| POST /sync                                            | batched push/pull since last cursor                             |
-| POST /assistant/ask                                   | question + plan snapshot → answer, impact card, optional action |
+| POST /auth/otp, POST /auth/verify, POST /auth/refresh | login (MSG91 behind an interface)                               |
+| GET/PUT /me                                           | language, persona; DELETE /me deletes account and backup        |
+| PUT /backup, GET /backup                              | upload / download the encrypted backup blob (opaque to server)  |
+| GET /config                                           | parser rules, presets, defaults, feature flags (versioned)      |
 | POST /devices                                         | FCM token                                                       |
+| POST /data-requests                                   | DPDP export / delete request tracking                           |
+| POST /assistant/ask (v2)                              | question + totals snapshot from the phone → answer, impact card |
+
+Plan preview and goal checks run in the engine on the phone; there are no server endpoints for them.
 
 ### 7.6 AI assistant
 
@@ -463,7 +481,7 @@ Rules: all money in paise (BIGINT); soft delete with deleted_at; every row has u
 
 - Guardrails: refuses stock, fund or product picks; never says a payment was made; every answer shows the numbers it used.
 
-- Only a minimal snapshot is sent (bucket totals, goal targets and dates), never SMS text or merchant history.
+- Only a minimal snapshot is sent (bucket totals, goal targets and dates), computed by the engine on the phone for each request; never SMS text or merchant history. The server runs the same engine on that snapshot for tool calls.
 
 **AI plan by version (cost-first)**
 
@@ -535,7 +553,7 @@ Everything in v1 is free; only cloud AI for free-form chat and a premium realist
 
 - SMS read and parsed on device; only amount, merchant, date and a hash of the SMS are stored; OTP messages skipped.
 
-- Encryption: SQLCipher on device, TLS 1.3 in transit, RDS encryption at rest, phone numbers hashed.
+- Encryption: SQLCipher on device; TLS 1.3 in transit (TLS 1.2 with strong AEAD ciphers on API 26–28); end-to-end encrypted backup; RDS encryption at rest; phone numbers stored as HMAC-SHA256 with a server-held key.
 
 - Follow India's DPDP Act 2023: consent screen, data export, delete account.
 
@@ -551,7 +569,7 @@ Everything in v1 is free; only cloud AI for free-form chat and a premium realist
 
 - App: ViewModel unit tests, Compose UI tests for onboarding and change plan, Room migration tests.
 
-- Backend: integration tests with testcontainers (Postgres, Redis).
+- Backend: integration tests with testcontainers (Postgres, Redis); auth tests that admin routes cannot reach money data.
 
 ### 7.9 Build order
 
@@ -569,6 +587,6 @@ Everything in v1 is free; only cloud AI for free-form chat and a premium realist
 
 7.  Assistant (Pro / Buddy)
 
-8.  Month-end review, sync, backend hardening
+8.  Month-end review, backup, backend hardening
 
 9.  v2: Quick Ask bubble, Scan & Pay

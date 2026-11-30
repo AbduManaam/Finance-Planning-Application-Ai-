@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--pp-color-background);
+  color: var(--pp-color-on-background);
+}
+
+.shell {
+  padding: var(--pp-space-xl);
+}
+
+h1 {
+  color: var(--pp-color-primary);
+}
