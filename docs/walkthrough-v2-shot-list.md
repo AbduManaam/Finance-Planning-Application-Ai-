@@ -1,4 +1,4 @@
-# [APP NAME] — Walkthrough v2 shot list
+# PayPlan — Walkthrough v2 shot list
 
 Concept walkthrough · prototype. 1080×1920, 30 fps, 7:33.4 total. New in v2: scenes 7, 8, 20, 34, 35 and the new design.
 
@@ -48,4 +48,4 @@ Concept walkthrough · prototype. 1080×1920, 30 fps, 7:33.4 total. New in v2: s
 | 6:46.7 | — | **Part 9 – Changing your plan** (title card) | |
 | 6:49.3–7:07.3 | 34 | Change plan – right now (salary already split) | plan @6:50.9, change @6:52.5, now @6:53.9, cont @6:55.1, r70 @6:56.9, apply @7:03.3 |
 | 7:07.3–7:28.3 | 35 | Change plan – from a future month | change @7:08.3, pick @7:09.7, mar @7:11.1, cont @7:12.3, custom @7:13.9, minus @7:15.7, plus @7:16.9, next @7:18.3, schedule @7:24.3 |
-| 7:28.3 | — | End card: [APP NAME] · Concept walkthrough · prototype | |
+| 7:28.3 | — | End card: PayPlan · Concept walkthrough · prototype | |

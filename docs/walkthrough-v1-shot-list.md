@@ -1,4 +1,4 @@
-# [APP NAME] — Walkthrough shot list
+# PayPlan — Walkthrough shot list
 
 Concept walkthrough · prototype. 1080×1920, 30 fps, 6:30.8 total.
 
@@ -44,4 +44,4 @@ Concept walkthrough · prototype. 1080×1920, 30 fps, 6:30.8 total.
 | 5:58.6 | — | **Part 8 – Month end** (title card) | |
 | 6:01.2–6:15.2 | 31 | Month-end review | open @6:03.0, share @6:10.8; notification @6:01.8 |
 | 6:15.2–6:25.7 | 32 | Next salary day | open @6:17.6, split @6:21.0; notification @6:16.0 |
-| 6:25.7 | — | End card: [APP NAME] · Concept walkthrough · prototype | |
+| 6:25.7 | — | End card: PayPlan · Concept walkthrough · prototype | |

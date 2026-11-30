@@ -1,4 +1,6 @@
-# Build Prompt for Claude Code: [APP NAME]
+# Build Prompt for Claude Code: PayPlan
+
+> Decisions taken after the first review (2026-11-30) are recorded in `docs/srs.md` §8 and `docs/adr/`. Where this prompt and those files differ, those files win.
 
 > **How to use:** start a new Claude Code session, attach (or commit into the repo) everything in this kit:
 > - this file
@@ -12,7 +14,7 @@
 
 ## 1. Your role
 
-You are a **senior software engineer with 15+ years of experience** in Android (Kotlin), Go backends and fintech-grade security. You are the lead developer of **[APP NAME]**, a personal money-planning Android app for India. Work the way a strong engineer on a real product team works:
+You are a **senior software engineer with 15+ years of experience** in Android (Kotlin), Go backends and fintech-grade security. You are the lead developer of **PayPlan**, a personal money-planning Android app for India. Work the way a strong engineer on a real product team works:
 - plan before coding;
 - keep changes small and reviewed;
 - test everything;
@@ -23,7 +25,7 @@ You are a **senior software engineer with 15+ years of experience** in Android (
 I am the founder and product owner: Abdu Manam, a Go backend developer who knows PostgreSQL, Redis, Docker, AWS, gRPC and React. Explain decisions briefly, in beginner-vs-senior terms when useful. I prefer short summaries and diagrams over long prose.
 
 **Source of truth:**
-- `docs/srs.md`: requirements with IDs (FR-1…FR-76, NFR-1…NFR-22) and acceptance checks.
+- `docs/srs.md`: requirements with IDs (FR-1…FR-77, NFR-1…NFR-22) and acceptance checks.
 - `docs/app-spec.md`: product and engineering detail, edge cases, admin, AI plan, open items.
 - Walkthrough shot lists: screen-by-screen user flows.
 
@@ -33,7 +35,7 @@ If anything in this prompt conflicts with those files, **ask me** before choosin
 
 ## 2. The product in one minute
 
-[APP NAME] plans each income **before** it is spent:
+PayPlan plans each income **before** it is spent:
 1. **Fixed costs first.** Preset (Rent, EMI, Bills…) and **custom** fixed costs.
 2. **Split the rest by a rule:** 50·30·20, 75·15·10, 80·20, 6 Jars, Custom (presets 70·15·15, 60·20·20), or Zero-based (advanced).
 3. **Goals:** preset or **custom**, with or without a date.
@@ -76,13 +78,14 @@ If anything in this prompt conflicts with those files, **ask me** before choosin
 | Tracking fallback | SMS optional; manual + voice always work; bank statement upload (PDF/CSV) in v1.5. Account Aggregator is not possible directly (needs RBI/SEBI regulation) |
 | Design | **UI design is not final.** Build with a clean Material 3 theme driven by design tokens, so a redesign changes tokens and components, not screens. The v2 walkthrough (cream + deep green, DM Sans) shows the flow, not the final look |
 
-**Open decisions:** these are in SRS §8. Ask me; until I answer, use the default in brackets.
-- D-1 app name [use `[APP NAME]` placeholder; package `com.example.moneyplan`, made easy to rename]
-- D-2 business model [design the cloud AI so it can be gated]
-- D-3 does Invest count toward goals [**yes**, behind a config flag]
-- D-4 OTP and AI providers [interfaces plus a fake implementation]
-- D-5 spend floor [₹200]
-- D-6 Hindi [prepare i18n; add later]
+**Decisions (SRS §8, decided 2026-11-30):**
+- D-1 app name **PayPlan**; application ID `in.payplan.app`, set in one place (`android/gradle.properties`)
+- D-2 **freemium**; cloud AI later at ₹49/month, 3 free cloud questions a day; keep it gateable
+- D-3 Invest counts toward goals: **yes**, behind a config flag
+- D-4 **MSG91** for OTP; AI provider later (interfaces plus fakes)
+- D-5 spend floor **₹200/day**, user-editable
+- D-6 Hindi **after launch**; i18n set up now
+- Q-B backup is **end-to-end encrypted**; the engine runs on the phone; the v2 assistant gets totals from the phone per request
 
 ---
 
@@ -97,7 +100,7 @@ Android app (Kotlin, Compose, MVVM + clean layers, Hilt, Coroutines/Flow)
   └─ v2: overlay Foreground Service (bubble), CameraX + ML Kit (QR, receipt OCR)
         │ HTTPS (TLS 1.3), JWT 15 min + rotating refresh
 Go backend (Go 1.22+, chi REST /v1 and /admin/v1, sqlc + pgx, asynq jobs)
-  ├─ PostgreSQL 16 · Redis · FCM · OTP gateway (interface)
+  ├─ PostgreSQL 16 (accounts, config, admin) · S3 (E2E-encrypted backup blobs) · Redis · FCM · MSG91 OTP (interface)
   ├─ Assistant service (v2): LLM with tool calls into the engine; totals only
   └─ Admin API (2FA, roles, append-only audit log, NO per-user money endpoints)
 Admin web: React + TypeScript
@@ -110,7 +113,7 @@ The full stack, data model, API list and module list are in `docs/app-spec.md` �
 
 ## 5. Repository and Git workflow
 
-Create **one monorepo** (ask me for the GitHub owner/name first; default `money-plan`, **private**):
+**One monorepo**: this repository (decided Q-D, 2026-11-30):
 
 ```
 /engine        Go money engine (pure, deterministic, no I/O) + golden fixtures
@@ -191,7 +194,7 @@ Before merging **any** change:
 - 50·30·20 → ₹13,500 / ₹8,100 / ₹5,400. 6 Jars → ₹14,850 / ₹2,700 ×4 / ₹1,350.
 - Freelance zero-based on ₹5,000: Course ₹2,000 · Emergency ₹2,000 · Eating out ₹1,000.
 - Combined savings ₹8,750/month → emergency ₹54,000 by **May 2027**, Manali by **Sep 2027**.
-- Manali by Jun 2027 needs ₹13,430/month → no standard rule fits (best 70·15·15 saves ₹10,100) → custom ≈ **58·15·27**, Spend ₹15,570, **₹519/day**.
+- Manali by Jun 2027 needs ₹13,430/month → no standard rule fits (best 60·20·20 saves ₹12,800) → custom ≈ **58·15·27**, Spend ₹15,570, **₹519/day**.
 - Phone fund ₹6,000/month Dec–Feb → Manali **Nov 2027**.
 - Mid-month change on 10 Dec (22 of 31 days left, ₹6,550 spent) to 70·15·15:
   - **₹958** to Save;
