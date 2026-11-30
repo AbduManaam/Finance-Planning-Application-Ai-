@@ -1,0 +1,7 @@
+# Extends the default gitleaks rules.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented local-only placeholders"
+paths = ['''\.env\.example$''']
