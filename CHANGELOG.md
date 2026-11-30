@@ -12,9 +12,10 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 - Backend: chi server with `/healthz`, env config, graceful shutdown, distroless container.
 - Android: Compose app shell themed from tokens, English + Malayalam strings, application ID `in.payplan.app` in one place.
 - Admin web: Vite + React + TypeScript strict shell.
-- CI: Go (vet, golangci-lint with staticcheck + gosec, govulncheck, race tests), Android (Lint, detekt, ktlint, unit tests, release build with R8), web (ESLint, tsc, Vitest, npm audit), gitleaks, trivy, token drift check; Dependabot; PR template; CODEOWNERS; pre-commit gitleaks.
+- CI: Go (vet, golangci-lint with staticcheck + gosec, govulncheck, race tests), Android (Lint, detekt, ktlint, unit tests, release build with R8), web (ESLint, tsc, Vitest, npm audit), gitleaks, OSV-Scanner + Grype (pinned, checksum-verified; replace Trivy, whose releases were unavailable), token drift check; Dependabot; PR template; CODEOWNERS; pre-commit gitleaks.
 - Local Postgres 16 + Redis via Docker Compose.
 
 ### Changed
 - App named **PayPlan**; docs moved to `docs/` and updated with decisions D-1…D-6, Q-A…Q-D and review fixes C1–C13, T1–T4 (SRS v1.1, app spec v1.1).
+- Goal-date check: a target month's own contribution does not count (Q-E, ADR-0003 §6).
 - Backup is end-to-end encrypted; the server stores no money data (API and data model in app spec §7.4–7.5).

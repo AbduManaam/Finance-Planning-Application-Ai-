@@ -474,12 +474,12 @@ Decided by the product owner on 2026-11-30.
 | Q-A | Bucket kinds per rule                      | Table in §4.5; invest and save kinds count toward goals                                                 | FR-16, FR-17, FR-19        |
 | Q-B | Backup and sync model                      | **End-to-end encrypted backup**; engine runs on the phone; the v2 assistant gets totals from the phone per request | Architecture, FR-5, FR-62  |
 | Q-C | Sharing unknown SMS formats with admins    | **Dropped for v1**                                                                                       | FR-74, NFR-11              |
+| Q-E | Does a target date "Jun 2027" count June's own contribution? | **No**: the goal must be ready before June's cycle starts (ADR-0003 §6); ₹13,430/month and ≈ 58·15·27 stand | FR-17 fixture              |
 
-**Still open** (do not block M0; must be answered before the M1 goal-date fixtures):
+**Still open** (decide before M10):
 
 | \#  | Question                                                                                                  | Affects       |
 |-----|-----------------------------------------------------------------------------------------------------------|---------------|
-| Q-E | Does a target date "Jun 2027" count June's own contribution? See ADR-0003 §6.                             | FR-17 fixture |
 | Q-F | How is the backup key recovered on a new phone? See ADR-0001 §5.                                         | FR-5, restore |
 
 ### Approval

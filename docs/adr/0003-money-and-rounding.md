@@ -1,6 +1,6 @@
 # ADR-0003: Money representation, rounding and engine formulas
 
-- Status: Accepted (2026-11-30), except §6 (open question Q-E)
+- Status: Accepted (2026-11-30); §6 decided by the founder the same day (Q-E, option 1)
 - Covers: FR-12, FR-16–18, FR-20, FR-24, FR-48, FR-52, FR-54; NFR-5; review items C2–C6, C11, C12
 
 ## 1. Representation
@@ -38,7 +38,7 @@ When the custom split moves the exact gap from Spend to Save, it is stored as **
 - Month-end rollover is counted once: the ₹310 unspent in November is part of November's ₹9,060 saved; December's split does not add it again.
 - Zero-based jobs from irregular income are tracked as their own buckets; their Spend jobs do not change the salary plan's daily safe to spend (C12).
 
-## 6. Goal-date counting (open question Q-E)
+## 6. Goal-date counting (Q-E, decided: option 1)
 
 Contributions are set aside at each salary split (Arjun: the 1st). The "ready by" label is the month whose contribution completes the goal (emergency fund: 7 contributions Nov–May → "May 2027").
 
@@ -46,10 +46,10 @@ The Manali fixture ("by Jun 2027 needs ₹13,430/month = ₹94,000 ÷ 7") counts
 
 | Option | Target "Jun 2027" means | Fixture result |
 |---|---|---|
-| **1 (proposed)** | Money ready before the June cycle starts | ₹13,430/month; custom ≈ 58·15·27; ₹519/day (as in the docs and walkthrough) |
+| **1 (decided)** | Money ready before the June cycle starts | ₹13,430/month; custom ≈ 58·15·27; ₹519/day (as in the docs and walkthrough) |
 | 2 | June's contribution counts | ₹11,750/month; standard 60·20·20 suggested; ₹540/day; FR-17 acceptance and walkthrough scene 20 change |
 
-With option 1 the UI must say "Money ready before Jun 2027", because a plan whose ready-by label is "Jun 2027" does not meet a Jun 2027 target. Founder to decide before the M1 goal-check fixtures.
+**Decision (2026-11-30):** option 1. A target date of month M is met only if the goal is complete with the contribution of the cycle **before** M's first cycle starts; months left = cycles from the current one up to, but not including, M. The UI says "Money ready before Jun 2027", because a plan whose ready-by label is "Jun 2027" does not meet a Jun 2027 target.
 
 ## 7. Afford check verdicts (C11)
 

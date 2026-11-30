@@ -84,7 +84,7 @@ Salary ₹45,000; freelance min ₹5,000; fixed Rent ₹12,000 + EMI ₹4,000 + 
 - 50·30·20 → ₹13,500 / ₹8,100 / ₹5,400. 6 Jars → ₹14,850 / ₹2,700 ×4 / ₹1,350.
 - Freelance zero-based on ₹5,000: Course ₹2,000 · Emergency ₹2,000 · Eating out ₹1,000.
 - ₹8,750/month to goals → emergency **May 2027**, Manali **Sep 2027**. Salary only: Jun 2027 / Dec 2027.
-- Manali by Jun 2027 needs ₹13,430/month; best standard rule 60·20·20 saves ₹12,800 → custom ≈ 58·15·27 (exact amounts), Spend ₹15,570, **₹519/day**. *Pending Q-E (ADR-0003 §6).*
+- Manali by Jun 2027 needs ₹13,430/month; best standard rule 60·20·20 saves ₹12,800 → custom ≈ 58·15·27 (exact amounts), Spend ₹15,570, **₹519/day**. A target month's own contribution does not count (Q-E, ADR-0003 §6).
 - Phone fund ₹6,000/month Dec–Feb → Manali **Nov 2027**.
 - 10 Dec change to 70·15·15 (22 of 31 days left, ₹6,550 spent): **₹958** to Save; Spend left ₹13,700 → ₹12,742; **₹622 → ₹579/day**; Manali → **Oct 2027**.
 - From 1 Mar 2027 to 65·15·20: Spend ₹18,900 → ₹17,550; ₹609 → ₹566/day; Manali → **Sep 2027**.
@@ -92,4 +92,4 @@ Salary ₹45,000; freelance min ₹5,000; fixed Rent ₹12,000 + EMI ₹4,000 + 
 
 ## Security gates (CI on every PR)
 
-Go: golangci-lint (staticcheck, gosec), govulncheck, `go vet`, `-race`. Android: Lint, detekt, ktlint, R8 on release. Web: ESLint, `tsc` strict, `npm audit`. Repo: gitleaks, trivy. Follow OWASP MASVS/MASTG and API Top 10; threat model in ADR-0002. Never log PII or money data.
+Go: golangci-lint (staticcheck, gosec), govulncheck, `go vet`, `-race`. Android: Lint, detekt, ktlint, R8 on release. Web: ESLint, `tsc` strict, `npm audit`. Repo: gitleaks; OSV-Scanner (dependencies) and Grype (backend image), pinned and checksum-verified. Follow OWASP MASVS/MASTG and API Top 10; threat model in ADR-0002. Never log PII or money data.
