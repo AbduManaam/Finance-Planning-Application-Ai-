@@ -29,7 +29,10 @@ subprojects {
             require(gradle.startParameter.isWriteDependencyLocks) { "Run with --write-locks" }
         }
         doLast {
-            configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+            // Resolve the dependency graph only: locking records module
+            // versions, and selecting artifacts would hit AGP's internal
+            // configurations that have no single artifact variant.
+            configurations.filter { it.isCanBeResolved }.forEach { it.incoming.resolutionResult.root }
         }
     }
 
