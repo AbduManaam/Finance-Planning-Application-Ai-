@@ -27,7 +27,7 @@ Required status checks (names appear after the first CI run on a PR):
 - `Design tokens (contrast + drift)`
 - `Android`
 - `Secret scan (gitleaks)`
-- `Trivy (repo + backend image)`
+- `Vulnerability scan (OSV-Scanner + Grype)`
 
 Leave the bypass list empty (or add only yourself, for emergencies).
 

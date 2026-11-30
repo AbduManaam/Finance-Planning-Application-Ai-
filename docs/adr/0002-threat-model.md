@@ -39,7 +39,7 @@
 | T-10 | Tampering | Clock changed on the phone to game cycles | Use server time when online; flag records with odd dates (spec §6A) | M7 |
 | T-11 | Info disclosure | Prompt injection / data leak via cloud AI | Phone sends totals only; tools are read-only except proposals that need a user tap; outputs validated against the engine; no merchant history in prompts | v2 |
 | T-12 | DoS / cost | AI cost blow-up | Daily per-user limit (3 free), monthly budget hard limit, cache, fall back to templates (NFR-20) | v2 |
-| T-13 | Tampering | Supply-chain compromise (deps, CI actions) | Dependabot, govulncheck, npm audit, trivy, gitleaks; least-privilege `GITHUB_TOKEN`; pin actions to SHAs (follow-up) | M0 |
+| T-13 | Tampering | Supply-chain compromise (deps, CI actions) | Dependabot, govulncheck, npm audit, OSV-Scanner, Grype, gitleaks; scanner binaries pinned and checksum-verified; least-privilege `GITHUB_TOKEN`; pin actions to SHAs and add Gradle dependency locking so OSV-Scanner covers Android (follow-ups) | M0 |
 | T-14 | Info disclosure | Overlay/accessibility abuse reading screens (v2 bubble) | Bubble off by default; no money detail rendered in the overlay beyond the answer | v2 |
 | T-15 | Info disclosure | Data kept after deletion | Delete wipes phone DB, server account, backup blob; audit keeps no money data; 30-day SLA (NFR-13) | M9/M10 |
 

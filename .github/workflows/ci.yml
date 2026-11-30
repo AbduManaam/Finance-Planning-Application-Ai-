@@ -126,26 +126,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  trivy:
-    name: Trivy (repo + backend image)
+  vuln-scan:
+    name: Vulnerability scan (OSV-Scanner + Grype)
     runs-on: ubuntu-latest
+    env:
+      # Pinned and checksum-verified (ADR-0002 T-13). Bump by hand: Dependabot
+      # does not track these. Checksums come from each release's checksum file.
+      OSV_SCANNER_VERSION: 2.2.2
+      OSV_SCANNER_SHA256: c799274b682e0437c802d4714a136ad09b39c65547c460049ba5358d28afa576
+      GRYPE_VERSION: 0.98.0
+      GRYPE_SHA256: 2c8769050993a117a20859a7ced8c748f5eb827de31d88c82e1f8c175f6bfe0f
     steps:
       - uses: actions/checkout@v4
-      - name: Scan repository (deps, misconfig)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,misconfig,secret
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+      - name: Install scanners (pinned, checksum-verified)
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/scanners"
+          mkdir -p "$bin"
+          curl -fsSL -o "$bin/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $bin/osv-scanner" | sha256sum -c -
+          curl -fsSL -o "$bin/grype.tar.gz" \
+            "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "${GRYPE_SHA256}  $bin/grype.tar.gz" | sha256sum -c -
+          tar -xzf "$bin/grype.tar.gz" -C "$bin" grype
+          chmod +x "$bin/osv-scanner" "$bin/grype"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: OSV-Scanner (Go modules, npm lockfile)
+        run: osv-scanner scan source --recursive .
       - name: Build backend image
         run: docker build -t payplan-backend:ci backend
-      - name: Scan backend image
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: payplan-backend:ci
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+      - name: Grype (backend image, fixable High/Critical)
+        run: grype payplan-backend:ci --only-fixed --fail-on high

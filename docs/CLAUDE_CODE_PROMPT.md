@@ -216,7 +216,7 @@ Before merging **any** change:
   - checks: Android Lint, `detekt`, `ktlint`, OWASP Dependency-Check or Gradle dependency verification;
   - release builds: R8/ProGuard on.
 - **Web:** ESLint, TypeScript strict, `npm audit`.
-- **Containers:** `trivy` image scan. **Secrets:** `gitleaks`. **Dependencies:** Dependabot/Renovate.
+- **Containers:** image scan (Grype; dependencies with OSV-Scanner — replaced `trivy` on 2026-11-30 because its releases were unavailable). **Secrets:** `gitleaks`. **Dependencies:** Dependabot/Renovate.
 - Follow the **OWASP MASVS/MASTG** (mobile) and the **OWASP API Security Top 10**:
   - SQLCipher with Keystore keys; `allowBackup` handled; network security config (no cleartext);
   - no PII or money data in logs, analytics or crash reports;
