@@ -74,6 +74,9 @@ func Split(toPlan Paise, r Rule) ([]Allocation, error) {
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
+	if r.Amounts != nil {
+		return splitAmounts(toPlan, *r.Amounts)
+	}
 	allocs := make([]Allocation, len(r.Buckets))
 	saveIdx := -1
 	var used Paise
@@ -96,6 +99,22 @@ func Split(toPlan Paise, r Rule) ([]Allocation, error) {
 		allocs[saveIdx].Amount += left
 	}
 	return allocs, nil
+}
+
+// ErrAmountsExceedToPlan means an exact-amount rule's Invest and Save are
+// more than "to plan", so Spend would be negative.
+var ErrAmountsExceedToPlan = errors.New("engine: invest and save amounts exceed to plan")
+
+func splitAmounts(toPlan Paise, a AmountSplit) ([]Allocation, error) {
+	spend := toPlan - a.Invest - a.Save
+	if spend < 0 {
+		return nil, fmt.Errorf("%w by %d paise", ErrAmountsExceedToPlan, -spend)
+	}
+	return []Allocation{
+		{Name: "Spend", Kind: KindSpend, Amount: spend},
+		{Name: "Invest", Kind: KindInvest, Amount: a.Invest},
+		{Name: "Save", Kind: KindSave, Amount: a.Save},
+	}, nil
 }
 
 // Job is one named line of a zero-based plan (FR-23).

@@ -110,6 +110,13 @@
       "monthsLeft": 7,
       "neededPerMonth": 1343000,
       "currentPerMonth": 875000,
+      "rule": {
+        "id": "custom",
+        "amounts": {
+          "invest": 405000,
+          "save": 738000
+        }
+      },
       "split": {
         "spend": 1557000,
         "invest": 405000,

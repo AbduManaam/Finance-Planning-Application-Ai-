@@ -340,3 +340,50 @@ func TestStandardRulesAreValidAndIndependent(t *testing.T) {
 		t.Fatal("changing a returned rule changed the preset")
 	}
 }
+
+func TestAmountRules(t *testing.T) {
+	if _, err := Split(Rupees(10_000), CustomAmounts(Rupees(6_000), Rupees(5_000))); !errors.Is(err, ErrAmountsExceedToPlan) {
+		t.Errorf("amounts over to plan: %v", err)
+	}
+	both := CustomAmounts(1, 1)
+	both.Buckets = Custom701515().Buckets
+	if err := both.Validate(); err == nil {
+		t.Error("rule with buckets and amounts accepted")
+	}
+	if err := CustomAmounts(-1, 0).Validate(); err == nil {
+		t.Error("negative invest accepted")
+	}
+}
+
+func TestEarlySalaryClosesPreviousCycle(t *testing.T) {
+	c, err := NewCycle(MustDate(2026, time.December, 1), MustDate(2026, time.November, 28), 1)
+	must(t, err)
+	if c.PreviousEnd != MustDate(2026, time.November, 27) {
+		t.Fatalf("previous cycle ends %s, want 2026-11-27", c.PreviousEnd)
+	}
+	onTime := december(t)
+	if onTime.PreviousEnd != MustDate(2026, time.November, 30) {
+		t.Fatalf("on-time previous end %s, want 2026-11-30", onTime.PreviousEnd)
+	}
+}
+
+func TestPaymentMonthTopUp(t *testing.T) {
+	q := FixedCost{Name: "School fees", Amount: Rupees(10_000), RepeatMonths: 3}
+	top, err := q.PaymentMonthTopUp()
+	must(t, err)
+	eq(t, "quarterly top-up", top, Rupees(1))
+	m, err := q.MonthlySetAside()
+	must(t, err)
+	eq(t, "covered when due", m*3+top, q.Amount)
+
+	y := FixedCost{Name: "Insurance", Amount: Rupees(12_000), RepeatMonths: 12}
+	top, err = y.PaymentMonthTopUp()
+	must(t, err)
+	eq(t, "yearly top-up", top, 0)
+}
+
+func TestEmergencyFundRange(t *testing.T) {
+	if _, err := EmergencyFundTarget(MaxAmount/3 + 1); !errors.Is(err, ErrOutOfRange) {
+		t.Errorf("err = %v, want ErrOutOfRange", err)
+	}
+}

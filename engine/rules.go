@@ -54,10 +54,25 @@ type BucketSpec struct {
 	BP   BasisPoints `json:"bp"`
 }
 
-// Rule splits "to plan" into buckets by basis points.
+// Rule splits "to plan" into buckets, either by basis points (Buckets) or,
+// for a custom split made by a goal check, by exact amounts (Amounts).
 type Rule struct {
 	ID      RuleID       `json:"id"`
-	Buckets []BucketSpec `json:"buckets"`
+	Buckets []BucketSpec `json:"buckets,omitempty"`
+	Amounts *AmountSplit `json:"amounts,omitempty"`
+}
+
+// AmountSplit fixes Invest and Save as exact monthly amounts; Spend gets the
+// rest of "to plan" (ADR-0003 §4). A different income (FR-39) therefore only
+// changes Spend, which keeps the goal commitment intact.
+type AmountSplit struct {
+	Invest Paise `json:"invest"`
+	Save   Paise `json:"save"`
+}
+
+// CustomAmounts returns an exact-amount Spend · Invest · Save rule.
+func CustomAmounts(invest, save Paise) Rule {
+	return Rule{ID: RuleCus, Amounts: &AmountSplit{Invest: invest, Save: save}}
 }
 
 // ErrSplitTotal is returned when a rule's parts do not add up to 100% (FR-22).
@@ -67,6 +82,18 @@ var ErrSplitTotal = errors.New("engine: split parts must total 100%")
 func (r Rule) Validate() error {
 	if r.ID == RuleZB {
 		return errors.New("engine: zero-based plans use ZeroBased, not a percentage rule")
+	}
+	if r.Amounts != nil {
+		if len(r.Buckets) > 0 {
+			return errors.New("engine: a rule has either buckets or amounts, not both")
+		}
+		if err := checkAmount(r.Amounts.Invest); err != nil {
+			return fmt.Errorf("invest: %w", err)
+		}
+		if err := checkAmount(r.Amounts.Save); err != nil {
+			return fmt.Errorf("save: %w", err)
+		}
+		return nil
 	}
 	if len(r.Buckets) == 0 {
 		return errors.New("engine: rule has no buckets")
@@ -87,7 +114,8 @@ func (r Rule) Validate() error {
 	return nil
 }
 
-// KindBP returns the rule's basis points summed per kind.
+// KindBP returns the rule's basis points summed per kind. It is zero for an
+// exact-amount rule; use kindShares for arithmetic that must handle both.
 func (r Rule) KindBP() (spend, invest, save BasisPoints) {
 	for _, b := range r.Buckets {
 		switch b.Kind {

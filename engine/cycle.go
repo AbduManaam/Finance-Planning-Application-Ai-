@@ -26,6 +26,10 @@ type Cycle struct {
 	Scheduled Date `json:"scheduled"` // the pay date this cycle belongs to
 	Start     Date `json:"start"`     // when salary was seen or confirmed (FR-37)
 	End       Date `json:"end"`
+	// PreviousEnd is the day the previous cycle must now end (the day before
+	// Start). For an early salary it is earlier than that cycle's planned
+	// end, so the caller closes it there and no day belongs to two cycles.
+	PreviousEnd Date `json:"previousEnd"`
 }
 
 // NewCycle builds the cycle for the pay date scheduled (which must be a real
@@ -55,7 +59,7 @@ func NewCycle(scheduled, start Date, payDay int) (Cycle, error) {
 	if start.After(end) {
 		return Cycle{}, fmt.Errorf("engine: salary on %s is after the cycle ends on %s", start, end)
 	}
-	return Cycle{Scheduled: scheduled, Start: start, End: end}, nil
+	return Cycle{Scheduled: scheduled, Start: start, End: end, PreviousEnd: start.AddDays(-1)}, nil
 }
 
 // Days returns the number of days in the cycle.

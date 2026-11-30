@@ -25,6 +25,17 @@ func (c FixedCost) MonthlySetAside() (Paise, error) {
 	return FloorRupee(c.Amount / Paise(c.RepeatMonths)), nil
 }
 
+// PaymentMonthTopUp is what flooring leaves short when the cost falls due:
+// amount − set-aside × months. The payment month sets aside this much extra
+// (ADR-0003 §2), e.g. ₹10,000 every 3 months → ₹3,333 a month + ₹1.
+func (c FixedCost) PaymentMonthTopUp() (Paise, error) {
+	m, err := c.MonthlySetAside()
+	if err != nil {
+		return 0, err
+	}
+	return c.Amount - m*Paise(c.RepeatMonths), nil
+}
+
 // MonthlyFixed sums the monthly set-aside of every cost.
 func MonthlyFixed(costs []FixedCost) (Paise, error) {
 	var total Paise
@@ -70,6 +81,9 @@ func ToPlan(income Paise, costs []FixedCost) (Paise, error) {
 func EmergencyFundTarget(monthlyFixed Paise) (Paise, error) {
 	if err := checkAmount(monthlyFixed); err != nil {
 		return 0, err
+	}
+	if monthlyFixed > MaxAmount/3 {
+		return 0, ErrOutOfRange
 	}
 	return 3 * monthlyFixed, nil
 }

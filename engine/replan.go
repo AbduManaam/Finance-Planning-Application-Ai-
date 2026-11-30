@@ -1,6 +1,10 @@
 package engine
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"math/big"
+)
 
 // ReplanInput describes a "change now" while a cycle is running (FR-48).
 type ReplanInput struct {
@@ -45,32 +49,33 @@ func Replan(in ReplanInput) (ReplanResult, error) {
 		return ReplanResult{}, err
 	}
 
-	os, oi, ov := in.Old.KindBP()
-	ns, ni, nv := in.New.KindBP()
-	move := func(delta BasisPoints) (Paise, error) {
-		mag := delta
-		if mag < 0 {
-			mag = -mag
+	oldShares, err := kindShares(in.Old, in.ToPlan)
+	if err != nil {
+		return ReplanResult{}, fmt.Errorf("old rule: %w", err)
+	}
+	newShares, err := kindShares(in.New, in.ToPlan)
+	if err != nil {
+		return ReplanResult{}, fmt.Errorf("new rule: %w", err)
+	}
+	den := new(big.Int).Mul(big.NewInt(int64(in.DaysInCycle)), big.NewInt(int64(FullSplit)))
+	move := func(k int) (Paise, error) {
+		v := new(big.Int).Sub(newShares[k], oldShares[k])
+		v.Mul(v, big.NewInt(int64(in.DaysLeft)))
+		v.Quo(v, den) // truncates toward zero
+		if !v.IsInt64() {
+			return 0, ErrOverflow
 		}
-		p, err := mulDivFloor(in.ToPlan, int64(mag)*int64(in.DaysLeft), int64(in.DaysInCycle)*int64(FullSplit))
-		if err != nil {
-			return 0, err
-		}
-		p = FloorRupee(p)
-		if delta < 0 {
-			p = -p
-		}
-		return p, nil
+		p := Paise(v.Int64())
+		return p - p%PaisePerRupee, nil // whole rupees, toward zero
 	}
 	var m KindTotals
-	var err error
-	if m.Spend, err = move(ns - os); err != nil {
+	if m.Spend, err = move(0); err != nil {
 		return ReplanResult{}, err
 	}
-	if m.Invest, err = move(ni - oi); err != nil {
+	if m.Invest, err = move(1); err != nil {
 		return ReplanResult{}, err
 	}
-	if m.Save, err = move(nv - ov); err != nil {
+	if m.Save, err = move(2); err != nil {
 		return ReplanResult{}, err
 	}
 	m.Save -= m.Sum() // truncation remainder goes to Save; moves now sum to 0
@@ -86,4 +91,30 @@ func Replan(in ReplanInput) (ReplanResult, error) {
 		res.OverLimit = -res.SpendLeftAfter
 	}
 	return res, nil
+}
+
+// kindShares returns each kind's monthly share of toPlan (Spend, Invest,
+// Save) scaled by FullSplit, so basis-point and exact-amount rules compare
+// exactly: a bp rule gives bp × toPlan, an amount rule gives amount × 10,000.
+func kindShares(r Rule, toPlan Paise) ([3]*big.Int, error) {
+	scale := big.NewInt(int64(FullSplit))
+	if r.Amounts != nil {
+		alloc, err := Split(toPlan, r)
+		if err != nil {
+			return [3]*big.Int{}, err
+		}
+		t := Totals(alloc)
+		return [3]*big.Int{
+			new(big.Int).Mul(big.NewInt(int64(t.Spend)), scale),
+			new(big.Int).Mul(big.NewInt(int64(t.Invest)), scale),
+			new(big.Int).Mul(big.NewInt(int64(t.Save)), scale),
+		}, nil
+	}
+	s, i, v := r.KindBP()
+	tp := big.NewInt(int64(toPlan))
+	return [3]*big.Int{
+		new(big.Int).Mul(big.NewInt(int64(s)), tp),
+		new(big.Int).Mul(big.NewInt(int64(i)), tp),
+		new(big.Int).Mul(big.NewInt(int64(v)), tp),
+	}, nil
 }

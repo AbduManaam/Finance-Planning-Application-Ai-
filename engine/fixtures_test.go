@@ -421,3 +421,33 @@ func pad2(n int64) string {
 	}
 	return itoa(n)
 }
+
+// The custom split from the goal check is a real plan: it splits, survives a
+// salary change by adjusting only Spend (FR-39), and can be re-planned (FR-48).
+func TestFixtureApplyCustomSplitThenReplan(t *testing.T) {
+	res := manaliByJune(t, YearMonth{2027, time.June})
+	if res.Rule == nil || res.Rule.Amounts == nil {
+		t.Fatalf("custom outcome has no exact-amount rule: %+v", res.Rule)
+	}
+	custom := *res.Rule
+	a, err := Split(arjunToPlan(t), custom)
+	must(t, err)
+	eqAllocs(t, a, 15_570, 4_050, 7_380)
+
+	lower, err := ToPlan(Rupees(38_000), arjunCosts())
+	must(t, err)
+	b, err := Split(lower, custom)
+	must(t, err)
+	eqAllocs(t, b, 8_570, 4_050, 7_380)
+
+	// 10 Dec (22 of 31 days left), back to 75·15·10: Spend gains
+	// (₹20,250 − ₹15,570) × 22 ÷ 31 = ₹3,321.29 → ₹3,321, taken from Save.
+	r, err := Replan(ReplanInput{
+		ToPlan: arjunToPlan(t), Old: custom, New: Rule751510(),
+		DaysLeft: 22, DaysInCycle: 31, SpendLeft: Rupees(9_000),
+	})
+	must(t, err)
+	eq(t, "Spend move", r.Moves.Spend, Rupees(3_321))
+	eq(t, "Save move", r.Moves.Save, -Rupees(3_321))
+	eq(t, "Invest move", r.Moves.Invest, 0)
+}

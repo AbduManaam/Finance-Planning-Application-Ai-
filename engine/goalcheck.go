@@ -43,7 +43,8 @@ type GoalCheckResult struct {
 	MonthsLeft      int         `json:"monthsLeft"`
 	NeededPerMonth  Paise       `json:"neededPerMonth"`
 	CurrentPerMonth Paise       `json:"currentPerMonth"`
-	// Rule is set for UseRule.
+	// Rule is the rule to apply: the standard rule for UseRule, or an
+	// exact-amount rule (CustomAmounts) for UseCustom.
 	Rule *Rule `json:"rule,omitempty"`
 	// Split is the kind totals of the suggestion (UseRule or UseCustom),
 	// stored as exact amounts (ADR-0003 §4).
@@ -165,7 +166,8 @@ func (res *GoalCheckResult) tryCustom(in GoalCheckInput, cur KindTotals) error {
 		res.Outcome = NeedLaterDate
 		return nil
 	}
-	res.Outcome, res.Split, res.DailySpend = UseCustom, &custom, daily
+	rule := CustomAmounts(custom.Invest, custom.Save)
+	res.Outcome, res.Rule, res.Split, res.DailySpend = UseCustom, &rule, &custom, daily
 	return res.setPercents(in.ToPlan)
 }
 

@@ -30,7 +30,7 @@ Fixture: 10 Dec, 75·15·10 → 70·15·15, to plan ₹27,000, 22 of 31 days lef
 
 ## 4. Custom split from a goal check (C2)
 
-When the custom split moves the exact gap from Spend to Save, it is stored as **exact amounts** for that plan version and displayed rounded ("≈ 58·15·27"). Rounding to whole percents would make Spend ₹15,660 and Save ₹7,290, which is ₹90 a month short of the date.
+When the custom split moves the exact gap from Spend to Save, it is stored as **exact amounts** for that plan version and displayed rounded ("≈ 58·15·27"). In the engine this is `CustomAmounts(invest, save)`: Invest and Save are fixed amounts and Spend gets the rest of to plan, so a different salary (FR-39) changes only Spend and `Replan` (FR-48) works from or to it. Rounding to whole percents would make Spend ₹15,660 and Save ₹7,290, which is ₹90 a month short of the date.
 
 ## 5. Signs and rollover (C5, C6)
 

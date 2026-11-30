@@ -150,3 +150,25 @@ func FuzzReplan(f *testing.F) {
 		}
 	})
 }
+
+// Re-planning from an exact-amount rule (a goal-check custom split) also
+// conserves every rupee.
+func TestPropertyReplanFromAmountRule(t *testing.T) {
+	prop := func(v int64, inv, sav uint32, c, d uint16, days, cycle uint8) bool {
+		toPlan := inRange(v)
+		if toPlan == 0 {
+			return true
+		}
+		invest := Paise(inv) % (toPlan + 1)
+		save := Paise(sav) % (toPlan - invest + 1)
+		dc := int(cycle%31) + 1
+		r, err := Replan(ReplanInput{
+			ToPlan: toPlan, Old: CustomAmounts(invest, save), New: randomRule(c, d),
+			DaysLeft: int(days)%dc + 1, DaysInCycle: dc,
+		})
+		return err == nil && r.Moves.Sum() == 0
+	}
+	if err := quick.Check(prop, &quick.Config{MaxCount: 3000}); err != nil {
+		t.Fatal(err)
+	}
+}
