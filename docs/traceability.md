@@ -1,0 +1,114 @@
+# Traceability matrix
+
+FR/NFR → milestone → code → tests. Generated from `docs/srs.md` on 2026-11-30, then kept up to date by hand in every PR (Definition of Done step 7).
+
+Status: ⬜ not started · 🟨 in progress · ✅ done (tests green) · 📄 covered by docs/design only
+
+## Functional requirements
+
+| ID | Requirement (short) | Priority | Milestone | Code | Tests | Status |
+|---|---|---|---|---|---|---|
+| FR-1 | The app shall let the user sign up and log in with a mobile number and a one-time passw… | Must | M2 | | | ⬜ |
+| FR-2 | The app shall auto-fill the OTP from the SMS when possible | Should | M2 | | | ⬜ |
+| FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fa… | Must | M2 | | | ⬜ |
+| FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later | Must | M2 | | | ⬜ |
+| FR-5 | The user shall be able to export their data (CSV/PDF) and delete their account | Must | M2, M9 | | | ⬜ |
+| FR-6 | Onboarding shall ask age band and occupation (student, first job, salaried, freelancer,… | Must | M3 | | | ⬜ |
+| FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day… | Must | M3 | | | ⬜ |
+| FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults… | Must | M3 | | | ⬜ |
+| FR-9 | The user shall choose one plan for all income or one plan per source, and which income… | Must | M3 | | | ⬜ |
+| FR-10 | The app shall offer preset fixed costs (Rent, EMI, Bills, Insurance, Phone & internet,… | Must | M3 | | | ⬜ |
+| FR-11 | The user shall add a custom fixed cost with name, amount, due day, repeat (monthly / ev… | Must | M3 | | | ⬜ |
+| FR-12 | Non-monthly costs shall be set aside monthly as amount ÷ months between payments | Must | M1, M3 | | | ⬜ |
+| FR-13 | A cost with an end date shall stop on that date and the app shall ask where the freed m… | Should | M3 | | | ⬜ |
+| FR-14 | The app shall offer preset goals and a custom goal with name, target, amount already sa… | Must | M3 | | | ⬜ |
+| FR-15 | The app shall suggest an emergency fund of 3 × monthly fixed costs as the first goal; t… | Must | M1, M3 | | | ⬜ |
+| FR-16 | With no target date, the app shall calculate a ready-by month by month-by-month simulat… | Must | M1, M4 | | | ⬜ |
+| FR-17 | With a target date, the app shall check it and, if missed, suggest in order: a standard… | Must | M1, M4 | | | ⬜ |
+| FR-18 | The app shall not suggest a split that leaves daily spend below a floor (default ₹200/d… | Must | M1, M4 | | | ⬜ |
+| FR-19 | The app shall offer rules: 50·30·20, 75·15·10, 80·20, 6 Jars, Custom (presets 70·15·15,… | Must | M1, M4 | | | ⬜ |
+| FR-20 | Each rule screen shall show the user's own amounts per month, week and day, and the goa… | Must | M1, M4 | | | ⬜ |
+| FR-21 | The app shall recommend one rule from the user's profile without locking the others | Must | M1, M4 | | | ⬜ |
+| FR-22 | Custom shall only save when parts total 100% | Must | M1, M4 | | | ⬜ |
+| FR-23 | Zero-based shall let the user give every rupee a named job until ₹0 is left | Must | M1, M4 | | | ⬜ |
+| FR-24 | The split shall pay fixed costs first, floor each bucket to the rupee and put leftover… | Must | M1, M4 | | | ⬜ |
+| FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may ch… | Should | M7 | | | ⬜ |
+| FR-25 | The user shall add a spend manually (amount, bucket, category, note) | Must | M5 | | | ⬜ |
+| FR-26 | The user shall add a spend by voice ("Spent 200 on tea"); the app shall show the parsed… | Must | M5 | | | ⬜ |
+| FR-27 | With the user's permission, the app shall read new bank and UPI SMS on the phone and cr… | Must | M6 | | | ⬜ |
+| FR-28 | The SMS reader shall accept only known bank/UPI sender IDs and shall skip OTP and promo… | Must | M6 | | | ⬜ |
+| FR-29 | Only amount, merchant/person, date, account last 4 digits and an SMS hash shall be stor… | Must | M6 | | | ⬜ |
+| FR-30 | A credit SMS shall never enter the plan without the user's choice: an income source, "N… | Must | M6 | | | ⬜ |
+| FR-31 | A debit shall offer "Don't track"; transfers between the user's own accounts shall be i… | Must | M6 | | | ⬜ |
+| FR-32 | The user shall set "Always ignore" for a sender or person and choose which bank account… | Must | M6 | | | ⬜ |
+| FR-33 | Unsorted items shall wait in a list with a weekly reminder | Should | M6 | | | ⬜ |
+| FR-34 | The same spend from SMS and voice within ±2 hours and the same amount shall merge | Should | M6 | | | ⬜ |
+| FR-35 | ATM withdrawals shall move to a cash wallet, not count as spent; credit card spends cou… | Should | M6 | | | ⬜ |
+| FR-36 | The cycle shall run from the user's pay day to the day before the next pay day | Must | M1, M7 | | | ⬜ |
+| FR-37 | A new cycle shall start only when the salary is seen (SMS) or confirmed by the user; if… | Must | M1, M7 | | | ⬜ |
+| FR-38 | A salary-like credit up to 5 days early shall prompt "Is this your salary? Start the ne… | Should | M1, M7 | | | ⬜ |
+| FR-39 | If salary is lower or higher than expected, the app shall re-split on the real amount (… | Should | M1, M7 | | | ⬜ |
+| FR-40 | If income is less than fixed costs, the app shall warn and offer to cut a cost or use s… | Must | M1, M7 | | | ⬜ |
+| FR-41 | Home shall show safe to spend today, each bucket's left/used, goals with ready-by dates… | Must | M5 | | | ⬜ |
+| FR-42 | The app shall alert when a bucket reaches 80% and 100% used | Must | M5 | | | ⬜ |
+| FR-43 | The app shall send salary-day, bill-due and weekly-summary alerts | Must | M5 | | | ⬜ |
+| FR-44 | The user shall choose which alerts to receive and set quiet hours | Must | M5 | | | ⬜ |
+| FR-45 | The user shall change the plan (rule, percentages, incomes, fixed costs, goals) from th… | Must | M7 | | | ⬜ |
+| FR-46 | The user shall choose when the change starts: right now, next month, or a picked month… | Must | M7 | | | ⬜ |
+| FR-47 | Before saving, the app shall show before → after: spend left, daily spend, extra saved,… | Must | M7 | | | ⬜ |
+| FR-48 | A change "right now" shall keep money already spent and apply the new rule only to the… | Must | M1, M7 | | | ⬜ |
+| FR-49 | A future change shall show as Scheduled with Edit and Cancel until it starts | Must | M7 | | | ⬜ |
+| FR-50 | Every change shall create a new plan version; old versions are kept for history | Must | M7 | | | ⬜ |
+| FR-51 | At cycle end the app shall show a review: saved vs plan, top spending categories, goal-… | Must | M9 | | | ⬜ |
+| FR-52 | Unspent Spend shall roll to Save by default (or to next month's Spend if the user chooses) | Must | M1, M9 | | | ⬜ |
+| FR-53 | The user shall share a summary card with amounts hidden | Should | M9 | | | ⬜ |
+| FR-54 | The assistant shall answer "Can I afford ₹X?" with a verdict (OK / Not now / Tight), th… | Must | M8 | | | ⬜ |
+| FR-55 | All numbers in any answer shall come from the engine; the AI shall never calculate | Must | M8 | | | ⬜ |
+| FR-56 | The user shall choose Pro (clear, calm) or Buddy (casual, Manglish allowed) style | Must | M8 | | | ⬜ |
+| FR-57 | v1 shall answer fixed questions (afford check, today's spend, goal date, what-if) with… | Must | M8 | | | ⬜ |
+| FR-58 | Answers shall offer quick chips (e.g | Must | M8 | | | ⬜ |
+| FR-59 | The assistant shall accept voice input and speak replies using the phone's built-in speech | Must | M8 | | | ⬜ |
+| FR-60 | The assistant shall refuse off-topic requests and any investment, tax or legal advice,… | Must | M8 | | | ⬜ |
+| FR-61 | On supported phones, free-form questions shall be answered by an on-device model | Later (v1.5) | Later | | | ⬜ |
+| FR-62 | Free-form questions on any phone shall use a cloud model through the backend, with stre… | Later (v2) | Later | | | ⬜ |
+| FR-63 | If the AI fails or times out, the assistant shall fall back to the engine/template answer | Must | M8 | | | ⬜ |
+| FR-64 | The user may turn on a floating bubble that stays on screen after the app is closed; it… | Later (v2) | Later | | | ⬜ |
+| FR-65 | Tapping the bubble shall listen to a question, check the plan and reply on screen and b… | Later (v2) | Later | | | ⬜ |
+| FR-66 | After an OK answer, the user may add the spend to a bucket in one tap; it is matched la… | Later (v2) | Later | | | ⬜ |
+| FR-67 | The bubble can be hidden by dragging to × and turned off in Settings | Later (v2) | Later | | | ⬜ |
+| FR-68 | The user may scan a UPI QR, type the amount, pick a bucket and see a budget check befor… | Later (v2) | Later | | | ⬜ |
+| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; t… | Later (v2) | Later | | | ⬜ |
+| FR-70 | The payment shall be confirmed by matching the bank SMS | Later (v2) | Later | | | ⬜ |
+| FR-71 | The user may photograph a bill or receipt; the app reads amount and shop on the phone a… | Later (v2) | Later | | | ⬜ |
+| FR-72 | Admins shall never see any user's money data (amounts, merchants, buckets, goals) | Must | M10 | | | ⬜ |
+| FR-73 | Admins shall see totals (signups, active users, retention, rule popularity from privacy… | Must | M10 | | | ⬜ |
+| FR-74 | Admins shall update SMS parser rules, presets, defaults, assistant prompts and feature… | Must | M10 | | | ⬜ |
+| FR-75 | Admins shall handle support tickets and data export/deletion requests with proof of com… | Must | M10 | | | ⬜ |
+| FR-76 | Every admin action shall be written to an append-only audit log; roles are Super admin,… | Must | M10 | | | ⬜ |
+
+## Non-functional requirements
+
+| ID | Area | Target | Milestone | Evidence | Status |
+|---|---|---|---|---|---|
+| NFR-1 | Performance | Cold start under 2 s | M2, M11 |  | ⬜ |
+| NFR-2 | Performance | Under 1 s | M11 |  | ⬜ |
+| NFR-3 | Performance | Under 1 s; cloud AI first words under 3 s | M11 |  | ⬜ |
+| NFR-4 | Size | Under 30 MB (on-device AI model downloaded only on request) | M11 |  | ⬜ |
+| NFR-5 | Accuracy | 100% match on all engine fixtures; integer paise only | M1, M11 |  | ⬜ |
+| NFR-6 | Accuracy | ≥ 98% correct for supported banks; unknown formats go to Unsorted | M11 |  | ⬜ |
+| NFR-7 | Offline | Home, entries, plan, templates all work offline; sync when online | M11 |  | ⬜ |
+| NFR-8 | Security | Encrypted database; keys in Android Keystore | M0, M2, M11 | ADR-0001 §2, ADR-0002 T-3 | 📄 |
+| NFR-9 | Security | TLS 1.3 (API 26–28: TLS 1.2 with strong AEAD ciphers only); server database encrypted; backups end-to-end encrypted; phone numbers stored as HMAC-SHA256 with a server-held key | M0, M11 | ADR-0001 §3 (TLS), ADR-0002 T-6 | 📄 |
+| NFR-10 | Security | Access token 15 min, refresh token rotated; admin 2FA, 30-min admin sessions | M0, M11 | ADR-0002 T-5, T-8 | 📄 |
+| NFR-11 | Privacy | Read on phone only; OTPs skipped; SMS text never uploaded | M0, M11 | ADR-0002 T-2 | 📄 |
+| NFR-12 | Privacy | Only bucket totals and goal dates, computed on the phone per request; never SMS text or merchant history | M0, M11 | ADR-0001 §2.6, ADR-0002 T-11 | 📄 |
+| NFR-13 | Privacy / legal | Consent screen, data export, account delete within 30 days | M0, M11 | ADR-0002 T-15 | 📄 |
+| NFR-14 | Reliability | 99.5% monthly | M10, M11 |  | ⬜ |
+| NFR-15 | Reliability | Daily database backup; restore tested monthly; recovery within 4 h | M10, M11 |  | ⬜ |
+| NFR-16 | Reliability | SMS capture and alerts survive app close and phone restart on top 5 Indian phone brands | M10, M11 |  | ⬜ |
+| NFR-17 | Usability | New user reaches a ready plan in under 3 minutes | M11 |  | ⬜ |
+| NFR-18 | Usability | English + Malayalam (i18n ready; Hindi after launch, D-6); scalable text; screen-reader labels; colour never the only signal | M2, M11 |  | ⬜ |
+| NFR-19 | Compatibility | Android 8.0 (API 26) and newer | M2, M11 |  | ⬜ |
+| NFR-20 | Cost | Monthly AI budget alert and hard limit; v1 needs no paid AI | M11 |  | ⬜ |
+| NFR-21 | Maintainability | Forced update for critical money-calculation fixes; parser rules updated from the server | M0, M11 | CI gates; forced update in M10 | 📄 |
+| NFR-22 | Observability | Alerts on server errors, slow APIs, sync failures and SMS parse-failure rate | M0, M11 | Planned M10 (CloudWatch alarms) | 📄 |
