@@ -5,19 +5,41 @@ updates:
     schedule: { interval: weekly }
     groups:
       go-minor: { update-types: [minor, patch] }
+
   - package-ecosystem: npm
     directory: /admin-web
     schedule: { interval: weekly }
     groups:
       npm-minor: { update-types: [minor, patch] }
+    ignore:
+      # typescript-eslint 8.x supports TypeScript < 6.1 only. Revisit when a
+      # typescript-eslint release accepts TypeScript 7 (see PR #9).
+      - dependency-name: typescript
+        versions: [">= 6.1.0"]
+
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: weekly }
     groups:
+      # AGP, the Gradle wrapper, Kotlin and Compose must move together: AGP 9
+      # needs Gradle ≥ 9.6, and new Compose BOMs need a new AGP/compileSdk.
+      android-toolchain:
+        patterns:
+          - "com.android.*"
+          - "agp"
+          - "gradle-wrapper"
+          - "org.jetbrains.kotlin*"
+          - "androidx.compose*"
       gradle-minor: { update-types: [minor, patch] }
+
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      # Actions are pinned to SHAs; one weekly PR for all of them.
+      github-actions:
+        patterns: ["*"]
+
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
