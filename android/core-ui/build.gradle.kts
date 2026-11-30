@@ -5,7 +5,10 @@ plugins {
 
 android {
     namespace = "app.payplan.core.ui"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) needs Android API 37.1 (a minor SDK level).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 26

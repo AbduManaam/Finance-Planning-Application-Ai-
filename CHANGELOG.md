@@ -5,7 +5,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Changed
-- Android toolchain: AGP 9.5.3, Gradle 9.9.2, compileSdk 37, Kotlin 2.4.21 (built-in Kotlin, no `kotlin-android` plugin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
+- Android toolchain: AGP 9.5.3, Gradle 9.9.2, compileSdk 37.1, Kotlin 2.4.21 (built-in Kotlin, no `kotlin-android` plugin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
 - CI actions updated (checkout v7, setup-go v7, upload-artifact v7, gitleaks-action v3, setup-gradle v6); Dependabot groups Actions and the Android toolchain.
 
 ## [0.2.0] — M1: money engine
