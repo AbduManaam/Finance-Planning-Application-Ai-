@@ -17,5 +17,6 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ### Changed
 - App named **PayPlan**; docs moved to `docs/` and updated with decisions D-1…D-6, Q-A…Q-D and review fixes C1–C13, T1–T4 (SRS v1.1, app spec v1.1).
+- Go toolchain pinned to 1.27.4 (1.24 is end-of-life and OSV-Scanner flagged its stdlib advisories); golangci-lint v2.15.0.
 - Goal-date check: a target month's own contribution does not count (Q-E, ADR-0003 §6).
 - Backup is end-to-end encrypted; the server stores no money data (API and data model in app spec §7.4–7.5).
