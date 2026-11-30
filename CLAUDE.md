@@ -44,7 +44,7 @@ cd android && ./gradlew check   # needs the Android SDK (CI has it)
 cd android && ./gradlew resolveAndLockAll --write-locks   # refresh gradle.lockfile after dependency changes
 ```
 
-Android dependencies are locked (`android/*/gradle.lockfile`). After any dependency change, including Dependabot Gradle PRs, refresh the lockfiles locally or with the manual **Gradle lockfiles** workflow (Actions tab) and commit them; otherwise CI fails on the mismatch.
+Android dependencies are locked (`android/*/gradle.lockfile`). Dependabot updates the lockfiles in its own PRs. After a manual dependency change, refresh them locally or with the manual **Gradle lockfiles** workflow (Actions tab) and commit them; otherwise CI fails on the mismatch. AGP, the Gradle wrapper, Kotlin and Compose move together (one `android-toolchain` Dependabot group).
 
 The cloud dev container cannot reach `dl.google.com`, so Android is built and tested only in GitHub Actions.
 

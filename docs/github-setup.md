@@ -2,6 +2,8 @@
 
 These settings can only be changed by a repository admin in the GitHub web UI.
 
+> **Note (2026-11-30):** on GitHub Free, rulesets on a private repository are saved but **not enforced**. Until the plan changes, the protection is the process: every change goes through a PR, nobody pushes or merges to `main` directly, and the founder merges only when every required check is green.
+
 ## 1. Protect `main`
 
 Settings → Rules → Rulesets → **New branch ruleset**
