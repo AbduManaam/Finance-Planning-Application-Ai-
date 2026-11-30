@@ -4,6 +4,9 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Added
+- `engine-bridge` Android module: Kotlin API over the Go engine AAR (`PayPlanEngine`, `EngineResult`, contract check); golden contract replayed on an emulator in CI; app depends on it so the R8 release build packages the native engine (M2.1, ADR-0004).
+
 ### Changed
 - Android toolchain: AGP 9.5.3, Gradle 9.9.2, compileSdk 37.1, Kotlin 2.4.21 (built-in Kotlin, no `kotlin-android` plugin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
 - CI actions updated (checkout v7, setup-go v7, upload-artifact v7, gitleaks-action v3, setup-gradle v6); Dependabot groups Actions and the Android toolchain.

@@ -47,6 +47,7 @@ android {
 
 dependencies {
     implementation(project(":core-ui"))
+    implementation(project(":engine-bridge"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))
