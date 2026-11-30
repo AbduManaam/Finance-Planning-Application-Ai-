@@ -1,0 +1,62 @@
+{
+  "method": "replan",
+  "request": {
+    "toPlan": 2700000,
+    "old": {
+      "id": "r75",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1000
+        }
+      ]
+    },
+    "new": {
+      "id": "custom",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7000
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1500
+        }
+      ]
+    },
+    "daysLeft": 22,
+    "daysInCycle": 31,
+    "spendLeft": 1370000
+  },
+  "response": {
+    "result": {
+      "moves": {
+        "spend": -95800,
+        "invest": 0,
+        "save": 95800
+      },
+      "spendLeftAfter": 1274200,
+      "dailyBefore": 62200,
+      "dailyAfter": 57900,
+      "overLimit": 0
+    }
+  }
+}

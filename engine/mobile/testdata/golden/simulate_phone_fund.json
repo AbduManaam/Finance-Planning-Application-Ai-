@@ -1,0 +1,50 @@
+{
+  "method": "simulateGoals",
+  "request": {
+    "start": "2026-11",
+    "schedule": [
+      {
+        "from": "2026-11",
+        "amount": 906000
+      },
+      {
+        "from": "2026-12",
+        "amount": 275000
+      },
+      {
+        "from": "2027-03",
+        "amount": 875000
+      }
+    ],
+    "goals": [
+      {
+        "name": "Emergency fund",
+        "target": 5400000,
+        "saved": 0
+      },
+      {
+        "name": "Manali trip",
+        "target": 4000000,
+        "saved": 0
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "readyBy": "2027-07",
+          "alreadyReached": false,
+          "reachable": true
+        },
+        {
+          "name": "Manali trip",
+          "readyBy": "2027-11",
+          "alreadyReached": false,
+          "reachable": true
+        }
+      ]
+    }
+  }
+}

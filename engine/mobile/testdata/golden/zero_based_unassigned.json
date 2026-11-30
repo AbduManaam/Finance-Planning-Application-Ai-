@@ -1,0 +1,25 @@
+{
+  "method": "zeroBased",
+  "request": {
+    "amount": 500000,
+    "jobs": [
+      {
+        "name": "Course",
+        "kind": "spend",
+        "amount": 200000
+      },
+      {
+        "name": "Emergency",
+        "kind": "save",
+        "amount": 200000
+      }
+    ]
+  },
+  "response": {
+    "error": {
+      "code": "unassigned",
+      "message": "engine: zero-based plan must reach ₹0 left (left 100000 paise)",
+      "left": 100000
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "method": "toPlan",
+  "request": {
+    "income": 4500000,
+    "costs": [
+      {
+        "name": "Rent",
+        "amount": 1200000,
+        "repeatMonths": 1
+      },
+      {
+        "name": "EMI",
+        "amount": 400000,
+        "repeatMonths": 1
+      },
+      {
+        "name": "Power \u0026 phone bills",
+        "amount": 200000,
+        "repeatMonths": 1
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "emergencyFund": 5400000,
+      "monthlyFixed": 1800000,
+      "toPlan": 2700000
+    }
+  }
+}

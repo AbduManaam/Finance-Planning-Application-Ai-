@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: ${{ matrix.module }}/go.mod
-          cache-dependency-path: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.sum
       - name: go vet
         run: go vet ./...
       - name: Tests (race detector)
@@ -55,7 +55,61 @@ jobs:
         with:
           go-version-file: engine/go.mod
           cache: false
-      - run: go test -run='^$' -fuzz=FuzzFloorRupee -fuzztime=30s .
+      - name: Fuzz every target (20 s each)
+        run: |
+          set -euo pipefail
+          for target in FuzzFloorRupee FuzzSplit FuzzReplan; do
+            go test -run='^$' -fuzz="^${target}\$" -fuzztime=20s .
+          done
+          go test -run='^$' -fuzz='^FuzzCall$' -fuzztime=20s ./mobile
+
+  engine-aar:
+    name: Engine AAR (gomobile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
+    env:
+      NDK_VERSION: 27.2.12479018 # NDK r27c
+      # NFR-4: the whole APK must stay under 30 MB; the engine gets 20 MB of
+      # AAR (Play delivers one ABI per device from the App Bundle).
+      AAR_MAX_BYTES: 20971520
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Android NDK
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+      - name: Install gomobile and gobind (versions from engine/go.mod)
+        run: |
+          go install tool
+          gomobile init
+      - name: Build AAR (arm64, arm, x86_64; min SDK 26)
+        run: |
+          gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 26 \
+            -javapkg app.payplan.engine -trimpath -ldflags="-s -w" \
+            -o "$RUNNER_TEMP/payplan-engine.aar" ./mobile
+      - name: Check size budget
+        run: |
+          size=$(stat -c %s "$RUNNER_TEMP/payplan-engine.aar")
+          echo "AAR size: $size bytes"
+          unzip -l "$RUNNER_TEMP/payplan-engine.aar" | grep -E '\.so$'
+          test "$size" -le "$AAR_MAX_BYTES"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payplan-engine-aar
+          path: ${{ runner.temp }}/payplan-engine.aar
+          retention-days: 14
 
   web:
     name: Admin web

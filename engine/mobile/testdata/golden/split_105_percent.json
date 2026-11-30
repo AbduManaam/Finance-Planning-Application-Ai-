@@ -1,0 +1,32 @@
+{
+  "method": "split",
+  "request": {
+    "toPlan": 2700000,
+    "rule": {
+      "id": "custom",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1500
+        }
+      ]
+    }
+  },
+  "response": {
+    "error": {
+      "code": "split_total",
+      "message": "engine: split parts must total 100% (got 105.00%)"
+    }
+  }
+}

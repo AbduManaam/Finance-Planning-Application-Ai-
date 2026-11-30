@@ -1,0 +1,12 @@
+{
+  "method": "recommend",
+  "request": {
+    "occupation": "first_job",
+    "irregular": false
+  },
+  "response": {
+    "result": {
+      "rule": "r75"
+    }
+  }
+}

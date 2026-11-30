@@ -1,0 +1,33 @@
+{
+  "method": "split",
+  "request": {
+    "toPlan": 2700000,
+    "rule": {
+      "id": "r75",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1000
+        }
+      ]
+    },
+    "extra": 1
+  },
+  "response": {
+    "error": {
+      "code": "invalid_request",
+      "message": "bad request: json: unknown field \"extra\""
+    }
+  }
+}

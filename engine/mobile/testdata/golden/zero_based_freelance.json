@@ -1,0 +1,49 @@
+{
+  "method": "zeroBased",
+  "request": {
+    "amount": 500000,
+    "jobs": [
+      {
+        "name": "Course",
+        "kind": "spend",
+        "amount": 200000
+      },
+      {
+        "name": "Emergency",
+        "kind": "save",
+        "amount": 200000
+      },
+      {
+        "name": "Eating out",
+        "kind": "spend",
+        "amount": 100000
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "buckets": [
+        {
+          "name": "Course",
+          "kind": "spend",
+          "amount": 200000
+        },
+        {
+          "name": "Emergency",
+          "kind": "save",
+          "amount": 200000
+        },
+        {
+          "name": "Eating out",
+          "kind": "spend",
+          "amount": 100000
+        }
+      ],
+      "totals": {
+        "spend": 300000,
+        "invest": 0,
+        "save": 200000
+      }
+    }
+  }
+}
