@@ -14,6 +14,7 @@ backend-test:
 lint:
 	cd engine && $(GOLANGCI)
 	cd backend && $(GOLANGCI)
+	cd admin-web && npm run lint
 
 vuln:
 	cd engine && go run golang.org/x/vuln/cmd/govulncheck@latest ./...

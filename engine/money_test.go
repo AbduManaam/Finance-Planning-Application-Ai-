@@ -33,9 +33,31 @@ func TestFloorRupee(t *testing.T) {
 	}
 }
 
+func TestInRange(t *testing.T) {
+	for _, p := range []Paise{0, MaxAmount, -MaxAmount, Rupees(45_000)} {
+		if !InRange(p) {
+			t.Errorf("InRange(%d) = false, want true", p)
+		}
+	}
+	for _, p := range []Paise{MaxAmount + 1, -MaxAmount - 1} {
+		if InRange(p) {
+			t.Errorf("InRange(%d) = true, want false", p)
+		}
+	}
+}
+
+func TestFloorRupeeAtRangeEdges(t *testing.T) {
+	if got := FloorRupee(-MaxAmount + 1); got != -MaxAmount {
+		t.Fatalf("FloorRupee(-MaxAmount+1) = %d, want %d", got, -MaxAmount)
+	}
+	if got := FloorRupee(MaxAmount); got != MaxAmount {
+		t.Fatalf("FloorRupee(MaxAmount) = %d, want %d", got, MaxAmount)
+	}
+}
+
 func TestFloorRupeeProperties(t *testing.T) {
 	prop := func(v int64) bool {
-		p := Paise(v / 2) // keep headroom so p - r cannot overflow
+		p := Paise(v) % (MaxAmount + 1) // map into the supported range
 		f := FloorRupee(p)
 		return f%PaisePerRupee == 0 && f <= p && p-f < PaisePerRupee
 	}
@@ -45,11 +67,14 @@ func TestFloorRupeeProperties(t *testing.T) {
 }
 
 func FuzzFloorRupee(f *testing.F) {
-	for _, seed := range []int64{0, 1, -1, 99, 100, 95_806, -95_806} {
+	for _, seed := range []int64{0, 1, -1, 99, 100, 95_806, -95_806, int64(MaxAmount), -int64(MaxAmount)} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, v int64) {
-		p := Paise(v / 2)
+		p := Paise(v)
+		if !InRange(p) {
+			t.Skip("outside the supported range")
+		}
 		got := FloorRupee(p)
 		if got%PaisePerRupee != 0 || got > p || p-got >= PaisePerRupee {
 			t.Fatalf("FloorRupee(%d) = %d breaks the floor invariant", p, got)

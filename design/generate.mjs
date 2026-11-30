@@ -26,6 +26,11 @@ for (const [mode, colors] of Object.entries(tokens.color)) {
     if (!/^#[0-9A-F]{6}$/.test(hex)) errors.push(`${mode}.${name}: "${hex}" must be #RRGGBB uppercase`);
   }
   for (const [fg, bg] of tokens.contrastPairs) {
+    const missing = [fg, bg].filter((n) => !(n in colors));
+    if (missing.length) {
+      errors.push(`${mode}: contrastPairs names unknown colour(s) ${missing.join(", ")}`);
+      continue;
+    }
     const ratio = contrast(colors[fg], colors[bg]);
     if (ratio < 4.5) errors.push(`${mode}: ${fg} on ${bg} contrast ${ratio.toFixed(2)} < 4.5`);
   }
