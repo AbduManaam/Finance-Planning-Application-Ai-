@@ -5,6 +5,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- `core-data` Android module: encrypted on-device database (Room + SQLCipher), 256-bit key wrapped by an Android Keystore AES-GCM key, `profile` table; Room schemas committed with a CI drift check (M2.2, NFR-8, ADR-0005).
 - `engine-bridge` Android module: Kotlin API over the Go engine AAR (`PayPlanEngine`, `EngineResult`, contract check); golden contract replayed on an emulator in CI; app depends on it so the R8 release build packages the native engine (M2.1, ADR-0004).
 
 ### Changed
