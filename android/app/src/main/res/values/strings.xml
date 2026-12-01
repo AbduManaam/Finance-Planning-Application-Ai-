@@ -15,5 +15,6 @@
     <string name="navigate_back">Back</string>
 
     <string name="data_unavailable_title">PayPlan can\'t open your data on this phone</string>
-    <string name="data_unavailable_body">The key that locks your data on this phone is no longer available. Nothing was sent anywhere, and nothing was deleted.</string>
+    <string name="data_unavailable_body">Your data is locked on this phone and could not be opened just now. Nothing was sent anywhere, and nothing was deleted.</string>
+    <string name="try_again">Try again</string>
 </resources>

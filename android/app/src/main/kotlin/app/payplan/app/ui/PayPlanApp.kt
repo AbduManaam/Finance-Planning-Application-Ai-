@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -30,11 +31,13 @@ private data object SettingsRoute
 @Composable
 fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Runs on every (re)creation of the screen, e.g. after a language change in the phone's settings.
+    LaunchedEffect(Unit) { viewModel.onScreenShown() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val current = state) {
             AppState.Loading -> Unit
-            AppState.DataUnavailable -> DataUnavailableScreen()
-            AppState.ChooseLanguage -> LanguageScreen(selected = null, onChoose = viewModel::chooseLanguage)
+            AppState.DataUnavailable -> DataUnavailableScreen(onRetry = viewModel::retry)
+            is AppState.ChooseLanguage -> LanguageScreen(selected = current.shown, onChoose = viewModel::chooseLanguage)
             is AppState.Ready -> MainScreens(language = current.language, onChooseLanguage = viewModel::chooseLanguage)
         }
     }

@@ -122,3 +122,13 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **A race found while designing, caught by a test.** Saving the profile first and then switching the screen language lets the profile observer see "profile = Malayalam, screen = English", decide the phone settings changed, and write English back. *Fix:* switch the screen language first. *Detection:* `changingTheLanguageInSettingsDoesNotBounceBack` counts profile writes; the wrong order makes two. *Lesson:* when two stores hold one value, decide which one leads and write it first.
+2. **Self-review found three real bugs** (`/code-review`, before CI):
+   - (a) Any database error other than a lost key, such as a wrong key, a corrupt file or a full disk, was rethrown on the main thread. That would crash the app on every start. A failed language write crashed it the same way.
+   - (b) A temporary Keystore failure showed a final "key is gone" screen with no way out.
+   - (c) A language changed in phone settings while the app was alive was never stored. The screen is recreated, but the profile doesn't change, so it never emits and the sync never runs.
+   - *Fixes:*
+     - Storage failures (`DatabaseKeyUnavailable`, `SQLException` including SQLCipher's `SQLiteNotADatabaseException`, `IOException`) become a "data unavailable" screen with **Try again**. Other exceptions still crash, because they are bugs.
+     - The sync also runs every time the screen is created.
+     - Language writes are serialised with a `Mutex`, so quick taps are stored in tap order.
+   - *How to find this class of bug yourself:* for every `catch`, ask what it *doesn't* catch and where that goes. For every "react when X changes", ask which ways X can change without the thing you observe emitting.
+   - *Prevention:* each case has a unit test (`aPassingStorageFailureCanBeRetried`, `aFailedLanguageWriteIsShownNotACrash`, `languageChangedInPhoneSettingsWhileTheAppRunsUpdatesTheProfile`, `quickTapsStoreTheLastChoice`).

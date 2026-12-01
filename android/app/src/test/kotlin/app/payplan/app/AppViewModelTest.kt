@@ -5,16 +5,20 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.security.DatabaseKeyUnavailable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 
 private fun profile(language: AppLanguage) =
     Profile(
@@ -30,9 +34,22 @@ private class FakeProfiles(
     val profile = MutableStateFlow(initial)
     var writes = 0
 
-    override fun observe(): Flow<Profile?> = profile
+    /** Failures for the next opens, then normal reads. */
+    val openFailures = ArrayDeque<Throwable>()
+    var writeFailure: Throwable? = null
+
+    /** Simulated time per write, to make writes overlap. */
+    var writeDelayMs: (AppLanguage) -> Long = { 0L }
+
+    override fun observe(): Flow<Profile?> =
+        flow {
+            openFailures.removeFirstOrNull()?.let { throw it }
+            emitAll(profile)
+        }
 
     override suspend fun setLanguage(language: AppLanguage) {
+        delay(writeDelayMs(language))
+        writeFailure?.let { throw it }
         writes++
         profile.update { it?.copy(language = language) ?: profile(language) }
     }
@@ -64,7 +81,14 @@ class AppViewModelTest {
     fun firstOpenAsksForTheLanguage() =
         runTest {
             val vm = start(FakeProfiles(), FakeLocales())
-            assertEquals(AppState.ChooseLanguage, vm.state.value)
+            assertEquals(AppState.ChooseLanguage(shown = null), vm.state.value)
+        }
+
+    @Test
+    fun firstOpenMarksALanguageAlreadySetInPhoneSettings() =
+        runTest {
+            val vm = start(FakeProfiles(), FakeLocales(shown = AppLanguage.Malayalam))
+            assertEquals(AppState.ChooseLanguage(shown = AppLanguage.Malayalam), vm.state.value)
         }
 
     @Test
@@ -116,15 +140,68 @@ class AppViewModelTest {
         }
 
     @Test
+    fun languageChangedInPhoneSettingsWhileTheAppRunsUpdatesTheProfile() =
+        runTest {
+            val profiles = FakeProfiles(profile(AppLanguage.English))
+            val locales = FakeLocales(shown = AppLanguage.English)
+            val vm = start(profiles, locales)
+
+            // Android recreates the screen; the profile itself does not change, so it does not emit.
+            locales.shown = AppLanguage.Malayalam
+            vm.onScreenShown()
+
+            assertEquals(AppState.Ready(AppLanguage.Malayalam), vm.state.value)
+        }
+
+    @Test
+    fun quickTapsStoreTheLastChoice() =
+        runTest {
+            val profiles = FakeProfiles(profile(AppLanguage.English))
+            // The first write is slower: without ordering it would land last.
+            profiles.writeDelayMs = { if (it == AppLanguage.Malayalam) 100L else 1L }
+            val locales = FakeLocales(shown = AppLanguage.English)
+            val vm = start(profiles, locales)
+
+            vm.chooseLanguage(AppLanguage.Malayalam)
+            vm.chooseLanguage(AppLanguage.English)
+            advanceUntilIdle()
+
+            assertEquals(AppLanguage.English, locales.shown)
+            assertEquals(AppLanguage.English, profiles.profile.value?.language)
+            assertEquals(2, profiles.writes)
+        }
+
+    @Test
     fun lostDatabaseKeyShowsDataUnavailableNotAnEmptyApp() =
         runTest {
-            val broken =
-                object : ProfileRepository {
-                    override fun observe(): Flow<Profile?> = flow { throw DatabaseKeyUnavailable("key file missing") }
-
-                    override suspend fun setLanguage(language: AppLanguage) = error("not reachable")
-                }
-            val vm = start(broken, FakeLocales())
+            val profiles = FakeProfiles().apply { openFailures += DatabaseKeyUnavailable("key file missing") }
+            val vm = start(profiles, FakeLocales())
             assertEquals(AppState.DataUnavailable, vm.state.value)
+        }
+
+    @Test
+    fun aPassingStorageFailureCanBeRetried() =
+        runTest {
+            val profiles = FakeProfiles(profile(AppLanguage.English)).apply { openFailures += IOException("busy") }
+            val vm = start(profiles, FakeLocales(shown = AppLanguage.English))
+            assertEquals(AppState.DataUnavailable, vm.state.value)
+
+            vm.retry()
+
+            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
+        }
+
+    @Test
+    fun aFailedLanguageWriteIsShownNotACrash() =
+        runTest {
+            val profiles = FakeProfiles().apply { writeFailure = IOException("disk full") }
+            val vm = start(profiles, FakeLocales())
+
+            vm.chooseLanguage(AppLanguage.Malayalam)
+            assertEquals(AppState.DataUnavailable, vm.state.value)
+
+            profiles.writeFailure = null
+            vm.retry()
+            assertEquals(AppState.ChooseLanguage(shown = AppLanguage.Malayalam), vm.state.value)
         }
 }
