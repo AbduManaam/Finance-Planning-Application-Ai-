@@ -17,6 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.security.KeyStore
 
 /** NFR-8 on a real device: SQLCipher + an Android Keystore-wrapped key. */
 @RunWith(AndroidJUnit4::class)
@@ -37,18 +38,21 @@ class EncryptedDatabaseTest {
     }
 
     @After
-    fun tearDown() = clean()
+    fun tearDown() {
+        clean()
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(alias)
+    }
 
     private fun provider() = DatabaseKeyProvider(keyFile, KeystoreKeyWrapper(alias))
 
     @Test
     fun dataSurvivesCloseAndReopen() =
         runBlocking {
-            PayPlanDatabase.open(context, provider(), dbName).apply {
+            PayPlanDatabase.open(context, dbName, provider()).apply {
                 profileDao().upsert(profile)
                 close()
             }
-            val db = PayPlanDatabase.open(context, provider(), dbName)
+            val db = PayPlanDatabase.open(context, dbName, provider())
             assertEquals(profile, db.profileDao().get())
             db.close()
         }
@@ -56,7 +60,7 @@ class EncryptedDatabaseTest {
     @Test
     fun databaseFileIsNotPlainSqlite() =
         runBlocking {
-            PayPlanDatabase.open(context, provider(), dbName).apply {
+            PayPlanDatabase.open(context, dbName, provider()).apply {
                 profileDao().upsert(profile)
                 close()
             }
@@ -75,23 +79,20 @@ class EncryptedDatabaseTest {
     @Test
     fun wrongKeyCannotOpenTheDatabase() =
         runBlocking {
-            PayPlanDatabase.open(context, provider(), dbName).apply {
+            PayPlanDatabase.open(context, dbName, provider()).apply {
                 profileDao().upsert(profile)
                 close()
             }
             val otherKeyFile = File(context.noBackupFilesDir, "other.key").apply { delete() }
             val wrongKey = DatabaseKeyProvider(otherKeyFile, KeystoreKeyWrapper(alias))
+            val wrongDb = PayPlanDatabase.open(context, dbName, wrongKey)
             val error =
-                runCatching {
-                    PayPlanDatabase
-                        .open(
-                            context,
-                            wrongKey,
-                            dbName,
-                        ).profileDao()
-                        .get()
-                }.exceptionOrNull()
-            otherKeyFile.delete()
+                try {
+                    runCatching { wrongDb.profileDao().get() }.exceptionOrNull()
+                } finally {
+                    wrongDb.close()
+                    otherKeyFile.delete()
+                }
             assertNotNull("opening with another key must fail", error)
         }
 

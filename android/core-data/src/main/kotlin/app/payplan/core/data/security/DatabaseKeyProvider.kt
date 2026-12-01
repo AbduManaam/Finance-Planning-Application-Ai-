@@ -1,8 +1,11 @@
 package app.payplan.core.data.security
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.security.SecureRandom
 
 /** Raised when the stored database key cannot be read or decrypted. */
@@ -53,44 +56,79 @@ class WrappedKey(
 /**
  * Supplies the 256-bit SQLCipher key (NFR-8). The key is generated once with
  * [SecureRandom], encrypted by [wrapper] (an Android Keystore key in
- * production) and only that encrypted form is written to [keyFile]. The raw
- * key never touches storage.
+ * production) and only that encrypted form is written to [keyFile], flushed
+ * to disk before it replaces any previous file. The raw key never touches
+ * storage.
  *
- * If the Keystore key is gone (e.g. data restored onto another phone), the
- * stored key cannot be decrypted and [getOrCreateKey] throws
- * [DatabaseKeyUnavailable]; recovery is the end-to-end encrypted backup
- * (ADR-0001), never a silent new empty database.
+ * Losing the key is reported, never papered over: if the Keystore key is
+ * gone, the key file is unreadable, or the key file is missing while
+ * [databaseFile] still exists, [getOrCreateKey] throws
+ * [DatabaseKeyUnavailable]. Recovery is the end-to-end encrypted backup
+ * (ADR-0001, ADR-0005), never a silent new empty database.
  */
 class DatabaseKeyProvider(
     private val keyFile: File,
     private val wrapper: KeyWrapper,
+    private val databaseFile: File? = null,
     private val random: SecureRandom = SecureRandom(),
 ) {
     @Synchronized
-    fun getOrCreateKey(): ByteArray = if (keyFile.exists()) readKey() else createKey()
+    fun getOrCreateKey(): ByteArray =
+        when {
+            keyFile.exists() -> readKey()
+            databaseFile?.exists() == true ->
+                throw DatabaseKeyUnavailable("database exists but its key file is missing")
+            else -> createKey()
+        }
 
     private fun readKey(): ByteArray =
-        try {
+        keystoreCall("cannot read or decrypt the database key") {
             wrapper.unwrap(WrappedKey.decode(keyFile.readBytes()))
-        } catch (e: DatabaseKeyUnavailable) {
-            throw e
-        } catch (e: IOException) {
-            throw DatabaseKeyUnavailable("cannot read the database key file", e)
-        } catch (e: java.security.GeneralSecurityException) {
-            throw DatabaseKeyUnavailable("cannot decrypt the database key", e)
         }
 
     private fun createKey(): ByteArray {
         val raw = ByteArray(KEY_BYTES).also(random::nextBytes)
-        val tmp = File(keyFile.parentFile, "${keyFile.name}.tmp")
+        val encoded = keystoreCall("cannot encrypt the database key") { wrapper.wrap(raw).encode() }
         keyFile.parentFile?.mkdirs()
-        tmp.writeBytes(wrapper.wrap(raw).encode())
+        val tmp = File(keyFile.parentFile, "${keyFile.name}.tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(encoded)
+                out.fd.sync() // durable before the rename makes it visible
+            }
+        } catch (e: IOException) {
+            tmp.delete()
+            throw DatabaseKeyUnavailable("cannot store the database key", e)
+        }
         if (!tmp.renameTo(keyFile)) {
             tmp.delete()
             throw DatabaseKeyUnavailable("cannot store the database key")
         }
         return raw
     }
+
+    /**
+     * Android Keystore reports failures as checked GeneralSecurityException
+     * but also as unchecked ProviderException / IllegalStateException on some
+     * devices; all of them mean "no usable key".
+     */
+    private inline fun <T> keystoreCall(
+        what: String,
+        block: () -> T,
+    ): T =
+        try {
+            block()
+        } catch (e: DatabaseKeyUnavailable) {
+            throw e
+        } catch (e: IOException) {
+            throw DatabaseKeyUnavailable(what, e)
+        } catch (e: GeneralSecurityException) {
+            throw DatabaseKeyUnavailable(what, e)
+        } catch (e: ProviderException) {
+            throw DatabaseKeyUnavailable(what, e)
+        } catch (e: IllegalStateException) {
+            throw DatabaseKeyUnavailable(what, e)
+        }
 
     companion object {
         const val KEY_BYTES = 32

@@ -8,6 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -87,6 +88,33 @@ class DatabaseKeyProviderTest {
                 }.exceptionOrNull()
             assertTrue("${bytes.toList()} -> $thrown", thrown is DatabaseKeyUnavailable)
         }
+    }
+
+    @Test
+    fun missingKeyFileWithExistingDatabaseIsReportedNotReplaced() {
+        val db = File(tmp.root, "payplan.db").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val thrown =
+            runCatching { DatabaseKeyProvider(keyFile(), FakeWrapper(), databaseFile = db).getOrCreateKey() }
+                .exceptionOrNull()
+        assertTrue("got $thrown", thrown is DatabaseKeyUnavailable)
+        assertFalse("no new key may be created", keyFile().exists())
+    }
+
+    @Test
+    fun uncheckedKeystoreFailuresBecomeDatabaseKeyUnavailable() {
+        val failing =
+            object : KeyWrapper {
+                override fun wrap(plain: ByteArray): WrappedKey = throw ProviderException("Keystore operation failed")
+
+                override fun unwrap(wrapped: WrappedKey): ByteArray = error("keystore busy")
+            }
+        val onCreate = runCatching { DatabaseKeyProvider(keyFile(), failing).getOrCreateKey() }.exceptionOrNull()
+        assertTrue("create: $onCreate", onCreate is DatabaseKeyUnavailable)
+        assertFalse("no key file after a failed create", keyFile().exists())
+
+        DatabaseKeyProvider(keyFile(), FakeWrapper()).getOrCreateKey()
+        val onRead = runCatching { DatabaseKeyProvider(keyFile(), failing).getOrCreateKey() }.exceptionOrNull()
+        assertTrue("read: $onRead", onRead is DatabaseKeyUnavailable)
     }
 
     @Test

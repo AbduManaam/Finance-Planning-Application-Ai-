@@ -1,6 +1,7 @@
 package app.payplan.core.data.db
 
 import android.content.Context
+import androidx.annotation.WorkerThread
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -51,27 +52,45 @@ abstract class PayPlanDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "payplan.db"
-        private const val KEY_FILE_NAME = "payplan.db.key"
+
+        @Volatile private var instance: PayPlanDatabase? = null
 
         init {
             System.loadLibrary("sqlcipher")
         }
 
         /**
-         * Opens the encrypted database. The key comes from [keyProvider]; by
-         * default a Keystore-wrapped key stored in no-backup storage.
+         * The process-wide database. One instance per process keeps Room's
+         * invalidation tracking (Flow updates) consistent across screens,
+         * receivers and workers. Call off the main thread: the first call
+         * does Keystore work and file I/O.
          */
-        fun open(
+        @WorkerThread
+        fun getInstance(context: Context): PayPlanDatabase =
+            instance ?: synchronized(this) {
+                instance ?: open(context.applicationContext).also { instance = it }
+            }
+
+        /** Opens a separate database; for tests, use [getInstance] in the app. */
+        @WorkerThread
+        internal fun open(
             context: Context,
-            keyProvider: DatabaseKeyProvider = defaultKeyProvider(context),
             fileName: String = FILE_NAME,
+            keyProvider: DatabaseKeyProvider = defaultKeyProvider(context, fileName),
         ): PayPlanDatabase =
             Room
                 .databaseBuilder(context, PayPlanDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(keyProvider.getOrCreateKey()))
                 .build()
 
-        fun defaultKeyProvider(context: Context): DatabaseKeyProvider =
-            DatabaseKeyProvider(File(context.noBackupFilesDir, KEY_FILE_NAME), KeystoreKeyWrapper())
+        internal fun defaultKeyProvider(
+            context: Context,
+            fileName: String,
+        ): DatabaseKeyProvider =
+            DatabaseKeyProvider(
+                keyFile = File(context.noBackupFilesDir, "$fileName.key"),
+                wrapper = KeystoreKeyWrapper(),
+                databaseFile = context.getDatabasePath(fileName),
+            )
     }
 }

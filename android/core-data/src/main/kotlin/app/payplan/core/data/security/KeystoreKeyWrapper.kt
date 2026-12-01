@@ -11,9 +11,11 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Wraps the database key with an AES-256-GCM key that lives in the Android
  * Keystore (hardware-backed where the phone supports it) and can never be
- * exported. It is not bound to user authentication: SMS capture and alerts
- * must work while the phone is locked (NFR-16); the optional app lock (FR-3)
- * guards the UI instead.
+ * exported. It is deliberately not bound to user authentication or to an
+ * unlocked device: bank SMS arrive and must be captured in the background,
+ * usually while the phone is locked (FR-27), and capture and alerts must
+ * survive app close and restart (NFR-16). The optional app lock (FR-3)
+ * guards the UI instead (ADR-0005).
  */
 class KeystoreKeyWrapper(
     private val alias: String = DEFAULT_ALIAS,

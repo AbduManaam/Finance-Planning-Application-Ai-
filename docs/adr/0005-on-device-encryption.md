@@ -7,7 +7,10 @@
 
 - **Database:** Room on SQLCipher (`net.zetetic:sqlcipher-android`), file `payplan.db`. Every page is encrypted (AES-256); the file has no plain SQLite header.
 - **Key:** a random 256-bit key from `SecureRandom`, generated on first open. It is encrypted with an AES-256-GCM key in the **Android Keystore** (alias `payplan_db_kek`, hardware-backed where available, never exportable), and only that encrypted form is stored, in `noBackupFilesDir/payplan.db.key` (format: version byte, IV length, IV, ciphertext). The raw key never touches storage.
-- **Not bound to user authentication.** SMS capture and alerts must work while the phone is locked (NFR-16), so the Keystore key does not require a fingerprint/PIN. The optional app lock (FR-3, M2.3) guards the UI.
+- **Not bound to user authentication or to an unlocked device.** Bank SMS arrive and must be captured in the background, usually while the phone is locked (FR-27), and capture and alerts must survive app close and restart (NFR-16). A key that needs a fingerprint/PIN or an unlocked screen would break that, so the optional app lock (FR-3, M2.3) guards the UI instead.
+- **Crash-safe key write:** the encrypted key is written to a temp file, `fsync`ed, then renamed over the key file, so a power loss cannot leave an empty key next to an encrypted database.
+- **One database per process:** `PayPlanDatabase.getInstance()` (call off the main thread); screens, receivers and workers share it so Room's change tracking stays consistent.
+- **Missing key + existing database** is treated as key loss (`DatabaseKeyUnavailable`), never as a first run.
 - **Key loss is loud, not silent.** If the Keystore key is gone (e.g. data copied to another phone) the stored key cannot be decrypted and `DatabaseKeyUnavailable` is thrown. The app must offer restore from the end-to-end encrypted backup (ADR-0001), never quietly start an empty database.
 - **Schemas:** Room schemas are exported to `android/core-data/schemas/` and committed; CI fails on uncommitted schema changes. Every later schema version needs a migration and a migration test.
 - Android backup and device transfer already exclude all app data (M0 manifest rules), so neither the database nor the key file leaves the phone that way.
