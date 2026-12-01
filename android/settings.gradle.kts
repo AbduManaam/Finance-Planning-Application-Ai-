@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PayPlan"
-include(":app", ":core-ui", ":engine-bridge")
+include(":app", ":core-ui", ":core-data", ":engine-bridge")

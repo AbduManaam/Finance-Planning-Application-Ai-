@@ -97,7 +97,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | NFR-5 | Accuracy | 100% match on all engine fixtures; integer paise only | M1, M11 | engine/fixtures_test.go (every CLAUDE.md fixture); forbidigo bans floats in engine | ✅ |
 | NFR-6 | Accuracy | ≥ 98% correct for supported banks; unknown formats go to Unsorted | M11 |  | ⬜ |
 | NFR-7 | Offline | Home, entries, plan, templates all work offline; sync when online | M11 |  | ⬜ |
-| NFR-8 | Security | Encrypted database; keys in Android Keystore | M0, M2, M11 | ADR-0001 §2, ADR-0002 T-3 | 📄 |
+| NFR-8 | Security | Encrypted database; keys in Android Keystore | M0, M2, M11 | ADR-0005; android/core-data (EncryptedDatabaseTest, DatabaseKeyProviderTest) | 🟨 |
 | NFR-9 | Security | TLS 1.3 (API 26–28: TLS 1.2 with strong AEAD ciphers only); server database encrypted; backups end-to-end encrypted; phone numbers stored as HMAC-SHA256 with a server-held key | M0, M11 | ADR-0001 §3 (TLS), ADR-0002 T-6 | 📄 |
 | NFR-10 | Security | Access token 15 min, refresh token rotated; admin 2FA, 30-min admin sessions | M0, M11 | ADR-0002 T-5, T-8 | 📄 |
 | NFR-11 | Privacy | Read on phone only; OTPs skipped; SMS text never uploaded | M0, M11 | ADR-0002 T-2 | 📄 |
