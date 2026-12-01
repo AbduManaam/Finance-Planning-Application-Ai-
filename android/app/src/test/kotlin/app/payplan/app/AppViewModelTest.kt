@@ -176,36 +176,45 @@ class AppViewModelTest {
             assertEquals(AppState.SignIn, vm.state.value)
         }
 
+    /** What the screen shows, with a screen lock set on the phone unless said otherwise. */
+    private fun AppViewModel.screen(lockAvailable: Boolean = true) = state.value.withLock(locked.value, lockAvailable)
+
+    private val englishLocked = profile(AppLanguage.English).copy(appLockEnabled = true)
+
     @Test
     fun withTheAppLockOnNothingIsShownUntilUnlocked() =
         runTest {
-            val locked = profile(AppLanguage.English).copy(appLockEnabled = true)
-            val vm = start(FakeProfiles(locked), FakeLocales(AppLanguage.English))
-            assertEquals(AppState.Locked, vm.state.value)
+            val vm = start(FakeProfiles(englishLocked), FakeLocales(AppLanguage.English))
+            assertEquals(AppState.Locked, vm.screen())
 
             vm.unlock()
-            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.screen())
         }
 
     @Test
     fun theLockReturnsAfterAMinuteInTheBackgroundNotBefore() =
         runTest {
-            val vm =
-                start(
-                    FakeProfiles(profile(AppLanguage.English).copy(appLockEnabled = true)),
-                    FakeLocales(AppLanguage.English),
-                )
+            val vm = start(FakeProfiles(englishLocked), FakeLocales(AppLanguage.English))
             vm.unlock()
 
             appLock.onStop(TestLifecycleOwner)
             elapsed.ms += 59_999 // e.g. paying in a UPI app
             appLock.onStart(TestLifecycleOwner)
-            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.screen())
 
             appLock.onStop(TestLifecycleOwner)
             elapsed.ms += 60_000
             appLock.onStart(TestLifecycleOwner)
-            assertEquals(AppState.Locked, vm.state.value)
+            // Read straight from the lock: no database emission is needed to hide the money.
+            assertEquals(AppState.Locked, vm.screen())
+        }
+
+    @Test
+    fun withoutAScreenLockOnThePhoneTheUserIsNotShutOut() =
+        runTest {
+            // The user turned the lock on, then removed the phone's screen lock: the prompt can never pass.
+            val vm = start(FakeProfiles(englishLocked), FakeLocales(AppLanguage.English))
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.screen(lockAvailable = false))
         }
 
     @Test
@@ -217,14 +226,14 @@ class AppViewModelTest {
             vm.setAppLock(true) // the screen asked for unlock first
 
             assertEquals(true, profiles.profile.value?.appLockEnabled)
-            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.screen())
         }
 
     @Test
     fun withTheLockOffTheAppIsNeverLocked() =
         runTest {
             val vm = start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English))
-            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English), vm.screen())
         }
 
     @Test

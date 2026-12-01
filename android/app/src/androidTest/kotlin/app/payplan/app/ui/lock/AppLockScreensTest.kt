@@ -30,12 +30,13 @@ class AppLockScreensTest {
     @Test
     fun lockScreenAsksAtOnceAndAgainOnTap() {
         var asked = 0
-        compose.setContent { PayPlanTheme { LockScreen(onUnlock = { asked++ }) } }
+        var tapped = 0
+        compose.setContent { PayPlanTheme { LockScreen(onAsk = { asked++ }, onUnlockTap = { tapped++ }) } }
         compose.waitForIdle()
         assertEquals("asks as soon as it is shown", 1, asked)
 
         compose.onNodeWithText(text(R.string.lock_unlock)).performClick()
-        assertEquals(2, asked)
+        assertEquals(1, tapped)
     }
 
     @Test

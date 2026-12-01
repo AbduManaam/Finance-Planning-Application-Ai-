@@ -47,13 +47,27 @@ sealed interface AppState {
     /** Language chosen, nobody signed in (FR-1). */
     data object SignIn : AppState
 
-    /** Signed in, app lock on and not yet unlocked (FR-3): nothing else is shown. */
+    /** Signed in, app lock on and not yet unlocked (FR-3): nothing else is shown. See [withLock]. */
     data object Locked : AppState
 
     data class Ready(
         val language: AppLanguage,
         val appLockEnabled: Boolean = false,
     ) : AppState
+}
+
+/**
+ * What to show: this state, or the lock screen in front of it. The lock only
+ * applies while the phone has a screen lock ([lockAvailable]): a user who
+ * removed it would otherwise be shut out for good, and removing it already
+ * needed the phone's own PIN.
+ */
+fun AppState.withLock(
+    locked: Boolean,
+    lockAvailable: Boolean,
+): AppState {
+    val needsUnlock = locked && lockAvailable
+    return if (this is AppState.Ready && appLockEnabled && needsUnlock) AppState.Locked else this
 }
 
 @HiltViewModel
@@ -89,12 +103,10 @@ class AppViewModel
                 .onEach { profile ->
                     latest = profile
                     profile?.let { syncLanguage(it) }
-                }.combine(sessions.observe()) { profile, session -> profile to session }
-                .combine(appLock.locked) { (profile, session), locked ->
+                }.combine(sessions.observe()) { profile, session ->
                     when {
                         profile == null -> AppState.ChooseLanguage(locales.current())
                         session == null -> AppState.SignIn
-                        profile.appLockEnabled && locked -> AppState.Locked
                         else -> AppState.Ready(profile.language, profile.appLockEnabled)
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }
@@ -107,6 +119,13 @@ class AppViewModel
             locales.apply(language)
             viewModelScope.launch { save(language) }
         }
+
+        /**
+         * Whether the lock needs unlocking right now. A hot flow the screen reads
+         * directly: it changes in `onStart`, before the next frame, and does not
+         * wait for the database to emit again.
+         */
+        val locked: StateFlow<Boolean> = appLock.locked
 
         /** Call after the user passed the unlock prompt. */
         fun unlock() = appLock.unlock()

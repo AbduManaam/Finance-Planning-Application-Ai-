@@ -192,3 +192,21 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **detekt: too many parameters on `SettingsScreen` (7 > 6).** *Fix:* a `SettingsState` and a `SettingsActions` object, the same shape as the login screen. *Lesson:* when a screen keeps growing parameters, group them by what they are (data vs. callbacks). Every screen then follows one pattern.
+2. **Self-review found four important bugs and two smaller ones.**
+   - (a) **Locked out for good:** with the lock on, a user who later removed the phone's screen lock could never pass the prompt, because it fails at once with no credential, and could not turn the lock off either.
+   - (b) **Money visible for a moment:** after a relock, the old Home screen could show until the database emitted again. The lock was computed inside the cached, database-driven state.
+   - (c) **The switch stayed disabled** after the user set a screen lock, because availability was read once.
+   - (d) **Rotating during the prompt dropped the result.**
+   - (e) Coming back to the lock screen did not prompt again, and (f) a relock reset navigation to Home.
+
+   *Fixes:*
+   - (a) The lock applies only while the phone has a screen lock. Removing one needs the phone's PIN, so nobody gets in who could not already unlock the phone, and the switch can be turned off without a prompt.
+   - (b) The screen reads the lock flag directly (`withLock`, a pure function), which changes in `onStart` before the next frame.
+   - (c) Availability is checked on every resume.
+   - (d) The activity is no longer recreated for rotation or size changes; Compose redraws itself.
+   - (e) The prompt runs on each resume, at most one at a time.
+   - (f) The navigation controller sits above the lock.
+
+   *Lessons:*
+   - For every gate, ask "what if the thing that opens it disappears?" A lock with no possible key is a denial of service against your own user.
+   - Security-relevant UI must not wait on unrelated I/O: derive "locked" from the fastest source.
