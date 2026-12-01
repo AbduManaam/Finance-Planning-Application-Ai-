@@ -108,3 +108,17 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 **Problems**
 1. **Schema check failed on purpose.** Room generates the schema at build time and the build only runs in CI. The CI check fails on uncommitted schema changes and prints the file, which is then committed. *Lesson:* make drift loud.
 2. **Self-review found four real bugs:** (a) a missing key file with an existing database silently created a new key; (b) the key file was renamed into place without `fsync`, so a power loss could leave an empty key; (c) unchecked Keystore exceptions on some phones would crash the app; (d) every `open()` created a separate database instance. All fixed with tests. *Lesson:* "atomic" (rename) is not "durable" (fsync); and look for code that fills a missing value with a fresh one while something else still depends on the old value.
+
+---
+
+## Phase 8 — M2.3a app shell and language (FR-4)
+
+**Goal:** a real app structure (dependency injection, navigation) and the first user choice: the app's language.
+
+**Design**
+- **Hilt only in `app`.** `core-data` stays plain Kotlin; the app's Hilt module builds its classes. Libraries without a DI framework are easier to test and reuse.
+- **State-driven top level.** One `AppViewModel` watches the profile: no profile → language screen; profile → main screens; lost key → "data unavailable". No navigation events to get lost on rotation.
+- **Two places hold the language:** the encrypted profile and Android's per-app language (which the user can also change in phone settings on Android 13+). The rule: the screen language changes first and the profile follows; on start, a language set in phone settings wins, and an empty app language is filled from the profile.
+
+**Problems**
+1. **A race found while designing, caught by a test.** Saving the profile first and then switching the screen language lets the profile observer see "profile = Malayalam, screen = English", decide the phone settings changed, and write English back. *Fix:* switch the screen language first. *Detection:* `changingTheLanguageInSettingsDoesNotBounceBack` counts profile writes; the wrong order makes two. *Lesson:* when two stores hold one value, decide which one leads and write it first.

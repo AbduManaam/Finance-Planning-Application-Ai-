@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppCompat theme: MainActivity is an AppCompatActivity for per-app
+         languages on Android 8–12. Compose draws everything; see core-ui. -->
+    <style name="Theme.PayPlan" parent="Theme.AppCompat.DayNight.NoActionBar" />
+</resources>
