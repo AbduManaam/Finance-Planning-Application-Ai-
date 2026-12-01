@@ -11,6 +11,28 @@
     <string name="settings_language">ഭാഷ</string>
     <string name="navigate_back">തിരികെ</string>
 
+    <string name="settings_log_out">ലോഗ് ഔട്ട്</string>
+
+    <string name="login_title">നിങ്ങളുടെ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക</string>
+    <string name="login_phone_label">മൊബൈൽ നമ്പർ</string>
+    <string name="login_send_code">കോഡ് അയയ്ക്കുക</string>
+    <string name="login_invalid_phone">10 അക്ക ഇന്ത്യൻ മൊബൈൽ നമ്പർ നൽകുക.</string>
+    <string name="login_code_title">%1$s എന്ന നമ്പറിലേക്ക് അയച്ച 6 അക്ക കോഡ് നൽകുക</string>
+    <string name="login_code_label">കോഡ്</string>
+    <string name="login_verify">സ്ഥിരീകരിക്കുക</string>
+    <string name="login_resend">പുതിയ കോഡ് അയയ്ക്കുക</string>
+    <string name="login_change_number">നമ്പർ മാറ്റുക</string>
+    <string name="login_unavailable">ഈ ഫോണിൽ സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="login_service_unavailable">ഇപ്പോൾ ലോഗിൻ ലഭ്യമല്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.</string>
+    <plurals name="login_wrong_code">
+        <item quantity="one">തെറ്റായ കോഡ്. ഇനി %d ശ്രമം കൂടി.</item>
+        <item quantity="other">തെറ്റായ കോഡ്. ഇനി %d ശ്രമങ്ങൾ കൂടി.</item>
+    </plurals>
+    <plurals name="login_locked">
+        <item quantity="one">ഒരുപാട് തവണ തെറ്റായ കോഡ് നൽകി. %d മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.</item>
+        <item quantity="other">ഒരുപാട് തവണ തെറ്റായ കോഡ് നൽകി. %d മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.</item>
+    </plurals>
+
     <string name="data_unavailable_title">ഈ ഫോണിൽ നിങ്ങളുടെ ഡാറ്റ തുറക്കാൻ PayPlan-ന് കഴിയുന്നില്ല</string>
     <string name="data_unavailable_body">നിങ്ങളുടെ ഡാറ്റ ഈ ഫോണിൽ പൂട്ടിയാണ് സൂക്ഷിച്ചിരിക്കുന്നത്, ഇപ്പോൾ അത് തുറക്കാനായില്ല. ഒന്നും എവിടേക്കും അയച്ചിട്ടില്ല, ഒന്നും മായ്ച്ചിട്ടുമില്ല.</string>
     <string name="try_again">വീണ്ടും ശ്രമിക്കുക</string>

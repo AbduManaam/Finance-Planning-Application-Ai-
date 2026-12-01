@@ -1,6 +1,9 @@
 package app.payplan.app
 
 import app.payplan.app.locale.LocaleController
+import app.payplan.core.data.auth.PhoneNumber
+import app.payplan.core.data.auth.Session
+import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
@@ -21,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
 
 private fun profile(language: AppLanguage) =
     Profile(
@@ -61,6 +65,32 @@ private class FakeProfiles(
     }
 }
 
+private class FakeSessions(
+    signedIn: Boolean = true,
+) : SessionStore {
+    val session =
+        MutableStateFlow(
+            if (signedIn) {
+                Session(
+                    PhoneNumber.parseIndian("9876543210")!!,
+                    Instant.parse("2026-12-01T10:00:00Z"),
+                )
+            } else {
+                null
+            },
+        )
+
+    override fun observe(): Flow<Session?> = session
+
+    override suspend fun start(session: Session) {
+        this.session.value = session
+    }
+
+    override suspend fun end() {
+        session.value = null
+    }
+}
+
 private class FakeLocales(
     var shown: AppLanguage? = null,
 ) : LocaleController {
@@ -79,8 +109,9 @@ class AppViewModelTest {
     private fun TestScope.start(
         profiles: ProfileRepository,
         locales: LocaleController,
+        sessions: SessionStore = FakeSessions(),
     ): AppViewModel =
-        AppViewModel(profiles, locales).also { vm ->
+        AppViewModel(profiles, sessions, locales).also { vm ->
             backgroundScope.launch(main.dispatcher) { vm.state.collect {} }
         }
 
@@ -89,6 +120,27 @@ class AppViewModelTest {
         runTest {
             val vm = start(FakeProfiles(), FakeLocales())
             assertEquals(AppState.ChooseLanguage(shown = null), vm.state.value)
+        }
+
+    @Test
+    fun afterTheLanguageNobodySignedInSeesLogin() =
+        runTest {
+            val vm =
+                start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English), FakeSessions(false))
+            assertEquals(AppState.SignIn, vm.state.value)
+        }
+
+    @Test
+    fun signingInAndOutSwitchesBetweenHomeAndLogin() =
+        runTest {
+            val sessions = FakeSessions(signedIn = false)
+            val vm = start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English), sessions)
+
+            sessions.start(Session(PhoneNumber.parseIndian("9876543210")!!, Instant.parse("2026-12-01T10:00:00Z")))
+            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
+
+            vm.signOut()
+            assertEquals(AppState.SignIn, vm.state.value)
         }
 
     @Test

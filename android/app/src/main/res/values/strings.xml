@@ -14,6 +14,30 @@
     <string name="settings_language">Language</string>
     <string name="navigate_back">Back</string>
 
+    <string name="settings_log_out">Log out</string>
+
+    <string name="login_title">Log in with your mobile number</string>
+    <string name="login_phone_label">Mobile number</string>
+    <string name="login_send_code">Send code</string>
+    <string name="login_invalid_phone">Enter a 10-digit Indian mobile number.</string>
+    <string name="login_code_title">Enter the 6-digit code sent to %1$s</string>
+    <string name="login_code_label">Code</string>
+    <string name="login_verify">Verify</string>
+    <string name="login_resend">Send a new code</string>
+    <string name="login_change_number">Change number</string>
+    <string name="login_unavailable">Couldn\'t save on this phone. Try again.</string>
+    <string name="login_service_unavailable">Login isn\'t available right now. Try again later.</string>
+    <!-- Debug builds only, while login is faked (M10 replaces it). -->
+    <string name="login_dev_hint" translatable="false">Development build: the code is 123456.</string>
+    <plurals name="login_wrong_code">
+        <item quantity="one">Wrong code. %d try left.</item>
+        <item quantity="other">Wrong code. %d tries left.</item>
+    </plurals>
+    <plurals name="login_locked">
+        <item quantity="one">Too many wrong codes. Try again in %d minute.</item>
+        <item quantity="other">Too many wrong codes. Try again in %d minutes.</item>
+    </plurals>
+
     <string name="data_unavailable_title">PayPlan can\'t open your data on this phone</string>
     <string name="data_unavailable_body">Your data is locked on this phone and could not be opened just now. Nothing was sent anywhere, and nothing was deleted.</string>
     <string name="try_again">Try again</string>

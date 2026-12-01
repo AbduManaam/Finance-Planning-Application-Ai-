@@ -8,8 +8,8 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 
 | ID | Requirement (short) | Priority | Milestone | Code | Tests | Status |
 |---|---|---|---|---|---|---|
-| FR-1 | The app shall let the user sign up and log in with a mobile number and a one-time passw… | Must | M2 | | | ⬜ |
-| FR-2 | The app shall auto-fill the OTP from the SMS when possible | Should | M2 | | | ⬜ |
+| FR-1 | The app shall let the user sign up and log in with a mobile number and a one-time passw… | Must | M2, M10 | android/core-data (auth: Login, PhoneNumber, stores; schema v2); android/app (LoginViewModel, LoginScreen) | LoginTest, PhoneNumberTest, LoginViewModelTest, AppViewModelTest; AuthStoresTest, MigrationTest, LoginScreenTest (device) | 🟨 app done on a fake backend (code 123456); server login M10 |
+| FR-2 | The app shall auto-fill the OTP from the SMS when possible | Should | M2, M10 | android/app LoginScreen (SMS OTP autofill content type; sixth digit submits) | LoginViewModelTest | 🟨 keyboard/autofill hint only; SMS Retriever needs the real MSG91 message (M10) |
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fa… | Must | M2 | | | ⬜ |
 | FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later | Must | M2 | android/app (AppViewModel, LanguageScreen, SettingsScreen, AppCompatLocaleController); android/core-data (ProfileRepository) | AppViewModelTest; LanguageScreensTest, ProfileRepositoryTest (device) | ✅ (Malayalam text needs native-speaker review) |
 | FR-5 | The user shall be able to export their data (CSV/PDF) and delete their account | Must | M2, M9 | | | ⬜ |

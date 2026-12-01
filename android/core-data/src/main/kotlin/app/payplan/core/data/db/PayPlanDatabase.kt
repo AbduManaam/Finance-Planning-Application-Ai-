@@ -2,6 +2,7 @@ package app.payplan.core.data.db
 
 import android.content.Context
 import androidx.annotation.WorkerThread
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -45,10 +46,23 @@ interface ProfileDao {
     suspend fun upsert(profile: ProfileEntity)
 }
 
-/** PayPlan's on-phone database, encrypted with SQLCipher (NFR-8, ADR-0001). */
-@Database(entities = [ProfileEntity::class], version = 1, exportSchema = true)
+/**
+ * PayPlan's on-phone database, encrypted with SQLCipher (NFR-8, ADR-0001).
+ * Migrations are forward-only and each has a device test (CLAUDE.md).
+ * v2: `session` and `login_attempts` (FR-1).
+ */
+@Database(
+    entities = [ProfileEntity::class, SessionEntity::class, LoginAttemptsEntity::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
+
+    abstract fun sessionDao(): SessionDao
+
+    abstract fun loginAttemptsDao(): LoginAttemptsDao
 
     companion object {
         const val FILE_NAME = "payplan.db"

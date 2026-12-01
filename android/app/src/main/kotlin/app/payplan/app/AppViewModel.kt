@@ -3,6 +3,7 @@ package app.payplan.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.payplan.app.locale.LocaleController
+import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.isStorageFailure
 import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.Profile
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -42,6 +42,9 @@ sealed interface AppState {
         val shown: AppLanguage?,
     ) : AppState
 
+    /** Language chosen, nobody signed in (FR-1). */
+    data object SignIn : AppState
+
     data class Ready(
         val language: AppLanguage,
     ) : AppState
@@ -53,6 +56,7 @@ class AppViewModel
     @Inject
     constructor(
         private val profiles: ProfileRepository,
+        private val sessions: SessionStore,
         private val locales: LocaleController,
     ) : ViewModel() {
         private val attempt = MutableStateFlow(0)
@@ -76,9 +80,10 @@ class AppViewModel
                 .onEach { profile ->
                     latest = profile
                     profile?.let { syncLanguage(it) }
-                }.map { profile ->
-                    when (profile) {
-                        null -> AppState.ChooseLanguage(locales.current())
+                }.combine(sessions.observe()) { profile, session ->
+                    when {
+                        profile == null -> AppState.ChooseLanguage(locales.current())
+                        session == null -> AppState.SignIn
                         else -> AppState.Ready(profile.language)
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }
@@ -90,6 +95,11 @@ class AppViewModel
         fun chooseLanguage(language: AppLanguage) {
             locales.apply(language)
             viewModelScope.launch { save(language) }
+        }
+
+        /** Ends the session on this phone; the sign-in screen follows. */
+        fun signOut() {
+            viewModelScope.launch { guarded { sessions.end() } }
         }
 
         /** Opens the database again after [AppState.DataUnavailable]. */
@@ -124,11 +134,14 @@ class AppViewModel
         }
 
         private suspend fun save(language: AppLanguage) {
-            writes.withLock {
-                runCatching { profiles.setLanguage(language) }.onFailure { e ->
-                    if (!e.isStorageFailure()) throw e
-                    writeFailed.value = true
-                }
+            writes.withLock { guarded { profiles.setLanguage(language) } }
+        }
+
+        /** Runs a write; a storage failure shows [AppState.DataUnavailable] instead of crashing. */
+        private suspend fun guarded(write: suspend () -> Unit) {
+            runCatching { write() }.onFailure { e ->
+                if (!e.isStorageFailure()) throw e
+                writeFailed.value = true
             }
         }
 
