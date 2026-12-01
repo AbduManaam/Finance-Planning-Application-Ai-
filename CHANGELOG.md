@@ -5,6 +5,8 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- App shell (M2.3a): Hilt dependency injection, Compose navigation, first-open language choice and a Settings screen to change it (FR-4). Per-app language through AppCompat (stored by Android 13+, by AppCompat on 8–12) and kept in sync with the encrypted profile; storage failures (lost key, SQLCipher error, full disk) show a "data unavailable" screen with Try again instead of crashing or showing an empty app.
+- `core-data`: `ProfileRepository` (language, defaults: Pro style, ₹200/day floor) and `DatabaseHolder`, which opens the database off the main thread.
 - `docs/journal.md`: engineering journal of phases, decisions and problems (symptom, cause, detection, fix, lesson), backfilled M0–M2.2.
 - SRS FR-78: SMS received after a restart, before the first unlock, are captured after unlock from the SMS inbox; NFR-8 records that the database key works while the phone is locked.
 - `core-data` Android module: encrypted on-device database (Room + SQLCipher), 256-bit key wrapped by an Android Keystore AES-GCM key, `profile` table; Room schemas committed with a CI drift check (M2.2, NFR-8, ADR-0005).

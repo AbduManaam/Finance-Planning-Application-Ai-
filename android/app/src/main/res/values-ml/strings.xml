@@ -2,4 +2,16 @@
 <resources>
     <!-- Malayalam. Needs native-speaker review before release. -->
     <string name="tagline">ഓരോ വരുമാനവും ചെലവാക്കുന്നതിന് മുമ്പ് പ്ലാൻ ചെയ്യൂ.</string>
+
+    <string name="choose_language_title">ഭാഷ തിരഞ്ഞെടുക്കുക</string>
+    <string name="choose_language_body">ഇത് പിന്നീട് സെറ്റിങ്സിൽ മാറ്റാം.</string>
+
+    <string name="home_placeholder">നിങ്ങളുടെ പ്ലാൻ ഇവിടെ കാണാം.</string>
+    <string name="settings_title">സെറ്റിങ്സ്</string>
+    <string name="settings_language">ഭാഷ</string>
+    <string name="navigate_back">തിരികെ</string>
+
+    <string name="data_unavailable_title">ഈ ഫോണിൽ നിങ്ങളുടെ ഡാറ്റ തുറക്കാൻ PayPlan-ന് കഴിയുന്നില്ല</string>
+    <string name="data_unavailable_body">നിങ്ങളുടെ ഡാറ്റ ഈ ഫോണിൽ പൂട്ടിയാണ് സൂക്ഷിച്ചിരിക്കുന്നത്, ഇപ്പോൾ അത് തുറക്കാനായില്ല. ഒന്നും എവിടേക്കും അയച്ചിട്ടില്ല, ഒന്നും മായ്ച്ചിട്ടുമില്ല.</string>
+    <string name="try_again">വീണ്ടും ശ്രമിക്കുക</string>
 </resources>

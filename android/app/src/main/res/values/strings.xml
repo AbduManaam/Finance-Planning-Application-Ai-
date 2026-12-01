@@ -2,4 +2,19 @@
 <resources>
     <string name="app_name" translatable="false">PayPlan</string>
     <string name="tagline">Plan each income before you spend it.</string>
+
+    <!-- Each language is named in its own script, in every language (FR-4). -->
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_malayalam" translatable="false">മലയാളം</string>
+    <string name="choose_language_title">Choose your language</string>
+    <string name="choose_language_body">You can change it later in Settings.</string>
+
+    <string name="home_placeholder">Your plan will appear here.</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="navigate_back">Back</string>
+
+    <string name="data_unavailable_title">PayPlan can\'t open your data on this phone</string>
+    <string name="data_unavailable_body">Your data is locked on this phone and could not be opened just now. Nothing was sent anywhere, and nothing was deleted.</string>
+    <string name="try_again">Try again</string>
 </resources>

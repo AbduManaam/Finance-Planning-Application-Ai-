@@ -11,7 +11,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-1 | The app shall let the user sign up and log in with a mobile number and a one-time passw… | Must | M2 | | | ⬜ |
 | FR-2 | The app shall auto-fill the OTP from the SMS when possible | Should | M2 | | | ⬜ |
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fa… | Must | M2 | | | ⬜ |
-| FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later | Must | M2 | | | ⬜ |
+| FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later | Must | M2 | android/app (AppViewModel, LanguageScreen, SettingsScreen, AppCompatLocaleController); android/core-data (ProfileRepository) | AppViewModelTest; LanguageScreensTest, ProfileRepositoryTest (device) | ✅ (Malayalam text needs native-speaker review) |
 | FR-5 | The user shall be able to export their data (CSV/PDF) and delete their account | Must | M2, M9 | | | ⬜ |
 | FR-6 | Onboarding shall ask age band and occupation (student, first job, salaried, freelancer,… | Must | M3 | | | ⬜ |
 | FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day… | Must | M3 | | | ⬜ |

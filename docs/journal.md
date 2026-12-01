@@ -108,3 +108,32 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 **Problems**
 1. **Schema check failed on purpose.** Room generates the schema at build time and the build only runs in CI. The CI check fails on uncommitted schema changes and prints the file, which is then committed. *Lesson:* make drift loud.
 2. **Self-review found four real bugs:** (a) a missing key file with an existing database silently created a new key; (b) the key file was renamed into place without `fsync`, so a power loss could leave an empty key; (c) unchecked Keystore exceptions on some phones would crash the app; (d) every `open()` created a separate database instance. All fixed with tests. *Lesson:* "atomic" (rename) is not "durable" (fsync); and look for code that fills a missing value with a fresh one while something else still depends on the old value.
+
+---
+
+## Phase 8 — M2.3a app shell and language (FR-4)
+
+**Goal:** a real app structure (dependency injection, navigation) and the first user choice: the app's language.
+
+**Design**
+- **Hilt only in `app`.** `core-data` stays plain Kotlin; the app's Hilt module builds its classes. Libraries without a DI framework are easier to test and reuse.
+- **State-driven top level.** One `AppViewModel` watches the profile: no profile → language screen; profile → main screens; lost key → "data unavailable". No navigation events to get lost on rotation.
+- **Two places hold the language:** the encrypted profile and Android's per-app language (which the user can also change in phone settings on Android 13+). The rule: the screen language changes first and the profile follows; on start, a language set in phone settings wins, and an empty app language is filled from the profile.
+
+**Problems**
+1. **A race found while designing, caught by a test.** Saving the profile first and then switching the screen language lets the profile observer see "profile = Malayalam, screen = English", decide the phone settings changed, and write English back. *Fix:* switch the screen language first. *Detection:* `changingTheLanguageInSettingsDoesNotBounceBack` counts profile writes; the wrong order makes two. *Lesson:* when two stores hold one value, decide which one leads and write it first.
+2. **Self-review found three real bugs** (`/code-review`, before CI):
+   - (a) Any database error other than a lost key, such as a wrong key, a corrupt file or a full disk, was rethrown on the main thread. That would crash the app on every start. A failed language write crashed it the same way.
+   - (b) A temporary Keystore failure showed a final "key is gone" screen with no way out.
+   - (c) A language changed in phone settings while the app was alive was never stored. The screen is recreated, but the profile doesn't change, so it never emits and the sync never runs.
+   - *Fixes:*
+     - Storage failures (`DatabaseKeyUnavailable`, `SQLException` including SQLCipher's `SQLiteNotADatabaseException`, `IOException`) become a "data unavailable" screen with **Try again**. Other exceptions still crash, because they are bugs.
+     - The sync also runs every time the screen is created.
+     - Language writes are serialised with a `Mutex`, so quick taps are stored in tap order.
+   - *How to find this class of bug yourself:* for every `catch`, ask what it *doesn't* catch and where that goes. For every "react when X changes", ask which ways X can change without the thing you observe emitting.
+   - *Prevention:* each case has a unit test (`aPassingStorageFailureCanBeRetried`, `aFailedLanguageWriteIsShownNotACrash`, `languageChangedInPhoneSettingsWhileTheAppRunsUpdatesTheProfile`, `quickTapsStoreTheLastChoice`).
+3. **A test that asserted the wrong thing** (CI, Android job: `quickTapsStoreTheLastChoice` failed).
+   - *Symptom:* the final state was correct, but the test expected exactly 2 profile writes and got 3.
+   - *Cause:* the two tap writes run one after another. In between, the profile emits the first tap's language, the sync sees it differs from the screen and queues one more (harmless) write.
+   - *Fix:* test the real guarantee. The order of landed writes is recorded, and the older tap must never land after the newer one. That check fails without the `Mutex` and passes with it.
+   - *Lesson:* assert the behaviour the user cares about, not an implementation detail such as a call count, unless the count *is* the behaviour (as in the bounce-back test, where a second write means the bug).
