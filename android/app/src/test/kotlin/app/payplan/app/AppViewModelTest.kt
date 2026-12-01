@@ -5,6 +5,7 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.security.DatabaseKeyUnavailable
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -34,6 +36,9 @@ private class FakeProfiles(
     val profile = MutableStateFlow(initial)
     var writes = 0
 
+    /** Every language written, in the order the writes landed. */
+    val written = mutableListOf<AppLanguage>()
+
     /** Failures for the next opens, then normal reads. */
     val openFailures = ArrayDeque<Throwable>()
     var writeFailure: Throwable? = null
@@ -51,6 +56,7 @@ private class FakeProfiles(
         delay(writeDelayMs(language))
         writeFailure?.let { throw it }
         writes++
+        written += language
         profile.update { it?.copy(language = language) ?: profile(language) }
     }
 }
@@ -65,6 +71,7 @@ private class FakeLocales(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
@@ -168,7 +175,10 @@ class AppViewModelTest {
 
             assertEquals(AppLanguage.English, locales.shown)
             assertEquals(AppLanguage.English, profiles.profile.value?.language)
-            assertEquals(2, profiles.writes)
+            // The older tap must never land after the newer one. (The sync may
+            // add a harmless extra English write; the count is not the point.)
+            val newest = profiles.written.indexOf(AppLanguage.English)
+            assertTrue("writes landed as ${profiles.written}", AppLanguage.Malayalam !in profiles.written.drop(newest))
         }
 
     @Test

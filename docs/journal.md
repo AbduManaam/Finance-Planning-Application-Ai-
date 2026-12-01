@@ -132,3 +132,8 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
      - Language writes are serialised with a `Mutex`, so quick taps are stored in tap order.
    - *How to find this class of bug yourself:* for every `catch`, ask what it *doesn't* catch and where that goes. For every "react when X changes", ask which ways X can change without the thing you observe emitting.
    - *Prevention:* each case has a unit test (`aPassingStorageFailureCanBeRetried`, `aFailedLanguageWriteIsShownNotACrash`, `languageChangedInPhoneSettingsWhileTheAppRunsUpdatesTheProfile`, `quickTapsStoreTheLastChoice`).
+3. **A test that asserted the wrong thing** (CI, Android job: `quickTapsStoreTheLastChoice` failed).
+   - *Symptom:* the final state was correct, but the test expected exactly 2 profile writes and got 3.
+   - *Cause:* the two tap writes run one after another. In between, the profile emits the first tap's language, the sync sees it differs from the screen and queues one more (harmless) write.
+   - *Fix:* test the real guarantee. The order of landed writes is recorded, and the older tap must never land after the newer one. That check fails without the `Mutex` and passes with it.
+   - *Lesson:* assert the behaviour the user cares about, not an implementation detail such as a call count, unless the count *is* the behaviour (as in the bounce-back test, where a second write means the bug).
