@@ -28,7 +28,7 @@ backend/     Go API (chi, sqlc + pgx, asynq), /v1 and /admin/v1
 android/     Kotlin + Compose (app, core-ui, core-data, engine-bridge; later feature-*). Room schemas in core-data/schemas are committed
 admin-web/   React + TypeScript strict
 design/      tokens.json → generated Tokens.kt and tokens.css (never edit generated files)
-docs/        srs.md, app-spec.md, adr/, traceability.md
+docs/        srs.md, app-spec.md, adr/, traceability.md, journal.md (phases, problems, fixes: add an entry per PR)
 ```
 
 ## Commands
