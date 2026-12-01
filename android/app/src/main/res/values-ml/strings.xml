@@ -12,6 +12,13 @@
     <string name="navigate_back">തിരികെ</string>
 
     <string name="settings_log_out">ലോഗ് ഔട്ട്</string>
+    <string name="settings_app_lock">ആപ്പ് ലോക്ക്</string>
+    <string name="settings_app_lock_body">PayPlan തുറക്കുമ്പോൾ വിരലടയാളം, മുഖം അല്ലെങ്കിൽ ഫോണിന്റെ PIN ചോദിക്കും.</string>
+    <string name="settings_app_lock_no_screen_lock">ആദ്യം ഫോണിൽ ഒരു സ്ക്രീൻ ലോക്ക് സെറ്റ് ചെയ്യുക.</string>
+    <string name="lock_title">PayPlan ലോക്ക് ചെയ്തിരിക്കുന്നു</string>
+    <string name="lock_unlock">അൺലോക്ക് ചെയ്യുക</string>
+    <string name="lock_prompt_title">PayPlan അൺലോക്ക് ചെയ്യുക</string>
+    <string name="lock_prompt_confirm_title">ഇത് നിങ്ങളാണെന്ന് ഉറപ്പാക്കുക</string>
 
     <string name="login_title">നിങ്ങളുടെ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക</string>
     <string name="login_phone_label">മൊബൈൽ നമ്പർ</string>

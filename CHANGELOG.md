@@ -5,6 +5,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- App lock (M2.3c, FR-3): fingerprint or face with the phone's PIN, pattern or password as fallback (BiometricPrompt). Asks at app start and after 1 minute in the background; turning it on or off asks for unlock first; needs a screen lock on the phone. While on, the app is hidden in the recent-apps screen and screenshots are blocked (`FLAG_SECURE`).
 - Login (M2.3b, FR-1): mobile number then 6-digit code, on a fake backend that accepts 123456 until the server login exists (M10). Five wrong codes lock that number for 15 minutes; the count and the lock are stored in the encrypted database and survive a restart. Log out in Settings. The code field asks the keyboard and autofill for the SMS code (FR-2, partial).
 - Database schema v2 (`session`, `login_attempts`) with the first migration and its device test.
 - App shell (M2.3a): Hilt dependency injection, Compose navigation, first-open language choice and a Settings screen to change it (FR-4). Per-app language through AppCompat (stored by Android 13+, by AppCompat on 8–12) and kept in sync with the encrypted profile; storage failures (lost key, SQLCipher error, full disk) show a "data unavailable" screen with Try again instead of crashing or showing an empty app.

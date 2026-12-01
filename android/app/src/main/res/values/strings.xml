@@ -15,6 +15,13 @@
     <string name="navigate_back">Back</string>
 
     <string name="settings_log_out">Log out</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_body">Ask for your fingerprint, face or phone PIN when PayPlan opens.</string>
+    <string name="settings_app_lock_no_screen_lock">Set a screen lock on your phone first.</string>
+    <string name="lock_title">PayPlan is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock PayPlan</string>
+    <string name="lock_prompt_confirm_title">Confirm it\'s you</string>
 
     <string name="login_title">Log in with your mobile number</string>
     <string name="login_phone_label">Mobile number</string>

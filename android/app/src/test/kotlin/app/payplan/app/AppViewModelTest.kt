@@ -1,6 +1,12 @@
 package app.payplan.app
 
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import app.payplan.app.locale.LocaleController
+import app.payplan.app.lock.AppLock
+import app.payplan.app.lock.AppLockPolicy
+import app.payplan.app.lock.Authenticator
 import app.payplan.core.data.auth.PhoneNumber
 import app.payplan.core.data.auth.Session
 import app.payplan.core.data.auth.SessionStore
@@ -56,6 +62,11 @@ private class FakeProfiles(
             emitAll(profile)
         }
 
+    override suspend fun setAppLock(enabled: Boolean) {
+        writeFailure?.let { throw it }
+        profile.update { checkNotNull(it).copy(appLockEnabled = enabled) }
+    }
+
     override suspend fun setLanguage(language: AppLanguage) {
         delay(writeDelayMs(language))
         writeFailure?.let { throw it }
@@ -91,6 +102,25 @@ private class FakeSessions(
     }
 }
 
+private class FakeAuthenticator : Authenticator {
+    override fun isAvailable() = true
+
+    override suspend fun authenticate(
+        activity: FragmentActivity,
+        title: String,
+    ) = true
+}
+
+/** Stands in for the app process in lifecycle callbacks; its lifecycle is never read. */
+private object TestLifecycleOwner : LifecycleOwner {
+    override val lifecycle: Lifecycle get() = error("not used")
+}
+
+/** A clock the test moves by hand, for the lock's grace period. */
+private class ManualElapsed {
+    var ms = 0L
+}
+
 private class FakeLocales(
     var shown: AppLanguage? = null,
 ) : LocaleController {
@@ -106,12 +136,15 @@ class AppViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
     /** Builds the view model and keeps its state collected, as the screen does. */
+    private val elapsed = ManualElapsed()
+    private val appLock = AppLock(AppLockPolicy(elapsedMs = { elapsed.ms }))
+
     private fun TestScope.start(
         profiles: ProfileRepository,
         locales: LocaleController,
         sessions: SessionStore = FakeSessions(),
     ): AppViewModel =
-        AppViewModel(profiles, sessions, locales).also { vm ->
+        AppViewModel(profiles, sessions, locales, appLock, FakeAuthenticator()).also { vm ->
             backgroundScope.launch(main.dispatcher) { vm.state.collect {} }
         }
 
@@ -141,6 +174,57 @@ class AppViewModelTest {
 
             vm.signOut()
             assertEquals(AppState.SignIn, vm.state.value)
+        }
+
+    @Test
+    fun withTheAppLockOnNothingIsShownUntilUnlocked() =
+        runTest {
+            val locked = profile(AppLanguage.English).copy(appLockEnabled = true)
+            val vm = start(FakeProfiles(locked), FakeLocales(AppLanguage.English))
+            assertEquals(AppState.Locked, vm.state.value)
+
+            vm.unlock()
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.state.value)
+        }
+
+    @Test
+    fun theLockReturnsAfterAMinuteInTheBackgroundNotBefore() =
+        runTest {
+            val vm =
+                start(
+                    FakeProfiles(profile(AppLanguage.English).copy(appLockEnabled = true)),
+                    FakeLocales(AppLanguage.English),
+                )
+            vm.unlock()
+
+            appLock.onStop(TestLifecycleOwner)
+            elapsed.ms += 59_999 // e.g. paying in a UPI app
+            appLock.onStart(TestLifecycleOwner)
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.state.value)
+
+            appLock.onStop(TestLifecycleOwner)
+            elapsed.ms += 60_000
+            appLock.onStart(TestLifecycleOwner)
+            assertEquals(AppState.Locked, vm.state.value)
+        }
+
+    @Test
+    fun turningTheLockOnDoesNotLockTheUserOutRightAway() =
+        runTest {
+            val profiles = FakeProfiles(profile(AppLanguage.English))
+            val vm = start(profiles, FakeLocales(AppLanguage.English))
+
+            vm.setAppLock(true) // the screen asked for unlock first
+
+            assertEquals(true, profiles.profile.value?.appLockEnabled)
+            assertEquals(AppState.Ready(AppLanguage.English, appLockEnabled = true), vm.state.value)
+        }
+
+    @Test
+    fun withTheLockOffTheAppIsNeverLocked() =
+        runTest {
+            val vm = start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English))
+            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
         }
 
     @Test

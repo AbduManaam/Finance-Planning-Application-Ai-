@@ -174,3 +174,21 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - Any ViewModel that outlives its screen needs an explicit reset.
    - Every "disabled until X" needs a path that re-enables it when X happens.
 3. **A side effect inside `MutableStateFlow.update {}`.** I first called the lock countdown from inside the update lambda. `update` retries its lambda when another write wins the race, so a side effect there can run twice. *Fix:* start the countdown in the step body, and return only a pure state change. *How to spot it:* any `update { }` that calls something other than `copy`.
+
+---
+
+## Phase 10 — M2.3c app lock (FR-3)
+
+**Goal:** someone who picks up an unlocked phone cannot see the user's money (ADR-0002 T-3).
+
+**Design**
+- **The lock guards the screen, not the data key.** The database key must work while the phone is locked, because bank SMS arrive in the background (ADR-0005). So the app lock is a UI gate. That is also why `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` is enough: no key depends on it. The stronger `BIOMETRIC_STRONG | DEVICE_CREDENTIAL` is also not supported on Android 9–10, which we support.
+- **The phone's own PIN is the fallback,** so PayPlan never stores a PIN of its own and has nothing to brute-force.
+- **The time away is measured on `elapsedRealtime`,** a clock the user cannot change. M2.3b's login lock taught that the wall clock can be moved.
+- **A 1-minute grace period, and why it cannot be zero.** On Android 8–9 the phone's PIN screen is a separate activity. Asking for the PIN therefore sends PayPlan to the background. With no grace period, it would lock again the moment it came back, an endless loop. 1 minute also lets the user pay in a UPI app and return without unlocking.
+- **Turning the lock on proves it works.** The prompt runs before the setting is saved, and a successful prompt counts as an unlock, so switching the lock on does not lock the user out immediately.
+- **`FLAG_SECURE` only while the lock is on:** a user who wants the lock wants the content hidden in recent apps. Others keep screenshots.
+- **What is not tested automatically:** the biometric prompt itself, because the CI emulator has no enrolled fingerprint or screen lock. The rules (`AppLockPolicy`) and the screens are tested; the prompt is checked by hand on a phone before release.
+
+**Problems**
+1. **detekt: too many parameters on `SettingsScreen` (7 > 6).** *Fix:* a `SettingsState` and a `SettingsActions` object, the same shape as the login screen. *Lesson:* when a screen keeps growing parameters, group them by what they are (data vs. callbacks). Every screen then follows one pattern.

@@ -3,6 +3,8 @@ package app.payplan.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.payplan.app.locale.LocaleController
+import app.payplan.app.lock.AppLock
+import app.payplan.app.lock.Authenticator
 import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.isStorageFailure
 import app.payplan.core.data.profile.AppLanguage
@@ -45,8 +47,12 @@ sealed interface AppState {
     /** Language chosen, nobody signed in (FR-1). */
     data object SignIn : AppState
 
+    /** Signed in, app lock on and not yet unlocked (FR-3): nothing else is shown. */
+    data object Locked : AppState
+
     data class Ready(
         val language: AppLanguage,
+        val appLockEnabled: Boolean = false,
     ) : AppState
 }
 
@@ -58,6 +64,9 @@ class AppViewModel
         private val profiles: ProfileRepository,
         private val sessions: SessionStore,
         private val locales: LocaleController,
+        private val appLock: AppLock,
+        /** The phone's unlock prompt; the screen calls it with its activity. */
+        val authenticator: Authenticator,
     ) : ViewModel() {
         private val attempt = MutableStateFlow(0)
         private val writeFailed = MutableStateFlow(false)
@@ -80,11 +89,13 @@ class AppViewModel
                 .onEach { profile ->
                     latest = profile
                     profile?.let { syncLanguage(it) }
-                }.combine(sessions.observe()) { profile, session ->
+                }.combine(sessions.observe()) { profile, session -> profile to session }
+                .combine(appLock.locked) { (profile, session), locked ->
                     when {
                         profile == null -> AppState.ChooseLanguage(locales.current())
                         session == null -> AppState.SignIn
-                        else -> AppState.Ready(profile.language)
+                        profile.appLockEnabled && locked -> AppState.Locked
+                        else -> AppState.Ready(profile.language, profile.appLockEnabled)
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }
 
@@ -95,6 +106,19 @@ class AppViewModel
         fun chooseLanguage(language: AppLanguage) {
             locales.apply(language)
             viewModelScope.launch { save(language) }
+        }
+
+        /** Call after the user passed the unlock prompt. */
+        fun unlock() = appLock.unlock()
+
+        /**
+         * Turns the app lock on or off. The screen must have asked for unlock
+         * first (FR-3: turning it off needs unlock); turning it on also proves
+         * the phone's unlock works before the app relies on it.
+         */
+        fun setAppLock(enabled: Boolean) {
+            if (enabled) appLock.unlock() // just proved it is the user
+            viewModelScope.launch { guarded { profiles.setAppLock(enabled) } }
         }
 
         /** Ends the session on this phone; the sign-in screen follows. */

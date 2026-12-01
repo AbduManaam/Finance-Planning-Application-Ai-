@@ -9,7 +9,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.app.R
+import app.payplan.app.ui.settings.AppLockSetting
+import app.payplan.app.ui.settings.SettingsActions
 import app.payplan.app.ui.settings.SettingsScreen
+import app.payplan.app.ui.settings.SettingsState
 import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.ui.theme.PayPlanTheme
 import org.junit.Assert.assertEquals
@@ -56,10 +59,8 @@ class LanguageScreensTest {
         compose.setContent {
             PayPlanTheme {
                 SettingsScreen(
-                    language = AppLanguage.Malayalam,
-                    onChooseLanguage = { chosen += it },
-                    onSignOut = {},
-                    onBack = { back++ },
+                    state = SettingsState(AppLanguage.Malayalam, AppLockSetting(enabled = false, available = true)),
+                    actions = SettingsActions(onChooseLanguage = { chosen += it }, onBack = { back++ }),
                 )
             }
         }
