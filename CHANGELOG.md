@@ -5,6 +5,8 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Login (M2.3b, FR-1): mobile number then 6-digit code, on a fake backend that accepts 123456 until the server login exists (M10). Five wrong codes lock that number for 15 minutes; the count and the lock are stored in the encrypted database and survive a restart. Log out in Settings. The code field asks the keyboard and autofill for the SMS code (FR-2, partial).
+- Database schema v2 (`session`, `login_attempts`) with the first migration and its device test.
 - App shell (M2.3a): Hilt dependency injection, Compose navigation, first-open language choice and a Settings screen to change it (FR-4). Per-app language through AppCompat (stored by Android 13+, by AppCompat on 8–12) and kept in sync with the encrypted profile; storage failures (lost key, SQLCipher error, full disk) show a "data unavailable" screen with Try again instead of crashing or showing an empty app.
 - `core-data`: `ProfileRepository` (language, defaults: Pro style, ₹200/day floor) and `DatabaseHolder`, which opens the database off the main thread.
 - `docs/journal.md`: engineering journal of phases, decisions and problems (symptom, cause, detection, fix, lesson), backfilled M0–M2.2.
@@ -15,6 +17,10 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ### Changed
 - Android toolchain: AGP 9.5.3, Gradle 9.9.2, compileSdk 37.1, Kotlin 2.4.21 (built-in Kotlin, no `kotlin-android` plugin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
 - CI actions updated (checkout v7, setup-go v7, upload-artifact v7, gitleaks-action v3, setup-gradle v6); Dependabot groups Actions and the Android toolchain.
+
+### Security
+- **Login is faked** (`FakeAuthRepository` accepts 123456 for any number). It is wired in `app/di/AppModule.kt` and must be replaced by the server login (M10) before any release.
+- Phone numbers are never printed in full: `PhoneNumber.toString()` shows only the last four digits.
 
 ## [0.2.0] — M1: money engine
 

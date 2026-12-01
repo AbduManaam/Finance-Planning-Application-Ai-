@@ -58,6 +58,7 @@ class LanguageScreensTest {
                 SettingsScreen(
                     language = AppLanguage.Malayalam,
                     onChooseLanguage = { chosen += it },
+                    onSignOut = {},
                     onBack = { back++ },
                 )
             }

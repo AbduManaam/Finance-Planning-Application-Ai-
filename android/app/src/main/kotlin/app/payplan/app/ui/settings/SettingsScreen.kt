@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import app.payplan.core.ui.theme.Spacing
 fun SettingsScreen(
     language: AppLanguage,
     onChooseLanguage: (AppLanguage) -> Unit,
+    onSignOut: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -35,11 +37,12 @@ fun SettingsScreen(
         Text(text = stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Text(text = stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
         LanguagePicker(selected = language, onChoose = onChooseLanguage)
+        OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.settings_log_out)) }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun SettingsScreenPreview() {
-    PayPlanTheme { SettingsScreen(language = AppLanguage.English, onChooseLanguage = {}, onBack = {}) }
+    PayPlanTheme { SettingsScreen(language = AppLanguage.English, onChooseLanguage = {}, onSignOut = {}, onBack = {}) }
 }

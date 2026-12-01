@@ -41,6 +41,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG shows the fake login code in debug builds only.
+        buildConfig = true
     }
     lint {
         abortOnError = true

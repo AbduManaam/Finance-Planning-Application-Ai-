@@ -3,6 +3,12 @@ package app.payplan.app.di
 import android.content.Context
 import app.payplan.app.locale.AppCompatLocaleController
 import app.payplan.app.locale.LocaleController
+import app.payplan.core.data.auth.AuthRepository
+import app.payplan.core.data.auth.FakeAuthRepository
+import app.payplan.core.data.auth.LocalLoginAttemptStore
+import app.payplan.core.data.auth.LocalSessionStore
+import app.payplan.core.data.auth.Login
+import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.DatabaseHolder
 import app.payplan.core.data.profile.LocalProfileRepository
 import app.payplan.core.data.profile.ProfileRepository
@@ -12,6 +18,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 import javax.inject.Singleton
 
 /** core-data has no DI framework; it is wired here so the library stays plain Kotlin. */
@@ -27,6 +34,27 @@ object DataModule {
     @Provides
     @Singleton
     fun profileRepository(holder: DatabaseHolder): ProfileRepository = LocalProfileRepository(holder::get)
+
+    @Provides
+    @Singleton
+    fun sessionStore(holder: DatabaseHolder): SessionStore = LocalSessionStore(holder::get)
+
+    @Provides
+    @Singleton
+    fun clock(): Clock = Clock.systemUTC()
+
+    /** Fake until the backend login exists (M10): accepts 123456. Must not ship. */
+    @Provides
+    @Singleton
+    fun authRepository(): AuthRepository = FakeAuthRepository()
+
+    @Provides
+    fun login(
+        auth: AuthRepository,
+        holder: DatabaseHolder,
+        sessions: SessionStore,
+        clock: Clock,
+    ): Login = Login(auth, LocalLoginAttemptStore(holder::get), sessions, clock)
 }
 
 @Module

@@ -17,6 +17,7 @@ import app.payplan.app.AppViewModel
 import app.payplan.app.ui.common.DataUnavailableScreen
 import app.payplan.app.ui.home.HomeScreen
 import app.payplan.app.ui.language.LanguageScreen
+import app.payplan.app.ui.login.LoginRoute
 import app.payplan.app.ui.settings.SettingsScreen
 import app.payplan.core.data.profile.AppLanguage
 import kotlinx.serialization.Serializable
@@ -38,7 +39,13 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
             AppState.Loading -> Unit
             AppState.DataUnavailable -> DataUnavailableScreen(onRetry = viewModel::retry)
             is AppState.ChooseLanguage -> LanguageScreen(selected = current.shown, onChoose = viewModel::chooseLanguage)
-            is AppState.Ready -> MainScreens(language = current.language, onChooseLanguage = viewModel::chooseLanguage)
+            AppState.SignIn -> LoginRoute()
+            is AppState.Ready ->
+                MainScreens(
+                    language = current.language,
+                    onChooseLanguage = viewModel::chooseLanguage,
+                    onSignOut = viewModel::signOut,
+                )
         }
     }
 }
@@ -47,6 +54,7 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
 private fun MainScreens(
     language: AppLanguage,
     onChooseLanguage: (AppLanguage) -> Unit,
+    onSignOut: () -> Unit,
 ) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = HomeRoute) {
@@ -57,6 +65,7 @@ private fun MainScreens(
             SettingsScreen(
                 language = language,
                 onChooseLanguage = onChooseLanguage,
+                onSignOut = onSignOut,
                 onBack = { navController.popBackStack() },
             )
         }

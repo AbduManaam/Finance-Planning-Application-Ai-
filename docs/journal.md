@@ -137,3 +137,21 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Cause:* the two tap writes run one after another. In between, the profile emits the first tap's language, the sync sees it differs from the screen and queues one more (harmless) write.
    - *Fix:* test the real guarantee. The order of landed writes is recorded, and the older tap must never land after the newer one. That check fails without the `Mutex` and passes with it.
    - *Lesson:* assert the behaviour the user cares about, not an implementation detail such as a call count, unless the count *is* the behaviour (as in the bounce-back test, where a second write means the bug).
+
+---
+
+## Phase 9 — M2.3b login with a fake backend (FR-1)
+
+**Goal:** phone + OTP login, with the FR-1 lockout (5 wrong codes → 15 minutes per number), before the server exists.
+
+**Design**
+- **The rule lives in one place:** `Login` (core-data) is plain Kotlin with three interfaces (`AuthRepository`, `LoginAttemptStore`, `SessionStore`) and an injected `Clock`. JVM tests drive the clock, for example "14:59 later still locked, 15:00 later a fresh count", without waiting 15 minutes.
+- **The lock is stored in the encrypted database** (founder decision), so killing the app does not reset it. It is per number, as in ADR-0002 T-4.
+- **The client lock is a convenience, not security.** The user can move the phone's clock forward. The real boundary is the server's lock in M10. Writing that down stops a future reader from trusting the client lock.
+- **Login does not navigate.** A successful code stores a session; `AppViewModel` sees the session and shows Home. This is the same state-driven pattern as the language step.
+- **First schema change (v1 → v2).** It only adds tables, so Room's `AutoMigration` generates the SQL; the device test opens a v1 database with a profile row on SQLCipher, migrates, and checks the row survived.
+- **Not done here, on purpose:** SMS Retriever auto-fill and a resend cooldown both depend on the real SMS provider (MSG91 message format, server throttle), so they come with M10.
+- **Founder decision Q-G:** after "phone default" in Android settings, the saved language is restored (SRS §8).
+
+**Problems**
+1. **The same comment bug twice.** A KDoc mentioning `` `/v1/auth/*` `` made the file unparseable: `/*` opens a nested comment in Kotlin, exactly as in Phase 6. ktlint caught it locally before CI. *Lesson:* a written lesson helps only if you reread it; a tool that runs every time is what prevents a repeat. Here the local ktlint run is that tool. Never push Kotlin without it.
