@@ -232,6 +232,7 @@ On Arjun's ₹27,000 (plus ₹2,000 freelance to savings), standard rules save p
 | FR-33 | Unsorted items shall wait in a list with a weekly reminder.                                                                                                                                        | Should   | Items appear in Unsorted; reminder fires weekly                                                  |
 | FR-34 | The same spend from SMS and voice within ±2 hours and the same amount shall merge.                                                                                                                 | Should   | Duplicate test merges to one record                                                              |
 | FR-35 | ATM withdrawals shall move to a cash wallet, not count as spent; credit card spends count on the swipe date.                                                                                       | Should   | No double counting in tests                                                                      |
+| FR-78 | SMS received after a phone restart and before the first unlock shall be captured after the first unlock by reading the SMS inbox (catch-up), deduplicated by SMS hash. Nothing is stored before the first unlock. | Must     | Reboot test: SMS sent before first unlock appear once after unlock |
 
 ### 4.7 Cycle and salary day
 
@@ -327,7 +328,7 @@ These set how fast, safe and reliable the app must be; each has a number a teste
 | NFR-5  | Accuracy        | Money engine results                                    | 100% match on all engine fixtures; integer paise only                                    |
 | NFR-6  | Accuracy        | SMS parsing on the test set                             | ≥ 98% correct for supported banks; unknown formats go to Unsorted                        |
 | NFR-7  | Offline         | Core features without internet                          | Home, entries, plan, templates all work offline; sync when online                        |
-| NFR-8  | Security        | Data on the phone                                       | Encrypted database; keys in Android Keystore                                             |
+| NFR-8  | Security        | Data on the phone                                       | Encrypted database; keys in Android Keystore. The key works while the phone is locked (background SMS capture, FR-27) but not before the first unlock after a restart (FR-78); decided 2026-12-01, ADR-0005                                             |
 | NFR-9  | Security        | Data in transit and at rest                             | TLS 1.3 (API 26–28: TLS 1.2 with strong AEAD ciphers only); server database encrypted; backups end-to-end encrypted; phone numbers stored as HMAC-SHA256 with a server-held key |
 | NFR-10 | Security        | Sessions                                                | Access token 15 min, refresh token rotated; admin 2FA, 30-min admin sessions             |
 | NFR-11 | Privacy         | SMS handling                                            | Read on phone only; OTPs skipped; SMS text never uploaded                                |

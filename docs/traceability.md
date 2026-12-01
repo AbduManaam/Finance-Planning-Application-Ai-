@@ -44,6 +44,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-33 | Unsorted items shall wait in a list with a weekly reminder | Should | M6 | | | ⬜ |
 | FR-34 | The same spend from SMS and voice within ±2 hours and the same amount shall merge | Should | M6 | | | ⬜ |
 | FR-35 | ATM withdrawals shall move to a cash wallet, not count as spent; credit card spends cou… | Should | M6 | | | ⬜ |
+| FR-78 | SMS received after a restart, before the first unlock, captured after unlock (catch-up) | Must | M6 | | | ⬜ |
 | FR-36 | The cycle shall run from the user's pay day to the day before the next pay day | Must | M1, M7 | engine/cycle.go | TestSRSAcceptance/FR-36, TestPayDay31AndShortMonths | 🟨 |
 | FR-37 | A new cycle shall start only when the salary is seen (SMS) or confirmed by the user; if… | Must | M1, M7 | engine/cycle.go | TestEarlyAndLateSalary | 🟨 |
 | FR-38 | A salary-like credit up to 5 days early shall prompt "Is this your salary? Start the ne… | Should | M1, M7 | engine/cycle.go | TestEarlyAndLateSalary | 🟨 |

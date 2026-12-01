@@ -1,0 +1,110 @@
+# PayPlan engineering journal
+
+The story of how PayPlan is built: phases, decisions, problems and how they were solved. One entry per phase; newest at the bottom. Each problem is written as **symptom → cause → how it was detected → fix → lesson**.
+
+Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as development assistant. Working rule: every change goes through a PR with green CI; the founder merges.
+
+---
+
+## Phase 0 — Spec review (2026-11-30)
+
+**Goal:** turn the product kit (SRS, app spec, walkthroughs, build prompt) into a buildable plan before writing code.
+
+**What happened:** every engine number in the docs was re-simulated by hand. Most matched; several did not.
+
+**Key findings and decisions**
+- **Undefined bucket kinds broke a claim.** The docs said "no standard rule reaches Manali by Jun 2027 (best 70·15·15)". Whether that is true depends on which buckets count as savings, which was never defined. Founder defined bucket kinds per rule (Q-A); the correct claim became "best is 60·20·20 at ₹12,800, still short of ₹13,430".
+- **Rounded percentages lose money.** The suggested custom split "58·15·27" is a rounding of 57.67·15·27.33; applied literally it misses the goal by ₹90/month. Decision: goal-fix splits are stored as exact amounts.
+- **Two formulas for the same thing.** The spec's mid-month example and the fixture used different formulas and rounding. Decision: the fixture's prorated formula, floored to the rupee (ADR-0003).
+- **Architecture contradiction.** One document said "encrypted backup", another had full money tables on the server. Decision (Q-B): end-to-end encrypted backup; the server never holds readable money data (ADR-0001).
+- **A hidden ambiguity:** does a "Jun 2027" target count June's own contribution? It changes which suggestion appears. Decision (Q-E): no, money must be ready before June starts (ADR-0003 §6).
+- **Platform traps:** Android 8–9 lack TLS 1.3 (allow strong TLS 1.2 there); `in.payplan.app` cannot be a Kotlin package because `in` is a keyword (code uses `app.payplan`, the store ID stays `in.payplan.app`).
+
+**Lesson:** re-derive every number in a spec before coding. Contradictions are cheapest to fix on paper.
+
+---
+
+## Phase 1 — M0 foundations (PR #1, v0.1.0)
+
+**Goal:** monorepo, docs, CI and security gates, buildable stubs for engine, backend, Android and admin web.
+
+**Decisions:** one CI workflow with Go, Android, web, design-token, secret and vulnerability jobs; design tokens in one JSON file generated into Kotlin and CSS, with a WCAG contrast check; float and `time.Now` banned in the engine by lint.
+
+**Problems**
+1. **No Android SDK in the dev container.** `dl.google.com` is blocked, so Android cannot be built locally. *Fix:* build Android only in GitHub Actions; run the ktlint and detekt CLIs locally on the Kotlin sources. *Lesson:* know what your environment can verify and push the rest to CI early.
+2. **A lint rule that silently did nothing.** *Detected* by writing a probe file that should fail (a `float64` in the engine) and seeing which rules fired. The exclusion path was relative to the wrong directory. *Lesson:* test your guards; a rule nobody saw fail may not work.
+3. **gitleaks failed in CI:** `Resource not accessible by integration` (HTTP 403). *Cause:* the action lists PR commits and needs `pull-requests: read`. *Fix:* grant exactly that permission to that one job.
+4. **Trivy disappeared.** The pinned action tag and every release download returned 404. *Decision (founder):* replace it with OSV-Scanner (dependencies) and Grype (container image), downloaded at pinned versions and verified against published SHA-256 checksums.
+5. **OSV-Scanner's first run failed with ~40 standard-library advisories.** *Cause:* Go 1.24 was end-of-life. govulncheck had passed because it only reports vulnerable code you actually call. *Fix:* Go 1.27.4. *Lesson:* two scanners with different philosophies catch different things.
+
+---
+
+## Phase 2 — M1 money engine (PR #2, v0.2.0)
+
+**Goal:** one pure Go engine that computes every number in the app, proven by the founder's fixtures.
+
+**Design:** money is `int64` paise; percentages are basis points (1% = 100); products that could overflow use `math/big`; the engine never reads the clock. Android talks to it through one JSON entry point, `Call(method, json)`, because gomobile only binds simple types (ADR-0004). 17 golden request/response files pin that contract.
+
+**Problems**
+1. **Property tests "failed" twice.** *Cause:* the random generator created impossible states (Spend left larger than all of "to plan"), and the engine correctly rejected them. *Fix:* constrain the generator to realistic states. *Lesson:* when a property test fails, first ask whether the input is realistic.
+2. **Are the tests actually strong?** *Detected by a mutation check:* the daily rounding was broken on purpose and three fixtures failed. *Lesson:* a test suite you have never seen fail proves little.
+3. **Self-review: the goal-check custom split could not be used later.** It produced exact amounts but `Split` and `Replan` only accepted percentage rules. *Fix:* exact-amount rules (`CustomAmounts`); Invest and Save fixed, Spend gets the rest.
+4. **gomobile CI job: `yes: standard output: Broken pipe`.** *Cause:* `yes | sdkmanager` under `set -o pipefail`; `yes` is killed by SIGPIPE when sdkmanager stops reading, and pipefail reports it as failure. *Fix:* accept licences in a step that tolerates SIGPIPE.
+
+---
+
+## Phase 3 — Supply-chain hardening (PR #3)
+
+**Goal:** pin every GitHub Action to a commit SHA and lock Android dependency versions.
+
+**Problems**
+1. **Lockfile generation failed with "cannot choose between the following variants".** *Cause:* resolving AGP's internal configurations at the artifact level. *Fix:* resolve the dependency graph only (`incoming.resolutionResult.root`), and lock only the classpaths that ship or run tests.
+2. **The Android SDK is unavailable locally, so lockfiles cannot be generated here.** *Fix:* a CI workflow generates them and prints the diff into the job log; the diff is applied from the log. Later it became a permanent manual "Gradle lockfiles" workflow.
+
+---
+
+## Phase 4 — Process lessons from merging
+
+1. **Stacked PRs and squash merges.** After a base PR was squash-merged, the next PR showed a conflict. *Cause:* squash merge creates a new commit; the stacked branch still has the original commits. *Fix:* merge `main` into the branch and prove the files are unchanged by comparing tree hashes before and after.
+2. **Tag push refused (HTTP 403).** The cloud session's git proxy blocks tag pushes. *Fix:* the founder creates release tags through GitHub Releases.
+3. **Branch protection is not enforced on GitHub Free private repos.** *Fix:* the process is the protection: PRs only, merge only when all checks are green.
+
+---
+
+## Phase 5 — Dependabot triage and the AGP 9 toolchain (PRs #15, #16)
+
+**Problems**
+1. **Three Dependabot PRs each failed alone.** AGP 9 needs Gradle ≥ 9.6, AGP 8 breaks on Gradle ≥ 9.6, and new Compose needs AGP ≥ 9.1. *Fix:* upgrade them together in one PR; Dependabot now groups the Android toolchain.
+2. **TypeScript 7 PR failed `npm ci` (ERESOLVE).** *Cause:* `typescript-eslint` supports TypeScript < 6.1 only. *Fix:* close it and tell Dependabot to ignore TypeScript ≥ 6.1 for now; `--force` was rejected because it hides the conflict.
+3. **Compose needed `compileSdk` 37.1, not 37.** *Detected* from AAR metadata errors in the Android job. *Fix:* AGP 9's `compileSdk { release(37) { minorApiLevel = 1 } }`.
+4. **Stale lockfile entries.** *Cause:* `--write-locks` keeps entries for configurations that no longer exist. *Fix:* regenerate lockfiles from scratch.
+5. **Trust but verify.** Every new action SHA was checked against its release tag with `git ls-remote`, and every Gradle distribution checksum by downloading and hashing it.
+
+---
+
+## Phase 6 — M2.1 engine on Android (PR #17)
+
+**Goal:** run the Go engine inside the Android app and prove it gives identical answers on a device.
+
+**Design:** the AAR is installed into a project-local Maven repository (a library module cannot depend on a raw `.aar`); a Kotlin `PayPlanEngine` wraps the JSON contract; an emulator job replays all 17 golden files.
+
+**Problems**
+1. **The emulator never booted:** `adb: device 'emulator-5554' not found` until timeout. *Detected* by scrolling past the timeout to the emulator's own `FATAL` line: "Not enough space to create userdata partition". *Fix:* free disk on the runner and give the AVD a 2 GB data partition. *Lesson:* a timeout is an effect; the cause is logged earlier.
+2. **A green job that proved nothing.** The device-test job passed but the log named no tests. *Fix:* a CI step that reads the JUnit XML, prints every passing test and fails if zero ran.
+3. **"Not a valid Kotlin file".** *Cause:* `golden/*.json` inside a KDoc comment: `/*` opens a nested comment in Kotlin.
+
+---
+
+## Phase 7 — M2.2 encrypted database (PR #20)
+
+**Goal:** money data on the phone is unreadable without that phone (NFR-8).
+
+**Design (ADR-0005):** Room on SQLCipher; a random 256-bit database key encrypted by an Android Keystore AES-GCM key; only the encrypted key is stored. Key loss raises `DatabaseKeyUnavailable`, never a silent empty database.
+
+**Decisions with the founder**
+- The key works while the phone is locked, because bank SMS arrive in the background (FR-27).
+- Before the first unlock after a restart, storage is unavailable. The founder proposed queueing SMS; the chosen design is **catch-up from the SMS inbox after unlock** (FR-78), because the inbox is already a durable queue and storing money data in pre-unlock storage is weaker.
+
+**Problems**
+1. **Schema check failed on purpose.** Room generates the schema at build time and the build only runs in CI. The CI check fails on uncommitted schema changes and prints the file, which is then committed. *Lesson:* make drift loud.
+2. **Self-review found four real bugs:** (a) a missing key file with an existing database silently created a new key; (b) the key file was renamed into place without `fsync`, so a power loss could leave an empty key; (c) unchecked Keystore exceptions on some phones would crash the app; (d) every `open()` created a separate database instance. All fixed with tests. *Lesson:* "atomic" (rename) is not "durable" (fsync); and look for code that fills a missing value with a fresh one while something else still depends on the old value.
