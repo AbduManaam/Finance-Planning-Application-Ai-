@@ -17,13 +17,17 @@ value class PhoneNumber private constructor(
 
         /**
          * Accepts what people type: spaces and dashes, and an optional `+91`,
-         * `91` or `0` before the 10 digits. Null if it is not an Indian mobile number.
+         * `91` or `0` before the 10 digits. Null if it is not an Indian mobile
+         * number; any other `+` country code is rejected.
          */
         fun parseIndian(input: String): PhoneNumber? {
-            val digits = input.filterNot { it == ' ' || it == '-' }.removePrefix("+")
+            val compact = input.filterNot { it == ' ' || it == '-' }
+            val digits = compact.removePrefix("+")
+            val hasIndiaCode = digits.length == LOCAL_DIGITS + 2 && digits.startsWith("91")
             val local =
                 when {
-                    digits.length == LOCAL_DIGITS + 2 && digits.startsWith("91") -> digits.drop(2)
+                    hasIndiaCode -> digits.drop(2)
+                    compact.startsWith("+") -> return null // another country code
                     digits.length == LOCAL_DIGITS + 1 && digits.startsWith("0") -> digits.drop(1)
                     else -> digits
                 }

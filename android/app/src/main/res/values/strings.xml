@@ -26,6 +26,7 @@
     <string name="login_resend">Send a new code</string>
     <string name="login_change_number">Change number</string>
     <string name="login_unavailable">Couldn\'t save on this phone. Try again.</string>
+    <string name="login_service_unavailable">Login isn\'t available right now. Try again later.</string>
     <!-- Debug builds only, while login is faked (M10 replaces it). -->
     <string name="login_dev_hint" translatable="false">Development build: the code is 123456.</string>
     <plurals name="login_wrong_code">

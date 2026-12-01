@@ -4,7 +4,6 @@ import android.content.Context
 import app.payplan.app.locale.AppCompatLocaleController
 import app.payplan.app.locale.LocaleController
 import app.payplan.core.data.auth.AuthRepository
-import app.payplan.core.data.auth.FakeAuthRepository
 import app.payplan.core.data.auth.LocalLoginAttemptStore
 import app.payplan.core.data.auth.LocalSessionStore
 import app.payplan.core.data.auth.Login
@@ -43,11 +42,7 @@ object DataModule {
     @Singleton
     fun clock(): Clock = Clock.systemUTC()
 
-    /** Fake until the backend login exists (M10): accepts 123456. Must not ship. */
-    @Provides
-    @Singleton
-    fun authRepository(): AuthRepository = FakeAuthRepository()
-
+    /** [AuthRepository] comes from the debug or release `AuthModule`. */
     @Provides
     fun login(
         auth: AuthRepository,

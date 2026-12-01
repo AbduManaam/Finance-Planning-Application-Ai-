@@ -155,3 +155,22 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **The same comment bug twice.** A KDoc mentioning `` `/v1/auth/*` `` made the file unparseable: `/*` opens a nested comment in Kotlin, exactly as in Phase 6. ktlint caught it locally before CI. *Lesson:* a written lesson helps only if you reread it; a tool that runs every time is what prevents a repeat. Here the local ktlint run is that tool. Never push Kotlin without it.
+2. **Self-review found five real bugs before CI ran:**
+   - (a) After Log out, the login screen came back on the code step with the old number and code, because the login ViewModel lives as long as the activity.
+   - (b) The fake login (123456) was bound in release builds too, guarded only by a comment.
+   - (c) A lock message never ended: "Try again in 15 minutes" stayed, and the field stayed disabled, after the lock was over.
+   - (d) An auto-filled code arriving during a resend was dropped, because the busy check returned early.
+   - (e) Room rows printed the full phone number in `toString()`.
+
+   *Fixes:*
+   - (a) The state resets after a successful login.
+   - (b) The fake now lives only in the `debug` source set; release builds bind `NoAuthService`, which refuses every login (fail closed) and still builds.
+   - (c) A countdown updates each minute and clears the lock at the end.
+   - (d) A complete code is submitted when a step finishes.
+   - (e) The rows mask the number.
+
+   *Lessons:*
+   - "Must not ship" belongs in the build (source sets), not in a comment.
+   - Any ViewModel that outlives its screen needs an explicit reset.
+   - Every "disabled until X" needs a path that re-enables it when X happens.
+3. **A side effect inside `MutableStateFlow.update {}`.** I first called the lock countdown from inside the update lambda. `update` retries its lambda when another write wins the race, so a side effect there can run twice. *Fix:* start the countdown in the step body, and return only a pure state change. *How to spot it:* any `update { }` that calls something other than `copy`.

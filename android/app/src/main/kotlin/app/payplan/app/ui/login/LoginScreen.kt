@@ -155,6 +155,7 @@ private fun ErrorText(error: LoginError) {
             is LoginError.Locked ->
                 pluralStringResource(R.plurals.login_locked, error.minutesLeft, error.minutesLeft)
             LoginError.Unavailable -> stringResource(R.string.login_unavailable)
+            LoginError.ServiceUnavailable -> stringResource(R.string.login_service_unavailable)
         },
     )
 }

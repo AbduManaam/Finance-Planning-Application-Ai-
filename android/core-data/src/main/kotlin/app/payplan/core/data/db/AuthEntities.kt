@@ -14,6 +14,9 @@ data class SessionEntity(
     val phoneE164: String,
     val startedAtEpochMs: Long,
 ) {
+    // Never print the full number (CLAUDE.md: no PII in logs).
+    override fun toString() = "SessionEntity(phone=${maskPhone(phoneE164)}, startedAtEpochMs=$startedAtEpochMs)"
+
     companion object {
         const val SINGLE_ROW_ID = 1
     }
@@ -25,7 +28,14 @@ data class LoginAttemptsEntity(
     @PrimaryKey val phoneE164: String,
     val failures: Int,
     val lockedUntilEpochMs: Long?,
-)
+) {
+    override fun toString() =
+        "LoginAttemptsEntity(phone=${maskPhone(phoneE164)}, failures=$failures, lockedUntilEpochMs=$lockedUntilEpochMs)"
+}
+
+private const val VISIBLE_DIGITS = 4
+
+private fun maskPhone(e164: String) = "••••" + e164.takeLast(VISIBLE_DIGITS)
 
 @Dao
 interface SessionDao {

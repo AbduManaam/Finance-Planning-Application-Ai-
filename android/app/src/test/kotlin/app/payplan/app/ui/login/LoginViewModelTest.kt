@@ -1,23 +1,33 @@
 package app.payplan.app.ui.login
 
 import app.payplan.app.MainDispatcherRule
+import app.payplan.core.data.auth.AuthRepository
 import app.payplan.core.data.auth.FakeAuthRepository
 import app.payplan.core.data.auth.Login
 import app.payplan.core.data.auth.LoginAttemptStore
 import app.payplan.core.data.auth.LoginAttempts
+import app.payplan.core.data.auth.NoAuthService
 import app.payplan.core.data.auth.PhoneNumber
 import app.payplan.core.data.auth.Session
 import app.payplan.core.data.auth.SessionStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -52,6 +62,7 @@ private class MemorySessions : SessionStore {
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
@@ -119,6 +130,78 @@ class LoginViewModelTest {
         assertNull(vm.state.value.phone)
         assertEquals("98765 43210", vm.state.value.phoneInput)
     }
+
+    @Test
+    fun afterASuccessfulLoginTheScreenStartsAgainFromTheNumber() {
+        // The view model outlives the login; after Log out it must not show the old number and code.
+        reachCodeStep()
+        vm.onCodeChange("123456")
+        assertEquals(LoginUiState(), vm.state.value)
+    }
+
+    @Test
+    fun aMissingLoginServiceIsExplained() {
+        val noService = LoginViewModel(Login(NoAuthService(), attempts, sessions, clock), clock)
+        noService.onPhoneChange("9876543210")
+        noService.sendCode()
+        assertEquals(LoginError.ServiceUnavailable, noService.state.value.error)
+        assertFalse(noService.state.value.busy)
+    }
+
+    @Test
+    fun theLockCountsDownAndThenTheCodeCanBeEnteredAgain() =
+        runTest {
+            val start = Instant.parse("2026-12-01T10:00:00Z")
+            val virtualClock =
+                object : Clock() {
+                    override fun instant(): Instant = start.plusMillis(testScheduler.currentTime)
+
+                    override fun getZone() = ZoneOffset.UTC
+
+                    override fun withZone(zone: java.time.ZoneId?) = this
+                }
+            val locking = LoginViewModel(Login(FakeAuthRepository(), attempts, sessions, virtualClock), virtualClock)
+            locking.onPhoneChange("9876543210")
+            locking.sendCode()
+            repeat(5) { locking.onCodeChange("000000") }
+            assertEquals(LoginError.Locked(minutesLeft = 15), locking.state.value.error)
+
+            advanceTimeBy(Duration.ofMinutes(1).toMillis())
+            runCurrent()
+            assertEquals(LoginError.Locked(minutesLeft = 14), locking.state.value.error)
+
+            advanceTimeBy(Duration.ofMinutes(14).toMillis())
+            runCurrent()
+            assertNull("the lock has ended", locking.state.value.error)
+            locking.onCodeChange("123456")
+            assertNotNull(sessions.session.value)
+        }
+
+    @Test
+    fun aCodeAutoFilledDuringAResendIsSubmittedWhenTheResendEnds() =
+        runTest {
+            val slowSend =
+                object : AuthRepository {
+                    override suspend fun requestOtp(phone: PhoneNumber) = delay(1_000)
+
+                    override suspend fun verifyOtp(
+                        phone: PhoneNumber,
+                        code: String,
+                    ) = code == FakeAuthRepository.CODE
+                }
+            val slow = LoginViewModel(Login(slowSend, attempts, sessions, clock), clock)
+            slow.onPhoneChange("9876543210")
+            slow.sendCode()
+            advanceUntilIdle()
+
+            slow.resendCode()
+            assertTrue(slow.state.value.busy)
+            slow.onCodeChange("123456") // autofill while the resend runs
+            assertNull(sessions.session.value)
+
+            advanceUntilIdle()
+            assertNotNull("submitted once the resend ended", sessions.session.value)
+        }
 
     @Test
     fun aStorageFailureIsShownNotACrash() {
