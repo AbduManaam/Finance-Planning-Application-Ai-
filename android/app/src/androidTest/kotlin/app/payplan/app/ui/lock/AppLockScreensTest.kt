@@ -1,6 +1,7 @@
 package app.payplan.app.ui.lock
 
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,29 +43,69 @@ class AppLockScreensTest {
     @Test
     fun settingsSwitchReportsTheWantedState() {
         val changes = mutableListOf<Boolean>()
-        settings(AppLockSetting(enabled = true, available = true)) { changes += it }
+        settings(AppLockSetting(enabled = true, available = true), { changes += it })
 
         compose.onNodeWithText(text(R.string.settings_app_lock)).assertIsOn().performClick()
         assertEquals(listOf(false), changes)
     }
 
     @Test
-    fun withoutAScreenLockTheSwitchCannotBeTurnedOn() {
-        settings(AppLockSetting(enabled = false, available = false)) {}
+    fun withoutAScreenLockATapExplainsAndOpensTheSecuritySettings() {
+        // Phone check, step 8: a disabled switch ignored the tap and said nothing.
+        val changes = mutableListOf<Boolean>()
+        var opened = 0
+        settings(AppLockSetting(enabled = false, available = false), { changes += it }) { opened++ }
 
-        compose.onNodeWithText(text(R.string.settings_app_lock_no_screen_lock)).assertExists()
-        compose.onNodeWithText(text(R.string.settings_app_lock)).assertIsOff().assertIsNotEnabled()
+        compose
+            .onNodeWithText(text(R.string.settings_app_lock))
+            .assertIsOff()
+            .assertIsEnabled()
+            .performClick()
+        compose.onNodeWithText(text(R.string.settings_app_lock_needs_screen_lock_body)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.open_security_settings)).performClick()
+
+        assertEquals("opens the phone's security settings", 1, opened)
+        assertEquals("the lock is not turned on", emptyList<Boolean>(), changes)
+        compose.onNodeWithText(text(R.string.settings_app_lock_needs_screen_lock_body)).assertDoesNotExist()
+    }
+
+    @Test
+    fun notNowClosesTheExplanationAndChangesNothing() {
+        val changes = mutableListOf<Boolean>()
+        var opened = 0
+        settings(AppLockSetting(enabled = false, available = false), { changes += it }) { opened++ }
+
+        compose.onNodeWithText(text(R.string.settings_app_lock)).performClick()
+        compose.onNodeWithText(text(R.string.not_now)).performClick()
+
+        compose.onNodeWithText(text(R.string.settings_app_lock_needs_screen_lock_body)).assertDoesNotExist()
+        assertEquals(0, opened)
+        assertEquals(emptyList<Boolean>(), changes)
+    }
+
+    @Test
+    fun aLockThatIsOnCanBeTurnedOffEvenWithoutAScreenLock() {
+        val changes = mutableListOf<Boolean>()
+        settings(AppLockSetting(enabled = true, available = false), { changes += it })
+
+        compose.onNodeWithText(text(R.string.settings_app_lock)).assertIsOn().performClick()
+        assertEquals(listOf(false), changes)
     }
 
     private fun settings(
         appLock: AppLockSetting,
         onChange: (Boolean) -> Unit,
+        onOpenSecuritySettings: () -> Unit = {},
     ) {
         compose.setContent {
             PayPlanTheme {
                 SettingsScreen(
                     state = SettingsState(AppLanguage.English, appLock),
-                    actions = SettingsActions(onAppLockChange = onChange),
+                    actions =
+                        SettingsActions(
+                            onAppLockChange = onChange,
+                            onOpenSecuritySettings = onOpenSecuritySettings,
+                        ),
                 )
             }
         }

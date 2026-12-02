@@ -18,6 +18,9 @@
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_body">Ask for your fingerprint, face or phone PIN when PayPlan opens.</string>
     <string name="settings_app_lock_no_screen_lock">Set a screen lock on your phone first.</string>
+    <string name="settings_app_lock_needs_screen_lock_body">App lock uses your phone\'s own fingerprint, face or PIN. Set a screen lock in your phone\'s settings, then come back and turn on App lock.</string>
+    <string name="open_security_settings">Open settings</string>
+    <string name="not_now">Not now</string>
     <string name="lock_title">PayPlan is locked</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_prompt_title">Unlock PayPlan</string>

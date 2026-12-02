@@ -10,12 +10,17 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,6 +50,8 @@ data class SettingsActions(
     val onAppLockChange: (Boolean) -> Unit = {},
     val onSignOut: () -> Unit = {},
     val onBack: () -> Unit = {},
+    /** Opens the phone's security settings, where the user sets a screen lock. */
+    val onOpenSecuritySettings: () -> Unit = {},
 )
 
 /** Settings: language (FR-4), app lock (FR-3), log out. */
@@ -62,28 +69,32 @@ fun SettingsScreen(
         Text(text = stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Text(text = stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
         LanguagePicker(selected = state.language, onChoose = actions.onChooseLanguage)
-        AppLockRow(state.appLock, actions.onAppLockChange)
+        AppLockRow(state.appLock, actions.onAppLockChange, actions.onOpenSecuritySettings)
         OutlinedButton(onClick = actions.onSignOut) { Text(stringResource(R.string.settings_log_out)) }
     }
 }
 
+/**
+ * The app lock switch. With no screen lock on the phone it cannot be turned on,
+ * but it stays tappable: a disabled switch ignores the tap and the user cannot
+ * tell why. The tap explains and offers the phone's security settings instead.
+ */
 @Composable
 private fun AppLockRow(
     setting: AppLockSetting,
     onChange: (Boolean) -> Unit,
+    onOpenSecuritySettings: () -> Unit,
 ) {
+    var explain by rememberSaveable { mutableStateOf(false) }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = Sizes.minTouchTarget)
-                .toggleable(
-                    value = setting.enabled,
+                .toggleable(value = setting.enabled, role = Role.Switch) { wanted ->
                     // Turning it off is always allowed, even if the screen lock was removed since.
-                    enabled = setting.available || setting.enabled,
-                    role = Role.Switch,
-                    onValueChange = onChange,
-                ),
+                    if (wanted && !setting.available) explain = true else onChange(wanted)
+                },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -101,7 +112,23 @@ private fun AppLockRow(
             )
         }
         // The row handles the toggle; a second target would be read twice by TalkBack.
-        Switch(checked = setting.enabled, onCheckedChange = null, enabled = setting.available || setting.enabled)
+        Switch(checked = setting.enabled, onCheckedChange = null)
+    }
+    if (explain) {
+        AlertDialog(
+            onDismissRequest = { explain = false },
+            title = { Text(stringResource(R.string.settings_app_lock_no_screen_lock)) },
+            text = { Text(stringResource(R.string.settings_app_lock_needs_screen_lock_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explain = false
+                    onOpenSecuritySettings()
+                }) { Text(stringResource(R.string.open_security_settings)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { explain = false }) { Text(stringResource(R.string.not_now)) }
+            },
+        )
     }
 }
 

@@ -1,5 +1,9 @@
 package app.payplan.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
@@ -111,6 +115,7 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
                                 }
                             },
                             onSignOut = viewModel::signOut,
+                            onOpenSecuritySettings = { openSecuritySettings(activity) },
                         ),
                 )
         }
@@ -130,6 +135,25 @@ private fun MainScreens(
         composable<SettingsRoute> {
             SettingsScreen(state = state, actions = actions.copy(onBack = { navController.popBackStack() }))
         }
+    }
+}
+
+/**
+ * Opens the phone's security settings (screen lock). Some phones' settings
+ * apps lack that screen; then the main settings open instead.
+ */
+private fun openSecuritySettings(context: Context) {
+    when (
+        val error =
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_SECURITY_SETTINGS),
+                )
+            }.exceptionOrNull()
+    ) {
+        null -> Unit
+        is ActivityNotFoundException -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        else -> throw error
     }
 }
 

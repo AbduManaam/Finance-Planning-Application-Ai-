@@ -214,3 +214,18 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 **Founder decisions (Q-H):** 1-minute grace, screenshots blocked while the lock is on, and the phone's own PIN only (no app PIN). All three match the implementation, and they are recorded in SRS §8.
 
 **Manual checks on a real phone:** the CI emulator has no screen lock, so the biometric prompt cannot be tested there. CI now uploads the debug APK (artifact `payplan-debug-apk`, kept 14 days) so the founder can run the manual checks. Each CI run signs with a different throwaway debug key, so the previous build must be uninstalled first.
+
+**Phone check (founder, Android 13, build TPIA.220624.014):**
+- Passed: grace, relock after 1 minute, rotation during the prompt, screenshots blocked, other settings unchanged. Swiping the app away and reopening it asks for unlock.
+- Failed: step 8.
+
+3. **A switch that silently did nothing** (founder's phone check, step 8).
+   - *Symptom:* with no screen lock on the phone, tapping App lock did nothing.
+   - *Cause:* I had disabled the row in that case. A disabled control ignores taps and gives no feedback. The hint line was there in small text, but nothing reacted to the tap.
+   - *Why the tests missed it:* `withoutAScreenLockTheSwitchCannotBeTurnedOn` asserted that the switch was disabled, so it confirmed the confusing behaviour.
+   - *Fix:* the row stays tappable. A tap explains the problem ("Set a screen lock on your phone first") and offers **Open settings** (the phone's security settings) or **Not now**. Availability is re-checked on resume, so the switch works as soon as the user returns.
+   - *New tests:* the tap explains and opens settings without turning the lock on; Not now changes nothing; a lock that is on can still be turned off.
+   - *Lessons:*
+     - Don't disable an action the user will try. Explain why it can't happen and offer the way forward.
+     - A test can lock in a bad UX decision: test what the user should experience, not what the code happens to do.
+     - Real-phone checks catch what emulators and unit tests cannot.
