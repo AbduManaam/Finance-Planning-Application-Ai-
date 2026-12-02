@@ -4,24 +4,43 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [0.3.0] — M2: Android shell
+
 ### Added
-- App lock (M2.3c, FR-3): fingerprint or face with the phone's PIN, pattern or password as fallback (BiometricPrompt). Asks at app start and after 1 minute in the background; turning it on or off asks for unlock first; needs a screen lock on the phone. While on, the app is hidden in the recent-apps screen and screenshots are blocked (`FLAG_SECURE`).
-- Login (M2.3b, FR-1): mobile number then 6-digit code, on a fake backend that accepts 123456 until the server login exists (M10). Five wrong codes lock that number for 15 minutes; the count and the lock are stored in the encrypted database and survive a restart. Log out in Settings. The code field asks the keyboard and autofill for the SMS code (FR-2, partial).
-- Database schema v2 (`session`, `login_attempts`) with the first migration and its device test.
-- App shell (M2.3a): Hilt dependency injection, Compose navigation, first-open language choice and a Settings screen to change it (FR-4). Per-app language through AppCompat (stored by Android 13+, by AppCompat on 8–12) and kept in sync with the encrypted profile; storage failures (lost key, SQLCipher error, full disk) show a "data unavailable" screen with Try again instead of crashing or showing an empty app.
-- `core-data`: `ProfileRepository` (language, defaults: Pro style, ₹200/day floor) and `DatabaseHolder`, which opens the database off the main thread.
-- `docs/journal.md`: engineering journal of phases, decisions and problems (symptom, cause, detection, fix, lesson), backfilled M0–M2.2.
-- SRS FR-78: SMS received after a restart, before the first unlock, are captured after unlock from the SMS inbox; NFR-8 records that the database key works while the phone is locked.
-- `core-data` Android module: encrypted on-device database (Room + SQLCipher), 256-bit key wrapped by an Android Keystore AES-GCM key, `profile` table; Room schemas committed with a CI drift check (M2.2, NFR-8, ADR-0005).
-- `engine-bridge` Android module: Kotlin API over the Go engine AAR (`PayPlanEngine`, `EngineResult`, contract check); golden contract replayed on an emulator in CI; app depends on it so the R8 release build packages the native engine (M2.1, ADR-0004).
+- **Go engine on Android** (M2.1, ADR-0004): `engine-bridge` module with a Kotlin API over the gomobile AAR (`PayPlanEngine`, `EngineResult`, contract check). The 17 golden files are replayed on an emulator in CI. The R8 release build packages the native engine.
+- **Encrypted on-device database** (M2.2, NFR-8, ADR-0005): Room on SQLCipher.
+  - A random 256-bit key, wrapped by an Android Keystore AES-GCM key, that works while the phone is locked.
+  - Key loss shows an error; the data is never silently replaced with an empty database.
+  - Room schemas are committed, with a CI drift check.
+- **App shell and language** (M2.3a, FR-4): Hilt, Compose navigation, first-open language choice (English / മലയാളം) and Settings to change it.
+  - The per-app language is kept in sync with the encrypted profile.
+  - After a reset to "phone default", the saved language is restored (Q-G).
+  - Storage failures show "data unavailable" with Try again.
+- **Login** (M2.3b, FR-1): mobile number, then a 6-digit code.
+  - Five wrong codes lock that number for 15 minutes; the lock is stored in the encrypted database.
+  - Log out in Settings.
+  - The code field offers the SMS code from the keyboard or autofill (FR-2, partial).
+  - Runs on a fake backend until M10 (see Security).
+- **Database schema v2** (`session`, `login_attempts`): the first migration, with its device test.
+- **App lock** (M2.3c, FR-3): fingerprint or face, with the phone's own PIN, pattern or password as the fallback (no app PIN).
+  - Asks at start and after 1 minute in the background; turning it on or off asks for unlock first.
+  - Applies only while the phone has a screen lock, so a user can never be shut out.
+- **CI:** the debug APK is uploaded on every run, for manual checks on a phone.
+- **Docs:**
+  - `docs/journal.md`, the engineering journal.
+  - SRS FR-78: SMS received before the first unlock after a restart are caught up after unlock.
+  - SRS decisions Q-G and Q-H.
 
 ### Changed
-- Android toolchain: AGP 9.5.3, Gradle 9.9.2, compileSdk 37.1, Kotlin 2.4.21 (built-in Kotlin, no `kotlin-android` plugin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
-- CI actions updated (checkout v7, setup-go v7, upload-artifact v7, gitleaks-action v3, setup-gradle v6); Dependabot groups Actions and the Android toolchain.
+- **Android toolchain:** AGP 9.5.3, Gradle 9.9.3, compileSdk 37.1, Kotlin 2.4.21 (built-in Kotlin), Compose BOM 2026.11.01; lockfiles regenerated from scratch.
+- **CI:** actions updated (checkout v7, setup-go v7, upload-artifact v7, gitleaks-action v3, setup-gradle v6); Dependabot groups Actions and the Android toolchain.
+- **App version:** 0.3.0 (versionCode 3).
 
 ### Security
-- **Login is faked** (`FakeAuthRepository` accepts 123456 for any number). It is wired in `app/di/AppModule.kt` and must be replaced by the server login (M10) before any release.
-- Phone numbers are never printed in full: `PhoneNumber.toString()` shows only the last four digits.
+- **The login is faked in debug builds only.** `FakeAuthRepository` accepts 123456 and lives in the `debug` source set. Release builds bind `NoAuthService`, which refuses every login until the server login exists (M10).
+- **While the app lock is on,** the app is hidden in the recent-apps screen and screenshots are blocked (`FLAG_SECURE`, ADR-0002 T-3).
+- **Phone numbers are never printed in full:** `PhoneNumber.toString()` and the Room rows show only the last four digits.
+- **Android backup is off** (`allowBackup=false`); the database key is stored in `noBackupFilesDir`.
 
 ## [0.2.0] — M1: money engine
 

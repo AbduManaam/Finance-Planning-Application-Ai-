@@ -210,3 +210,7 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    *Lessons:*
    - For every gate, ask "what if the thing that opens it disappears?" A lock with no possible key is a denial of service against your own user.
    - Security-relevant UI must not wait on unrelated I/O: derive "locked" from the fastest source.
+
+**Founder decisions (Q-H):** 1-minute grace, screenshots blocked while the lock is on, and the phone's own PIN only (no app PIN). All three match the implementation, and they are recorded in SRS §8.
+
+**Manual checks on a real phone:** the CI emulator has no screen lock, so the biometric prompt cannot be tested there. CI now uploads the debug APK (artifact `payplan-debug-apk`, kept 14 days) so the founder can run the manual checks. Each CI run signs with a different throwaway debug key, so the previous build must be uninstalled first.
