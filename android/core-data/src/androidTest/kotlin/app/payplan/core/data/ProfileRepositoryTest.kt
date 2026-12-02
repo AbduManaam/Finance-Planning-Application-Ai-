@@ -5,8 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.PayPlanDatabase
 import app.payplan.core.data.db.ProfileEntity
+import app.payplan.core.data.plan.AgeBand
+import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.LocalProfileRepository
+import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.security.DatabaseKeyProvider
 import app.payplan.core.data.security.KeystoreKeyWrapper
@@ -103,5 +106,25 @@ class ProfileRepositoryTest {
                 ),
                 repository.observe().first(),
             )
+        }
+
+    @Test
+    fun onboardingAnswersAreStoredAndSkipsStayNull() =
+        runBlocking {
+            repository.setLanguage(AppLanguage.English)
+            repository.setAboutYou(AgeBand.From25To34, Occupation.Salaried)
+            repository.setOnboardingStep(OnboardingStep.FixedCosts)
+            repository.setNoFixedCosts(true)
+            repository.setPlanPerSource(true)
+            val profile = repository.observe().first()!!
+            assertEquals(AgeBand.From25To34, profile.ageBand)
+            assertEquals(Occupation.Salaried, profile.occupation)
+            assertEquals(OnboardingStep.FixedCosts, profile.onboardingStep)
+            assertEquals(true, profile.noFixedCosts)
+            assertEquals(true, profile.planPerSource)
+
+            repository.setAboutYou(null, null) // skipped (FR-79)
+            assertNull(repository.observe().first()!!.ageBand)
+            assertEquals("other settings untouched", AppLanguage.English, repository.observe().first()!!.language)
         }
 }

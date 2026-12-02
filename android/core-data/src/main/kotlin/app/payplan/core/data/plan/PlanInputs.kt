@@ -1,0 +1,227 @@
+package app.payplan.core.data.plan
+
+// What the user tells the app in onboarding (M3): incomes, fixed costs and
+// goals. Money is integer paise (CLAUDE.md). Each `validate()` returns the
+// problems a screen shows; an empty list means the value can be saved.
+
+/** Q-K: used only to suggest a rule (FR-6). There is no under-18 band (Q-I). */
+enum class AgeBand(
+    val key: String,
+) {
+    From18To24("18_24"),
+    From25To34("25_34"),
+    From35To44("35_44"),
+    From45To59("45_59"),
+    From60("60_plus"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): AgeBand? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** FR-6. The keys match the engine's `Occupation` (engine/recommend.go). */
+enum class Occupation(
+    val key: String,
+) {
+    Student("student"),
+    FirstJob("first_job"),
+    Salaried("salaried"),
+    Freelancer("freelancer"),
+    Family("family"),
+    Retired("retired"),
+    Other("other"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): Occupation? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class IncomeType(
+    val key: String,
+) {
+    Salary("salary"),
+    Freelance("freelance"),
+    Business("business"),
+    Pension("pension"),
+    Rent("rent"),
+    Allowance("allowance"),
+    Other("other"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): IncomeType = entries.firstOrNull { it.key == key } ?: Other
+    }
+}
+
+/** Q-J: monthly on a pay day, or irregular with an estimate and a minimum. */
+enum class IncomeFrequency(
+    val key: String,
+) {
+    Monthly("monthly"),
+    Irregular("irregular"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): IncomeFrequency = entries.firstOrNull { it.key == key } ?: Monthly
+    }
+}
+
+enum class InputProblem {
+    NameMissing,
+    AmountNotPositive,
+    AmountTooLarge,
+    PayDayOutOfRange,
+    PayDayMissing,
+    MinimumNegative,
+    MinimumAboveEstimate,
+    MinimumOnMonthlyIncome,
+    DueDayOutOfRange,
+    RepeatNotSupported,
+    SavedNegative,
+    SavedAboveTarget,
+}
+
+/**
+ * FR-7, FR-8. [amountPaise] is the monthly amount, or the estimate for
+ * irregular income. [minimumPaise] is only for irregular income (default
+ * ₹500, may be ₹0: then nothing is planned from it until money arrives).
+ */
+data class IncomeSource(
+    val id: Long = 0,
+    val type: IncomeType,
+    val name: String,
+    val amountPaise: Long,
+    val frequency: IncomeFrequency,
+    val payDay: Int? = null,
+    val minimumPaise: Long? = null,
+    /** FR-9: the income that pays the fixed costs (salary suggested). */
+    val paysFixedCosts: Boolean = false,
+) {
+    fun validate(): List<InputProblem> =
+        buildList {
+            if (name.isBlank()) add(InputProblem.NameMissing)
+            addAll(amountProblems(amountPaise))
+            when (frequency) {
+                IncomeFrequency.Monthly -> {
+                    if (payDay == null) add(InputProblem.PayDayMissing)
+                    if (payDay != null && payDay !in DAYS) add(InputProblem.PayDayOutOfRange)
+                    if (minimumPaise != null) add(InputProblem.MinimumOnMonthlyIncome)
+                }
+                IncomeFrequency.Irregular -> {
+                    val minimum = minimumPaise ?: DEFAULT_MINIMUM_PAISE
+                    if (minimum < 0) add(InputProblem.MinimumNegative)
+                    if (minimum > amountPaise) add(InputProblem.MinimumAboveEstimate)
+                    if (payDay != null && payDay !in DAYS) add(InputProblem.PayDayOutOfRange)
+                }
+            }
+        }
+
+    companion object {
+        /** FR-8: ₹500. */
+        const val DEFAULT_MINIMUM_PAISE = 50_000L
+    }
+}
+
+/** FR-10 presets. */
+enum class FixedCostPreset(
+    val key: String,
+) {
+    Rent("rent"),
+    Emi("emi"),
+    Bills("bills"),
+    Insurance("insurance"),
+    PhoneInternet("phone_internet"),
+    SchoolFees("school_fees"),
+    FamilySupport("family_support"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): FixedCostPreset? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * FR-10, FR-11. [preset] is null for a custom cost. [endsOnEpochDay] is the
+ * optional end date (FR-13; the "where does the freed money go" prompt comes
+ * with cycles in M7).
+ */
+data class FixedCost(
+    val id: Long = 0,
+    val preset: FixedCostPreset?,
+    val name: String,
+    val amountPaise: Long,
+    val dueDay: Int,
+    val repeatMonths: Int = 1,
+    val paidFromIncomeId: Long? = null,
+    val endsOnEpochDay: Long? = null,
+) {
+    fun validate(): List<InputProblem> =
+        buildList {
+            if (name.isBlank()) add(InputProblem.NameMissing)
+            addAll(amountProblems(amountPaise))
+            if (dueDay !in DAYS) add(InputProblem.DueDayOutOfRange)
+            if (repeatMonths !in REPEAT_MONTHS) add(InputProblem.RepeatNotSupported)
+        }
+
+    companion object {
+        /** The engine's set (engine/fixed.go): monthly, every 2, 3 or 6 months, yearly. */
+        val REPEAT_MONTHS = setOf(1, 2, 3, 6, 12)
+    }
+}
+
+/** FR-14 presets; the emergency fund is suggested first (FR-15, M3.4). */
+enum class GoalPreset(
+    val key: String,
+) {
+    EmergencyFund("emergency_fund"),
+    Trip("trip"),
+    Bike("bike"),
+    Phone("phone"),
+    Wedding("wedding"),
+    Course("course"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): GoalPreset? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * FR-14. [targetYearMonth] is optional, e.g. 202706 for Jun 2027 (ADR-0003 §6:
+ * the money must be ready before that month starts). [priority] orders goals;
+ * 1 is filled first.
+ */
+data class Goal(
+    val id: Long = 0,
+    val preset: GoalPreset?,
+    val name: String,
+    val targetPaise: Long,
+    val savedPaise: Long = 0,
+    val targetYearMonth: Int? = null,
+    val priority: Int = 0,
+) {
+    fun validate(): List<InputProblem> =
+        buildList {
+            if (name.isBlank()) add(InputProblem.NameMissing)
+            addAll(amountProblems(targetPaise))
+            if (savedPaise < 0) add(InputProblem.SavedNegative)
+            if (savedPaise > targetPaise) add(InputProblem.SavedAboveTarget)
+        }
+}
+
+private val DAYS = 1..31
+
+/**
+ * ₹1,000 crore (10^10 rupees × 100 paise): far above any personal plan and
+ * well inside the engine's limit of 10^15 paise (engine/money.go).
+ */
+const val MAX_AMOUNT_PAISE = 1_000_000_000_000L
+
+private fun amountProblems(paise: Long): List<InputProblem> =
+    when {
+        paise <= 0 -> listOf(InputProblem.AmountNotPositive)
+        paise > MAX_AMOUNT_PAISE -> listOf(InputProblem.AmountTooLarge)
+        else -> emptyList()
+    }

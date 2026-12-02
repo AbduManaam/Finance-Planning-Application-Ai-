@@ -173,6 +173,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day (1–31).                              | Must     | Salary ₹45,000 on the 7th saves and starts cycles on the 7th    |
 | FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults to ₹500 and may be ₹0.              | Must     | With minimum ₹0, nothing is planned from it until money arrives |
 | FR-9 | The user shall choose one plan for all income or one plan per source, and which income pays fixed costs (salary suggested). | Must     | Choice saved and shown in the plan summary                      |
+| FR-79 | Optional onboarding steps (age band and occupation, goals) may be skipped; skipped steps appear in a "Finish setup" list on Home until done. Fixed costs cannot be skipped but accept "I have no fixed costs". | Must | Skipping goals reaches Home with "Add a goal" in Finish setup; "I have no fixed costs" plans the whole income with no warning |
 
 ### 4.3 Fixed costs
 
@@ -478,6 +479,10 @@ Decided by the product owner on 2026-11-30.
 | Q-E | Does a target date "Jun 2027" count June's own contribution? | **No**: the goal must be ready before June's cycle starts (ADR-0003 §6); ₹13,430/month and ≈ 58·15·27 stand | FR-17 fixture              |
 | Q-G | App language after the user resets it to "phone default" in Android settings | **Restore the saved language** (decided 2026-12-01): the phone may use a language PayPlan does not ship. Known cost: the user's reset is undone | FR-4 |
 | Q-H | App lock details | **1-minute grace** in the background; **screenshots blocked** (`FLAG_SECURE`) while the lock is on; **phone PIN/pattern/password only**, no separate app PIN (decided 2026-12-02) | FR-3, ADR-0002 T-3 |
+| Q-I | Minimum age | **18+ only in v1** (decided 2026-12-02): the DPDP Act 2023 needs verifiable parental consent for under-18s. Onboarding has no under-18 band; a user who says they are under 18 is told PayPlan is for 18+ for now | FR-6, DPDP |
+| Q-J | Income frequency in v1 | **Monthly and irregular only** (decided 2026-12-02): the engine plans in monthly pay-day cycles; weekly or daily pay needs engine work and fixtures (later) | FR-7, FR-8 |
+| Q-K | Age bands | **18–24, 25–34, 35–44, 45–59, 60+** (decided 2026-12-02); used only to suggest a rule | FR-6 |
+| Q-L | Skipping onboarding steps | **Skippable:** age band and occupation, goals, notifications, SMS, app lock. **Not skippable:** language, login, at least one income. **Fixed costs:** no skip, but a one-tap "I have no fixed costs" (option B, decided 2026-12-02), because a skipped fixed cost would inflate safe-to-spend | FR-79 |
 
 **Still open** (decide before M10):
 

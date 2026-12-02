@@ -1,5 +1,8 @@
 package app.payplan.core.data.profile
 
+import app.payplan.core.data.plan.AgeBand
+import app.payplan.core.data.plan.Occupation
+
 /** Languages the app ships (FR-4). [tag] is the BCP 47 tag stored in the profile. */
 enum class AppLanguage(
     val tag: String,
@@ -14,12 +17,36 @@ enum class AppLanguage(
     }
 }
 
+/** Onboarding steps in order (M3). The app resumes at the stored step after a restart. */
+enum class OnboardingStep(
+    val key: String,
+) {
+    AboutYou("about_you"),
+    Income("income"),
+    FixedCosts("fixed_costs"),
+    Goals("goals"),
+    Done("done"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): OnboardingStep = entries.firstOrNull { it.key == key } ?: AboutYou
+    }
+}
+
 /** The user's settings. Exists once the language has been chosen at first open. */
 data class Profile(
     val language: AppLanguage,
     val persona: String,
     val dailyFloorPaise: Long,
     val appLockEnabled: Boolean,
+    /** Null: skipped or not answered yet (FR-79); the rule suggestion then uses "other". */
+    val ageBand: AgeBand? = null,
+    val occupation: Occupation? = null,
+    val onboardingStep: OnboardingStep = OnboardingStep.AboutYou,
+    /** "I have no fixed costs" (Q-L option B), which differs from "not answered". */
+    val noFixedCosts: Boolean = false,
+    /** FR-9: one plan per income source instead of one for all income. */
+    val planPerSource: Boolean = false,
 ) {
     companion object {
         /** Assistant style (FR-56: pro or buddy) until the user picks one. */

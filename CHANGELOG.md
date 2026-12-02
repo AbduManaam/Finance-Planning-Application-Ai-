@@ -4,6 +4,13 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Added
+- **Onboarding data** (M3.1): database schema v3 with `income_sources`, `fixed_costs` and `goals`, and profile columns for age band, occupation, onboarding step, "I have no fixed costs" and plan mode.
+  - Domain models with validation (pay day 1–31; irregular minimum ₹0–estimate, default ₹500; repeat every 1, 2, 3, 6 or 12 months; saved ≤ target; amounts up to ₹1,000 crore).
+  - Repositories: one income pays the fixed costs (FR-9); deleting an income keeps its costs; new goals go last.
+  - Migration v2 → v3, with device tests.
+- **SRS:** FR-79 (skippable onboarding steps) and decisions Q-I (18+ only), Q-J (monthly and irregular income), Q-K (age bands) and Q-L (fixed costs: "I have none", no skip).
+
 ## [0.3.0] — M2: Android shell
 
 ### Added

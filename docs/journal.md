@@ -229,3 +229,24 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
      - Don't disable an action the user will try. Explain why it can't happen and offer the way forward.
      - A test can lock in a bad UX decision: test what the user should experience, not what the code happens to do.
      - Real-phone checks catch what emulators and unit tests cannot.
+
+---
+
+## Phase 11 — M3.1 onboarding data
+
+**Goal:** store everything onboarding asks for (FR-6–15), before building its screens.
+
+**Founder decisions:**
+- Q-I: 18+ only in v1, because the DPDP Act needs parental consent for minors.
+- Q-J: monthly and irregular income only, because the engine plans in monthly cycles.
+- Q-K: age bands 18–24 … 60+.
+- Q-L: fixed costs cannot be skipped but accept "I have none"; age and occupation and goals can be skipped (FR-79).
+
+**Design**
+- **Validation lives in the domain models** (`IncomeSource.validate()` and the others), as plain Kotlin with JVM tests. The screens will show the problems; the repositories refuse invalid values as a second line of defence.
+- **"Not answered" vs "none":** `noFixedCosts` is a separate flag, because an empty table cannot tell "the user has none" from "the user has not got there yet". The same reasoning makes a skipped age band `null`, not a default.
+- **Foreign key with `SET NULL`:** deleting an income keeps its fixed costs, unassigned, rather than silently deleting the rent.
+- **Keys match the engine:** occupation keys are the engine's (`engine/recommend.go`), with a test that fails if they drift.
+
+**Problems**
+1. **A comment that lied about a number.** The maximum amount was written as `100_000_000_000_000L / 1_000` with the comment "₹1,000 crore". Running the arithmetic gave ₹100 crore, ten times smaller. *Fix:* a plain literal (`1_000_000_000_000L`) with the arithmetic in the comment, plus a test at the exact limit. *Lesson:* compute a constant before trusting its comment, and prefer literals a reader can check.
