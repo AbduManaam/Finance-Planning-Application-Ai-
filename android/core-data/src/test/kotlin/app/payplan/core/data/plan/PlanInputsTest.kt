@@ -12,6 +12,7 @@ import app.payplan.core.data.plan.InputProblem.PayDayOutOfRange
 import app.payplan.core.data.plan.InputProblem.RepeatNotSupported
 import app.payplan.core.data.plan.InputProblem.SavedAboveTarget
 import app.payplan.core.data.plan.InputProblem.SavedNegative
+import app.payplan.core.data.plan.InputProblem.TargetMonthInvalid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -123,6 +124,26 @@ class PlanInputsTest {
         assertEquals(emptyList<InputProblem>(), trip.copy(savedPaise = rupees(40_000)).validate())
         assertEquals(listOf(SavedNegative), trip.copy(savedPaise = -1).validate())
         assertEquals(listOf(SavedAboveTarget), trip.copy(savedPaise = rupees(40_001)).validate())
+    }
+
+    @Test
+    fun aTargetMonthMustBeARealMonth() {
+        val trip = Goal(preset = GoalPreset.Trip, name = "Trip", targetPaise = rupees(40_000))
+        for (ok in listOf(
+            202706,
+            202701,
+            202712,
+        )) {
+            assertEquals("$ok", emptyList<InputProblem>(), trip.copy(targetYearMonth = ok).validate())
+        }
+        for (bad in listOf(202713, 202700, 7, 999912, 1_202_706)) {
+            assertEquals("$bad", listOf(TargetMonthInvalid), trip.copy(targetYearMonth = bad).validate())
+        }
+    }
+
+    @Test
+    fun anUnknownFrequencyReadsAsIrregularSoNothingUncertainIsPlanned() {
+        assertEquals(IncomeFrequency.Irregular, IncomeFrequency.fromKey("weekly"))
     }
 
     @Test

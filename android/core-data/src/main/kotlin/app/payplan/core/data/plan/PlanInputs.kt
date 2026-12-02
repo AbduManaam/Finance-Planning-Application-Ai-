@@ -64,7 +64,11 @@ enum class IncomeFrequency(
     ;
 
     companion object {
-        fun fromKey(key: String): IncomeFrequency = entries.firstOrNull { it.key == key } ?: Monthly
+        /**
+         * An unknown key (e.g. from a newer version's backup) reads as Irregular:
+         * then only the minimum is planned, never money that may not come.
+         */
+        fun fromKey(key: String): IncomeFrequency = entries.firstOrNull { it.key == key } ?: Irregular
     }
 }
 
@@ -81,6 +85,7 @@ enum class InputProblem {
     RepeatNotSupported,
     SavedNegative,
     SavedAboveTarget,
+    TargetMonthInvalid,
 }
 
 /**
@@ -144,8 +149,9 @@ enum class FixedCostPreset(
 
 /**
  * FR-10, FR-11. [preset] is null for a custom cost. [endsOnEpochDay] is the
- * optional end date (FR-13; the "where does the freed money go" prompt comes
- * with cycles in M7).
+ * optional end date (FR-13). Whether it is already past needs today's date,
+ * so it is checked where cycles exist (M7), with the "where does the freed
+ * money go" prompt.
  */
 data class FixedCost(
     val id: Long = 0,
@@ -208,7 +214,17 @@ data class Goal(
             addAll(amountProblems(targetPaise))
             if (savedPaise < 0) add(InputProblem.SavedNegative)
             if (savedPaise > targetPaise) add(InputProblem.SavedAboveTarget)
+            if (targetYearMonth != null && !isValidYearMonth(targetYearMonth)) add(InputProblem.TargetMonthInvalid)
         }
+
+    private companion object {
+        val YEARS = 2000..2100
+        val MONTHS = 1..12
+        const val MONTH_DIGITS = 100 // YYYYMM: the month is the last two digits
+
+        /** YYYYMM with a real month (the engine's YearMonth). Whether it is in the future is checked in M4. */
+        fun isValidYearMonth(value: Int) = value / MONTH_DIGITS in YEARS && value % MONTH_DIGITS in MONTHS
+    }
 }
 
 private val DAYS = 1..31

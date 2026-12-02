@@ -31,7 +31,7 @@ interface PlanInputsRepository {
 
     suspend fun deleteFixedCost(id: Long)
 
-    /** A new goal (priority 0) goes last. */
+    /** A new goal (priority 0) goes last; an update with priority 0 keeps its place. */
     suspend fun saveGoal(goal: Goal): Long
 
     suspend fun deleteGoal(id: Long)
@@ -64,7 +64,21 @@ class LocalPlanInputsRepository(
 
     override suspend fun saveFixedCost(cost: FixedCost): Long {
         requireValid(cost.validate())
-        return database().fixedCostDao().upsert(cost.toEntity()).let { if (cost.id != 0L) cost.id else it }
+        val db = database()
+        return db.withTransaction {
+            // The paying income may have been deleted meanwhile: keep the cost, unassigned,
+            // instead of failing the foreign key (which would read as "data unavailable").
+            val payer = cost.paidFromIncomeId?.takeIf { db.incomeSourceDao().exists(it) }
+            db.fixedCostDao().upsert(cost.copy(paidFromIncomeId = payer).toEntity()).let {
+                if (cost.id !=
+                    0L
+                ) {
+                    cost.id
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     override suspend fun deleteFixedCost(id: Long) = database().fixedCostDao().delete(id)
@@ -74,7 +88,12 @@ class LocalPlanInputsRepository(
         val db = database()
         return db.withTransaction {
             val dao = db.goalDao()
-            val priority = if (goal.priority > 0) goal.priority else dao.maxPriority() + 1
+            val priority =
+                when {
+                    goal.priority > 0 -> goal.priority
+                    goal.id != 0L -> dao.priorityOf(goal.id) ?: (dao.maxPriority() + 1)
+                    else -> dao.maxPriority() + 1
+                }
             dao.upsert(goal.copy(priority = priority).toEntity()).let { if (goal.id != 0L) goal.id else it }
         }
     }

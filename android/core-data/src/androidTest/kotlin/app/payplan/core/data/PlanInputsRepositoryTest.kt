@@ -151,6 +151,45 @@ class PlanInputsRepositoryTest {
         }
 
     @Test
+    fun aCostWhosePayerWasDeletedIsSavedUnassigned() =
+        runBlocking {
+            val salaryId = repo.saveIncome(salary)
+            repo.deleteIncome(salaryId)
+            repo.saveFixedCost(
+                FixedCost(
+                    preset = FixedCostPreset.Bills,
+                    name = "Bills",
+                    amountPaise = 200_000,
+                    dueDay = 10,
+                    paidFromIncomeId = salaryId,
+                ),
+            )
+            assertNull(
+                "no foreign-key failure",
+                repo
+                    .fixedCosts()
+                    .first()
+                    .single()
+                    .paidFromIncomeId,
+            )
+        }
+
+    @Test
+    fun anUpdateWithoutAPriorityKeepsTheGoalsPlace() =
+        runBlocking {
+            val first =
+                repo.saveGoal(
+                    Goal(preset = GoalPreset.EmergencyFund, name = "Emergency fund", targetPaise = 5_400_000),
+                )
+            repo.saveGoal(Goal(preset = GoalPreset.Trip, name = "Manali", targetPaise = 4_000_000))
+            // An edit screen that builds a fresh Goal (priority 0) for an existing id.
+            repo.saveGoal(
+                Goal(id = first, preset = GoalPreset.EmergencyFund, name = "Emergency fund", targetPaise = 6_000_000),
+            )
+            assertEquals(listOf("Emergency fund", "Manali"), repo.goals().first().map { it.name })
+        }
+
+    @Test
     fun invalidInputIsRefused() {
         assertThrows(
             IllegalArgumentException::class.java,

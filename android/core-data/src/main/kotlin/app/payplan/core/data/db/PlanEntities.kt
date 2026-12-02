@@ -71,9 +71,15 @@ interface IncomeSourceDao {
     @Query("DELETE FROM income_sources WHERE id = :id")
     suspend fun delete(id: Long)
 
-    /** FR-9: exactly one income pays the fixed costs. */
+    /**
+     * FR-9: makes [id] the only income that pays the fixed costs. At most one
+     * pays: after the payer is deleted there is none until the user picks one.
+     */
     @Query("UPDATE income_sources SET paysFixedCosts = (id = :id)")
     suspend fun setPayer(id: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM income_sources WHERE id = :id)")
+    suspend fun exists(id: Long): Boolean
 }
 
 @Dao
@@ -95,6 +101,9 @@ interface GoalDao {
 
     @Query("SELECT COALESCE(MAX(priority), 0) FROM goals")
     suspend fun maxPriority(): Int
+
+    @Query("SELECT priority FROM goals WHERE id = :id")
+    suspend fun priorityOf(id: Long): Int?
 
     @Upsert
     suspend fun upsert(goal: GoalEntity): Long
