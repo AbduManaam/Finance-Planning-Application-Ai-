@@ -19,6 +19,7 @@ androidx-hilt = "1.2.0"
 navigation = "2.9.5"
 appcompat = "1.7.1"
 lifecycle = "2.10.0"
+biometric = "1.1.0"
 detekt = "1.23.8"
 # detekt 1.23.x is compiled against this Kotlin version; forced for the detekt classpath only.
 detekt-kotlin = "2.0.21"
@@ -51,6 +52,8 @@ androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-com
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 

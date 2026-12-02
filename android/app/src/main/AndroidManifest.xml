@@ -16,8 +16,11 @@
         android:theme="@style/Theme.PayPlan"
         tools:targetApi="31">
 
+        <!-- Compose redraws for these changes itself. Not recreating the activity
+             keeps an open unlock prompt (and its result) alive on rotation. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|uiMode"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

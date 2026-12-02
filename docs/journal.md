@@ -174,3 +174,58 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - Any ViewModel that outlives its screen needs an explicit reset.
    - Every "disabled until X" needs a path that re-enables it when X happens.
 3. **A side effect inside `MutableStateFlow.update {}`.** I first called the lock countdown from inside the update lambda. `update` retries its lambda when another write wins the race, so a side effect there can run twice. *Fix:* start the countdown in the step body, and return only a pure state change. *How to spot it:* any `update { }` that calls something other than `copy`.
+
+---
+
+## Phase 10 — M2.3c app lock (FR-3)
+
+**Goal:** someone who picks up an unlocked phone cannot see the user's money (ADR-0002 T-3).
+
+**Design**
+- **The lock guards the screen, not the data key.** The database key must work while the phone is locked, because bank SMS arrive in the background (ADR-0005). So the app lock is a UI gate. That is also why `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` is enough: no key depends on it. The stronger `BIOMETRIC_STRONG | DEVICE_CREDENTIAL` is also not supported on Android 9–10, which we support.
+- **The phone's own PIN is the fallback,** so PayPlan never stores a PIN of its own and has nothing to brute-force.
+- **The time away is measured on `elapsedRealtime`,** a clock the user cannot change. M2.3b's login lock taught that the wall clock can be moved.
+- **A 1-minute grace period, and why it cannot be zero.** On Android 8–9 the phone's PIN screen is a separate activity. Asking for the PIN therefore sends PayPlan to the background. With no grace period, it would lock again the moment it came back, an endless loop. 1 minute also lets the user pay in a UPI app and return without unlocking.
+- **Turning the lock on proves it works.** The prompt runs before the setting is saved, and a successful prompt counts as an unlock, so switching the lock on does not lock the user out immediately.
+- **`FLAG_SECURE` only while the lock is on:** a user who wants the lock wants the content hidden in recent apps. Others keep screenshots.
+- **What is not tested automatically:** the biometric prompt itself, because the CI emulator has no enrolled fingerprint or screen lock. The rules (`AppLockPolicy`) and the screens are tested; the prompt is checked by hand on a phone before release.
+
+**Problems**
+1. **detekt: too many parameters on `SettingsScreen` (7 > 6).** *Fix:* a `SettingsState` and a `SettingsActions` object, the same shape as the login screen. *Lesson:* when a screen keeps growing parameters, group them by what they are (data vs. callbacks). Every screen then follows one pattern.
+2. **Self-review found four important bugs and two smaller ones.**
+   - (a) **Locked out for good:** with the lock on, a user who later removed the phone's screen lock could never pass the prompt, because it fails at once with no credential, and could not turn the lock off either.
+   - (b) **Money visible for a moment:** after a relock, the old Home screen could show until the database emitted again. The lock was computed inside the cached, database-driven state.
+   - (c) **The switch stayed disabled** after the user set a screen lock, because availability was read once.
+   - (d) **Rotating during the prompt dropped the result.**
+   - (e) Coming back to the lock screen did not prompt again, and (f) a relock reset navigation to Home.
+
+   *Fixes:*
+   - (a) The lock applies only while the phone has a screen lock. Removing one needs the phone's PIN, so nobody gets in who could not already unlock the phone, and the switch can be turned off without a prompt.
+   - (b) The screen reads the lock flag directly (`withLock`, a pure function), which changes in `onStart` before the next frame.
+   - (c) Availability is checked on every resume.
+   - (d) The activity is no longer recreated for rotation or size changes; Compose redraws itself.
+   - (e) The prompt runs on each resume, at most one at a time.
+   - (f) The navigation controller sits above the lock.
+
+   *Lessons:*
+   - For every gate, ask "what if the thing that opens it disappears?" A lock with no possible key is a denial of service against your own user.
+   - Security-relevant UI must not wait on unrelated I/O: derive "locked" from the fastest source.
+
+**Founder decisions (Q-H):** 1-minute grace, screenshots blocked while the lock is on, and the phone's own PIN only (no app PIN). All three match the implementation, and they are recorded in SRS §8.
+
+**Manual checks on a real phone:** the CI emulator has no screen lock, so the biometric prompt cannot be tested there. CI now uploads the debug APK (artifact `payplan-debug-apk`, kept 14 days) so the founder can run the manual checks. Each CI run signs with a different throwaway debug key, so the previous build must be uninstalled first.
+
+**Phone check (founder, Android 13, build TPIA.220624.014):**
+- Passed: grace, relock after 1 minute, rotation during the prompt, screenshots blocked, other settings unchanged. Swiping the app away and reopening it asks for unlock.
+- Failed: step 8.
+
+3. **A switch that silently did nothing** (founder's phone check, step 8).
+   - *Symptom:* with no screen lock on the phone, tapping App lock did nothing.
+   - *Cause:* I had disabled the row in that case. A disabled control ignores taps and gives no feedback. The hint line was there in small text, but nothing reacted to the tap.
+   - *Why the tests missed it:* `withoutAScreenLockTheSwitchCannotBeTurnedOn` asserted that the switch was disabled, so it confirmed the confusing behaviour.
+   - *Fix:* the row stays tappable. A tap explains the problem ("Set a screen lock on your phone first") and offers **Open settings** (the phone's security settings) or **Not now**. Availability is re-checked on resume, so the switch works as soon as the user returns.
+   - *New tests:* the tap explains and opens settings without turning the lock on; Not now changes nothing; a lock that is on can still be turned off.
+   - *Lessons:*
+     - Don't disable an action the user will try. Explain why it can't happen and offer the way forward.
+     - A test can lock in a bad UX decision: test what the user should experience, not what the code happens to do.
+     - Real-phone checks catch what emulators and unit tests cannot.

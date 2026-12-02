@@ -15,6 +15,9 @@ interface ProfileRepository {
 
     /** Sets the language, creating the profile with defaults on first open. */
     suspend fun setLanguage(language: AppLanguage)
+
+    /** Turns the app lock (FR-3) on or off. Needs a profile: the language comes first. */
+    suspend fun setAppLock(enabled: Boolean)
 }
 
 /** [ProfileRepository] on the encrypted on-phone database. */
@@ -39,6 +42,15 @@ class LocalProfileRepository(
                     appLockEnabled = false,
                 )
             dao.upsert(updated)
+        }
+    }
+
+    override suspend fun setAppLock(enabled: Boolean) {
+        val db = database()
+        db.withTransaction {
+            val dao = db.profileDao()
+            val current = checkNotNull(dao.get()) { "app lock set before the profile exists" }
+            dao.upsert(current.copy(appLockEnabled = enabled))
         }
     }
 }

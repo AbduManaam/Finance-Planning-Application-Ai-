@@ -3,6 +3,8 @@ package app.payplan.app.di
 import android.content.Context
 import app.payplan.app.locale.AppCompatLocaleController
 import app.payplan.app.locale.LocaleController
+import app.payplan.app.lock.Authenticator
+import app.payplan.app.lock.BiometricAuthenticator
 import app.payplan.core.data.auth.AuthRepository
 import app.payplan.core.data.auth.LocalLoginAttemptStore
 import app.payplan.core.data.auth.LocalSessionStore
@@ -52,9 +54,13 @@ object DataModule {
     ): Login = Login(auth, LocalLoginAttemptStore(holder::get), sessions, clock)
 }
 
+/** Android services behind interfaces, so view models are tested with fakes. */
 @Module
 @InstallIn(SingletonComponent::class)
-interface LocaleModule {
+interface PlatformModule {
     @Binds
     fun localeController(impl: AppCompatLocaleController): LocaleController
+
+    @Binds
+    fun authenticator(impl: BiometricAuthenticator): Authenticator
 }

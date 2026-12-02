@@ -477,6 +477,7 @@ Decided by the product owner on 2026-11-30.
 | Q-C | Sharing unknown SMS formats with admins    | **Dropped for v1**                                                                                       | FR-74, NFR-11              |
 | Q-E | Does a target date "Jun 2027" count June's own contribution? | **No**: the goal must be ready before June's cycle starts (ADR-0003 §6); ₹13,430/month and ≈ 58·15·27 stand | FR-17 fixture              |
 | Q-G | App language after the user resets it to "phone default" in Android settings | **Restore the saved language** (decided 2026-12-01): the phone may use a language PayPlan does not ship. Known cost: the user's reset is undone | FR-4 |
+| Q-H | App lock details | **1-minute grace** in the background; **screenshots blocked** (`FLAG_SECURE`) while the lock is on; **phone PIN/pattern/password only**, no separate app PIN (decided 2026-12-02) | FR-3, ADR-0002 T-3 |
 
 **Still open** (decide before M10):
 

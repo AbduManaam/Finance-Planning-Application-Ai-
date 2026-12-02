@@ -1,25 +1,47 @@
 package app.payplan.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.payplan.app.AppState
 import app.payplan.app.AppViewModel
+import app.payplan.app.R
 import app.payplan.app.ui.common.DataUnavailableScreen
 import app.payplan.app.ui.home.HomeScreen
 import app.payplan.app.ui.language.LanguageScreen
+import app.payplan.app.ui.lock.LockScreen
 import app.payplan.app.ui.login.LoginRoute
+import app.payplan.app.ui.settings.AppLockSetting
+import app.payplan.app.ui.settings.SettingsActions
 import app.payplan.app.ui.settings.SettingsScreen
-import app.payplan.core.data.profile.AppLanguage
+import app.payplan.app.ui.settings.SettingsState
+import app.payplan.app.withLock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,23 +50,73 @@ private data object HomeRoute
 @Serializable
 private data object SettingsRoute
 
-/** Top level: first-open language choice, then the main screens. */
+/** Top level: language, login, app lock, then the main screens. */
 @Composable
 fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val locked by viewModel.locked.collectAsStateWithLifecycle()
     // Runs on every (re)creation of the screen, e.g. after a language change in the phone's settings.
     LaunchedEffect(Unit) { viewModel.onScreenShown() }
+
+    // Checked again on every resume: the user may have just set (or removed) a screen lock.
+    var lockAvailable by remember { mutableStateOf(viewModel.authenticator.isAvailable()) }
+    LifecycleResumeEffect(Unit) {
+        lockAvailable = viewModel.authenticator.isAvailable()
+        onPauseOrDispose { }
+    }
+
+    val activity = LocalActivity.current as FragmentActivity
+    val scope = rememberCoroutineScope()
+    val unlockTitle = stringResource(R.string.lock_prompt_title)
+    val confirmTitle = stringResource(R.string.lock_prompt_confirm_title)
+    // One prompt at a time; a tap on Unlock replaces a prompt that may have been dismissed.
+    var prompt by remember { mutableStateOf<Job?>(null) }
+
+    fun ask(
+        title: String,
+        replace: Boolean,
+        onPassed: () -> Unit,
+    ) {
+        if (prompt?.isActive == true && !replace) return
+        prompt?.cancel()
+        prompt = scope.launch { if (viewModel.authenticator.authenticate(activity, title)) onPassed() }
+    }
+
+    // Above the lock screen, so unlocking returns to the screen the user left.
+    val navController = rememberNavController()
+    val screen = state.withLock(locked, lockAvailable)
+    // With the lock on, hide the app in the recent-apps screen and block screenshots (ADR-0002 T-3).
+    SecureWindow(secure = screen is AppState.Locked || (screen as? AppState.Ready)?.appLockEnabled == true)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        when (val current = state) {
+        when (screen) {
             AppState.Loading -> Unit
             AppState.DataUnavailable -> DataUnavailableScreen(onRetry = viewModel::retry)
-            is AppState.ChooseLanguage -> LanguageScreen(selected = current.shown, onChoose = viewModel::chooseLanguage)
+            is AppState.ChooseLanguage -> LanguageScreen(selected = screen.shown, onChoose = viewModel::chooseLanguage)
             AppState.SignIn -> LoginRoute()
+            AppState.Locked ->
+                LockScreen(
+                    onAsk = { ask(unlockTitle, replace = false, onPassed = viewModel::unlock) },
+                    onUnlockTap = { ask(unlockTitle, replace = true, onPassed = viewModel::unlock) },
+                )
             is AppState.Ready ->
                 MainScreens(
-                    language = current.language,
-                    onChooseLanguage = viewModel::chooseLanguage,
-                    onSignOut = viewModel::signOut,
+                    navController = navController,
+                    state = SettingsState(screen.language, AppLockSetting(screen.appLockEnabled, lockAvailable)),
+                    actions =
+                        SettingsActions(
+                            onChooseLanguage = viewModel::chooseLanguage,
+                            onAppLockChange = { enabled ->
+                                if (lockAvailable) {
+                                    // FR-3: both turning it on and off ask for unlock first.
+                                    ask(confirmTitle, replace = true) { viewModel.setAppLock(enabled) }
+                                } else if (!enabled) {
+                                    // No screen lock to ask for: it was removed with the phone's own PIN.
+                                    viewModel.setAppLock(false)
+                                }
+                            },
+                            onSignOut = viewModel::signOut,
+                            onOpenSecuritySettings = { openSecuritySettings(activity) },
+                        ),
                 )
         }
     }
@@ -52,22 +124,44 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
 
 @Composable
 private fun MainScreens(
-    language: AppLanguage,
-    onChooseLanguage: (AppLanguage) -> Unit,
-    onSignOut: () -> Unit,
+    navController: NavHostController,
+    state: SettingsState,
+    actions: SettingsActions,
 ) {
-    val navController = rememberNavController()
     NavHost(navController = navController, startDestination = HomeRoute) {
         composable<HomeRoute> {
             HomeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
         }
         composable<SettingsRoute> {
-            SettingsScreen(
-                language = language,
-                onChooseLanguage = onChooseLanguage,
-                onSignOut = onSignOut,
-                onBack = { navController.popBackStack() },
-            )
+            SettingsScreen(state = state, actions = actions.copy(onBack = { navController.popBackStack() }))
         }
+    }
+}
+
+/**
+ * Opens the phone's security settings (screen lock). Some phones' settings
+ * apps lack that screen; then the main settings open instead.
+ */
+private fun openSecuritySettings(context: Context) {
+    when (
+        val error =
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_SECURITY_SETTINGS),
+                )
+            }.exceptionOrNull()
+    ) {
+        null -> Unit
+        is ActivityNotFoundException -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        else -> throw error
+    }
+}
+
+@Composable
+private fun SecureWindow(secure: Boolean) {
+    val window = (LocalActivity.current ?: return).window
+    DisposableEffect(secure) {
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 }

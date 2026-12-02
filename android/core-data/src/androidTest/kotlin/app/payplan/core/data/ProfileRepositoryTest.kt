@@ -88,4 +88,20 @@ class ProfileRepositoryTest {
             )
             assertEquals(AppLanguage.English, repository.observe().first()?.language)
         }
+
+    @Test
+    fun appLockChangesOnlyTheLockSetting() =
+        runBlocking {
+            repository.setLanguage(AppLanguage.Malayalam)
+            repository.setAppLock(true)
+            assertEquals(
+                Profile(
+                    language = AppLanguage.Malayalam,
+                    persona = Profile.DEFAULT_PERSONA,
+                    dailyFloorPaise = 20_000L,
+                    appLockEnabled = true,
+                ),
+                repository.observe().first(),
+            )
+        }
 }
