@@ -10,6 +10,13 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
   - Which income pays each cost.
   - The monthly set-aside comes from the engine: ₹12,000 yearly shows ₹1,000 a month, and the total is shown.
   - No skip: "I have no fixed costs" instead (Q-L).
+- **Onboarding UX** (founder's phone check):
+  - Edit forms open in place of the tapped card, titled "Editing …" and scrolled into view.
+  - Selected chips are filled with the primary colour, show a ✓ and give a light vibration.
+  - Whole choice rows are tappable.
+  - Forms, messages and onboarding steps animate (no fade around the app lock).
+  - Typing updates the form synchronously, with no lag.
+- **CI:** a `preview` APK (release optimisations, debug signing, fake login) for testing real smoothness on a phone.
 - **`engine-bridge`:** a typed `toPlan` call (monthly fixed, to plan, emergency fund, shortfall), with JVM tests and a device test against the real Go engine.
 - **SRS:** decision Q-M (money is typed in whole rupees).
 - **Onboarding screens, part 1** (M3.2):

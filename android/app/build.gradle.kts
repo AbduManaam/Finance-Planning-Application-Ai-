@@ -34,6 +34,15 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // For trying the app on a phone at real speed: release optimisations (R8, not
+        // debuggable), signed with the debug key and using the fake login (src/preview).
+        // A debug build is far slower and misleads about smoothness. Never distributed:
+        // the debug key cannot publish to Play.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -1,5 +1,8 @@
 package app.payplan.app.ui.onboarding
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.payplan.app.plan.FixedCostMath
@@ -22,7 +25,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -66,19 +68,21 @@ class FixedCostsViewModel
         private val profiles: ProfileRepository,
         private val math: FixedCostMath,
     ) : ViewModel() {
-        private val form = MutableStateFlow<FixedCostForm?>(null)
+        /**
+         * The open form, as typed. Compose snapshot state, read directly by the
+         * screen: every key press updates it synchronously. Going through the
+         * combined state flow would show each letter a frame late (typing lag).
+         */
+        var form by mutableStateOf<FixedCostForm?>(null)
+            private set
         private val saveFailed = MutableStateFlow(false)
-        private val setAside = inputs.fixedCosts().mapLatest { math.setAside(it) }
+
+        /** Costs and their set-aside travel together, so a total never sits next to another list. */
+        private val costsWithSetAside = inputs.fixedCosts().mapLatest { costs -> costs to math.setAside(costs) }
 
         val state: StateFlow<FixedCostsUiState> =
-            combine(
-                inputs.fixedCosts(),
-                inputs.incomes(),
-                setAside,
-                form,
-                saveFailed,
-            ) { costs, incomes, aside, form, failed ->
-                FixedCostsUiState(costs, incomes, aside, form, failed)
+            combine(costsWithSetAside, inputs.incomes(), saveFailed) { (costs, aside), incomes, failed ->
+                FixedCostsUiState(costs, incomes, aside, form = null, saveFailed = failed)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), FixedCostsUiState())
 
         /** FR-10: a preset opens the form with its name; null opens a custom cost; [cost] edits. */
@@ -86,7 +90,7 @@ class FixedCostsViewModel
             preset: FixedCostPreset? = null,
             cost: FixedCost? = null,
         ) {
-            form.value =
+            form =
                 cost?.let {
                     FixedCostForm(
                         id = it.id,
@@ -101,27 +105,27 @@ class FixedCostsViewModel
         }
 
         fun cancelForm() {
-            form.value = null
+            form = null
         }
 
         /** Every edit clears the shown problems; they come back on the next save attempt. */
         fun updateForm(change: (FixedCostForm) -> FixedCostForm) {
-            form.update { current -> current?.let { change(it).copy(problems = emptyList()) } }
+            form = form?.let { change(it).copy(problems = emptyList()) }
         }
 
         /** A blank name takes [defaultName]: the preset's label, or nothing for a custom cost. */
         fun saveForm(defaultName: String) {
-            val current = form.value ?: return
+            val current = form ?: return
             val cost = current.toCost(defaultName)
             val problems = cost.validate()
             if (problems.isNotEmpty()) {
-                form.value = current.copy(problems = problems)
+                form = current.copy(problems = problems)
                 return
             }
             // The form closes before the write starts: a second tap on Save finds no form,
             // so one tap is one cost. It comes back only if the write fails.
-            form.value = null
-            write(onFailure = { form.value = current }) {
+            form = null
+            write(onFailure = { form = current }) {
                 inputs.saveFixedCost(cost)
                 // A saved cost answers the question: an earlier "none" no longer holds.
                 profiles.setNoFixedCosts(false)
@@ -130,12 +134,12 @@ class FixedCostsViewModel
 
         /** Also closes the form if it holds this cost, so Save cannot bring it back. */
         fun delete(id: Long) {
-            if (form.value?.id == id) form.value = null
+            if (form?.id == id) form = null
             write { inputs.deleteFixedCost(id) }
         }
 
         fun next() {
-            if (!state.value.canContinue) return
+            if (!state.value.canContinue || form != null) return
             write {
                 profiles.setNoFixedCosts(false)
                 profiles.setOnboardingStep(OnboardingStep.Goals)

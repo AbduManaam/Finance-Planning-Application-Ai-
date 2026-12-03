@@ -6,6 +6,13 @@ import android.content.Intent
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -109,6 +116,49 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
 @Composable
 @Suppress("LongParameterList") // the top level wires every app-wide action once
 private fun TopScreen(
+    screen: AppState,
+    viewModel: AppViewModel,
+    navController: NavHostController,
+    lockAvailable: Boolean,
+    onUnlock: (replace: Boolean) -> Unit,
+    onConfirmLock: (enabled: Boolean) -> Unit,
+    onOpenSecuritySettings: () -> Unit,
+) {
+    AnimatedContent(
+        targetState = screen,
+        // One key per screen: a change inside a screen (typing, a new language) never re-animates it.
+        contentKey = { it.screenKey() },
+        transitionSpec = {
+            if (initialState is AppState.Locked || targetState is AppState.Locked) {
+                // No fade around the lock: a fading Home would show money for a few frames.
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                fadeIn(tween(FADE_IN_MS)) togetherWith fadeOut(tween(FADE_OUT_MS))
+            }
+        },
+        label = "top screen",
+    ) { target ->
+        TopScreenContent(
+            target,
+            viewModel,
+            navController,
+            lockAvailable,
+            onUnlock,
+            onConfirmLock,
+            onOpenSecuritySettings,
+        )
+    }
+}
+
+/** What identifies a screen for transitions: its kind and, in onboarding, the step. */
+private fun AppState.screenKey(): Any = if (this is AppState.Onboarding) step else this::class
+
+private const val FADE_IN_MS = 220
+private const val FADE_OUT_MS = 120
+
+@Composable
+@Suppress("LongParameterList") // same wiring as TopScreen, one level down
+private fun TopScreenContent(
     screen: AppState,
     viewModel: AppViewModel,
     navController: NavHostController,

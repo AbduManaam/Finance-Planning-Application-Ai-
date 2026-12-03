@@ -1,5 +1,7 @@
 package app.payplan.app.ui.onboarding
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,6 +32,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.payplan.app.R
 import app.payplan.app.plan.SetAside
+import app.payplan.app.ui.common.ChoiceChip
+import app.payplan.app.ui.common.FormFrame
 import app.payplan.app.ui.common.Rupees
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
@@ -42,7 +46,7 @@ import app.payplan.core.ui.theme.Spacing
 fun FixedCostsRoute(viewModel: FixedCostsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     FixedCostsScreen(
-        state = state,
+        state = state.copy(form = viewModel.form),
         actions =
             FixedCostsActions(
                 onPreset = { viewModel.openForm(preset = it) },
@@ -86,23 +90,26 @@ fun FixedCostsScreen(
         Text(text = stringResource(R.string.fixed_title), style = MaterialTheme.typography.headlineMedium)
         Text(text = stringResource(R.string.fixed_body), style = MaterialTheme.typography.bodyLarge)
 
-        state.costs.forEach { cost ->
-            FixedCostCard(cost, state.setAside?.perCostPaise?.get(cost.id), payerName(cost, state.incomes), actions)
-        }
-        state.setAside?.takeIf { state.costs.isNotEmpty() }?.let { aside ->
-            Text(
-                text = stringResource(R.string.fixed_total, Rupees.format(aside.totalPaise)),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        if (state.setAsideFailed) {
-            Text(text = stringResource(R.string.fixed_total_failed), color = MaterialTheme.colorScheme.error)
-        }
-
         val form = state.form
-        if (form != null) FixedCostFormCard(form, state.incomes, actions) else PresetChooser(actions)
+        CostsWithTotal(state, actions)
 
-        if (state.saveFailed) Text(text = stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+        // A new cost's form opens where the presets were.
+        AnimatedContent(
+            targetState = form?.takeIf { it.id == 0L },
+            // Animate only when the form opens or closes; typing must not restart it.
+            contentKey = { it != null },
+            label = "new cost",
+        ) { adding ->
+            if (adding != null) {
+                FixedCostFormCard(adding, stringResource(R.string.fixed_new_title), state.incomes, actions)
+            } else if (form == null) {
+                PresetChooser(actions)
+            }
+        }
+
+        AnimatedVisibility(visible = state.saveFailed) {
+            Text(text = stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             TextButton(onClick = actions.onBack) { Text(stringResource(R.string.navigate_back)) }
             Button(onClick = actions.onNext, enabled = state.canContinue) { Text(stringResource(R.string.next)) }
@@ -110,6 +117,51 @@ fun FixedCostsScreen(
         if (state.canSayNone) {
             OutlinedButton(onClick = actions.onNone) { Text(stringResource(R.string.fixed_none)) }
         }
+    }
+}
+
+/** The saved costs (each turns into its form in place when edited), the total, and any engine refusal. */
+@Composable
+private fun CostsWithTotal(
+    state: FixedCostsUiState,
+    actions: FixedCostsActions,
+) {
+    val form = state.form
+    state.costs.forEach { cost ->
+        key(cost.id) {
+            // The edit form opens in place of the card that was tapped, not at the bottom.
+            AnimatedContent(
+                targetState = form?.takeIf { it.id == cost.id },
+                // Animate only when the form opens or closes; typing must not restart it.
+                contentKey = { it != null },
+                label = "cost ${cost.id}",
+            ) { editing ->
+                if (editing != null) {
+                    FixedCostFormCard(
+                        editing,
+                        stringResource(R.string.editing_title, cost.name),
+                        state.incomes,
+                        actions,
+                    )
+                } else {
+                    FixedCostCard(
+                        cost,
+                        state.setAside?.perCostPaise?.get(cost.id),
+                        payerName(cost, state.incomes),
+                        actions,
+                    )
+                }
+            }
+        }
+    }
+    state.setAside?.takeIf { state.costs.isNotEmpty() }?.let { aside ->
+        Text(
+            text = stringResource(R.string.fixed_total, Rupees.format(aside.totalPaise)),
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    if (state.setAsideFailed) {
+        Text(text = stringResource(R.string.fixed_total_failed), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -180,59 +232,58 @@ private fun FixedCostCard(
 @Composable
 private fun FixedCostFormCard(
     form: FixedCostForm,
+    title: String,
     incomes: List<IncomeSource>,
     actions: FixedCostsActions,
 ) {
     val defaultName = form.preset?.let { stringResource(it.labelRes()) }.orEmpty()
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            OutlinedTextField(
-                value = form.name,
-                onValueChange = { text -> actions.onFormChange { it.copy(name = text) } },
-                label = { Text(stringResource(R.string.fixed_name)) },
-                placeholder = { if (defaultName.isNotEmpty()) Text(defaultName) },
-                supportingText = { ProblemOrHint(form.problems, setOf(InputProblem.NameMissing), hint = null) },
-                isError = InputProblem.NameMissing in form.problems,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            RupeeField(
-                value = form.amount,
-                label = stringResource(R.string.fixed_amount),
-                problems =
-                    form.problems.filter {
-                        it == InputProblem.AmountNotPositive ||
-                            it == InputProblem.AmountTooLarge
-                    },
-                onChange = { text -> actions.onFormChange { it.copy(amount = text) } },
-            )
-            OutlinedTextField(
-                value = form.dueDay,
-                onValueChange = { text ->
-                    actions.onFormChange { it.copy(dueDay = text.filter(Char::isDigit).take(2)) }
+    FormFrame(title = title) {
+        OutlinedTextField(
+            value = form.name,
+            onValueChange = { text -> actions.onFormChange { it.copy(name = text) } },
+            label = { Text(stringResource(R.string.fixed_name)) },
+            placeholder = { if (defaultName.isNotEmpty()) Text(defaultName) },
+            supportingText = { ProblemOrHint(form.problems, setOf(InputProblem.NameMissing), hint = null) },
+            isError = InputProblem.NameMissing in form.problems,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        RupeeField(
+            value = form.amount,
+            label = stringResource(R.string.fixed_amount),
+            problems =
+                form.problems.filter {
+                    it == InputProblem.AmountNotPositive ||
+                        it == InputProblem.AmountTooLarge
                 },
-                label = { Text(stringResource(R.string.fixed_due_day)) },
-                supportingText = { ProblemOrHint(form.problems, setOf(InputProblem.DueDayOutOfRange), hint = null) },
-                isError = InputProblem.DueDayOutOfRange in form.problems,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(text = stringResource(R.string.fixed_repeat), style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FixedCost.REPEAT_MONTHS.sorted().forEach { months ->
-                    FilterChip(
-                        selected = form.repeatMonths == months,
-                        onClick = { actions.onFormChange { it.copy(repeatMonths = months) } },
-                        label = { Text(stringResource(repeatLabelRes(months))) },
-                    )
-                }
+            onChange = { text -> actions.onFormChange { it.copy(amount = text) } },
+        )
+        OutlinedTextField(
+            value = form.dueDay,
+            onValueChange = { text ->
+                actions.onFormChange { it.copy(dueDay = text.filter(Char::isDigit).take(2)) }
+            },
+            label = { Text(stringResource(R.string.fixed_due_day)) },
+            supportingText = { ProblemOrHint(form.problems, setOf(InputProblem.DueDayOutOfRange), hint = null) },
+            isError = InputProblem.DueDayOutOfRange in form.problems,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(text = stringResource(R.string.fixed_repeat), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FixedCost.REPEAT_MONTHS.sorted().forEach { months ->
+                ChoiceChip(
+                    selected = form.repeatMonths == months,
+                    onClick = { actions.onFormChange { it.copy(repeatMonths = months) } },
+                    label = stringResource(repeatLabelRes(months)),
+                )
             }
-            if (incomes.size > 1) PayerChooser(form, incomes, actions)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Button(onClick = { actions.onFormSave(defaultName) }) { Text(stringResource(R.string.save)) }
-                TextButton(onClick = actions.onFormCancel) { Text(stringResource(R.string.cancel)) }
-            }
+        }
+        if (incomes.size > 1) PayerChooser(form, incomes, actions)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Button(onClick = { actions.onFormSave(defaultName) }) { Text(stringResource(R.string.save)) }
+            TextButton(onClick = actions.onFormCancel) { Text(stringResource(R.string.cancel)) }
         }
     }
 }
@@ -249,10 +300,10 @@ private fun PayerChooser(
     Text(text = stringResource(R.string.fixed_paid_from_label), style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         incomes.forEach { income ->
-            FilterChip(
+            ChoiceChip(
                 selected = chosen == income.id,
                 onClick = { actions.onFormChange { it.copy(paidFromIncomeId = income.id) } },
-                label = { Text(income.name) },
+                label = income.name,
             )
         }
     }

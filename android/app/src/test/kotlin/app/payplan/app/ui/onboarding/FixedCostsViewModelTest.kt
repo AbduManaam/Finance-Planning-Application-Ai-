@@ -101,7 +101,7 @@ class FixedCostsViewModelTest {
             vm.saveForm(defaultName = "")
             assertEquals(
                 listOf(InputProblem.NameMissing),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
 
@@ -127,7 +127,7 @@ class FixedCostsViewModelTest {
             vm.add(FixedCostPreset.Rent, "12000", dueDay = "0")
             assertEquals(
                 listOf(InputProblem.DueDayOutOfRange),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
         }
@@ -176,7 +176,7 @@ class FixedCostsViewModelTest {
             vm.openForm(cost = inputs.costs.value.single())
             assertEquals(
                 "12000",
-                vm.state.value.form
+                vm.form
                     ?.amount,
             )
             vm.updateForm { it.copy(amount = "13000") }
@@ -220,7 +220,7 @@ class FixedCostsViewModelTest {
             vm.delete(rent.id)
             vm.saveForm("Rent") // nothing to save: the form is gone
 
-            assertNull(vm.state.value.form)
+            assertNull(vm.form)
             assertTrue("Save must not bring the deleted cost back", inputs.costs.value.isEmpty())
         }
 
@@ -236,7 +236,7 @@ class FixedCostsViewModelTest {
             assertTrue(vm.state.value.saveFailed)
             assertEquals(
                 "12000",
-                vm.state.value.form
+                vm.form
                     ?.amount,
             )
         }
@@ -261,4 +261,24 @@ class FixedCostsViewModelTest {
 
             assertTrue(refusing.state.value.setAsideFailed)
         }
+
+    @Test
+    fun nextWaitsWhileAFormIsOpen() =
+        runTest {
+            val vm = start()
+            vm.add(FixedCostPreset.Rent, "12000")
+            vm.openForm(preset = FixedCostPreset.Emi) // half-typed EMI would be lost
+            vm.next()
+            assertEquals(OnboardingStep.AboutYou, profiles.profile.value!!.onboardingStep)
+        }
+
+    @Test
+    fun typingUpdatesTheFormImmediately() {
+        // Snapshot state, no flow round trip: the value is there on the very next read.
+        val vm = FixedCostsViewModel(inputs, profiles, math)
+        vm.openForm(preset = FixedCostPreset.Rent)
+        vm.updateForm { it.copy(amount = "1") }
+        vm.updateForm { it.copy(amount = "12") }
+        assertEquals("12", vm.form?.amount)
+    }
 }

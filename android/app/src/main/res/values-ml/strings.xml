@@ -54,6 +54,9 @@
     <string name="cancel">റദ്ദാക്കുക</string>
     <string name="edit">മാറ്റുക</string>
     <string name="remove">നീക്കുക</string>
+    <string name="editing_title">%1$s മാറ്റുന്നു</string>
+    <string name="income_new_title">പുതിയ വരുമാനം</string>
+    <string name="fixed_new_title">പുതിയ സ്ഥിര ചെലവ്</string>
     <string name="save_failed">ഈ ഫോണിൽ സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="about_you_title">നിങ്ങളെക്കുറിച്ച്</string>
     <string name="about_you_body">ഒരു പ്ലാൻ നിർദ്ദേശിക്കാൻ മാത്രമാണ് ഇത്. ഒഴിവാക്കാം.</string>

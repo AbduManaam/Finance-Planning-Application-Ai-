@@ -49,7 +49,7 @@ class IncomeViewModelTest {
             assertEquals(7, salary.payDay)
             assertEquals("Salary", salary.name)
             assertTrue("the first income pays the fixed costs", salary.paysFixedCosts)
-            assertNull("the form closes", vm.state.value.form)
+            assertNull("the form closes", vm.form)
         }
 
     @Test
@@ -61,7 +61,7 @@ class IncomeViewModelTest {
 
             assertEquals(
                 listOf(InputProblem.AmountNotPositive, InputProblem.PayDayOutOfRange),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
             assertTrue(inputs.incomes.value.isEmpty())
@@ -70,7 +70,7 @@ class IncomeViewModelTest {
             assertEquals(
                 "typing clears the problems",
                 emptyList<InputProblem>(),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
         }
@@ -105,7 +105,7 @@ class IncomeViewModelTest {
             vm.saveForm(defaultName = "Freelance")
             assertEquals(
                 listOf(InputProblem.MinimumAboveEstimate),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
         }
@@ -155,7 +155,7 @@ class IncomeViewModelTest {
             vm.openForm(inputs.incomes.value.single())
             assertEquals(
                 "45000",
-                vm.state.value.form
+                vm.form
                     ?.amount,
             )
 

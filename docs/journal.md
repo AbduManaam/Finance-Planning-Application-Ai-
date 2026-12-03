@@ -332,3 +332,32 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Fix:* the test uses the goals step, and a new test checks that fixed costs opens its screen.
    - *Prevention:* edit scripts now `assert` that the text they replace is present. After this failure, every other scripted edit in this PR was checked with `grep`.
    - *Lesson:* an edit that can fail silently will; make tools fail loudly.
+4. **Founder's phone check: three UX problems the tests could not see.**
+   - (a) **The edit form opened at the bottom**, below five cards, and went unnoticed.
+   - (b) **The selected option was hard to see:** a subtle chip colour, and on the radio rows only the small dot reacted to a tap.
+   - (c) **Typing, selecting and tapping did not feel smooth.**
+
+   *Causes:*
+   - (a) One form slot sat below the list.
+   - (b) Default `FilterChip` styling, and `RadioButton(onClick)` without a tappable row.
+   - (c) Three things:
+     - Every key press went through an asynchronous `combine` → `StateFlow` → recompose round trip, so text fields lagged a frame.
+     - Nothing animated.
+     - The founder was testing a *debug* build, which is far slower than release.
+
+   *Fixes:*
+   - The form opens in place of the tapped card (`FormFrame`: primary border, "Editing …" title, `BringIntoViewRequester`).
+   - `ChoiceChip`: primary fill, an animated ✓ and a haptic tick. `ChoiceRow`: the whole row is selectable.
+   - Form state is Compose snapshot state read directly by the screen, so typing is synchronous.
+   - `AnimatedContent` / `AnimatedVisibility` for forms, messages and steps.
+   - A `preview` build type (R8, debug-signed, fake login) in CI.
+
+   *Two traps caught while doing it:*
+   - `AnimatedContent` keyed on the form object would restart on every key press. `contentKey = { it != null }` animates only open and close.
+   - A fade between Home and the lock screen would show money for a few frames, so there is no transition around `Locked`.
+
+   *Lessons:*
+   - Judge smoothness on a release-like build.
+   - Text fields want synchronous state.
+   - Show selection three ways: colour, shape and touch.
+5. **A review fix I had reported as done was not applied.** Finding 3 (costs and total in one flow) used the same silent `str.replace` as problem 3, and the formatter had split the code it searched for. It is applied now, with `assert`s on every scripted edit. *Lesson:* report "fixed" only after checking the code, not after running the edit.

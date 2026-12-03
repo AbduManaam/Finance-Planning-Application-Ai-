@@ -139,8 +139,8 @@ jobs:
         uses: ./.github/actions/engine-aar
       - name: Set up Gradle (validates the wrapper jar)
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Lint, detekt, ktlint, unit tests, release build (R8), debug APK
-        run: ./gradlew --stacktrace lint detekt ktlintCheck testDebugUnitTest assembleRelease assembleDebug
+      - name: Lint, detekt, ktlint, unit tests, release build (R8), debug and preview APKs
+        run: ./gradlew --stacktrace lint detekt ktlintCheck testDebugUnitTest assembleRelease assembleDebug assemblePreview
       - name: Room schemas are committed (no drift)
         # Exported schemas are the baseline for migration tests; a schema change
         # must be committed together with its migration (CLAUDE.md).
@@ -161,6 +161,15 @@ jobs:
         with:
           name: payplan-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the preview APK (release speed, for phone checks)
+        # Release optimisations, debug signing, fake login (src/preview). Try
+        # smoothness on this one: a debug build is much slower. Never distribute.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: payplan-preview-apk
+          path: android/app/build/outputs/apk/preview/*.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload reports

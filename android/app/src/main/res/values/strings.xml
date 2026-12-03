@@ -59,6 +59,9 @@
     <string name="cancel">Cancel</string>
     <string name="edit">Edit</string>
     <string name="remove">Remove</string>
+    <string name="editing_title">Editing %1$s</string>
+    <string name="income_new_title">New income</string>
+    <string name="fixed_new_title">New fixed cost</string>
     <string name="save_failed">Couldn\'t save on this phone. Try again.</string>
     <string name="about_you_title">About you</string>
     <string name="about_you_body">This only helps us suggest a plan. You can skip it.</string>

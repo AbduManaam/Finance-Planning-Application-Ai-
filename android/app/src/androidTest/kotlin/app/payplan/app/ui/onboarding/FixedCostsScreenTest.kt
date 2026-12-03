@@ -2,6 +2,8 @@ package app.payplan.app.ui.onboarding
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -75,5 +77,43 @@ class FixedCostsScreenTest {
         compose.onNodeWithText(res.getString(R.string.fixed_set_aside, "₹1,000")).assertIsDisplayed()
         compose.onNodeWithText(res.getString(R.string.fixed_total, "₹1,000")).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.fixed_none)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theEditFormOpensInPlaceOfTheTappedCard() {
+        // Founder's phone check: a form opening at the bottom, below five cards, went unnoticed.
+        val rent = FixedCost(1, FixedCostPreset.Rent, "Rent", 1_200_000, dueDay = 5)
+        val gym = FixedCost(2, null, "Gym", 150_000, dueDay = 20)
+        val editingRent =
+            FixedCostForm(id = 1, preset = FixedCostPreset.Rent, name = "Rent", amount = "12000", dueDay = "5")
+        compose.setContent {
+            PayPlanTheme {
+                FixedCostsScreen(
+                    FixedCostsUiState(costs = listOf(rent, gym), form = editingRent),
+                    FixedCostsActions(),
+                )
+            }
+        }
+        compose.onNodeWithText(res.getString(R.string.editing_title, "Rent")).assertIsDisplayed()
+        // Rent's card is replaced by its form; Gym's card stays.
+        compose
+            .onNodeWithText(
+                res.getString(R.string.fixed_summary, "₹12,000", text(R.string.repeat_monthly), 5),
+            ).assertDoesNotExist()
+        compose
+            .onNodeWithText(
+                res.getString(R.string.fixed_summary, "₹1,500", text(R.string.repeat_monthly), 20),
+            ).assertIsDisplayed()
+        // While a form is open, no presets and no Next.
+        compose.onNodeWithText(text(R.string.fixed_preset_emi)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.next)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theChosenRepeatIsMarkedSelected() {
+        val form = FixedCostForm(preset = FixedCostPreset.Insurance, repeatMonths = 12)
+        compose.setContent { PayPlanTheme { FixedCostsScreen(FixedCostsUiState(form = form), FixedCostsActions()) } }
+        compose.onNodeWithText(text(R.string.repeat_yearly)).assertIsSelected()
+        compose.onNodeWithText(text(R.string.repeat_monthly)).assertIsNotSelected()
     }
 }
