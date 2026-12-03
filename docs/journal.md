@@ -250,3 +250,52 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **A comment that lied about a number.** The maximum amount was written as `100_000_000_000_000L / 1_000` with the comment "₹1,000 crore". Running the arithmetic gave ₹100 crore, ten times smaller. *Fix:* a plain literal (`1_000_000_000_000L`) with the arithmetic in the comment, plus a test at the exact limit. *Lesson:* compute a constant before trusting its comment, and prefer literals a reader can check.
+
+---
+
+## Phase 12 — M3.2 About you and income screens
+
+**Goal:** the first onboarding screens. They write the M3.1 data and resume where the user left off.
+
+**Design**
+- **The stored step drives the screens** (`AppState.Onboarding(step)`), the same state-driven pattern as language and login. Kill the app on the income step and it reopens there.
+- **Steps without screens reach Home** (`BUILT_STEPS`), so every PR leaves a usable app. M3.3 and M3.4 add their steps to that set.
+- **Money input:** whole rupees, digits only, at most 10 digits (₹999 crore), and the input is cut, never wrapped. Paise are stored. Display uses Indian grouping (`₹1,00,000`) in every app language.
+- **Problems beside fields:** the form shows the M3.1 `validate()` problems, and the next edit clears them. The screen never re-implements a rule the model already has.
+- **Founder decision:** "Allowance" stays, with a short explanation beside it ("money you get regularly from family or others").
+
+**Problems**
+1. **detekt size limits** (`PayPlanApp` complexity, `IncomeFormCard` length, too many functions). *Fix:* split by responsibility: a `TopScreen` composable, `TypeChooser` / `AmountFields`, shared `OnboardingFields.kt` (also used by M3.3 and M3.4), and one `openForm(income?)` instead of separate add and edit functions. *Lesson:* a size warning usually points at a missing seam; raising the limit hides it.
+2. **Self-review found two important bugs and seven smaller ones.**
+   - (a) **The app lock didn't cover onboarding:** `withLock` only locked `Ready`. A user with the lock on who reopened the app on an onboarding step saw their incomes without unlocking and without `FLAG_SECURE`.
+   - (b) **The payer choice could be silently reversed:** the edit form copied the payer flag when it opened and wrote it back on Save, after the user had picked another payer.
+   - Smaller ones:
+     - Back to About you showed empty chips, and Skip then erased the saved answers.
+     - Choosing the payer re-validated and rewrote the whole income, so a stored row that fails today's rules crashed the radio button.
+     - "Is this the first income?" read a cached list that starts empty.
+     - The save-error message never cleared.
+     - Pasted leading zeros used up the 10-digit limit.
+     - `Rupees.format` used `BigDecimal`, which CLAUDE.md bans in money paths.
+     - A monthly income without a pay day was shown as "day 1".
+
+   *Fixes:*
+   - The lock applies to every signed-in state that can show money (`AppState.lockEnabled`).
+   - The payer flag is read from storage at save time, and changed with a dedicated `setFixedCostPayer`.
+   - About you starts from the saved answers (only on an untouched screen, so a quick tap wins), and Skip keeps them.
+   - The save error resets on each write.
+   - Leading zeros are trimmed before the digit limit is applied.
+   - Formatting uses integer arithmetic only.
+   - A missing pay day is shown as such.
+
+   *Lessons:*
+   - A new screen state must ask every cross-cutting rule (lock, `FLAG_SECURE`) whether it applies.
+   - A form that copies data when it opens must not write fields it does not edit.
+   - "Never invent a value" applies to display too.
+3. **The JDK can't group in lakhs** (CI, `RupeesTest.formatsWithIndianGrouping`).
+   - *Symptom:* `₹1,00,000` was expected, but the JVM produced `₹100,000`.
+   - *Cause:* I assumed `NumberFormat` for `en-IN` groups as 1,00,000. Android's ICU does, but the JDK's `DecimalFormat` supports only one group size. The same code would have shown different numbers on the phone and in tests.
+   - *Detected:* by CI, then reproduced here with a five-line Java program before changing anything.
+   - *Fix:* group the digits in our own code: the last three, then pairs. It is integer-only and gives the same result on every platform.
+   - *Also caught:* a wrong expected value in my own new test. Pairs continue above a crore (`₹99,99,99,99,999`). I checked the algorithm in a quick script before trusting the test.
+   - *Lesson:* platform formatting libraries differ, so for a format the product depends on, own the rule and test it.
+   - *And once more:* the next run failed on a different line. `1_000_000_000` paise is ₹1,00,00,000 (one crore), but I expected ₹10,00,00,000. I had checked the algorithm on rupee values, not the test's own paise inputs, so a paise/rupee slip in the expected value got through. *Fix:* a script reads every `Rupees.format(...)` assertion from the test file and computes the expected output; all 12 now match. *Lesson:* check a test's expected values against its actual inputs, not a convenient restatement of them. A wrong test costs a CI round trip, or worse, passes wrong code.

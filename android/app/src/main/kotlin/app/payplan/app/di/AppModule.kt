@@ -11,6 +11,8 @@ import app.payplan.core.data.auth.LocalSessionStore
 import app.payplan.core.data.auth.Login
 import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.DatabaseHolder
+import app.payplan.core.data.plan.LocalPlanInputsRepository
+import app.payplan.core.data.plan.PlanInputsRepository
 import app.payplan.core.data.profile.LocalProfileRepository
 import app.payplan.core.data.profile.ProfileRepository
 import dagger.Binds
@@ -35,6 +37,10 @@ object DataModule {
     @Provides
     @Singleton
     fun profileRepository(holder: DatabaseHolder): ProfileRepository = LocalProfileRepository(holder::get)
+
+    @Provides
+    @Singleton
+    fun planInputs(holder: DatabaseHolder): PlanInputsRepository = LocalPlanInputsRepository(holder::get)
 
     @Provides
     @Singleton

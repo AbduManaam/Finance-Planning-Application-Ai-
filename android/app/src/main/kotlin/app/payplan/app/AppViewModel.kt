@@ -8,6 +8,7 @@ import app.payplan.app.lock.Authenticator
 import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.isStorageFailure
 import app.payplan.core.data.profile.AppLanguage
+import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,6 +48,12 @@ sealed interface AppState {
     /** Language chosen, nobody signed in (FR-1). */
     data object SignIn : AppState
 
+    /** Signed in, onboarding not finished (M3): the stored step is shown, so a restart resumes there. */
+    data class Onboarding(
+        val step: OnboardingStep,
+        val appLockEnabled: Boolean = false,
+    ) : AppState
+
     /** Signed in, app lock on and not yet unlocked (FR-3): nothing else is shown. See [withLock]. */
     data object Locked : AppState
 
@@ -67,8 +74,20 @@ fun AppState.withLock(
     lockAvailable: Boolean,
 ): AppState {
     val needsUnlock = locked && lockAvailable
-    return if (this is AppState.Ready && appLockEnabled && needsUnlock) AppState.Locked else this
+    return if (lockEnabled && needsUnlock) AppState.Locked else this
 }
+
+/**
+ * Whether the user turned the app lock on, for every signed-in screen that can
+ * show money: onboarding shows incomes too, not only Home (FR-3, ADR-0002 T-3).
+ */
+val AppState.lockEnabled: Boolean
+    get() =
+        when (this) {
+            is AppState.Ready -> appLockEnabled
+            is AppState.Onboarding -> appLockEnabled
+            else -> false
+        }
 
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -107,6 +126,8 @@ class AppViewModel
                     when {
                         profile == null -> AppState.ChooseLanguage(locales.current())
                         session == null -> AppState.SignIn
+                        profile.onboardingStep in BUILT_STEPS ->
+                            AppState.Onboarding(profile.onboardingStep, profile.appLockEnabled)
                         else -> AppState.Ready(profile.language, profile.appLockEnabled)
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }
@@ -190,5 +211,12 @@ class AppViewModel
 
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
+
+            /**
+             * Onboarding steps that have screens. Fixed costs (M3.3) and goals
+             * (M3.4) are added here with their screens; until then those
+             * steps reach Home.
+             */
+            val BUILT_STEPS = setOf(OnboardingStep.AboutYou, OnboardingStep.Income)
         }
     }

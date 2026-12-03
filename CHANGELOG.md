@@ -5,6 +5,11 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- **Onboarding screens, part 1** (M3.2):
+  - **About you** (FR-6): age band and occupation, skippable (FR-79). "Under 18" explains that PayPlan is 18+ for now and blocks onboarding (Q-I).
+  - **Income** (FR-7–9): type (Allowance has a short explanation beside it), amount, every month on a pay day or irregular with an estimate and a minimum (default ₹500). Choose which income pays the fixed costs (the first income or a salary by default) and one plan for all income or one per source. Problems are shown beside their fields.
+  - Onboarding resumes at the stored step after a restart; the fixed-costs and goals steps lead to Home until their screens arrive (M3.3, M3.4).
+  - Money is typed in whole rupees and shown with Indian grouping (₹1,00,000).
 - **Onboarding data** (M3.1): database schema v3 with `income_sources`, `fixed_costs` and `goals`, and profile columns for age band, occupation, onboarding step, "I have no fixed costs" and plan mode.
   - Domain models with validation (pay day 1–31; irregular minimum ₹0–estimate, default ₹500; repeat every 1, 2, 3, 6 or 12 months; saved ≤ target; amounts up to ₹1,000 crore).
   - Repositories: one income pays the fixed costs (FR-9); deleting an income keeps its costs; new goals go last.

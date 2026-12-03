@@ -13,10 +13,10 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fa… | Must | M2 | android/app (lock: AppLockPolicy, AppLock, BiometricAuthenticator; LockScreen; Settings switch; FLAG_SECURE) | AppLockPolicyTest, AppViewModelTest; AppLockScreensTest, ProfileRepositoryTest (device) | ✅ (prompt itself checked by hand on a phone; emulator has no enrolled biometrics) |
 | FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later | Must | M2 | android/app (AppViewModel, LanguageScreen, SettingsScreen, AppCompatLocaleController); android/core-data (ProfileRepository) | AppViewModelTest; LanguageScreensTest, ProfileRepositoryTest (device) | ✅ (Malayalam text needs native-speaker review) |
 | FR-5 | The user shall be able to export their data (CSV/PDF) and delete their account | Must | M2, M9 | | | ⬜ |
-| FR-6 | Onboarding shall ask age band and occupation (student, first job, salaried, freelancer,… | Must | M3 | | | ⬜ |
-| FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day… | Must | M3 | | | ⬜ |
-| FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults… | Must | M3 | | | ⬜ |
-| FR-9 | The user shall choose one plan for all income or one plan per source, and which income… | Must | M3 | | | ⬜ |
+| FR-6 | Onboarding shall ask age band and occupation (student, first job, salaried, freelancer,… | Must | M3 | android/app ui/onboarding (AboutYouScreen, AboutYouViewModel) | AboutYouViewModelTest; OnboardingScreensTest (device) | 🟨 entered, stored, skippable; the rule suggestion uses it in M4 |
+| FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day… | Must | M3 | android/app ui/onboarding (IncomeScreen, IncomeViewModel); ui/common/Rupees | IncomeViewModelTest, RupeesTest; OnboardingScreensTest (device) | 🟨 entered and stored; cycles start on the pay day in M7 |
+| FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults… | Must | M3 | android/app ui/onboarding (IncomeScreen, IncomeViewModel) | IncomeViewModelTest | 🟨 estimate and minimum stored; planning from the minimum in M4 |
+| FR-9 | The user shall choose one plan for all income or one plan per source, and which income… | Must | M3 | android/app ui/onboarding (IncomeScreen, IncomeViewModel) | IncomeViewModelTest | 🟨 choice stored; shown in the plan summary in M4 |
 | FR-79 | Optional onboarding steps may be skipped and finished later from Home; fixed costs accept "I have none" | Must | M3 | | | ⬜ |
 | FR-10 | The app shall offer preset fixed costs (Rent, EMI, Bills, Insurance, Phone & internet,… | Must | M3 | | | ⬜ |
 | FR-11 | The user shall add a custom fixed cost with name, amount, due day, repeat (monthly / ev… | Must | M3 | | | ⬜ |
