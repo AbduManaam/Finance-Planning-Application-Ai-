@@ -405,4 +405,8 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - Back dropped an open form. It now waits, like Finish.
    - The Malayalam "Pick a month" read as "within one month". It is now "ഒരു മാസം തിരഞ്ഞെടുക്കുക".
    - `MonthPicker`'s modifier covered only its first row. It now wraps both rows.
+4. **Two of my own tests failed on CI** (`aTargetMonthMustBeLaterThanThisMonth`, `anEditMayKeepAMonthThatHasPassed`).
+   - *Cause:* the tests built "this month" as `nextMonth - 1` on the YYYYMM number. With next month January 2027 (202701), that gives 202700, which is month 00 and not a real month, so validation refused it for the wrong reason or threw an exception.
+   - *Fix:* the tests compute the month with `YearMonth` arithmetic. The app code already did; only the tests did arithmetic on the number.
+   - *Lesson:* YYYYMM is a key, not a number to add to. Run date tests across a year boundary (December here caught it).
 

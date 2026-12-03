@@ -39,7 +39,8 @@ class GoalsViewModelTest {
 
     /** Mid-month, so the phone's zone cannot move it into another month. */
     private val clock = Clock.fixed(Instant.parse("2026-12-15T06:00:00Z"), ZoneOffset.UTC)
-    private val nextMonth = YearMonth.now(clock.withZone(ZoneId.systemDefault())).plusMonths(1).toKey()
+    private val thisMonth = YearMonth.now(clock.withZone(ZoneId.systemDefault()))
+    private val nextMonth = thisMonth.plusMonths(1).toKey()
 
     /** Stands in for the engine: monthly = amount ÷ months, emergency fund = 3 × monthly. */
     private val math =
@@ -116,7 +117,7 @@ class GoalsViewModelTest {
     fun aTargetMonthMustBeLaterThanThisMonth() =
         runTest {
             val vm = start()
-            vm.add(GoalPreset.Trip, "Manali", "40000", month = nextMonth - 1)
+            vm.add(GoalPreset.Trip, "Manali", "40000", month = thisMonth.toKey())
             assertEquals(listOf(InputProblem.TargetMonthInvalid), vm.form?.problems)
 
             vm.updateForm { it.copy(targetMonth = nextMonth) }
@@ -324,7 +325,7 @@ class GoalsViewModelTest {
                     name = "Phone",
                     targetPaise = 600_000,
                     targetYearMonth =
-                        nextMonth - 1,
+                        thisMonth.toKey(),
                 ),
             )
             vm.openForm(goal = inputs.goals.value.single())
