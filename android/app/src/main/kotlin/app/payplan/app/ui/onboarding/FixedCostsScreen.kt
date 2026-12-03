@@ -95,6 +95,9 @@ fun FixedCostsScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
+        if (state.setAsideFailed) {
+            Text(text = stringResource(R.string.fixed_total_failed), color = MaterialTheme.colorScheme.error)
+        }
 
         val form = state.form
         if (form != null) FixedCostFormCard(form, state.incomes, actions) else PresetChooser(actions)

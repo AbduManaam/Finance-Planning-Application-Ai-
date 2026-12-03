@@ -313,3 +313,16 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 - **A small trick:** to get one cost's monthly set-aside from `toPlan`, the request passes the cost's own amount as the income, which always covers its set-aside, so the answer is never a shortfall. The real income-versus-costs check belongs to the plan (FR-40, M4).
 - **"I have no fixed costs" is an answer, not a skip.** It is offered only while no cost is saved, and checked again against storage, because a stale screen must not record "none" next to a saved rent. Adding a cost later and tapping Next clears the earlier "none".
 - **The end date (FR-13) is not entered yet:** its only use, the "where does the freed money go" prompt, needs cycles (M7). The column exists since M3.1.
+
+**Problems**
+1. **Self-review: double-tap Save stored two rents** (₹24,000 set aside), and **removing a cost that was open in the edit form brought it back on Save**. The income screen from M3.2 had both bugs too.
+   - *Cause:* the form closed only after the write finished, so a second tap passed validation again. Delete didn't touch an open form holding the same id, and upsert re-inserted the row.
+   - *Fix:*
+     - Close the form *before* the write starts (one tap, one save), and reopen it with what was typed if the write fails.
+     - Delete closes a form that holds the same id.
+   - *How the tests catch it:* the fake repository can be slow on purpose (`saveDelayMs`), so the second tap lands while the first save is still running. With an instant fake, the race never happens and the test would pass against the bug.
+   - *Lesson:* any action that starts asynchronous work must be idempotent or block re-entry, and a test for a race needs a way to make the race happen.
+2. **Smaller findings:**
+   - The total could briefly sit next to a newer list. Costs and set-aside now travel in one flow.
+   - Saving a cost now clears an earlier "no fixed costs".
+   - An engine refusal now shows a message instead of silently hiding the total.

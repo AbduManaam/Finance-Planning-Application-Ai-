@@ -42,11 +42,14 @@ data class FixedCostForm(
 data class FixedCostsUiState(
     val costs: List<FixedCost> = emptyList(),
     val incomes: List<IncomeSource> = emptyList(),
-    /** From the engine (FR-12); null while it is being worked out. */
+    /** From the engine (FR-12), always for exactly [costs]; null when it could not be worked out. */
     val setAside: SetAside? = null,
     val form: FixedCostForm? = null,
     val saveFailed: Boolean = false,
 ) {
+    /** The engine refused the costs (a bug); shown instead of silently hiding the total. */
+    val setAsideFailed get() = costs.isNotEmpty() && setAside == null
+
     val canContinue get() = costs.isNotEmpty() && form == null
 
     /** Q-L option B: offered instead of Skip, only while there is nothing to keep. */
@@ -115,13 +118,21 @@ class FixedCostsViewModel
                 form.value = current.copy(problems = problems)
                 return
             }
-            write {
+            // The form closes before the write starts: a second tap on Save finds no form,
+            // so one tap is one cost. It comes back only if the write fails.
+            form.value = null
+            write(onFailure = { form.value = current }) {
                 inputs.saveFixedCost(cost)
-                form.value = null
+                // A saved cost answers the question: an earlier "none" no longer holds.
+                profiles.setNoFixedCosts(false)
             }
         }
 
-        fun delete(id: Long) = write { inputs.deleteFixedCost(id) }
+        /** Also closes the form if it holds this cost, so Save cannot bring it back. */
+        fun delete(id: Long) {
+            if (form.value?.id == id) form.value = null
+            write { inputs.deleteFixedCost(id) }
+        }
 
         fun next() {
             if (!state.value.canContinue) return
@@ -144,12 +155,16 @@ class FixedCostsViewModel
 
         fun back() = write { profiles.setOnboardingStep(OnboardingStep.Income) }
 
-        private fun write(block: suspend () -> Unit) {
+        private fun write(
+            onFailure: () -> Unit = {},
+            block: suspend () -> Unit,
+        ) {
             saveFailed.value = false
             viewModelScope.launch {
                 runCatching { block() }.onFailure { e ->
                     if (!e.isStorageFailure()) throw e
                     saveFailed.value = true
+                    onFailure()
                 }
             }
         }

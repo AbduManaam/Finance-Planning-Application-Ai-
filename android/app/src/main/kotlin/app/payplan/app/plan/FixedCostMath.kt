@@ -17,7 +17,10 @@ data class SetAside(
 
 /** Fixed-cost numbers. Every money number comes from the engine (CLAUDE.md). */
 fun interface FixedCostMath {
-    /** Null if the engine refuses the costs (a bug: they are validated before saving). */
+    /**
+     * Null if the engine refuses the costs: a bug, since they are validated
+     * before saving. The screen then says so instead of hiding the total.
+     */
     suspend fun setAside(costs: List<FixedCost>): SetAside?
 }
 

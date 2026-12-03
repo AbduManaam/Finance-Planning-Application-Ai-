@@ -7,8 +7,10 @@ import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
 import app.payplan.core.data.plan.InputProblem
 import app.payplan.core.data.profile.OnboardingStep
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /** FR-10–12 and Q-L option B, with the Arjun fixture (CLAUDE.md). */
+@OptIn(ExperimentalCoroutinesApi::class)
 class FixedCostsViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
@@ -191,5 +194,71 @@ class FixedCostsViewModelTest {
         runTest {
             start().back()
             assertEquals(OnboardingStep.Income, profiles.profile.value!!.onboardingStep)
+        }
+
+    @Test
+    fun aDoubleTapOnSaveSavesOneCost() =
+        runTest {
+            inputs.saveDelayMs = 100 // the first save is still running when the second tap lands
+            val vm = start()
+            vm.openForm(preset = FixedCostPreset.Rent)
+            vm.updateForm { it.copy(amount = "12000", dueDay = "5") }
+            vm.saveForm("Rent")
+            vm.saveForm("Rent")
+            advanceUntilIdle()
+
+            assertEquals(1, inputs.costs.value.size)
+        }
+
+    @Test
+    fun removingTheCostBeingEditedClosesTheForm() =
+        runTest {
+            val vm = start()
+            vm.add(FixedCostPreset.Rent, "12000", label = "Rent")
+            val rent = inputs.costs.value.single()
+            vm.openForm(cost = rent)
+            vm.delete(rent.id)
+            vm.saveForm("Rent") // nothing to save: the form is gone
+
+            assertNull(vm.state.value.form)
+            assertTrue("Save must not bring the deleted cost back", inputs.costs.value.isEmpty())
+        }
+
+    @Test
+    fun aFailedSaveKeepsWhatWasTyped() =
+        runTest {
+            inputs.failure = java.io.IOException("disk full")
+            val vm = start()
+            vm.openForm(preset = FixedCostPreset.Rent)
+            vm.updateForm { it.copy(amount = "12000", dueDay = "5") }
+            vm.saveForm("Rent")
+
+            assertTrue(vm.state.value.saveFailed)
+            assertEquals(
+                "12000",
+                vm.state.value.form
+                    ?.amount,
+            )
+        }
+
+    @Test
+    fun savingACostClearsAnEarlierNone() =
+        runTest {
+            profiles.setNoFixedCosts(true)
+            val vm = start()
+            vm.add(FixedCostPreset.Rent, "12000")
+            assertFalse(profiles.profile.value!!.noFixedCosts)
+        }
+
+    @Test
+    fun anEngineRefusalIsShownNotHidden() =
+        runTest {
+            val refusing = FixedCostsViewModel(inputs, profiles) { null }
+            backgroundScope.launch(main.dispatcher) { refusing.state.collect {} }
+            refusing.openForm(preset = FixedCostPreset.Rent)
+            refusing.updateForm { it.copy(amount = "12000", dueDay = "5") }
+            refusing.saveForm("Rent")
+
+            assertTrue(refusing.state.value.setAsideFailed)
         }
 }

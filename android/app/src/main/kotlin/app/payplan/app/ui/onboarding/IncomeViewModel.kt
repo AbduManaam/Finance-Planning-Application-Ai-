@@ -94,17 +94,23 @@ class IncomeViewModel
                 form.value = current.copy(problems = problems)
                 return
             }
-            write {
+            // The form closes before the write starts: a second tap on Save finds no form,
+            // so one tap is one income. It comes back only if the write fails.
+            form.value = null
+            write(onFailure = { form.value = current }) {
                 // The payer flag is read from storage now, not from the form or the cached
                 // list: the user may have picked another payer while the form was open.
                 val stored = inputs.incomes().first()
                 val paysFixedCosts = stored.firstOrNull { it.id == income.id }?.paysFixedCosts ?: stored.isEmpty()
                 inputs.saveIncome(income.copy(paysFixedCosts = paysFixedCosts))
-                form.value = null
             }
         }
 
-        fun delete(id: Long) = write { inputs.deleteIncome(id) }
+        /** Also closes the form if it holds this income, so Save cannot bring it back. */
+        fun delete(id: Long) {
+            if (form.value?.id == id) form.value = null
+            write { inputs.deleteIncome(id) }
+        }
 
         /** FR-9: the income that pays the fixed costs. */
         fun setPayer(income: IncomeSource) = write { inputs.setFixedCostPayer(income.id) }
@@ -127,12 +133,16 @@ class IncomeViewModel
 
         fun back() = write { profiles.setOnboardingStep(OnboardingStep.AboutYou) }
 
-        private fun write(block: suspend () -> Unit) {
+        private fun write(
+            onFailure: () -> Unit = {},
+            block: suspend () -> Unit,
+        ) {
             saveFailed.value = false
             viewModelScope.launch {
                 runCatching { block() }.onFailure { e ->
                     if (!e.isStorageFailure()) throw e
                     saveFailed.value = true
+                    onFailure()
                 }
             }
         }
