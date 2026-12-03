@@ -11,7 +11,7 @@ class RupeesTest {
         assertEquals("₹675", Rupees.format(67_500))
         assertEquals("₹45,000", Rupees.format(4_500_000))
         assertEquals("₹1,00,000", Rupees.format(10_000_000))
-        assertEquals("₹10,00,00,000", Rupees.format(1_000_000_000))
+        assertEquals("one crore", "₹1,00,00,000", Rupees.format(1_000_000_000))
         assertEquals("₹1,000", Rupees.format(100_000))
         assertEquals("₹12,34,567", Rupees.format(123_456_700))
         assertEquals("pairs continue above a crore", "₹99,99,99,99,999", Rupees.format(99_999_999_999L * 100))
