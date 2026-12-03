@@ -204,12 +204,23 @@ class AppViewModelTest {
         }
 
     @Test
-    fun stepsWithoutScreensYetReachHome() =
+    fun theFixedCostsStepHasItsScreen() =
         runTest {
-            // Fixed costs (M3.3) and goals (M3.4) have no screens in this version.
             val vm =
                 start(
                     FakeProfiles(profile(AppLanguage.English, OnboardingStep.FixedCosts)),
+                    FakeLocales(AppLanguage.English),
+                )
+            assertEquals(AppState.Onboarding(OnboardingStep.FixedCosts), vm.state.value)
+        }
+
+    @Test
+    fun stepsWithoutScreensYetReachHome() =
+        runTest {
+            // Goals (M3.4) has no screen in this version.
+            val vm =
+                start(
+                    FakeProfiles(profile(AppLanguage.English, OnboardingStep.Goals)),
                     FakeLocales(AppLanguage.English),
                 )
             assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)

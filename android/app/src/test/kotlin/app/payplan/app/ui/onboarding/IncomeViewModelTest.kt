@@ -6,8 +6,10 @@ import app.payplan.core.data.plan.IncomeSource
 import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.InputProblem
 import app.payplan.core.data.profile.OnboardingStep
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /** FR-7, FR-8, FR-9 with the Arjun fixture (CLAUDE.md). */
+@OptIn(ExperimentalCoroutinesApi::class)
 class IncomeViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
@@ -46,7 +49,7 @@ class IncomeViewModelTest {
             assertEquals(7, salary.payDay)
             assertEquals("Salary", salary.name)
             assertTrue("the first income pays the fixed costs", salary.paysFixedCosts)
-            assertNull("the form closes", vm.state.value.form)
+            assertNull("the form closes", vm.form)
         }
 
     @Test
@@ -58,7 +61,7 @@ class IncomeViewModelTest {
 
             assertEquals(
                 listOf(InputProblem.AmountNotPositive, InputProblem.PayDayOutOfRange),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
             assertTrue(inputs.incomes.value.isEmpty())
@@ -67,7 +70,7 @@ class IncomeViewModelTest {
             assertEquals(
                 "typing clears the problems",
                 emptyList<InputProblem>(),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
         }
@@ -102,7 +105,7 @@ class IncomeViewModelTest {
             vm.saveForm(defaultName = "Freelance")
             assertEquals(
                 listOf(InputProblem.MinimumAboveEstimate),
-                vm.state.value.form
+                vm.form
                     ?.problems,
             )
         }
@@ -152,7 +155,7 @@ class IncomeViewModelTest {
             vm.openForm(inputs.incomes.value.single())
             assertEquals(
                 "45000",
-                vm.state.value.form
+                vm.form
                     ?.amount,
             )
 
@@ -241,5 +244,32 @@ class IncomeViewModelTest {
             profiles.failure = null
             vm.setPlanPerSource(true)
             assertFalse(vm.state.value.saveFailed)
+        }
+
+    @Test
+    fun aDoubleTapOnSaveSavesOneIncome() =
+        runTest {
+            inputs.saveDelayMs = 100
+            val vm = start()
+            vm.typeSalary()
+            vm.saveForm("Salary")
+            vm.saveForm("Salary")
+            advanceUntilIdle()
+
+            assertEquals(1, inputs.incomes.value.size)
+        }
+
+    @Test
+    fun removingTheIncomeBeingEditedClosesTheForm() =
+        runTest {
+            val vm = start()
+            vm.typeSalary()
+            vm.saveForm("Salary")
+            val salary = inputs.incomes.value.single()
+            vm.openForm(salary)
+            vm.delete(salary.id)
+            vm.saveForm("Salary")
+
+            assertTrue("Save must not bring the deleted income back", inputs.incomes.value.isEmpty())
         }
 }

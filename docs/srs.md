@@ -483,6 +483,7 @@ Decided by the product owner on 2026-11-30.
 | Q-J | Income frequency in v1 | **Monthly and irregular only** (decided 2026-12-02): the engine plans in monthly pay-day cycles; weekly or daily pay needs engine work and fixtures (later) | FR-7, FR-8 |
 | Q-K | Age bands | **18–24, 25–34, 35–44, 45–59, 60+** (decided 2026-12-02); used only to suggest a rule | FR-6 |
 | Q-L | Skipping onboarding steps | **Skippable:** age band and occupation, goals, notifications, SMS, app lock. **Not skippable:** language, login, at least one income. **Fixed costs:** no skip, but a one-tap "I have no fixed costs" (option B, decided 2026-12-02), because a skipped fixed cost would inflate safe-to-spend | FR-79 |
+| Q-M | Money input precision | **Whole rupees** when typed (decided 2026-12-03); stored as paise, so amounts from bank SMS keep their paise (M6) | FR-7, FR-11, FR-14 |
 
 **Still open** (decide before M10):
 

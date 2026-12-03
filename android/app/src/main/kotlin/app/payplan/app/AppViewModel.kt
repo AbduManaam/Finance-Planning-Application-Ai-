@@ -213,10 +213,9 @@ class AppViewModel
             const val STOP_TIMEOUT_MS = 5_000L
 
             /**
-             * Onboarding steps that have screens. Fixed costs (M3.3) and goals
-             * (M3.4) are added here with their screens; until then those
-             * steps reach Home.
+             * Onboarding steps that have screens. Goals (M3.4) is added here
+             * with its screen; until then that step reaches Home.
              */
-            val BUILT_STEPS = setOf(OnboardingStep.AboutYou, OnboardingStep.Income)
+            val BUILT_STEPS = setOf(OnboardingStep.AboutYou, OnboardingStep.Income, OnboardingStep.FixedCosts)
         }
     }

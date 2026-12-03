@@ -18,9 +18,9 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults… | Must | M3 | android/app ui/onboarding (IncomeScreen, IncomeViewModel) | IncomeViewModelTest | 🟨 estimate and minimum stored; planning from the minimum in M4 |
 | FR-9 | The user shall choose one plan for all income or one plan per source, and which income… | Must | M3 | android/app ui/onboarding (IncomeScreen, IncomeViewModel) | IncomeViewModelTest | 🟨 choice stored; shown in the plan summary in M4 |
 | FR-79 | Optional onboarding steps may be skipped and finished later from Home; fixed costs accept "I have none" | Must | M3 | | | ⬜ |
-| FR-10 | The app shall offer preset fixed costs (Rent, EMI, Bills, Insurance, Phone & internet,… | Must | M3 | | | ⬜ |
-| FR-11 | The user shall add a custom fixed cost with name, amount, due day, repeat (monthly / ev… | Must | M3 | | | ⬜ |
-| FR-12 | Non-monthly costs shall be set aside monthly as amount ÷ months between payments | Must | M1, M3 | engine/fixed.go | TestSRSAcceptance/FR-12, TestFixedCostRepeats | 🟨 |
+| FR-10 | The app shall offer preset fixed costs (Rent, EMI, Bills, Insurance, Phone & internet,… | Must | M3 | android/app ui/onboarding (FixedCostsScreen, FixedCostsViewModel) | FixedCostsViewModelTest; FixedCostsScreenTest (device) | ✅ |
+| FR-11 | The user shall add a custom fixed cost with name, amount, due day, repeat (monthly / ev… | Must | M3 | android/app ui/onboarding (FixedCostsScreen, FixedCostsViewModel) | FixedCostsViewModelTest | 🟨 name, amount, due day, repeat, paying income; end date stored but entered in M7 (FR-13) |
+| FR-12 | Non-monthly costs shall be set aside monthly as amount ÷ months between payments | Must | M1, M3 | engine fixed.go; engine-bridge ToPlan.kt; android/app plan/FixedCostMath | ToPlanTest; ToPlanDeviceTest (device, real engine); FixedCostsViewModelTest | ✅ |
 | FR-13 | A cost with an end date shall stop on that date and the app shall ask where the freed m… | Should | M3 | | | ⬜ |
 | FR-14 | The app shall offer preset goals and a custom goal with name, target, amount already sa… | Must | M3 | | | ⬜ |
 | FR-15 | The app shall suggest an emergency fund of 3 × monthly fixed costs as the first goal; t… | Must | M1, M3 | engine/fixed.go | TestFixtureToPlan | 🟨 |

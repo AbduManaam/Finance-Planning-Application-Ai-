@@ -5,6 +5,8 @@ import app.payplan.app.locale.AppCompatLocaleController
 import app.payplan.app.locale.LocaleController
 import app.payplan.app.lock.Authenticator
 import app.payplan.app.lock.BiometricAuthenticator
+import app.payplan.app.plan.EngineFixedCostMath
+import app.payplan.app.plan.FixedCostMath
 import app.payplan.core.data.auth.AuthRepository
 import app.payplan.core.data.auth.LocalLoginAttemptStore
 import app.payplan.core.data.auth.LocalSessionStore
@@ -15,6 +17,7 @@ import app.payplan.core.data.plan.LocalPlanInputsRepository
 import app.payplan.core.data.plan.PlanInputsRepository
 import app.payplan.core.data.profile.LocalProfileRepository
 import app.payplan.core.data.profile.ProfileRepository
+import app.payplan.engine.bridge.PayPlanEngine
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -50,6 +53,11 @@ object DataModule {
     @Singleton
     fun clock(): Clock = Clock.systemUTC()
 
+    /** The Go money engine (ADR-0004): every money number comes from it. */
+    @Provides
+    @Singleton
+    fun engine(): PayPlanEngine = PayPlanEngine()
+
     /** [AuthRepository] comes from the debug or release `AuthModule`. */
     @Provides
     fun login(
@@ -69,4 +77,7 @@ interface PlatformModule {
 
     @Binds
     fun authenticator(impl: BiometricAuthenticator): Authenticator
+
+    @Binds
+    fun fixedCostMath(impl: EngineFixedCostMath): FixedCostMath
 }

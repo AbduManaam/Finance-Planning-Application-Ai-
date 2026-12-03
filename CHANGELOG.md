@@ -5,6 +5,20 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- **Onboarding: fixed costs** (M3.3, FR-10–12):
+  - Presets (Rent, EMI, Bills, Insurance, Phone and internet, School fees, Family support) and custom costs, with amount, due day and how often (every 1, 2, 3 or 6 months, or yearly).
+  - Which income pays each cost.
+  - The monthly set-aside comes from the engine: ₹12,000 yearly shows ₹1,000 a month, and the total is shown.
+  - No skip: "I have no fixed costs" instead (Q-L).
+- **Onboarding UX** (founder's phone check):
+  - Edit forms open in place of the tapped card, titled "Editing …" and scrolled into view.
+  - Selected chips are filled with the primary colour, show a ✓ and give a light vibration.
+  - Whole choice rows are tappable.
+  - Forms, messages and onboarding steps animate (no fade around the app lock).
+  - Typing updates the form synchronously, with no lag.
+- **CI:** a `preview` APK (release optimisations, debug signing, fake login) for testing real smoothness on a phone.
+- **`engine-bridge`:** a typed `toPlan` call (monthly fixed, to plan, emergency fund, shortfall), with JVM tests and a device test against the real Go engine.
+- **SRS:** decision Q-M (money is typed in whole rupees).
 - **Onboarding screens, part 1** (M3.2):
   - **About you** (FR-6): age band and occupation, skippable (FR-79). "Under 18" explains that PayPlan is 18+ for now and blocks onboarding (Q-I).
   - **Income** (FR-7–9): type (Allowance has a short explanation beside it), amount, every month on a pay day or irregular with an estimate and a minimum (default ₹500). Choose which income pays the fixed costs (the first income or a salary by default) and one plan for all income or one per source. Problems are shown beside their fields.

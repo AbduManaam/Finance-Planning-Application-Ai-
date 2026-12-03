@@ -299,3 +299,74 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Also caught:* a wrong expected value in my own new test. Pairs continue above a crore (`₹99,99,99,99,999`). I checked the algorithm in a quick script before trusting the test.
    - *Lesson:* platform formatting libraries differ, so for a format the product depends on, own the rule and test it.
    - *And once more:* the next run failed on a different line. `1_000_000_000` paise is ₹1,00,00,000 (one crore), but I expected ₹10,00,00,000. I had checked the algorithm on rupee values, not the test's own paise inputs, so a paise/rupee slip in the expected value got through. *Fix:* a script reads every `Rupees.format(...)` assertion from the test file and computes the expected output; all 12 now match. *Lesson:* check a test's expected values against its actual inputs, not a convenient restatement of them. A wrong test costs a CI round trip, or worse, passes wrong code.
+
+**Founder's phone check of M3.2:** all steps passed, including the under-18 block, answers kept after Back, the Allowance explanation, payer changes surviving an edit, and resume after closing the app. Decision Q-M: money is typed in whole rupees.
+
+---
+
+## Phase 13 — M3.3 fixed costs
+
+**Goal:** fixed costs (FR-10–12), with the founder's option B: no skip, but "I have no fixed costs".
+
+**Design**
+- **The engine computes the set-aside.** "₹12,000 yearly → ₹1,000 a month" is money arithmetic, so it comes from the Go engine (CLAUDE.md), not from Kotlin. A typed `toPlan` call in `engine-bridge` builds the JSON once. The app sees it only through a one-method `FixedCostMath` interface, faked in JVM tests and real on the device (`ToPlanDeviceTest`).
+- **A small trick:** to get one cost's monthly set-aside from `toPlan`, the request passes the cost's own amount as the income, which always covers its set-aside, so the answer is never a shortfall. The real income-versus-costs check belongs to the plan (FR-40, M4).
+- **"I have no fixed costs" is an answer, not a skip.** It is offered only while no cost is saved, and checked again against storage, because a stale screen must not record "none" next to a saved rent. Adding a cost later and tapping Next clears the earlier "none".
+- **The end date (FR-13) is not entered yet:** its only use, the "where does the freed money go" prompt, needs cycles (M7). The column exists since M3.1.
+
+**Problems**
+1. **Self-review: double-tap Save stored two rents** (₹24,000 set aside), and **removing a cost that was open in the edit form brought it back on Save**. The income screen from M3.2 had both bugs too.
+   - *Cause:* the form closed only after the write finished, so a second tap passed validation again. Delete didn't touch an open form holding the same id, and upsert re-inserted the row.
+   - *Fix:*
+     - Close the form *before* the write starts (one tap, one save), and reopen it with what was typed if the write fails.
+     - Delete closes a form that holds the same id.
+   - *How the tests catch it:* the fake repository can be slow on purpose (`saveDelayMs`), so the second tap lands while the first save is still running. With an instant fake, the race never happens and the test would pass against the bug.
+   - *Lesson:* any action that starts asynchronous work must be idempotent or block re-entry, and a test for a race needs a way to make the race happen.
+2. **Smaller findings:**
+   - The total could briefly sit next to a newer list. Costs and set-aside now travel in one flow.
+   - Saving a cost now clears an earlier "no fixed costs".
+   - An engine refusal now shows a message instead of silently hiding the total.
+3. **An edit script that silently did nothing** (CI, `AppViewModelTest.stepsWithoutScreensYetReachHome`).
+   - *Symptom:* the test expected Home for the fixed-costs step, which now has a screen.
+   - *Cause:* my script replaced the test's one-line call, but the formatter had already split that call across several lines in M3.2. `str.replace` found nothing and changed nothing, with no error.
+   - *Fix:* the test uses the goals step, and a new test checks that fixed costs opens its screen.
+   - *Prevention:* edit scripts now `assert` that the text they replace is present. After this failure, every other scripted edit in this PR was checked with `grep`.
+   - *Lesson:* an edit that can fail silently will; make tools fail loudly.
+4. **Founder's phone check: three UX problems the tests could not see.**
+   - (a) **The edit form opened at the bottom**, below five cards, and went unnoticed.
+   - (b) **The selected option was hard to see:** a subtle chip colour, and on the radio rows only the small dot reacted to a tap.
+   - (c) **Typing, selecting and tapping did not feel smooth.**
+
+   *Causes:*
+   - (a) One form slot sat below the list.
+   - (b) Default `FilterChip` styling, and `RadioButton(onClick)` without a tappable row.
+   - (c) Three things:
+     - Every key press went through an asynchronous `combine` → `StateFlow` → recompose round trip, so text fields lagged a frame.
+     - Nothing animated.
+     - The founder was testing a *debug* build, which is far slower than release.
+
+   *Fixes:*
+   - The form opens in place of the tapped card (`FormFrame`: primary border, "Editing …" title, `BringIntoViewRequester`).
+   - `ChoiceChip`: primary fill, an animated ✓ and a haptic tick. `ChoiceRow`: the whole row is selectable.
+   - Form state is Compose snapshot state read directly by the screen, so typing is synchronous.
+   - `AnimatedContent` / `AnimatedVisibility` for forms, messages and steps.
+   - A `preview` build type (R8, debug-signed, fake login) in CI.
+
+   *Two traps caught while doing it:*
+   - `AnimatedContent` keyed on the form object would restart on every key press. `contentKey = { it != null }` animates only open and close.
+   - A fade between Home and the lock screen would show money for a few frames, so there is no transition around `Locked`.
+
+   *Lessons:*
+   - Judge smoothness on a release-like build.
+   - Text fields want synchronous state.
+   - Show selection three ways: colour, shape and touch.
+5. **A review fix I had reported as done was not applied.** Finding 3 (costs and total in one flow) used the same silent `str.replace` as problem 3, and the formatter had split the code it searched for. It is applied now, with `assert`s on every scripted edit. *Lesson:* report "fixed" only after checking the code, not after running the edit.
+6. **Two new UI tests failed on the CI emulator.**
+   - *Symptom:* `theEditFormOpensInPlaceOfTheTappedCard` and `theWholeChoiceRowIsTappableNotJustTheDot` failed. The log showed only "2 failed", because the summary step printed passing tests but not failing ones.
+   - *Detected:* by diffing the passing list against every `@Test` in the sources.
+   - *Cause:* the emulator screen is small. With a form open, or two income cards, the checked card or row is below the visible area. "Is displayed" fails for off-screen nodes, and a click cannot reach them.
+   - *Fix:* `performScrollTo()` first, as a user would. The CI summary now prints every failing test with its first message line.
+   - *The assert habit paid off at once:* the first attempt at this fix stopped on its own `assert`, because the formatter had reflowed a line. It failed loudly instead of silently.
+   - *Lessons:*
+     - UI tests must not assume a screen size.
+     - A CI summary that hides failures costs a debugging round trip.

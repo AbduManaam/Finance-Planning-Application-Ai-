@@ -1,6 +1,7 @@
 package app.payplan.app.ui.onboarding
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.payplan.app.R
+import app.payplan.app.ui.common.ChoiceChip
 import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.Occupation
 import app.payplan.core.ui.theme.PayPlanTheme
@@ -69,20 +70,20 @@ fun AboutYouScreen(
 
         Text(text = stringResource(R.string.about_you_age), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            FilterChip(
+            ChoiceChip(
                 selected = state.under18,
                 onClick = actions.onUnder18,
-                label = { Text(stringResource(R.string.age_under_18)) },
+                label = stringResource(R.string.age_under_18),
             )
             AgeBand.entries.forEach { band ->
-                FilterChip(
+                ChoiceChip(
                     selected = state.ageBand == band,
                     onClick = { actions.onAgeBand(band) },
-                    label = { Text(stringResource(band.labelRes())) },
+                    label = stringResource(band.labelRes()),
                 )
             }
         }
-        if (state.under18) {
+        AnimatedVisibility(visible = state.under18) {
             Text(
                 text = stringResource(R.string.about_you_under_18),
                 style = MaterialTheme.typography.bodyLarge,
@@ -93,10 +94,10 @@ fun AboutYouScreen(
         Text(text = stringResource(R.string.about_you_occupation), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Occupation.entries.forEach { occupation ->
-                FilterChip(
+                ChoiceChip(
                     selected = state.occupation == occupation,
                     onClick = { actions.onOccupation(occupation) },
-                    label = { Text(stringResource(occupation.labelRes())) },
+                    label = stringResource(occupation.labelRes()),
                 )
             }
         }

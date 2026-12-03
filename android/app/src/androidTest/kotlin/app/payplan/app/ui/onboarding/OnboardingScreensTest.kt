@@ -3,9 +3,12 @@ package app.payplan.app.ui.onboarding
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.app.R
@@ -79,5 +82,60 @@ class OnboardingScreensTest {
         compose.setContent { PayPlanTheme { IncomeScreen(IncomeUiState(incomes = listOf(salary)), IncomeActions()) } }
         compose.onNodeWithText(res.getString(R.string.income_summary_monthly, "₹45,000", 7)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.next)).assertIsEnabled()
+    }
+
+    @Test
+    fun theWholeChoiceRowIsTappableNotJustTheDot() {
+        val salary =
+            IncomeSource(
+                1,
+                IncomeType.Salary,
+                "Salary",
+                4_500_000,
+                IncomeFrequency.Monthly,
+                payDay = 7,
+                paysFixedCosts = true,
+            )
+        val rent = IncomeSource(2, IncomeType.Rent, "Rent received", 1_000_000, IncomeFrequency.Monthly, payDay = 1)
+        val modes = mutableListOf<Boolean>()
+        compose.setContent {
+            PayPlanTheme {
+                IncomeScreen(
+                    IncomeUiState(incomes = listOf(salary, rent)),
+                    IncomeActions(onPlanPerSource = {
+                        modes +=
+                            it
+                    }),
+                )
+            }
+        }
+        // The label, not the dot; scrolled into view first, as a user would on a small screen.
+        compose.onNodeWithText(text(R.string.income_plan_per_source)).performScrollTo().performClick()
+        assertEquals(listOf(true), modes)
+    }
+
+    @Test
+    fun theEditFormOpensInPlaceAndIsTitled() {
+        val salary = IncomeSource(1, IncomeType.Salary, "Salary", 4_500_000, IncomeFrequency.Monthly, payDay = 7)
+        val form = IncomeForm(id = 1, type = IncomeType.Salary, name = "Salary", amount = "45000", payDay = "7")
+        compose.setContent {
+            PayPlanTheme { IncomeScreen(IncomeUiState(incomes = listOf(salary), form = form), IncomeActions()) }
+        }
+        compose.onNodeWithText(res.getString(R.string.editing_title, "Salary")).assertIsDisplayed()
+        compose.onNodeWithText(res.getString(R.string.income_summary_monthly, "₹45,000", 7)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSelectedChipIsMarkedSelected() {
+        compose.setContent {
+            PayPlanTheme {
+                AboutYouScreen(
+                    AboutYouState(ageBand = AgeBand.From25To34),
+                    AboutYouActions(),
+                )
+            }
+        }
+        compose.onNodeWithText(text(R.string.age_25_34)).assertIsSelected()
+        compose.onNodeWithText(text(R.string.age_18_24)).assertIsNotSelected()
     }
 }

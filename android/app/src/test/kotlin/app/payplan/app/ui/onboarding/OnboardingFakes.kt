@@ -10,6 +10,7 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -50,13 +51,21 @@ class FakePlanInputsRepository : PlanInputsRepository {
     val incomes = MutableStateFlow<List<IncomeSource>>(emptyList())
     private var nextId = 1L
 
+    /** Simulated time per save, to make a second tap land while the first is still saving. */
+    var saveDelayMs = 0L
+    var failure: Throwable? = null
+
     override fun incomes(): Flow<List<IncomeSource>> = incomes
 
-    override fun fixedCosts(): Flow<List<FixedCost>> = MutableStateFlow(emptyList())
+    val costs = MutableStateFlow<List<FixedCost>>(emptyList())
+
+    override fun fixedCosts(): Flow<List<FixedCost>> = costs
 
     override fun goals(): Flow<List<Goal>> = MutableStateFlow(emptyList())
 
     override suspend fun saveIncome(income: IncomeSource): Long {
+        delay(saveDelayMs)
+        failure?.let { throw it }
         require(income.validate().isEmpty())
         val id = if (income.id != 0L) income.id else nextId++
         incomes.update { list ->
@@ -79,9 +88,16 @@ class FakePlanInputsRepository : PlanInputsRepository {
             }
         }
 
-    override suspend fun saveFixedCost(cost: FixedCost): Long = error("not used")
+    override suspend fun saveFixedCost(cost: FixedCost): Long {
+        delay(saveDelayMs)
+        failure?.let { throw it }
+        require(cost.validate().isEmpty())
+        val id = if (cost.id != 0L) cost.id else nextId++
+        costs.update { list -> (list.filterNot { it.id == id } + cost.copy(id = id)).sortedBy { it.id } }
+        return id
+    }
 
-    override suspend fun deleteFixedCost(id: Long) = error("not used")
+    override suspend fun deleteFixedCost(id: Long) = costs.update { list -> list.filterNot { it.id == id } }
 
     override suspend fun saveGoal(goal: Goal): Long = error("not used")
 

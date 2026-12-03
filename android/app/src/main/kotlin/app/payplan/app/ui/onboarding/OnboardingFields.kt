@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import app.payplan.app.R
 import app.payplan.app.ui.common.Rupees
+import app.payplan.core.data.plan.FixedCostPreset
 import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.InputProblem
 
@@ -68,3 +69,28 @@ internal fun IncomeType.hintRes(): Int? =
         IncomeType.Allowance -> R.string.income_type_allowance_hint
         else -> null
     }
+
+@StringRes
+internal fun FixedCostPreset.labelRes(): Int =
+    when (this) {
+        FixedCostPreset.Rent -> R.string.fixed_preset_rent
+        FixedCostPreset.Emi -> R.string.fixed_preset_emi
+        FixedCostPreset.Bills -> R.string.fixed_preset_bills
+        FixedCostPreset.Insurance -> R.string.fixed_preset_insurance
+        FixedCostPreset.PhoneInternet -> R.string.fixed_preset_phone_internet
+        FixedCostPreset.SchoolFees -> R.string.fixed_preset_school_fees
+        FixedCostPreset.FamilySupport -> R.string.fixed_preset_family_support
+    }
+
+/** "Every month", "Every 3 months", "Every year": the engine's set (FixedCost.REPEAT_MONTHS). */
+internal val REPEAT_LABELS =
+    mapOf(
+        1 to R.string.repeat_monthly,
+        2 to R.string.repeat_2_months,
+        3 to R.string.repeat_3_months,
+        6 to R.string.repeat_6_months,
+        12 to R.string.repeat_yearly,
+    )
+
+@StringRes
+internal fun repeatLabelRes(months: Int): Int = REPEAT_LABELS.getValue(months)
