@@ -172,4 +172,74 @@ class IncomeViewModelTest {
             vm.back()
             assertEquals(OnboardingStep.AboutYou, profiles.profile.value!!.onboardingStep)
         }
+
+    @Test
+    fun savingAnOpenEditFormDoesNotUndoANewerPayerChoice() =
+        runTest {
+            inputs.incomes.value =
+                listOf(
+                    IncomeSource(
+                        1,
+                        IncomeType.Salary,
+                        "Salary",
+                        4_500_000,
+                        IncomeFrequency.Monthly,
+                        payDay = 7,
+                        paysFixedCosts = true,
+                    ),
+                    IncomeSource(
+                        2,
+                        IncomeType.Freelance,
+                        "Freelance",
+                        800_000,
+                        IncomeFrequency.Irregular,
+                        minimumPaise = 500_000,
+                    ),
+                )
+            val vm = start()
+            vm.openForm(inputs.incomes.value.first()) // editing Salary, the payer
+            vm.setPayer(inputs.incomes.value.last()) // meanwhile: Freelance pays
+            vm.updateForm { it.copy(amount = "46000") }
+            vm.saveForm("Salary")
+
+            assertEquals(
+                listOf(2L),
+                inputs.incomes.value
+                    .filter { it.paysFixedCosts }
+                    .map { it.id },
+            )
+            assertEquals(
+                4_600_000L,
+                inputs.incomes.value
+                    .first { it.id == 1L }
+                    .amountPaise,
+            )
+        }
+
+    @Test
+    fun choosingThePayerDoesNotRewriteTheIncome() =
+        runTest {
+            // A stored row that would fail validation today must not crash the radio button.
+            inputs.incomes.value = listOf(IncomeSource(1, IncomeType.Other, "Old", 30_000, IncomeFrequency.Irregular))
+            val vm = start()
+            vm.setPayer(inputs.incomes.value.single())
+            assertTrue(
+                inputs.incomes.value
+                    .single()
+                    .paysFixedCosts,
+            )
+        }
+
+    @Test
+    fun theSaveErrorClearsWhenTheNextSaveSucceeds() =
+        runTest {
+            val vm = start()
+            profiles.failure = java.io.IOException("disk full")
+            vm.setPlanPerSource(true)
+            assertTrue(vm.state.value.saveFailed)
+
+            profiles.failure = null
+            vm.setPlanPerSource(true)
+            assertFalse(vm.state.value.saveFailed)
+        }
 }

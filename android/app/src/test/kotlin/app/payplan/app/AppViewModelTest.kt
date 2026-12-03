@@ -193,6 +193,17 @@ class AppViewModelTest {
         }
 
     @Test
+    fun theAppLockAlsoCoversOnboarding() =
+        runTest {
+            // Incomes are on screen during onboarding: they must not show without unlocking (FR-3).
+            val locked = profile(AppLanguage.English, OnboardingStep.Income).copy(appLockEnabled = true)
+            val vm = start(FakeProfiles(locked), FakeLocales(AppLanguage.English))
+            assertEquals(AppState.Locked, vm.screen())
+            vm.unlock()
+            assertEquals(AppState.Onboarding(OnboardingStep.Income, appLockEnabled = true), vm.screen())
+        }
+
+    @Test
     fun stepsWithoutScreensYetReachHome() =
         runTest {
             // Fixed costs (M3.3) and goals (M3.4) have no screens in this version.

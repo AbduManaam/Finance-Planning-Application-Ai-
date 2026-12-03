@@ -266,3 +266,28 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **detekt size limits** (`PayPlanApp` complexity, `IncomeFormCard` length, too many functions). *Fix:* split by responsibility: a `TopScreen` composable, `TypeChooser` / `AmountFields`, shared `OnboardingFields.kt` (also used by M3.3 and M3.4), and one `openForm(income?)` instead of separate add and edit functions. *Lesson:* a size warning usually points at a missing seam; raising the limit hides it.
+2. **Self-review found two important bugs and seven smaller ones.**
+   - (a) **The app lock didn't cover onboarding:** `withLock` only locked `Ready`. A user with the lock on who reopened the app on an onboarding step saw their incomes without unlocking and without `FLAG_SECURE`.
+   - (b) **The payer choice could be silently reversed:** the edit form copied the payer flag when it opened and wrote it back on Save, after the user had picked another payer.
+   - Smaller ones:
+     - Back to About you showed empty chips, and Skip then erased the saved answers.
+     - Choosing the payer re-validated and rewrote the whole income, so a stored row that fails today's rules crashed the radio button.
+     - "Is this the first income?" read a cached list that starts empty.
+     - The save-error message never cleared.
+     - Pasted leading zeros used up the 10-digit limit.
+     - `Rupees.format` used `BigDecimal`, which CLAUDE.md bans in money paths.
+     - A monthly income without a pay day was shown as "day 1".
+
+   *Fixes:*
+   - The lock applies to every signed-in state that can show money (`AppState.lockEnabled`).
+   - The payer flag is read from storage at save time, and changed with a dedicated `setFixedCostPayer`.
+   - About you starts from the saved answers (only on an untouched screen, so a quick tap wins), and Skip keeps them.
+   - The save error resets on each write.
+   - Leading zeros are trimmed before the digit limit is applied.
+   - Formatting uses integer arithmetic only.
+   - A missing pay day is shown as such.
+
+   *Lessons:*
+   - A new screen state must ask every cross-cutting rule (lock, `FLAG_SECURE`) whether it applies.
+   - A form that copies data when it opens must not write fields it does not edit.
+   - "Never invent a value" applies to display too.

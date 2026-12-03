@@ -21,6 +21,13 @@ class RupeesTest {
     }
 
     @Test
+    fun formatsNegativeAmounts() {
+        // Moves between buckets can be negative (engine replan).
+        assertEquals("-₹958", Rupees.format(-95_800))
+        assertEquals("-₹0.50", Rupees.format(-50))
+    }
+
+    @Test
     fun parsesWholeRupeesToPaise() {
         assertEquals(4_500_000L, Rupees.parse("45000"))
         assertEquals(4_500_000L, Rupees.parse("45,000"))
@@ -34,6 +41,7 @@ class RupeesTest {
         assertEquals("0", Rupees.cleanInput("000"))
         assertEquals("45000", Rupees.cleanInput("₹ 45,000"))
         assertEquals("cut at 10 digits, never wrapped", "1234567890", Rupees.cleanInput("123456789012"))
+        assertEquals("leading zeros do not use up the digits", "45000", Rupees.cleanInput("000000000045000"))
     }
 
     @Test

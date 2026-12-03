@@ -21,12 +21,11 @@ object Rupees {
             .build()
 
     /** Keeps only digits, at most [MAX_DIGITS], without leading zeros (except a lone 0). */
-    fun cleanInput(text: String): String =
-        text
-            .filter { it in '0'..'9' }
-            .take(MAX_DIGITS)
-            .trimStart('0')
-            .ifEmpty { if (text.any { it == '0' }) "0" else "" }
+    fun cleanInput(text: String): String {
+        val digits = text.filter { it in '0'..'9' }
+        // Leading zeros first, then the limit: zeros must not use up the digits.
+        return digits.trimStart('0').take(MAX_DIGITS).ifEmpty { if (digits.isNotEmpty()) "0" else "" }
+    }
 
     /** Paise for a whole-rupee input, or null when empty. */
     fun parse(text: String): Long? = cleanInput(text).toLongOrNull()?.times(PAISE_PER_RUPEE)
@@ -34,13 +33,16 @@ object Rupees {
     /** Whole rupees for an input field (paise below a rupee are not entered by hand). */
     fun toInput(paise: Long): String = (paise / PAISE_PER_RUPEE).toString()
 
-    /** "₹45,000" or "₹1,00,000". Paise are shown only when there are some. */
+    /**
+     * "₹45,000" or "₹1,00,000"; paise only when there are some ("₹123.45").
+     * Integer arithmetic only: no floats or BigDecimal in money paths (CLAUDE.md).
+     */
     fun format(paise: Long): String {
-        val format = NumberFormat.getNumberInstance(indian)
-        val hasPaise = paise % PAISE_PER_RUPEE != 0L
-        format.minimumFractionDigits = if (hasPaise) 2 else 0
-        format.maximumFractionDigits = if (hasPaise) 2 else 0
-        val rupees = java.math.BigDecimal.valueOf(paise, 2)
-        return "₹" + format.format(rupees)
+        val sign = if (paise < 0) "-" else ""
+        val rupees = Math.absExact(paise) / PAISE_PER_RUPEE
+        val rest = Math.absExact(paise) % PAISE_PER_RUPEE
+        val whole = NumberFormat.getIntegerInstance(indian).format(rupees)
+        val fraction = if (rest == 0L) "" else "." + rest.toString().padStart(2, '0')
+        return "$sign₹$whole$fraction"
     }
 }

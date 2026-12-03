@@ -138,7 +138,15 @@ private fun IncomeCard(
 private fun summary(income: IncomeSource): String =
     when (income.frequency) {
         IncomeFrequency.Monthly ->
-            stringResource(R.string.income_summary_monthly, Rupees.format(income.amountPaise), income.payDay ?: 1)
+            income.payDay?.let {
+                stringResource(
+                    R.string.income_summary_monthly,
+                    Rupees.format(income.amountPaise),
+                    it,
+                )
+            }
+                // A monthly income always has a pay day; never invent one for a damaged row.
+                ?: stringResource(R.string.income_summary_monthly_no_day, Rupees.format(income.amountPaise))
         IncomeFrequency.Irregular ->
             stringResource(
                 R.string.income_summary_irregular,

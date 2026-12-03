@@ -105,6 +105,7 @@
     <string name="income_plan_one">One plan for all income</string>
     <string name="income_plan_per_source">A plan for each income</string>
     <string name="income_summary_monthly">%1$s every month, on day %2$d</string>
+    <string name="income_summary_monthly_no_day">%1$s every month; tap Edit to set the pay day</string>
     <string name="income_summary_irregular">About %1$s a month, irregular; at least %2$s</string>
     <string name="problem_name_missing">Enter a name.</string>
     <string name="problem_amount_not_positive">Enter an amount above ₹0.</string>

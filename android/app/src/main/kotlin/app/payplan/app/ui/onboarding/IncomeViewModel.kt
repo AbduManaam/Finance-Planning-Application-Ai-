@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -30,7 +31,6 @@ data class IncomeForm(
     val frequency: IncomeFrequency = IncomeFrequency.Monthly,
     val payDay: String = "",
     val minimum: String = Rupees.toInput(IncomeSource.DEFAULT_MINIMUM_PAISE),
-    val paysFixedCosts: Boolean = false,
     val problems: List<InputProblem> = emptyList(),
 )
 
@@ -72,7 +72,6 @@ class IncomeViewModel
                         frequency = income.frequency,
                         payDay = income.payDay?.toString().orEmpty(),
                         minimum = Rupees.toInput(income.minimumPaise ?: IncomeSource.DEFAULT_MINIMUM_PAISE),
-                        paysFixedCosts = income.paysFixedCosts,
                     )
                 } ?: IncomeForm()
         }
@@ -89,14 +88,18 @@ class IncomeViewModel
         /** Saves the form. A blank name takes [defaultName], the type's label in the app language. */
         fun saveForm(defaultName: String) {
             val current = form.value ?: return
-            val income = current.toIncome(defaultName, isFirst = state.value.incomes.isEmpty())
+            val income = current.toIncome(defaultName)
             val problems = income.validate()
             if (problems.isNotEmpty()) {
                 form.value = current.copy(problems = problems)
                 return
             }
             write {
-                inputs.saveIncome(income)
+                // The payer flag is read from storage now, not from the form or the cached
+                // list: the user may have picked another payer while the form was open.
+                val stored = inputs.incomes().first()
+                val paysFixedCosts = stored.firstOrNull { it.id == income.id }?.paysFixedCosts ?: stored.isEmpty()
+                inputs.saveIncome(income.copy(paysFixedCosts = paysFixedCosts))
                 form.value = null
             }
         }
@@ -104,7 +107,7 @@ class IncomeViewModel
         fun delete(id: Long) = write { inputs.deleteIncome(id) }
 
         /** FR-9: the income that pays the fixed costs. */
-        fun setPayer(income: IncomeSource) = write { inputs.saveIncome(income.copy(paysFixedCosts = true)) }
+        fun setPayer(income: IncomeSource) = write { inputs.setFixedCostPayer(income.id) }
 
         /** FR-9: one plan for all income, or one per source. */
         fun setPlanPerSource(perSource: Boolean) = write { profiles.setPlanPerSource(perSource) }
@@ -116,7 +119,7 @@ class IncomeViewModel
             write {
                 if (incomes.none { it.paysFixedCosts }) {
                     val payer = incomes.firstOrNull { it.type == IncomeType.Salary } ?: incomes.first()
-                    inputs.saveIncome(payer.copy(paysFixedCosts = true))
+                    inputs.setFixedCostPayer(payer.id)
                 }
                 profiles.setOnboardingStep(OnboardingStep.FixedCosts)
             }
@@ -125,6 +128,7 @@ class IncomeViewModel
         fun back() = write { profiles.setOnboardingStep(OnboardingStep.AboutYou) }
 
         private fun write(block: suspend () -> Unit) {
+            saveFailed.value = false
             viewModelScope.launch {
                 runCatching { block() }.onFailure { e ->
                     if (!e.isStorageFailure()) throw e
@@ -138,10 +142,8 @@ class IncomeViewModel
         }
     }
 
-private fun IncomeForm.toIncome(
-    defaultName: String,
-    isFirst: Boolean,
-): IncomeSource {
+/** The form as an income; the payer flag is decided when saving. */
+private fun IncomeForm.toIncome(defaultName: String): IncomeSource {
     val monthly = frequency == IncomeFrequency.Monthly
     return IncomeSource(
         id = id,
@@ -151,7 +153,5 @@ private fun IncomeForm.toIncome(
         frequency = frequency,
         payDay = if (monthly) payDay.toIntOrNull() else null,
         minimumPaise = if (monthly) null else Rupees.parse(minimum),
-        // The first income pays the fixed costs until the user picks another (FR-9).
-        paysFixedCosts = paysFixedCosts || isFirst,
     )
 }

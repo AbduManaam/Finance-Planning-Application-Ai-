@@ -27,6 +27,9 @@ interface PlanInputsRepository {
 
     suspend fun deleteIncome(id: Long)
 
+    /** FR-9: makes [id] the only income that pays the fixed costs, without rewriting the income. */
+    suspend fun setFixedCostPayer(id: Long)
+
     suspend fun saveFixedCost(cost: FixedCost): Long
 
     suspend fun deleteFixedCost(id: Long)
@@ -61,6 +64,8 @@ class LocalPlanInputsRepository(
     }
 
     override suspend fun deleteIncome(id: Long) = database().incomeSourceDao().delete(id)
+
+    override suspend fun setFixedCostPayer(id: Long) = database().incomeSourceDao().setPayer(id)
 
     override suspend fun saveFixedCost(cost: FixedCost): Long {
         requireValid(cost.validate())

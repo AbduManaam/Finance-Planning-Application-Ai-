@@ -17,7 +17,7 @@ class AboutYouViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
     private val profiles = FakeProfileRepository()
-    private val vm = AboutYouViewModel(profiles)
+    private val vm by lazy { AboutYouViewModel(profiles) }
 
     @Test
     fun answersAreSavedAndOnboardingMovesToIncome() {
@@ -70,5 +70,28 @@ class AboutYouViewModelTest {
         profiles.failure = IOException("disk full")
         vm.skip()
         assertTrue(vm.state.value.saveFailed)
+    }
+
+    @Test
+    fun comingBackShowsTheSavedAnswersAndSkipKeepsThem() {
+        profiles.profile.value =
+            profiles.profile.value!!.copy(ageBand = AgeBand.From25To34, occupation = Occupation.Salaried)
+        assertEquals(AgeBand.From25To34, vm.state.value.ageBand)
+        assertEquals(Occupation.Salaried, vm.state.value.occupation)
+
+        vm.skip()
+        val profile = profiles.profile.value!!
+        assertEquals("Skip after Back must not erase answers", AgeBand.From25To34, profile.ageBand)
+        assertEquals(OnboardingStep.Income, profile.onboardingStep)
+    }
+
+    @Test
+    fun theSaveErrorClearsWhenTheNextSaveSucceeds() {
+        profiles.failure = IOException("disk full")
+        vm.skip()
+        assertTrue(vm.state.value.saveFailed)
+        profiles.failure = null
+        vm.skip()
+        assertFalse(vm.state.value.saveFailed)
     }
 }

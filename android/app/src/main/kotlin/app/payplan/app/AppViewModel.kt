@@ -51,6 +51,7 @@ sealed interface AppState {
     /** Signed in, onboarding not finished (M3): the stored step is shown, so a restart resumes there. */
     data class Onboarding(
         val step: OnboardingStep,
+        val appLockEnabled: Boolean = false,
     ) : AppState
 
     /** Signed in, app lock on and not yet unlocked (FR-3): nothing else is shown. See [withLock]. */
@@ -73,8 +74,20 @@ fun AppState.withLock(
     lockAvailable: Boolean,
 ): AppState {
     val needsUnlock = locked && lockAvailable
-    return if (this is AppState.Ready && appLockEnabled && needsUnlock) AppState.Locked else this
+    return if (lockEnabled && needsUnlock) AppState.Locked else this
 }
+
+/**
+ * Whether the user turned the app lock on, for every signed-in screen that can
+ * show money: onboarding shows incomes too, not only Home (FR-3, ADR-0002 T-3).
+ */
+val AppState.lockEnabled: Boolean
+    get() =
+        when (this) {
+            is AppState.Ready -> appLockEnabled
+            is AppState.Onboarding -> appLockEnabled
+            else -> false
+        }
 
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,7 +126,8 @@ class AppViewModel
                     when {
                         profile == null -> AppState.ChooseLanguage(locales.current())
                         session == null -> AppState.SignIn
-                        profile.onboardingStep in BUILT_STEPS -> AppState.Onboarding(profile.onboardingStep)
+                        profile.onboardingStep in BUILT_STEPS ->
+                            AppState.Onboarding(profile.onboardingStep, profile.appLockEnabled)
                         else -> AppState.Ready(profile.language, profile.appLockEnabled)
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }

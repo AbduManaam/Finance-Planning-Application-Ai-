@@ -30,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import app.payplan.app.AppState
 import app.payplan.app.AppViewModel
 import app.payplan.app.R
+import app.payplan.app.lockEnabled
 import app.payplan.app.ui.common.DataUnavailableScreen
 import app.payplan.app.ui.home.HomeScreen
 import app.payplan.app.ui.language.LanguageScreen
@@ -89,7 +90,7 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val screen = state.withLock(locked, lockAvailable)
     // With the lock on, hide the app in the recent-apps screen and block screenshots (ADR-0002 T-3).
-    SecureWindow(secure = screen is AppState.Locked || (screen as? AppState.Ready)?.appLockEnabled == true)
+    SecureWindow(secure = screen is AppState.Locked || screen.lockEnabled)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         TopScreen(
             screen = screen,

@@ -69,6 +69,16 @@ class FakePlanInputsRepository : PlanInputsRepository {
 
     override suspend fun deleteIncome(id: Long) = incomes.update { list -> list.filterNot { it.id == id } }
 
+    override suspend fun setFixedCostPayer(id: Long) =
+        incomes.update { list ->
+            list.map {
+                it.copy(
+                    paysFixedCosts =
+                        it.id == id,
+                )
+            }
+        }
+
     override suspend fun saveFixedCost(cost: FixedCost): Long = error("not used")
 
     override suspend fun deleteFixedCost(id: Long) = error("not used")
