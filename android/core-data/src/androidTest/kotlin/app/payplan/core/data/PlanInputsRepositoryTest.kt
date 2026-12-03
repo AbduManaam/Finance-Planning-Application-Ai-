@@ -204,6 +204,28 @@ class PlanInputsRepositoryTest {
         }
 
     @Test
+    fun aPartialOrderPutsTheOthersAfterInTheirOrder() =
+        runBlocking {
+            val a = repo.saveGoal(Goal(preset = null, name = "A", targetPaise = 100_000))
+            val b = repo.saveGoal(Goal(preset = null, name = "B", targetPaise = 100_000))
+            val c = repo.saveGoal(Goal(preset = null, name = "C", targetPaise = 100_000))
+            repo.setGoalOrder(listOf(c, b))
+            assertEquals(listOf("C", "B", "A"), repo.goals().first().map { it.name })
+            assertEquals(listOf(1, 2, 3), repo.goals().first().map { it.priority })
+            assertEquals(listOf(c, b, a), repo.goals().first().map { it.id })
+        }
+
+    @Test
+    fun aGoalSavedFirstGoesFirst() =
+        runBlocking {
+            repo.saveGoal(Goal(preset = GoalPreset.Trip, name = "Manali", targetPaise = 4_000_000))
+            repo.saveGoalFirst(
+                Goal(preset = GoalPreset.EmergencyFund, name = "Emergency fund", targetPaise = 5_400_000),
+            )
+            assertEquals(listOf("Emergency fund", "Manali"), repo.goals().first().map { it.name })
+        }
+
+    @Test
     fun invalidInputIsRefused() {
         assertThrows(
             IllegalArgumentException::class.java,

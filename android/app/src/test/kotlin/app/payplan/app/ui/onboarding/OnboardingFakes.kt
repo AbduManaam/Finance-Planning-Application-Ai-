@@ -125,12 +125,19 @@ class FakePlanInputsRepository : PlanInputsRepository {
 
     override suspend fun deleteGoal(id: Long) = goals.update { list -> list.filterNot { it.id == id } }
 
+    override suspend fun saveGoalFirst(goal: Goal): Long {
+        val id = saveGoal(goal)
+        setGoalOrder(listOf(id))
+        return id
+    }
+
     override suspend fun setGoalOrder(ids: List<Long>) {
+        delay(saveDelayMs)
         failure?.let { throw it }
         goals.update { list ->
-            list
-                .map { goal -> ids.indexOf(goal.id).let { if (it < 0) goal else goal.copy(priority = it + 1) } }
-                .sortedWith(compareBy({ it.priority }, { it.id }))
+            val current = list.map { it.id }
+            val order = ids.filter { it in current } + current.filterNot { it in ids }
+            list.map { it.copy(priority = order.indexOf(it.id) + 1) }.sortedBy { it.priority }
         }
     }
 }

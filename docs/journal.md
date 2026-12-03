@@ -385,4 +385,24 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **The app clock is UTC, but a month is local.** Found in self-review before the first commit: `YearMonth.now(clock)` on a UTC clock gives last month in India between midnight and 5:30 am on the 1st, so last month would have been accepted as a target. *Fix:* the month uses the phone's zone. *Test:* the test clock is mid-month, so it passes in any zone. *Lesson:* an instant needs a time zone before it becomes a date or a month.
+2. **Review (`/code-review`): four concurrency and ordering bugs in the goals step.**
+   - (a) **Quick ↑ / ↓ taps could lose a move.** Each move read the order, then wrote it. Two moves running at once both read the old order, so the second write undid the first.
+   - (b) **A double tap on "Add emergency fund" could add two funds.** The guard read `state.value`, which updates only after the next flow emission.
+   - (c) **The fund's "first place" was two transactions** (save, then reorder). If adding failed, the card was gone for good.
+   - (d) **`setGoalOrder` with a partial list** left the other goals' old priorities, so one could tie with or jump ahead of a listed goal.
+
+   *Fixes:*
+   - The view model runs its writes one at a time (a `Mutex`), and a move reads the order inside the lock.
+   - A synchronous `addingFund` flag blocks the second tap and is cleared on failure, so the card comes back. Removing the fund later also brings the card back.
+   - A new `saveGoalFirst` inserts and renumbers in one transaction.
+   - `setGoalOrder` renumbers every goal: the listed ones first, then the rest in their current order.
+
+   *Tests:* `quickMovesAreAllKept` and `aDoubleTapOnAddEmergencyFundAddsOne` use the slow fake (`saveDelayMs`) so the race actually happens. Also `aFailedFundSaveOffersTheFundAgain`, `removingTheFundOffersItAgain`, and the device tests `aPartialOrderPutsTheOthersAfterInTheirOrder` and `aGoalSavedFirstGoesFirst`.
+
+   *Lesson:* a read-then-write from a tap handler is a race unless writes are serialised. M3.3 fixed this for Save; reordering is the same problem in a new place.
+3. **Smaller findings:**
+   - An edit refused a target month that had passed since the goal was saved. That month is now allowed on an edit.
+   - Back dropped an open form. It now waits, like Finish.
+   - The Malayalam "Pick a month" read as "within one month". It is now "ഒരു മാസം തിരഞ്ഞെടുക്കുക".
+   - `MonthPicker`'s modifier covered only its first row. It now wraps both rows.
 

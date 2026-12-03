@@ -114,7 +114,10 @@ fun GoalsScreen(
             Text(text = stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            TextButton(onClick = actions.onBack) { Text(stringResource(R.string.navigate_back)) }
+            TextButton(
+                onClick = actions.onBack,
+                enabled = form == null,
+            ) { Text(stringResource(R.string.navigate_back)) }
             // FR-79: with no goals, the same button is the Skip.
             Button(onClick = actions.onFinish, enabled = form == null) {
                 Text(stringResource(if (state.goals.isEmpty()) R.string.goals_skip else R.string.goals_finish))
@@ -269,7 +272,8 @@ private fun GoalFormCard(
         Text(text = stringResource(R.string.goal_when), style = MaterialTheme.typography.titleMedium)
         MonthPicker(
             month = form.targetMonth,
-            earliest = earliestTargetMonth,
+            // An edit may keep a month that has since passed.
+            earliest = form.savedMonth?.let { minOf(it, earliestTargetMonth) } ?: earliestTargetMonth,
             onChange = { month -> actions.onFormChange { it.copy(targetMonth = month) } },
         )
         if (InputProblem.TargetMonthInvalid in form.problems) {

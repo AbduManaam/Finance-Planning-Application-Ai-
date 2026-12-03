@@ -5,6 +5,7 @@ import app.payplan.app.plan.FixedCostMath
 import app.payplan.app.plan.SetAside
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
+import app.payplan.core.data.plan.Goal
 import app.payplan.core.data.plan.GoalPreset
 import app.payplan.core.data.plan.InputProblem
 import app.payplan.core.data.profile.OnboardingStep
@@ -256,5 +257,94 @@ class GoalsViewModelTest {
 
             assertTrue(vm.state.value.saveFailed)
             assertEquals("40000", vm.form?.target)
+        }
+
+    @Test
+    fun quickMovesAreAllKept() =
+        runTest {
+            val vm = start()
+            vm.add(null, "A", "1000")
+            vm.add(null, "B", "1000")
+            vm.add(null, "C", "1000")
+            val c = inputs.goals.value.last()
+            inputs.saveDelayMs = 100 // the second tap lands while the first move is still writing
+            vm.move(c.id, up = true)
+            vm.move(c.id, up = true)
+            advanceUntilIdle()
+            assertEquals(listOf("C", "A", "B"), inputs.goals.value.map { it.name })
+        }
+
+    @Test
+    fun aDoubleTapOnAddEmergencyFundAddsOne() =
+        runTest {
+            arjunsFixedCosts()
+            inputs.saveDelayMs = 100
+            val vm = start()
+            vm.addEmergencyFund("Emergency fund")
+            vm.addEmergencyFund("Emergency fund")
+            advanceUntilIdle()
+            assertEquals(1, inputs.goals.value.size)
+        }
+
+    @Test
+    fun aFailedFundSaveOffersTheFundAgain() =
+        runTest {
+            arjunsFixedCosts()
+            inputs.failure = java.io.IOException("disk full")
+            val vm = start()
+            vm.addEmergencyFund("Emergency fund")
+            advanceUntilIdle()
+            assertTrue(vm.state.value.saveFailed)
+            assertEquals(5_400_000L, vm.state.value.emergencyFundSuggestion)
+        }
+
+    @Test
+    fun removingTheFundOffersItAgain() =
+        runTest {
+            arjunsFixedCosts()
+            val vm = start()
+            vm.addEmergencyFund("Emergency fund")
+            advanceUntilIdle()
+            vm.delete(
+                inputs.goals.value
+                    .single()
+                    .id,
+            )
+            advanceUntilIdle()
+            assertEquals(5_400_000L, vm.state.value.emergencyFundSuggestion)
+        }
+
+    @Test
+    fun anEditMayKeepAMonthThatHasPassed() =
+        runTest {
+            val vm = start()
+            inputs.saveGoal(
+                Goal(
+                    preset = GoalPreset.Phone,
+                    name = "Phone",
+                    targetPaise = 600_000,
+                    targetYearMonth =
+                        nextMonth - 1,
+                ),
+            )
+            vm.openForm(goal = inputs.goals.value.single())
+            vm.updateForm { it.copy(name = "New phone") }
+            vm.saveForm("Phone")
+            assertNull(vm.form)
+            assertEquals(
+                "New phone",
+                inputs.goals.value
+                    .single()
+                    .name,
+            )
+        }
+
+    @Test
+    fun backWaitsWhileAFormIsOpen() =
+        runTest {
+            val vm = start()
+            vm.openForm(preset = GoalPreset.Trip)
+            vm.back()
+            assertEquals(OnboardingStep.Goals, profiles.profile.value!!.onboardingStep)
         }
 }

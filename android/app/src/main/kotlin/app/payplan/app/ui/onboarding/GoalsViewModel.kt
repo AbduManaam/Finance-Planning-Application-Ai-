@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.YearMonth
 import java.time.ZoneId
@@ -37,6 +39,8 @@ data class GoalForm(
     val target: String = "",
     val saved: String = "",
     val targetMonth: Int? = null,
+    /** The month the goal was saved with: still allowed on an edit, even once it has passed. */
+    val savedMonth: Int? = null,
     val problems: List<InputProblem> = emptyList(),
 )
 
@@ -65,15 +69,25 @@ class GoalsViewModel
             private set
 
         private val suggestionDismissed = MutableStateFlow(false)
+        private val addingFund = MutableStateFlow(false)
+
+        /** Writes run one at a time: a reorder reads the order, so two at once could undo each other. */
+        private val writes = Mutex()
         private val saveFailed = MutableStateFlow(false)
         private val emergencyFund = inputs.fixedCosts().mapLatest { math.setAside(it)?.emergencyFundPaise ?: 0 }
 
         val state: StateFlow<GoalsUiState> =
-            combine(inputs.goals(), emergencyFund, suggestionDismissed, saveFailed) { goals, fund, dismissed, failed ->
+            combine(
+                inputs.goals(),
+                emergencyFund,
+                suggestionDismissed,
+                addingFund,
+                saveFailed,
+            ) { goals, fund, dismissed, adding, failed ->
                 val hasFund = goals.any { it.preset == GoalPreset.EmergencyFund }
                 GoalsUiState(
                     goals = goals,
-                    emergencyFundSuggestion = fund.takeIf { it > 0 && !hasFund && !dismissed },
+                    emergencyFundSuggestion = fund.takeIf { it > 0 && !hasFund && !dismissed && !adding },
                     saveFailed = failed,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), GoalsUiState())
@@ -100,6 +114,7 @@ class GoalsViewModel
                         target = Rupees.toInput(it.targetPaise),
                         saved = if (it.savedPaise == 0L) "" else Rupees.toInput(it.savedPaise),
                         targetMonth = it.targetYearMonth,
+                        savedMonth = it.targetYearMonth,
                     )
                 } ?: GoalForm(preset = preset)
         }
@@ -149,19 +164,15 @@ class GoalsViewModel
             inputs.setGoalOrder(ids)
         }
 
-        /** FR-15: adds the suggested emergency fund as the first goal. */
+        /** FR-15: adds the suggested emergency fund as the first goal. A second tap adds nothing. */
         fun addEmergencyFund(name: String) {
+            if (addingFund.value) return
             val amount = state.value.emergencyFundSuggestion ?: return
-            suggestionDismissed.value = true
-            write {
-                val id = inputs.saveGoal(Goal(preset = GoalPreset.EmergencyFund, name = name, targetPaise = amount))
-                val others =
-                    inputs
-                        .goals()
-                        .first()
-                        .map { it.id }
-                        .filter { it != id }
-                inputs.setGoalOrder(listOf(id) + others)
+            addingFund.value = true
+            write(onFailure = { addingFund.value = false }) {
+                inputs.saveGoalFirst(Goal(preset = GoalPreset.EmergencyFund, name = name, targetPaise = amount))
+                // The saved goal now hides the card; removing it later brings the card back.
+                addingFund.value = false
             }
         }
 
@@ -175,13 +186,16 @@ class GoalsViewModel
             write { profiles.setOnboardingStep(OnboardingStep.Done) }
         }
 
-        fun back() = write { profiles.setOnboardingStep(OnboardingStep.FixedCosts) }
+        /** Waits while a form is open, like [finish]: going back would drop what was typed. */
+        fun back() {
+            if (form != null) return
+            write { profiles.setOnboardingStep(OnboardingStep.FixedCosts) }
+        }
 
         private fun GoalForm.monthProblems(): List<InputProblem> =
             listOfNotNull(
                 InputProblem.TargetMonthInvalid.takeIf {
-                    targetMonth != null &&
-                        targetMonth < earliestTargetMonth
+                    targetMonth != null && targetMonth < earliestTargetMonth && targetMonth != savedMonth
                 },
             )
 
@@ -191,7 +205,7 @@ class GoalsViewModel
         ) {
             saveFailed.value = false
             viewModelScope.launch {
-                runCatching { block() }.onFailure { e ->
+                runCatching { writes.withLock { block() } }.onFailure { e ->
                     if (!e.isStorageFailure()) throw e
                     saveFailed.value = true
                     onFailure()

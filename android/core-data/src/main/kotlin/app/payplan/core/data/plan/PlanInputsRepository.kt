@@ -2,6 +2,7 @@ package app.payplan.core.data.plan
 
 import androidx.room.withTransaction
 import app.payplan.core.data.db.FixedCostEntity
+import app.payplan.core.data.db.GoalDao
 import app.payplan.core.data.db.GoalEntity
 import app.payplan.core.data.db.IncomeSourceEntity
 import app.payplan.core.data.db.PayPlanDatabase
@@ -39,7 +40,10 @@ interface PlanInputsRepository {
 
     suspend fun deleteGoal(id: Long)
 
-    /** FR-14: [ids] in priority order, first filled first. Goals not listed keep their place after them. */
+    /** FR-15: saves a new goal in first place, in one transaction. */
+    suspend fun saveGoalFirst(goal: Goal): Long
+
+    /** FR-14: [ids] in priority order, first filled first. Goals not listed follow them in their current order. */
     suspend fun setGoalOrder(ids: List<Long>)
 }
 
@@ -108,12 +112,31 @@ class LocalPlanInputsRepository(
 
     override suspend fun deleteGoal(id: Long) = database().goalDao().delete(id)
 
+    override suspend fun saveGoalFirst(goal: Goal): Long {
+        require(goal.id == 0L) { "only a new goal can be saved first" }
+        requireValid(goal.validate())
+        val db = database()
+        return db.withTransaction {
+            val dao = db.goalDao()
+            val id = dao.upsert(goal.copy(priority = dao.maxPriority() + 1).toEntity())
+            renumber(dao, listOf(id))
+            id
+        }
+    }
+
     override suspend fun setGoalOrder(ids: List<Long>) {
         val db = database()
-        db.withTransaction {
-            val dao = db.goalDao()
-            ids.forEachIndexed { index, id -> dao.setPriority(id, index + 1) }
-        }
+        db.withTransaction { renumber(db.goalDao(), ids) }
+    }
+
+    /** Priorities 1..n: [first] in its order, then every other goal in its current order. */
+    private suspend fun renumber(
+        dao: GoalDao,
+        first: List<Long>,
+    ) {
+        val current = dao.idsInOrder()
+        val order = first.filter { it in current } + current.filterNot { it in first }
+        order.forEachIndexed { index, id -> dao.setPriority(id, index + 1) }
     }
 }
 

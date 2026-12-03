@@ -180,7 +180,7 @@
     <string name="goal_saved_hint">Leave empty if you are starting from zero.</string>
     <string name="goal_when">When do you need it?</string>
     <string name="month_none">No fixed date</string>
-    <string name="month_by_date">By a month</string>
+    <string name="month_by_date">Pick a month</string>
     <string name="month_earlier">Earlier month</string>
     <string name="month_later">Later month</string>
 

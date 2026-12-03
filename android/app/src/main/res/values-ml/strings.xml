@@ -170,7 +170,7 @@
     <string name="goal_saved_hint">പൂജ്യത്തിൽ നിന്ന് തുടങ്ങുകയാണെങ്കിൽ ഒഴിച്ചിടുക.</string>
     <string name="goal_when">എപ്പോഴാണ് വേണ്ടത്?</string>
     <string name="month_none">നിശ്ചിത തീയതിയില്ല</string>
-    <string name="month_by_date">ഒരു മാസത്തിനകം</string>
+    <string name="month_by_date">ഒരു മാസം തിരഞ്ഞെടുക്കുക</string>
     <string name="month_earlier">മുമ്പത്തെ മാസം</string>
     <string name="month_later">അടുത്ത മാസം</string>
 
