@@ -51,4 +51,71 @@
     <string name="data_unavailable_title">PayPlan can\'t open your data on this phone</string>
     <string name="data_unavailable_body">Your data is locked on this phone and could not be opened just now. Nothing was sent anywhere, and nothing was deleted.</string>
     <string name="try_again">Try again</string>
+
+    <!-- Onboarding (M3.2) -->
+    <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="edit">Edit</string>
+    <string name="remove">Remove</string>
+    <string name="save_failed">Couldn\'t save on this phone. Try again.</string>
+    <string name="about_you_title">About you</string>
+    <string name="about_you_body">This only helps us suggest a plan. You can skip it.</string>
+    <string name="about_you_age">Age</string>
+    <string name="age_under_18">Under 18</string>
+    <string name="age_18_24" translatable="false">18–24</string>
+    <string name="age_25_34" translatable="false">25–34</string>
+    <string name="age_35_44" translatable="false">35–44</string>
+    <string name="age_45_59" translatable="false">45–59</string>
+    <string name="age_60_plus" translatable="false">60+</string>
+    <string name="about_you_under_18">PayPlan is for people aged 18 and over for now.</string>
+    <string name="about_you_occupation">What do you do?</string>
+    <string name="occupation_student">Student</string>
+    <string name="occupation_first_job">First job</string>
+    <string name="occupation_salaried">Salaried</string>
+    <string name="occupation_freelancer">Freelancer</string>
+    <string name="occupation_family">Running a family</string>
+    <string name="occupation_retired">Retired</string>
+    <string name="occupation_other">Other</string>
+    <string name="income_title">Your income</string>
+    <string name="income_body">Add every income you plan with. You can change these later.</string>
+    <string name="income_add_first">Add your income</string>
+    <string name="income_add">Add another income</string>
+    <string name="income_type">Type</string>
+    <string name="income_type_salary">Salary</string>
+    <string name="income_type_freelance">Freelance</string>
+    <string name="income_type_business">Business</string>
+    <string name="income_type_pension">Pension</string>
+    <string name="income_type_rent">Rent received</string>
+    <string name="income_type_allowance">Allowance</string>
+    <string name="income_type_other">Other</string>
+    <string name="income_type_allowance_hint">Money you get regularly from family or others, e.g. a monthly transfer from parents.</string>
+    <string name="income_name">Name (optional)</string>
+    <string name="income_monthly">Every month</string>
+    <string name="income_irregular">Irregular</string>
+    <string name="income_amount">Amount each month</string>
+    <string name="income_estimate">Usual amount in a month</string>
+    <string name="income_pay_day">Pay day (1–31)</string>
+    <string name="income_pay_day_hint">31 means the last day in shorter months.</string>
+    <string name="income_minimum">Minimum you can count on</string>
+    <string name="income_minimum_hint">Only this much is planned until more arrives. ₹0 is fine.</string>
+    <string name="income_pays_fixed_costs">Pays the fixed costs</string>
+    <string name="income_plan_mode">How should we plan?</string>
+    <string name="income_plan_one">One plan for all income</string>
+    <string name="income_plan_per_source">A plan for each income</string>
+    <string name="income_summary_monthly">%1$s every month, on day %2$d</string>
+    <string name="income_summary_irregular">About %1$s a month, irregular; at least %2$s</string>
+    <string name="problem_name_missing">Enter a name.</string>
+    <string name="problem_amount_not_positive">Enter an amount above ₹0.</string>
+    <string name="problem_amount_too_large">That amount is too large.</string>
+    <string name="problem_pay_day">Enter a day from 1 to 31.</string>
+    <string name="problem_minimum_negative">The minimum can\'t be below ₹0.</string>
+    <string name="problem_minimum_above_estimate">The minimum can\'t be more than the usual amount.</string>
+    <string name="problem_minimum_on_monthly">Only irregular income has a minimum.</string>
+    <string name="problem_due_day">Enter a due day from 1 to 31.</string>
+    <string name="problem_repeat">Choose how often it repeats.</string>
+    <string name="problem_saved_negative">Saved can\'t be below ₹0.</string>
+    <string name="problem_saved_above_target">Saved can\'t be more than the target.</string>
+    <string name="problem_target_month">Choose a real month.</string>
 </resources>

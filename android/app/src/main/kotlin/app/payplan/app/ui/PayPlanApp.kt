@@ -35,11 +35,14 @@ import app.payplan.app.ui.home.HomeScreen
 import app.payplan.app.ui.language.LanguageScreen
 import app.payplan.app.ui.lock.LockScreen
 import app.payplan.app.ui.login.LoginRoute
+import app.payplan.app.ui.onboarding.AboutYouRoute
+import app.payplan.app.ui.onboarding.IncomeRoute
 import app.payplan.app.ui.settings.AppLockSetting
 import app.payplan.app.ui.settings.SettingsActions
 import app.payplan.app.ui.settings.SettingsScreen
 import app.payplan.app.ui.settings.SettingsState
 import app.payplan.app.withLock
+import app.payplan.core.data.profile.OnboardingStep
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -88,37 +91,67 @@ fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
     // With the lock on, hide the app in the recent-apps screen and block screenshots (ADR-0002 T-3).
     SecureWindow(secure = screen is AppState.Locked || (screen as? AppState.Ready)?.appLockEnabled == true)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        when (screen) {
-            AppState.Loading -> Unit
-            AppState.DataUnavailable -> DataUnavailableScreen(onRetry = viewModel::retry)
-            is AppState.ChooseLanguage -> LanguageScreen(selected = screen.shown, onChoose = viewModel::chooseLanguage)
-            AppState.SignIn -> LoginRoute()
-            AppState.Locked ->
-                LockScreen(
-                    onAsk = { ask(unlockTitle, replace = false, onPassed = viewModel::unlock) },
-                    onUnlockTap = { ask(unlockTitle, replace = true, onPassed = viewModel::unlock) },
-                )
-            is AppState.Ready ->
-                MainScreens(
-                    navController = navController,
-                    state = SettingsState(screen.language, AppLockSetting(screen.appLockEnabled, lockAvailable)),
-                    actions =
-                        SettingsActions(
-                            onChooseLanguage = viewModel::chooseLanguage,
-                            onAppLockChange = { enabled ->
-                                if (lockAvailable) {
-                                    // FR-3: both turning it on and off ask for unlock first.
-                                    ask(confirmTitle, replace = true) { viewModel.setAppLock(enabled) }
-                                } else if (!enabled) {
-                                    // No screen lock to ask for: it was removed with the phone's own PIN.
-                                    viewModel.setAppLock(false)
-                                }
-                            },
-                            onSignOut = viewModel::signOut,
-                            onOpenSecuritySettings = { openSecuritySettings(activity) },
-                        ),
-                )
-        }
+        TopScreen(
+            screen = screen,
+            viewModel = viewModel,
+            navController = navController,
+            lockAvailable = lockAvailable,
+            onUnlock = { replace -> ask(unlockTitle, replace, onPassed = viewModel::unlock) },
+            onConfirmLock = { enabled -> ask(confirmTitle, replace = true) { viewModel.setAppLock(enabled) } },
+            onOpenSecuritySettings = { openSecuritySettings(activity) },
+        )
+    }
+}
+
+/** One screen for the top-level [screen]; the lock prompt and settings intents come from the caller. */
+@Composable
+@Suppress("LongParameterList") // the top level wires every app-wide action once
+private fun TopScreen(
+    screen: AppState,
+    viewModel: AppViewModel,
+    navController: NavHostController,
+    lockAvailable: Boolean,
+    onUnlock: (replace: Boolean) -> Unit,
+    onConfirmLock: (enabled: Boolean) -> Unit,
+    onOpenSecuritySettings: () -> Unit,
+) {
+    when (screen) {
+        AppState.Loading -> Unit
+        AppState.DataUnavailable -> DataUnavailableScreen(onRetry = viewModel::retry)
+        is AppState.ChooseLanguage -> LanguageScreen(selected = screen.shown, onChoose = viewModel::chooseLanguage)
+        AppState.SignIn -> LoginRoute()
+        is AppState.Onboarding -> OnboardingStepScreen(screen.step)
+        AppState.Locked -> LockScreen(onAsk = { onUnlock(false) }, onUnlockTap = { onUnlock(true) })
+        is AppState.Ready ->
+            MainScreens(
+                navController = navController,
+                state = SettingsState(screen.language, AppLockSetting(screen.appLockEnabled, lockAvailable)),
+                actions =
+                    SettingsActions(
+                        onChooseLanguage = viewModel::chooseLanguage,
+                        onAppLockChange = { enabled ->
+                            when {
+                                // FR-3: both turning it on and off ask for unlock first.
+                                lockAvailable -> onConfirmLock(enabled)
+                                // No screen lock to ask for: it was removed with the phone's own PIN.
+                                !enabled -> viewModel.setAppLock(false)
+                            }
+                        },
+                        onSignOut = viewModel::signOut,
+                        onOpenSecuritySettings = onOpenSecuritySettings,
+                    ),
+            )
+    }
+}
+
+/** The stored onboarding step decides the screen; a restart resumes there (M3). */
+@Composable
+private fun OnboardingStepScreen(step: OnboardingStep) {
+    when (step) {
+        OnboardingStep.AboutYou -> AboutYouRoute()
+        OnboardingStep.Income -> IncomeRoute()
+        // Not shown: AppViewModel only reports the steps that have screens.
+        OnboardingStep.FixedCosts, OnboardingStep.Goals, OnboardingStep.Done -> Unit
     }
 }
 

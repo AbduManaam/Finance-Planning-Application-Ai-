@@ -35,13 +35,17 @@ import org.junit.Test
 import java.io.IOException
 import java.time.Instant
 
-private fun profile(language: AppLanguage) =
-    Profile(
-        language = language,
-        persona = Profile.DEFAULT_PERSONA,
-        dailyFloorPaise = Profile.DEFAULT_DAILY_FLOOR_PAISE,
-        appLockEnabled = false,
-    )
+/** A user who finished onboarding, unless [step] says otherwise. */
+private fun profile(
+    language: AppLanguage,
+    step: OnboardingStep = OnboardingStep.Done,
+) = Profile(
+    language = language,
+    persona = Profile.DEFAULT_PERSONA,
+    dailyFloorPaise = Profile.DEFAULT_DAILY_FLOOR_PAISE,
+    appLockEnabled = false,
+    onboardingStep = step,
+)
 
 private class FakeProfiles(
     initial: Profile? = null,
@@ -175,6 +179,29 @@ class AppViewModelTest {
             val vm =
                 start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English), FakeSessions(false))
             assertEquals(AppState.SignIn, vm.state.value)
+        }
+
+    @Test
+    fun afterLoginOnboardingResumesAtTheStoredStep() =
+        runTest {
+            val profiles = FakeProfiles(profile(AppLanguage.English, OnboardingStep.Income))
+            val vm = start(profiles, FakeLocales(AppLanguage.English))
+            assertEquals(AppState.Onboarding(OnboardingStep.Income), vm.state.value)
+
+            profiles.profile.update { it?.copy(onboardingStep = OnboardingStep.AboutYou) }
+            assertEquals(AppState.Onboarding(OnboardingStep.AboutYou), vm.state.value)
+        }
+
+    @Test
+    fun stepsWithoutScreensYetReachHome() =
+        runTest {
+            // Fixed costs (M3.3) and goals (M3.4) have no screens in this version.
+            val vm =
+                start(
+                    FakeProfiles(profile(AppLanguage.English, OnboardingStep.FixedCosts)),
+                    FakeLocales(AppLanguage.English),
+                )
+            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
         }
 
     @Test

@@ -250,3 +250,19 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
 
 **Problems**
 1. **A comment that lied about a number.** The maximum amount was written as `100_000_000_000_000L / 1_000` with the comment "₹1,000 crore". Running the arithmetic gave ₹100 crore, ten times smaller. *Fix:* a plain literal (`1_000_000_000_000L`) with the arithmetic in the comment, plus a test at the exact limit. *Lesson:* compute a constant before trusting its comment, and prefer literals a reader can check.
+
+---
+
+## Phase 12 — M3.2 About you and income screens
+
+**Goal:** the first onboarding screens. They write the M3.1 data and resume where the user left off.
+
+**Design**
+- **The stored step drives the screens** (`AppState.Onboarding(step)`), the same state-driven pattern as language and login. Kill the app on the income step and it reopens there.
+- **Steps without screens reach Home** (`BUILT_STEPS`), so every PR leaves a usable app. M3.3 and M3.4 add their steps to that set.
+- **Money input:** whole rupees, digits only, at most 10 digits (₹999 crore), and the input is cut, never wrapped. Paise are stored. Display uses Indian grouping (`₹1,00,000`) in every app language.
+- **Problems beside fields:** the form shows the M3.1 `validate()` problems, and the next edit clears them. The screen never re-implements a rule the model already has.
+- **Founder decision:** "Allowance" stays, with a short explanation beside it ("money you get regularly from family or others").
+
+**Problems**
+1. **detekt size limits** (`PayPlanApp` complexity, `IncomeFormCard` length, too many functions). *Fix:* split by responsibility: a `TopScreen` composable, `TypeChooser` / `AmountFields`, shared `OnboardingFields.kt` (also used by M3.3 and M3.4), and one `openForm(income?)` instead of separate add and edit functions. *Lesson:* a size warning usually points at a missing seam; raising the limit hides it.
