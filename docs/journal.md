@@ -291,3 +291,10 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - A new screen state must ask every cross-cutting rule (lock, `FLAG_SECURE`) whether it applies.
    - A form that copies data when it opens must not write fields it does not edit.
    - "Never invent a value" applies to display too.
+3. **The JDK can't group in lakhs** (CI, `RupeesTest.formatsWithIndianGrouping`).
+   - *Symptom:* `₹1,00,000` was expected, but the JVM produced `₹100,000`.
+   - *Cause:* I assumed `NumberFormat` for `en-IN` groups as 1,00,000. Android's ICU does, but the JDK's `DecimalFormat` supports only one group size. The same code would have shown different numbers on the phone and in tests.
+   - *Detected:* by CI, then reproduced here with a five-line Java program before changing anything.
+   - *Fix:* group the digits in our own code: the last three, then pairs. It is integer-only and gives the same result on every platform.
+   - *Also caught:* a wrong expected value in my own new test. Pairs continue above a crore (`₹99,99,99,99,999`). I checked the algorithm in a quick script before trusting the test.
+   - *Lesson:* platform formatting libraries differ, so for a format the product depends on, own the rule and test it.
