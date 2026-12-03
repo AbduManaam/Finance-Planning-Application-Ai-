@@ -10,7 +10,10 @@ import app.payplan.app.lock.Authenticator
 import app.payplan.core.data.auth.PhoneNumber
 import app.payplan.core.data.auth.Session
 import app.payplan.core.data.auth.SessionStore
+import app.payplan.core.data.plan.AgeBand
+import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.profile.AppLanguage
+import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.security.DatabaseKeyUnavailable
@@ -61,6 +64,17 @@ private class FakeProfiles(
             openFailures.removeFirstOrNull()?.let { throw it }
             emitAll(profile)
         }
+
+    override suspend fun setAboutYou(
+        ageBand: AgeBand?,
+        occupation: Occupation?,
+    ) = Unit
+
+    override suspend fun setOnboardingStep(step: OnboardingStep) = Unit
+
+    override suspend fun setNoFixedCosts(none: Boolean) = Unit
+
+    override suspend fun setPlanPerSource(perSource: Boolean) = Unit
 
     override suspend fun setAppLock(enabled: Boolean) {
         writeFailure?.let { throw it }

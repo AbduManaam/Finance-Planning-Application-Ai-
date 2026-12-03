@@ -17,6 +17,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day… | Must | M3 | | | ⬜ |
 | FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults… | Must | M3 | | | ⬜ |
 | FR-9 | The user shall choose one plan for all income or one plan per source, and which income… | Must | M3 | | | ⬜ |
+| FR-79 | Optional onboarding steps may be skipped and finished later from Home; fixed costs accept "I have none" | Must | M3 | | | ⬜ |
 | FR-10 | The app shall offer preset fixed costs (Rent, EMI, Bills, Insurance, Phone & internet,… | Must | M3 | | | ⬜ |
 | FR-11 | The user shall add a custom fixed cost with name, amount, due day, repeat (monthly / ev… | Must | M3 | | | ⬜ |
 | FR-12 | Non-monthly costs shall be set aside monthly as amount ÷ months between payments | Must | M1, M3 | engine/fixed.go | TestSRSAcceptance/FR-12, TestFixedCostRepeats | 🟨 |

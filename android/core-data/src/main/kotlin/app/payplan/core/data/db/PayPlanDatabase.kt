@@ -3,6 +3,7 @@ package app.payplan.core.data.db
 import android.content.Context
 import androidx.annotation.WorkerThread
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -28,9 +29,20 @@ data class ProfileEntity(
     val persona: String,
     val dailyFloorPaise: Long,
     val appLockEnabled: Boolean,
+    // v3 (onboarding, M3). Null age band or occupation: not answered or skipped (FR-79).
+    val ageBand: String? = null,
+    val occupation: String? = null,
+    /** Where onboarding resumes; [ONBOARDING_DONE] once finished. */
+    @ColumnInfo(defaultValue = ONBOARDING_START) val onboardingStep: String = ONBOARDING_START,
+    /** Q-L option B: the user said there are none, which differs from "not answered". */
+    @ColumnInfo(defaultValue = "0") val noFixedCosts: Boolean = false,
+    /** FR-9: one plan per income source instead of one for all income. */
+    @ColumnInfo(defaultValue = "0") val planPerSource: Boolean = false,
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1
+        const val ONBOARDING_START = "about_you"
+        const val ONBOARDING_DONE = "done"
     }
 }
 
@@ -50,12 +62,20 @@ interface ProfileDao {
  * PayPlan's on-phone database, encrypted with SQLCipher (NFR-8, ADR-0001).
  * Migrations are forward-only and each has a device test (CLAUDE.md).
  * v2: `session` and `login_attempts` (FR-1).
+ * v3: onboarding (M3): `income_sources`, `fixed_costs`, `goals`, and profile columns.
  */
 @Database(
-    entities = [ProfileEntity::class, SessionEntity::class, LoginAttemptsEntity::class],
-    version = 2,
+    entities = [
+        ProfileEntity::class,
+        SessionEntity::class,
+        LoginAttemptsEntity::class,
+        IncomeSourceEntity::class,
+        FixedCostEntity::class,
+        GoalEntity::class,
+    ],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
@@ -63,6 +83,12 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     abstract fun loginAttemptsDao(): LoginAttemptsDao
+
+    abstract fun incomeSourceDao(): IncomeSourceDao
+
+    abstract fun fixedCostDao(): FixedCostDao
+
+    abstract fun goalDao(): GoalDao
 
     companion object {
         const val FILE_NAME = "payplan.db"
