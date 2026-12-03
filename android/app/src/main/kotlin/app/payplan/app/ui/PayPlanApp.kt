@@ -37,6 +37,7 @@ import app.payplan.app.ui.language.LanguageScreen
 import app.payplan.app.ui.lock.LockScreen
 import app.payplan.app.ui.login.LoginRoute
 import app.payplan.app.ui.onboarding.AboutYouRoute
+import app.payplan.app.ui.onboarding.FixedCostsRoute
 import app.payplan.app.ui.onboarding.IncomeRoute
 import app.payplan.app.ui.settings.AppLockSetting
 import app.payplan.app.ui.settings.SettingsActions
@@ -151,8 +152,9 @@ private fun OnboardingStepScreen(step: OnboardingStep) {
     when (step) {
         OnboardingStep.AboutYou -> AboutYouRoute()
         OnboardingStep.Income -> IncomeRoute()
+        OnboardingStep.FixedCosts -> FixedCostsRoute()
         // Not shown: AppViewModel only reports the steps that have screens.
-        OnboardingStep.FixedCosts, OnboardingStep.Goals, OnboardingStep.Done -> Unit
+        OnboardingStep.Goals, OnboardingStep.Done -> Unit
     }
 }
 

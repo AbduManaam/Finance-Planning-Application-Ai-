@@ -299,3 +299,17 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Also caught:* a wrong expected value in my own new test. Pairs continue above a crore (`₹99,99,99,99,999`). I checked the algorithm in a quick script before trusting the test.
    - *Lesson:* platform formatting libraries differ, so for a format the product depends on, own the rule and test it.
    - *And once more:* the next run failed on a different line. `1_000_000_000` paise is ₹1,00,00,000 (one crore), but I expected ₹10,00,00,000. I had checked the algorithm on rupee values, not the test's own paise inputs, so a paise/rupee slip in the expected value got through. *Fix:* a script reads every `Rupees.format(...)` assertion from the test file and computes the expected output; all 12 now match. *Lesson:* check a test's expected values against its actual inputs, not a convenient restatement of them. A wrong test costs a CI round trip, or worse, passes wrong code.
+
+**Founder's phone check of M3.2:** all steps passed, including the under-18 block, answers kept after Back, the Allowance explanation, payer changes surviving an edit, and resume after closing the app. Decision Q-M: money is typed in whole rupees.
+
+---
+
+## Phase 13 — M3.3 fixed costs
+
+**Goal:** fixed costs (FR-10–12), with the founder's option B: no skip, but "I have no fixed costs".
+
+**Design**
+- **The engine computes the set-aside.** "₹12,000 yearly → ₹1,000 a month" is money arithmetic, so it comes from the Go engine (CLAUDE.md), not from Kotlin. A typed `toPlan` call in `engine-bridge` builds the JSON once. The app sees it only through a one-method `FixedCostMath` interface, faked in JVM tests and real on the device (`ToPlanDeviceTest`).
+- **A small trick:** to get one cost's monthly set-aside from `toPlan`, the request passes the cost's own amount as the income, which always covers its set-aside, so the answer is never a shortfall. The real income-versus-costs check belongs to the plan (FR-40, M4).
+- **"I have no fixed costs" is an answer, not a skip.** It is offered only while no cost is saved, and checked again against storage, because a stale screen must not record "none" next to a saved rent. Adding a cost later and tapping Next clears the earlier "none".
+- **The end date (FR-13) is not entered yet:** its only use, the "where does the freed money go" prompt, needs cycles (M7). The column exists since M3.1.

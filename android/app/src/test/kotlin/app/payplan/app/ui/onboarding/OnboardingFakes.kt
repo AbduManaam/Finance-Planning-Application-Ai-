@@ -52,7 +52,9 @@ class FakePlanInputsRepository : PlanInputsRepository {
 
     override fun incomes(): Flow<List<IncomeSource>> = incomes
 
-    override fun fixedCosts(): Flow<List<FixedCost>> = MutableStateFlow(emptyList())
+    val costs = MutableStateFlow<List<FixedCost>>(emptyList())
+
+    override fun fixedCosts(): Flow<List<FixedCost>> = costs
 
     override fun goals(): Flow<List<Goal>> = MutableStateFlow(emptyList())
 
@@ -79,9 +81,14 @@ class FakePlanInputsRepository : PlanInputsRepository {
             }
         }
 
-    override suspend fun saveFixedCost(cost: FixedCost): Long = error("not used")
+    override suspend fun saveFixedCost(cost: FixedCost): Long {
+        require(cost.validate().isEmpty())
+        val id = if (cost.id != 0L) cost.id else nextId++
+        costs.update { list -> (list.filterNot { it.id == id } + cost.copy(id = id)).sortedBy { it.id } }
+        return id
+    }
 
-    override suspend fun deleteFixedCost(id: Long) = error("not used")
+    override suspend fun deleteFixedCost(id: Long) = costs.update { list -> list.filterNot { it.id == id } }
 
     override suspend fun saveGoal(goal: Goal): Long = error("not used")
 

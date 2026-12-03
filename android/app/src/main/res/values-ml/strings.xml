@@ -109,4 +109,32 @@
     <string name="problem_saved_negative">സേവ് ചെയ്ത തുക ₹0-ൽ താഴെയാകരുത്.</string>
     <string name="problem_saved_above_target">സേവ് ചെയ്ത തുക ലക്ഷ്യത്തേക്കാൾ കൂടരുത്.</string>
     <string name="problem_target_month">ശരിയായ ഒരു മാസം തിരഞ്ഞെടുക്കുക.</string>
+
+    <!-- Onboarding: fixed costs (M3.3) -->
+    <string name="fixed_title">സ്ഥിര ചെലവുകൾ</string>
+    <string name="fixed_body">എന്തായാലും പോകേണ്ട പണം: വാടക, EMI, ബില്ലുകൾ. മറ്റെന്തും പ്ലാൻ ചെയ്യുന്നതിന് മുമ്പ് ഇത് മാറ്റിവയ്ക്കും.</string>
+    <string name="fixed_add">ഒരു സ്ഥിര ചെലവ് ചേർക്കുക</string>
+    <string name="fixed_custom">+ മറ്റുള്ളവ</string>
+    <string name="fixed_preset_rent">വാടക</string>
+    <string name="fixed_preset_emi">EMI</string>
+    <string name="fixed_preset_bills">ബില്ലുകൾ</string>
+    <string name="fixed_preset_insurance">ഇൻഷുറൻസ്</string>
+    <string name="fixed_preset_phone_internet">ഫോൺ, ഇന്റർനെറ്റ്</string>
+    <string name="fixed_preset_school_fees">സ്കൂൾ ഫീസ്</string>
+    <string name="fixed_preset_family_support">കുടുംബ സഹായം</string>
+    <string name="fixed_name">പേര്</string>
+    <string name="fixed_amount">ഓരോ തവണയും അടയ്ക്കുന്ന തുക</string>
+    <string name="fixed_due_day">അടയ്ക്കേണ്ട ദിവസം (1–31)</string>
+    <string name="fixed_repeat">എത്ര ഇടവിട്ട്</string>
+    <string name="repeat_monthly">എല്ലാ മാസവും</string>
+    <string name="repeat_2_months">2 മാസം കൂടുമ്പോൾ</string>
+    <string name="repeat_3_months">3 മാസം കൂടുമ്പോൾ</string>
+    <string name="repeat_6_months">6 മാസം കൂടുമ്പോൾ</string>
+    <string name="repeat_yearly">എല്ലാ വർഷവും</string>
+    <string name="fixed_paid_from_label">ഏത് വരുമാനത്തിൽ നിന്ന്</string>
+    <string name="fixed_paid_from">%1$s-ൽ നിന്ന്</string>
+    <string name="fixed_summary">%1$s · %2$s · %3$d-ാം തീയതി</string>
+    <string name="fixed_set_aside">ഓരോ മാസവും %1$s മാറ്റിവയ്ക്കും</string>
+    <string name="fixed_total">ഓരോ മാസവും മാറ്റിവയ്ക്കുന്നത്: %1$s</string>
+    <string name="fixed_none">എനിക്ക് സ്ഥിര ചെലവുകളില്ല</string>
 </resources>

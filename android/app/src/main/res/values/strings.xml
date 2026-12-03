@@ -119,4 +119,32 @@
     <string name="problem_saved_negative">Saved can\'t be below ₹0.</string>
     <string name="problem_saved_above_target">Saved can\'t be more than the target.</string>
     <string name="problem_target_month">Choose a real month.</string>
+
+    <!-- Onboarding: fixed costs (M3.3) -->
+    <string name="fixed_title">Fixed costs</string>
+    <string name="fixed_body">Money that must go out whatever happens: rent, EMI, bills. It is set aside before anything else is planned.</string>
+    <string name="fixed_add">Add a fixed cost</string>
+    <string name="fixed_custom">+ Other</string>
+    <string name="fixed_preset_rent">Rent</string>
+    <string name="fixed_preset_emi">EMI</string>
+    <string name="fixed_preset_bills">Bills</string>
+    <string name="fixed_preset_insurance">Insurance</string>
+    <string name="fixed_preset_phone_internet">Phone and internet</string>
+    <string name="fixed_preset_school_fees">School fees</string>
+    <string name="fixed_preset_family_support">Family support</string>
+    <string name="fixed_name">Name</string>
+    <string name="fixed_amount">Amount each time it is paid</string>
+    <string name="fixed_due_day">Due day (1–31)</string>
+    <string name="fixed_repeat">How often</string>
+    <string name="repeat_monthly">Every month</string>
+    <string name="repeat_2_months">Every 2 months</string>
+    <string name="repeat_3_months">Every 3 months</string>
+    <string name="repeat_6_months">Every 6 months</string>
+    <string name="repeat_yearly">Every year</string>
+    <string name="fixed_paid_from_label">Paid from</string>
+    <string name="fixed_paid_from">Paid from %1$s</string>
+    <string name="fixed_summary">%1$s · %2$s · due on day %3$d</string>
+    <string name="fixed_set_aside">%1$s set aside each month</string>
+    <string name="fixed_total">Set aside each month: %1$s</string>
+    <string name="fixed_none">I have no fixed costs</string>
 </resources>
