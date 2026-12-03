@@ -326,3 +326,9 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - The total could briefly sit next to a newer list. Costs and set-aside now travel in one flow.
    - Saving a cost now clears an earlier "no fixed costs".
    - An engine refusal now shows a message instead of silently hiding the total.
+3. **An edit script that silently did nothing** (CI, `AppViewModelTest.stepsWithoutScreensYetReachHome`).
+   - *Symptom:* the test expected Home for the fixed-costs step, which now has a screen.
+   - *Cause:* my script replaced the test's one-line call, but the formatter had already split that call across several lines in M3.2. `str.replace` found nothing and changed nothing, with no error.
+   - *Fix:* the test uses the goals step, and a new test checks that fixed costs opens its screen.
+   - *Prevention:* edit scripts now `assert` that the text they replace is present. After this failure, every other scripted edit in this PR was checked with `grep`.
+   - *Lesson:* an edit that can fail silently will; make tools fail loudly.
