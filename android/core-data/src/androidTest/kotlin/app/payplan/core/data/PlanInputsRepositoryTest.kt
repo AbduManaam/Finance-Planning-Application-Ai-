@@ -190,6 +190,20 @@ class PlanInputsRepositoryTest {
         }
 
     @Test
+    fun goalOrderIsStoredAndKeptByLaterEdits() =
+        runBlocking {
+            val manali = repo.saveGoal(Goal(preset = GoalPreset.Trip, name = "Manali", targetPaise = 4_000_000))
+            val fund =
+                repo.saveGoal(
+                    Goal(preset = GoalPreset.EmergencyFund, name = "Emergency fund", targetPaise = 5_400_000),
+                )
+            repo.setGoalOrder(listOf(fund, manali))
+            repo.saveGoal(Goal(id = manali, preset = GoalPreset.Trip, name = "Manali", targetPaise = 4_500_000))
+            repo.saveGoal(Goal(preset = GoalPreset.Bike, name = "Bike", targetPaise = 9_000_000))
+            assertEquals(listOf("Emergency fund", "Manali", "Bike"), repo.goals().first().map { it.name })
+        }
+
+    @Test
     fun invalidInputIsRefused() {
         assertThrows(
             IllegalArgumentException::class.java,

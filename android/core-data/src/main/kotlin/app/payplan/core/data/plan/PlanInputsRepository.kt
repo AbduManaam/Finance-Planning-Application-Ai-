@@ -38,6 +38,9 @@ interface PlanInputsRepository {
     suspend fun saveGoal(goal: Goal): Long
 
     suspend fun deleteGoal(id: Long)
+
+    /** FR-14: [ids] in priority order, first filled first. Goals not listed keep their place after them. */
+    suspend fun setGoalOrder(ids: List<Long>)
 }
 
 class LocalPlanInputsRepository(
@@ -104,6 +107,14 @@ class LocalPlanInputsRepository(
     }
 
     override suspend fun deleteGoal(id: Long) = database().goalDao().delete(id)
+
+    override suspend fun setGoalOrder(ids: List<Long>) {
+        val db = database()
+        db.withTransaction {
+            val dao = db.goalDao()
+            ids.forEachIndexed { index, id -> dao.setPriority(id, index + 1) }
+        }
+    }
 }
 
 private fun requireValid(problems: List<InputProblem>) = require(problems.isEmpty()) { "invalid input: $problems" }

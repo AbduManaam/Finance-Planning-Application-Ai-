@@ -31,7 +31,11 @@ class FixedCostsViewModelTest {
     private val math =
         FixedCostMath { costs ->
             fun monthly(c: FixedCost) = c.amountPaise / c.repeatMonths / 100 * 100
-            SetAside(costs.sumOf { monthly(it) }, costs.associate { it.id to monthly(it) })
+            SetAside(
+                costs.sumOf { monthly(it) },
+                costs.associate { it.id to monthly(it) },
+                3 * costs.sumOf { monthly(it) },
+            )
         }
 
     private fun TestScope.start(): FixedCostsViewModel =

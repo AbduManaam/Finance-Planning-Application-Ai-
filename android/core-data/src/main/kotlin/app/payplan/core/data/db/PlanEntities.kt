@@ -105,6 +105,12 @@ interface GoalDao {
     @Query("SELECT priority FROM goals WHERE id = :id")
     suspend fun priorityOf(id: Long): Int?
 
+    @Query("UPDATE goals SET priority = :priority WHERE id = :id")
+    suspend fun setPriority(
+        id: Long,
+        priority: Int,
+    )
+
     @Upsert
     suspend fun upsert(goal: GoalEntity): Long
 

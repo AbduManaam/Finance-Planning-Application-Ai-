@@ -5,6 +5,12 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- **Onboarding: goals** (M3.4, FR-14, FR-15):
+  - Presets (Emergency fund, Trip, Bike, Phone, Wedding, Course) and custom goals, with target, amount already saved and an optional target month (next month or later).
+  - Goals are in priority order: the first gets money first; ↑ and ↓ move a goal.
+  - The emergency fund (3 × monthly fixed costs, from the engine) is suggested and goes first when added: Arjun's ₹18,000 suggests ₹54,000.
+  - Skippable (FR-79): with no goals the button reads "Skip for now".
+- **Home: Finish setup** (FR-79): lists what onboarding left open (about you, fixed costs, goals); each item reopens its step. "I have no fixed costs" counts as answered.
 - **Onboarding: fixed costs** (M3.3, FR-10–12):
   - Presets (Rent, EMI, Bills, Insurance, Phone and internet, School fees, Family support) and custom costs, with amount, due day and how often (every 1, 2, 3 or 6 months, or yearly).
   - Which income pays each cost.
@@ -22,7 +28,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 - **Onboarding screens, part 1** (M3.2):
   - **About you** (FR-6): age band and occupation, skippable (FR-79). "Under 18" explains that PayPlan is 18+ for now and blocks onboarding (Q-I).
   - **Income** (FR-7–9): type (Allowance has a short explanation beside it), amount, every month on a pay day or irregular with an estimate and a minimum (default ₹500). Choose which income pays the fixed costs (the first income or a salary by default) and one plan for all income or one per source. Problems are shown beside their fields.
-  - Onboarding resumes at the stored step after a restart; the fixed-costs and goals steps lead to Home until their screens arrive (M3.3, M3.4).
+  - Onboarding resumes at the stored step after a restart.
   - Money is typed in whole rupees and shown with Indian grouping (₹1,00,000).
 - **Onboarding data** (M3.1): database schema v3 with `income_sources`, `fixed_costs` and `goals`, and profile columns for age band, occupation, onboarding step, "I have no fixed costs" and plan mode.
   - Domain models with validation (pay day 1–31; irregular minimum ₹0–estimate, default ₹500; repeat every 1, 2, 3, 6 or 12 months; saved ≤ target; amounts up to ₹1,000 crore).
