@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.app.R
@@ -103,7 +104,8 @@ class FixedCostsScreenTest {
         compose
             .onNodeWithText(
                 res.getString(R.string.fixed_summary, "₹1,500", text(R.string.repeat_monthly), 20),
-            ).assertIsDisplayed()
+            ).performScrollTo() // on a small screen the card below the open form is off-screen
+            .assertIsDisplayed()
         // While a form is open, no presets and no Next.
         compose.onNodeWithText(text(R.string.fixed_preset_emi)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.next)).assertIsNotEnabled()

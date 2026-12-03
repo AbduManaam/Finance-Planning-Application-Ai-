@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.app.R
@@ -108,7 +109,8 @@ class OnboardingScreensTest {
                 )
             }
         }
-        compose.onNodeWithText(text(R.string.income_plan_per_source)).performClick() // the label, not the dot
+        // The label, not the dot; scrolled into view first, as a user would on a small screen.
+        compose.onNodeWithText(text(R.string.income_plan_per_source)).performScrollTo().performClick()
         assertEquals(listOf(true), modes)
     }
 

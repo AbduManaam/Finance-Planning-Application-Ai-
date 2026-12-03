@@ -361,3 +361,12 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - Text fields want synchronous state.
    - Show selection three ways: colour, shape and touch.
 5. **A review fix I had reported as done was not applied.** Finding 3 (costs and total in one flow) used the same silent `str.replace` as problem 3, and the formatter had split the code it searched for. It is applied now, with `assert`s on every scripted edit. *Lesson:* report "fixed" only after checking the code, not after running the edit.
+6. **Two new UI tests failed on the CI emulator.**
+   - *Symptom:* `theEditFormOpensInPlaceOfTheTappedCard` and `theWholeChoiceRowIsTappableNotJustTheDot` failed. The log showed only "2 failed", because the summary step printed passing tests but not failing ones.
+   - *Detected:* by diffing the passing list against every `@Test` in the sources.
+   - *Cause:* the emulator screen is small. With a form open, or two income cards, the checked card or row is below the visible area. "Is displayed" fails for off-screen nodes, and a click cannot reach them.
+   - *Fix:* `performScrollTo()` first, as a user would. The CI summary now prints every failing test with its first message line.
+   - *The assert habit paid off at once:* the first attempt at this fix stopped on its own `assert`, because the formatter had reflowed a line. It failed loudly instead of silently.
+   - *Lessons:*
+     - UI tests must not assume a screen size.
+     - A CI summary that hides failures costs a debugging round trip.

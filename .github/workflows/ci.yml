@@ -225,8 +225,11 @@ jobs:
           for f in files:
               for case in ET.parse(f).getroot().iter("testcase"):
                   total += 1
-                  if case.find("failure") is not None or case.find("error") is not None:
+                  problem = case.find("failure") if case.find("failure") is not None else case.find("error")
+                  if problem is not None:
                       failed += 1
+                      why = (problem.get("message") or problem.text or "").strip().splitlines()
+                      print("FAIL", case.get("classname"), case.get("name"), "::", why[0][:300] if why else "")
                   elif case.find("skipped") is not None:
                       skipped += 1
                   else:
