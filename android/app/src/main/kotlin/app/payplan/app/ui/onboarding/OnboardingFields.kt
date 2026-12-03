@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import app.payplan.app.R
 import app.payplan.app.ui.common.Rupees
 import app.payplan.core.data.plan.FixedCostPreset
+import app.payplan.core.data.plan.GoalPreset
 import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.InputProblem
 
@@ -94,3 +95,14 @@ internal val REPEAT_LABELS =
 
 @StringRes
 internal fun repeatLabelRes(months: Int): Int = REPEAT_LABELS.getValue(months)
+
+@StringRes
+internal fun GoalPreset.labelRes(): Int =
+    when (this) {
+        GoalPreset.EmergencyFund -> R.string.goal_preset_emergency_fund
+        GoalPreset.Trip -> R.string.goal_preset_trip
+        GoalPreset.Bike -> R.string.goal_preset_bike
+        GoalPreset.Phone -> R.string.goal_preset_phone
+        GoalPreset.Wedding -> R.string.goal_preset_wedding
+        GoalPreset.Course -> R.string.goal_preset_course
+    }

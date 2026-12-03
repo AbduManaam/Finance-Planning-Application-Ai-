@@ -8,3 +8,9 @@ style:
     ignoreAnnotated: ['Preview']
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
+complexity:
+  # A view model has one function per user action and a repository one per
+  # write; the default (11) splits them by count, not by concern.
+  TooManyFunctions:
+    thresholdInClasses: 15
+    thresholdInInterfaces: 15

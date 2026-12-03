@@ -215,15 +215,14 @@ class AppViewModelTest {
         }
 
     @Test
-    fun stepsWithoutScreensYetReachHome() =
+    fun theGoalsStepHasItsScreen() =
         runTest {
-            // Goals (M3.4) has no screen in this version.
             val vm =
                 start(
                     FakeProfiles(profile(AppLanguage.English, OnboardingStep.Goals)),
                     FakeLocales(AppLanguage.English),
                 )
-            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
+            assertEquals(AppState.Onboarding(OnboardingStep.Goals), vm.state.value)
         }
 
     @Test

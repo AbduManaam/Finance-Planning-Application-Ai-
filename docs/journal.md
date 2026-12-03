@@ -370,3 +370,43 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Lessons:*
      - UI tests must not assume a screen size.
      - A CI summary that hides failures costs a debugging round trip.
+
+## Phase 14 — M3.4 goals and Finish setup
+
+**Goal:** the last onboarding step, goals (FR-14) with the emergency-fund suggestion (FR-15), and the "Finish setup" list on Home for skipped steps (FR-79).
+
+**Design**
+- **Priority is the list order.** The first goal is filled first (FR-16 in M4). ↑ and ↓ buttons move a goal; they are easier to hit and to read with TalkBack than drag-and-drop. The new order is written in one transaction (`setGoalOrder`), and an edit keeps a goal's place.
+- **The emergency fund comes from the engine**, like the set-aside: `toPlan` already returns 3 × monthly fixed costs. Arjun's ₹18,000 suggests ₹54,000. Added from the suggestion, it goes first, as FR-15 says. The user can still edit, move or remove it. The card disappears once a fund goal exists or after "Not now".
+- **A target month must be next month or later.** ADR-0003 §6: the target month's own contribution does not count, so this month is already too late. The month follows the phone's time zone, because the app clock is UTC and India is 5:30 ahead: on the 1st before 5:30 am, UTC is still last month.
+- **Skip is the same button.** With no goals it reads "Skip for now", then onboarding ends.
+- **Finish setup on Home** lists what is open: About you (both answers skipped), fixed costs (none saved and no "I have none"), goals (none). Each item reopens its onboarding step; the user walks forward to Home from there. Onboarding is shown for every step except Done, so the old "steps without screens reach Home" rule is gone.
+- **Lint:** detekt's `TooManyFunctions` limit (11) is raised to 15 in `config/detekt/detekt.yml`. The goals view model has one function per user action and the repository one per write, so a split by count would scatter one concern across files.
+
+**Problems**
+1. **The app clock is UTC, but a month is local.** Found in self-review before the first commit: `YearMonth.now(clock)` on a UTC clock gives last month in India between midnight and 5:30 am on the 1st, so last month would have been accepted as a target. *Fix:* the month uses the phone's zone. *Test:* the test clock is mid-month, so it passes in any zone. *Lesson:* an instant needs a time zone before it becomes a date or a month.
+2. **Review (`/code-review`): four concurrency and ordering bugs in the goals step.**
+   - (a) **Quick ↑ / ↓ taps could lose a move.** Each move read the order, then wrote it. Two moves running at once both read the old order, so the second write undid the first.
+   - (b) **A double tap on "Add emergency fund" could add two funds.** The guard read `state.value`, which updates only after the next flow emission.
+   - (c) **The fund's "first place" was two transactions** (save, then reorder). If adding failed, the card was gone for good.
+   - (d) **`setGoalOrder` with a partial list** left the other goals' old priorities, so one could tie with or jump ahead of a listed goal.
+
+   *Fixes:*
+   - The view model runs its writes one at a time (a `Mutex`), and a move reads the order inside the lock.
+   - A synchronous `addingFund` flag blocks the second tap and is cleared on failure, so the card comes back. Removing the fund later also brings the card back.
+   - A new `saveGoalFirst` inserts and renumbers in one transaction.
+   - `setGoalOrder` renumbers every goal: the listed ones first, then the rest in their current order.
+
+   *Tests:* `quickMovesAreAllKept` and `aDoubleTapOnAddEmergencyFundAddsOne` use the slow fake (`saveDelayMs`) so the race actually happens. Also `aFailedFundSaveOffersTheFundAgain`, `removingTheFundOffersItAgain`, and the device tests `aPartialOrderPutsTheOthersAfterInTheirOrder` and `aGoalSavedFirstGoesFirst`.
+
+   *Lesson:* a read-then-write from a tap handler is a race unless writes are serialised. M3.3 fixed this for Save; reordering is the same problem in a new place.
+3. **Smaller findings:**
+   - An edit refused a target month that had passed since the goal was saved. That month is now allowed on an edit.
+   - Back dropped an open form. It now waits, like Finish.
+   - The Malayalam "Pick a month" read as "within one month". It is now "ഒരു മാസം തിരഞ്ഞെടുക്കുക".
+   - `MonthPicker`'s modifier covered only its first row. It now wraps both rows.
+4. **Two of my own tests failed on CI** (`aTargetMonthMustBeLaterThanThisMonth`, `anEditMayKeepAMonthThatHasPassed`).
+   - *Cause:* the tests built "this month" as `nextMonth - 1` on the YYYYMM number. With next month January 2027 (202701), that gives 202700, which is month 00 and not a real month, so validation refused it for the wrong reason or threw an exception.
+   - *Fix:* the tests compute the month with `YearMonth` arithmetic. The app code already did; only the tests did arithmetic on the number.
+   - *Lesson:* YYYYMM is a key, not a number to add to. Run date tests across a year boundary (December here caught it).
+

@@ -13,6 +13,8 @@ import javax.inject.Inject
 data class SetAside(
     val totalPaise: Long,
     val perCostPaise: Map<Long, Long>,
+    /** FR-15: the suggested emergency fund, 3 × the monthly set-aside (engine). */
+    val emergencyFundPaise: Long = 0,
 )
 
 /** Fixed-cost numbers. Every money number comes from the engine (CLAUDE.md). */
@@ -36,18 +38,18 @@ class EngineFixedCostMath
     ) : FixedCostMath {
         override suspend fun setAside(costs: List<FixedCost>): SetAside? =
             withContext(Dispatchers.Default) {
-                val perCost = costs.associate { it.id to monthly(listOf(it)) }
-                val total = monthly(costs)
+                val perCost = costs.associate { it.id to toPlan(listOf(it))?.monthlyFixedPaise }
+                val total = toPlan(costs)
                 if (total == null || perCost.values.any { it == null }) {
                     null
                 } else {
-                    SetAside(total, perCost.mapValues { it.value!! })
+                    SetAside(total.monthlyFixedPaise, perCost.mapValues { it.value!! }, total.emergencyFundPaise)
                 }
             }
 
-        private fun monthly(costs: List<FixedCost>): Long? {
-            if (costs.isEmpty()) return 0
+        private fun toPlan(costs: List<FixedCost>): ToPlanResult.Ok? {
+            if (costs.isEmpty()) return ToPlanResult.Ok(monthlyFixedPaise = 0, toPlanPaise = 0, emergencyFundPaise = 0)
             val input = costs.map { EngineFixedCost(it.name, it.amountPaise, it.repeatMonths) }
-            return (engine.toPlan(costs.sumOf { it.amountPaise }, input) as? ToPlanResult.Ok)?.monthlyFixedPaise
+            return engine.toPlan(costs.sumOf { it.amountPaise }, input) as? ToPlanResult.Ok
         }
     }

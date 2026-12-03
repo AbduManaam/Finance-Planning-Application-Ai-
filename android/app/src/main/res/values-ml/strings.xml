@@ -141,4 +141,42 @@
     <string name="fixed_total">ഓരോ മാസവും മാറ്റിവയ്ക്കുന്നത്: %1$s</string>
     <string name="fixed_total_failed">മാസം മാറ്റിവയ്ക്കേണ്ട തുക കണക്കാക്കാനായില്ല. മുകളിലെ ചെലവുകൾ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="fixed_none">എനിക്ക് സ്ഥിര ചെലവുകളില്ല</string>
+
+    <!-- Onboarding: goals (M3.4) -->
+    <string name="goals_title">ലക്ഷ്യങ്ങൾ</string>
+    <string name="goals_body">എന്തിനു വേണ്ടിയാണ് നിങ്ങൾ സമ്പാദിക്കുന്നത്? ഏറ്റവും പ്രധാനപ്പെട്ട ലക്ഷ്യം ആദ്യം വയ്ക്കുക: അതിനാണ് ആദ്യം പണം ലഭിക്കുക.</string>
+    <string name="goals_add">ഒരു ലക്ഷ്യം ചേർക്കുക</string>
+    <string name="goal_custom">+ മറ്റുള്ളവ</string>
+    <string name="goal_preset_emergency_fund">അടിയന്തര ഫണ്ട്</string>
+    <string name="goal_preset_trip">യാത്ര</string>
+    <string name="goal_preset_bike">ബൈക്ക്</string>
+    <string name="goal_preset_phone">ഫോൺ</string>
+    <string name="goal_preset_wedding">വിവാഹം</string>
+    <string name="goal_preset_course">കോഴ്സ്</string>
+    <string name="goals_fund_title">അടിയന്തര ഫണ്ടിൽ തുടങ്ങണോ?</string>
+    <string name="goals_fund_body">നിങ്ങളുടെ മൂന്ന് മാസത്തെ സ്ഥിര ചെലവുകൾ %1$s ആണ്. ജോലി നഷ്ടപ്പെടുകയോ ആശുപത്രി ബിൽ വരികയോ ചെയ്താൽ കടം വാങ്ങേണ്ടി വരാതിരിക്കാൻ ഇത് സഹായിക്കും.</string>
+    <string name="goals_fund_add">അടിയന്തര ഫണ്ട് ചേർക്കുക</string>
+    <string name="goals_skip">ഇപ്പോൾ ഒഴിവാക്കുക</string>
+    <string name="goals_finish">പൂർത്തിയാക്കുക</string>
+    <string name="goal_new_title">പുതിയ ലക്ഷ്യം</string>
+    <string name="goal_card_title">%1$d. %2$s</string>
+    <string name="goal_move_up">മുകളിലേക്ക്</string>
+    <string name="goal_move_down">താഴേക്ക്</string>
+    <string name="goal_summary_no_date">%1$s · %2$s സമ്പാദിച്ചു</string>
+    <string name="goal_summary_by">%1$s · %2$s സമ്പാദിച്ചു · %3$s-നകം</string>
+    <string name="goal_name">പേര്</string>
+    <string name="goal_target">വേണ്ട തുക</string>
+    <string name="goal_saved">ഇതിനകം സമ്പാദിച്ചത്</string>
+    <string name="goal_saved_hint">പൂജ്യത്തിൽ നിന്ന് തുടങ്ങുകയാണെങ്കിൽ ഒഴിച്ചിടുക.</string>
+    <string name="goal_when">എപ്പോഴാണ് വേണ്ടത്?</string>
+    <string name="month_none">നിശ്ചിത തീയതിയില്ല</string>
+    <string name="month_by_date">ഒരു മാസം തിരഞ്ഞെടുക്കുക</string>
+    <string name="month_earlier">മുമ്പത്തെ മാസം</string>
+    <string name="month_later">അടുത്ത മാസം</string>
+
+    <!-- Home: finish setup (FR-79) -->
+    <string name="finish_setup_title">സജ്ജീകരണം പൂർത്തിയാക്കുക</string>
+    <string name="finish_setup_about_you">നിങ്ങളെക്കുറിച്ച് പറയുക</string>
+    <string name="finish_setup_fixed_costs">സ്ഥിര ചെലവുകൾ ചേർക്കുക</string>
+    <string name="finish_setup_goals">ഒരു ലക്ഷ്യം ചേർക്കുക</string>
 </resources>

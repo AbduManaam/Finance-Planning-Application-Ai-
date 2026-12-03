@@ -99,11 +99,20 @@ interface GoalDao {
     @Query("SELECT * FROM goals ORDER BY priority, id")
     fun observeAll(): Flow<List<GoalEntity>>
 
+    @Query("SELECT id FROM goals ORDER BY priority, id")
+    suspend fun idsInOrder(): List<Long>
+
     @Query("SELECT COALESCE(MAX(priority), 0) FROM goals")
     suspend fun maxPriority(): Int
 
     @Query("SELECT priority FROM goals WHERE id = :id")
     suspend fun priorityOf(id: Long): Int?
+
+    @Query("UPDATE goals SET priority = :priority WHERE id = :id")
+    suspend fun setPriority(
+        id: Long,
+        priority: Int,
+    )
 
     @Upsert
     suspend fun upsert(goal: GoalEntity): Long

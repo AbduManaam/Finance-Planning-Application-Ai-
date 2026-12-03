@@ -126,7 +126,7 @@ class AppViewModel
                     when {
                         profile == null -> AppState.ChooseLanguage(locales.current())
                         session == null -> AppState.SignIn
-                        profile.onboardingStep in BUILT_STEPS ->
+                        profile.onboardingStep != OnboardingStep.Done ->
                             AppState.Onboarding(profile.onboardingStep, profile.appLockEnabled)
                         else -> AppState.Ready(profile.language, profile.appLockEnabled)
                     }
@@ -211,11 +211,5 @@ class AppViewModel
 
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
-
-            /**
-             * Onboarding steps that have screens. Goals (M3.4) is added here
-             * with its screen; until then that step reaches Home.
-             */
-            val BUILT_STEPS = setOf(OnboardingStep.AboutYou, OnboardingStep.Income, OnboardingStep.FixedCosts)
         }
     }

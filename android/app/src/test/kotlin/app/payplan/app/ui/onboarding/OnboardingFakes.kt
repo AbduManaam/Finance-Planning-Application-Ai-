@@ -61,7 +61,10 @@ class FakePlanInputsRepository : PlanInputsRepository {
 
     override fun fixedCosts(): Flow<List<FixedCost>> = costs
 
-    override fun goals(): Flow<List<Goal>> = MutableStateFlow(emptyList())
+    /** In priority order, like the DAO's `ORDER BY priority, id`. */
+    val goals = MutableStateFlow<List<Goal>>(emptyList())
+
+    override fun goals(): Flow<List<Goal>> = goals
 
     override suspend fun saveIncome(income: IncomeSource): Long {
         delay(saveDelayMs)
@@ -99,7 +102,42 @@ class FakePlanInputsRepository : PlanInputsRepository {
 
     override suspend fun deleteFixedCost(id: Long) = costs.update { list -> list.filterNot { it.id == id } }
 
-    override suspend fun saveGoal(goal: Goal): Long = error("not used")
+    override suspend fun saveGoal(goal: Goal): Long {
+        delay(saveDelayMs)
+        failure?.let { throw it }
+        require(goal.validate().isEmpty())
+        val id = if (goal.id != 0L) goal.id else nextId++
+        goals.update { list ->
+            val last = list.maxOfOrNull { it.priority } ?: 0
+            val priority =
+                when {
+                    goal.priority > 0 -> goal.priority
+                    else -> list.firstOrNull { it.id == id }?.priority ?: (last + 1)
+                }
+            (
+                list.filterNot {
+                    it.id == id
+                } + goal.copy(id = id, priority = priority)
+            ).sortedWith(compareBy({ it.priority }, { it.id }))
+        }
+        return id
+    }
 
-    override suspend fun deleteGoal(id: Long) = error("not used")
+    override suspend fun deleteGoal(id: Long) = goals.update { list -> list.filterNot { it.id == id } }
+
+    override suspend fun saveGoalFirst(goal: Goal): Long {
+        val id = saveGoal(goal)
+        setGoalOrder(listOf(id))
+        return id
+    }
+
+    override suspend fun setGoalOrder(ids: List<Long>) {
+        delay(saveDelayMs)
+        failure?.let { throw it }
+        goals.update { list ->
+            val current = list.map { it.id }
+            val order = ids.filter { it in current } + current.filterNot { it in ids }
+            list.map { it.copy(priority = order.indexOf(it.id) + 1) }.sortedBy { it.priority }
+        }
+    }
 }

@@ -39,12 +39,13 @@ import app.payplan.app.AppViewModel
 import app.payplan.app.R
 import app.payplan.app.lockEnabled
 import app.payplan.app.ui.common.DataUnavailableScreen
-import app.payplan.app.ui.home.HomeScreen
+import app.payplan.app.ui.home.HomeRoute
 import app.payplan.app.ui.language.LanguageScreen
 import app.payplan.app.ui.lock.LockScreen
 import app.payplan.app.ui.login.LoginRoute
 import app.payplan.app.ui.onboarding.AboutYouRoute
 import app.payplan.app.ui.onboarding.FixedCostsRoute
+import app.payplan.app.ui.onboarding.GoalsRoute
 import app.payplan.app.ui.onboarding.IncomeRoute
 import app.payplan.app.ui.settings.AppLockSetting
 import app.payplan.app.ui.settings.SettingsActions
@@ -203,8 +204,9 @@ private fun OnboardingStepScreen(step: OnboardingStep) {
         OnboardingStep.AboutYou -> AboutYouRoute()
         OnboardingStep.Income -> IncomeRoute()
         OnboardingStep.FixedCosts -> FixedCostsRoute()
-        // Not shown: AppViewModel only reports the steps that have screens.
-        OnboardingStep.Goals, OnboardingStep.Done -> Unit
+        OnboardingStep.Goals -> GoalsRoute()
+        // Not shown: a finished onboarding is AppState.Ready.
+        OnboardingStep.Done -> Unit
     }
 }
 
@@ -216,7 +218,7 @@ private fun MainScreens(
 ) {
     NavHost(navController = navController, startDestination = HomeRoute) {
         composable<HomeRoute> {
-            HomeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+            HomeRoute(onOpenSettings = { navController.navigate(SettingsRoute) })
         }
         composable<SettingsRoute> {
             SettingsScreen(state = state, actions = actions.copy(onBack = { navController.popBackStack() }))
