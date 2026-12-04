@@ -7,6 +7,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ### Added
 - **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
 - **The plan rules reach the app** (FR-19–FR-24): typed engine calls for the standard rules, the recommended rule, a percentage split, a zero-based plan and an amount per month/week/day. A split whose parts do not total 100% and a zero-based plan with money left over each come back as their own answer, so the plan screens can say what is wrong instead of showing an engine error.
+- **The plan is stored, append-only** (FR-19–FR-24, FR-77): schema v4 adds `plans` and `plan_versions`. Choosing a rule writes a new version and never edits an old one, so the plan's history stays readable for month-end review. The split is kept exactly as the engine gave it, so a saved plan is replayed by handing the same bytes back. A second rule change on the same day is refused with the day the last change was made and the day the next one may be (FR-77); the first choice, in onboarding, is not a change, so the user may still change their mind that day. The day boundary is the phone's own, not UTC.
 
 ### Changed
 - **SRS v2.2** (`docs/srs.md`): the commercial model is decided and changes real requirements.

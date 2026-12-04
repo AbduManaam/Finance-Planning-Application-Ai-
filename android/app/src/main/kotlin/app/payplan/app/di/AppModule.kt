@@ -14,7 +14,9 @@ import app.payplan.core.data.auth.Login
 import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.DatabaseHolder
 import app.payplan.core.data.plan.LocalPlanInputsRepository
+import app.payplan.core.data.plan.LocalPlanRepository
 import app.payplan.core.data.plan.PlanInputsRepository
+import app.payplan.core.data.plan.PlanRepository
 import app.payplan.core.data.profile.LocalProfileRepository
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.engine.bridge.PayPlanEngine
@@ -52,6 +54,14 @@ object DataModule {
     @Provides
     @Singleton
     fun clock(): Clock = Clock.systemUTC()
+
+    /** The chosen rule and its history (FR-19–FR-24, FR-77). */
+    @Provides
+    @Singleton
+    fun plans(
+        holder: DatabaseHolder,
+        clock: Clock,
+    ): PlanRepository = LocalPlanRepository(holder::get, clock)
 
     /** The Go money engine (ADR-0004): every money number comes from it. */
     @Provides

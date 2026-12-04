@@ -484,3 +484,29 @@ M4 is the plan: six rules, the user's own amounts, a custom split and a zero-bas
 **Next**
 
 M4.2 is the plan's own data: schema v4, `plan_versions` append-only, the chosen rule and custom percentages, and FR-77's once-a-day guard. FR-20 needs a day count to turn a month into a day; cycles arrive in M7, so M4 uses the calendar month's length until then — a date, not money, so Kotlin may work it out.
+
+## Phase 18 — the plan is stored (M4.2, FR-19–FR-24, FR-77)
+
+M4.1 gave the app a typed way to ask the engine for a split. This phase gives the answer somewhere to live.
+
+**What was built**
+
+- Schema **v4**: `plans` (one per income source, or one for all income — FR-9) and `plan_versions`.
+- `plan_versions` is **append-only**: its DAO has an insert and three reads, no update and no delete. The plan's past cannot be rewritten, which is what makes month-end review and "before → after" possible at all.
+- A version stores the rule id and `splitJson` — **the engine's own JSON for that rule, byte for byte**. core-data never parses it. Replaying a saved plan means handing the same bytes back to the engine, so there is no second place that works out what "75·15·10" means. CLAUDE.md allows exactly one.
+- FR-77's guard: `choose()` returns `AlreadyChangedToday(lastChangedOn, nextAllowedOn)` instead of writing, when a change was already saved today. The first choice, made in onboarding, is not counted as a change, so someone who picks a rule during setup can still change their mind the same day; a second change that day is refused. The day is the **phone's own day**, not UTC — `Clock.withZone(ZoneId.systemDefault())`, the same pattern the goals screen already uses for target months.
+
+**Problems**
+
+1. **A unique index does not make the all-income plan unique.** `plans.incomeSourceId` is null for the usual "one plan for all income" case, and SQLite counts NULLs as distinct in a unique index — so the index would have allowed any number of all-income plans. *How it was detected:* while writing the index, by asking what it actually enforces, not by a test. *Fix:* get-or-create runs inside a transaction, which is what keeps that row single; the index is kept because it does enforce one plan per income source. Both facts are written at the method. *How to find it elsewhere:* any unique index over a nullable column enforces less than it looks like it does. *Prevention:* when a uniqueness rule covers a nullable column, say in the code which mechanism enforces it.
+
+2. **"Once a day" in UTC would end the day at 5:30 in the morning.** Not a bug that shipped — the injected clock is `Clock.systemUTC()`, so the obvious `LocalDate.now(clock)` would have rolled the day over at 05:30 IST, blocking a change made at 6 a.m. and allowing one at 1 a.m. *Fix:* the repository takes a `ZoneId` (default the phone's) and asks the clock in that zone. *Test:* `aDayEndsAtMidnightWhereTheUserIsNotInUtc` sets the clock to 00:30 IST — 19:00 UTC the day before — and expects the change to be allowed. *Lesson:* an injected UTC clock is right for instants (the login lockout) and wrong for anything the user would call "today".
+
+**Still open for the founder**
+
+- The spec's `plans` table has a `mode` column (`app-spec.md` §6B). It is left out: with the rule id on every version, `mode` would be a second copy of the same fact, and a second copy of a money fact is what drifts. Say if it means something else and it goes back in — a new column is an additive v5 migration.
+- FR-77 counts onboarding's first choice as a choice, not a change, as written above. The requirement's wording ("a second rule change on the same day is blocked") allows this reading, and the stricter one would block a first-day change of mind.
+
+**Next**
+
+M4.3: the rules screen — six rules with explanation, who it suits and the trade-off (FR-19), the user's own amounts per month/week/day (FR-20), and the Recommended badge (FR-21).

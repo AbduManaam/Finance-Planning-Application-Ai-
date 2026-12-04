@@ -63,6 +63,7 @@ interface ProfileDao {
  * Migrations are forward-only and each has a device test (CLAUDE.md).
  * v2: `session` and `login_attempts` (FR-1).
  * v3: onboarding (M3): `income_sources`, `fixed_costs`, `goals`, and profile columns.
+ * v4: the plan (M4): `plans` and the append-only `plan_versions`.
  */
 @Database(
     entities = [
@@ -72,10 +73,16 @@ interface ProfileDao {
         IncomeSourceEntity::class,
         FixedCostEntity::class,
         GoalEntity::class,
+        PlanEntity::class,
+        PlanVersionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
@@ -89,6 +96,10 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun fixedCostDao(): FixedCostDao
 
     abstract fun goalDao(): GoalDao
+
+    abstract fun planDao(): PlanDao
+
+    abstract fun planVersionDao(): PlanVersionDao
 
     companion object {
         const val FILE_NAME = "payplan.db"

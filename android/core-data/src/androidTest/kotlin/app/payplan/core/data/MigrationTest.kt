@@ -105,4 +105,58 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(dbName, 3, true).close()
     }
+
+    @Test
+    fun v3ToV4KeepsOnboardingAndAddsThePlanTables() {
+        helper.createDatabase(dbName, 3).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled, onboardingStep) " +
+                    "VALUES (1, 'ml', 'buddy', 20000, 0, 'done')",
+            )
+            execSQL(
+                "INSERT INTO income_sources " +
+                    "(id, type, name, amountPaise, frequency, payDay, minimumPaise, paysFixedCosts) " +
+                    "VALUES (1, 'salary', 'Salary', 4500000, 'monthly', 1, NULL, 1)",
+            )
+            execSQL(
+                "INSERT INTO goals (id, preset, name, targetPaise, savedPaise, targetYearMonth, priority, status) " +
+                    "VALUES (1, NULL, 'Manali', 4000000, 0, NULL, 1, 'active')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 4, true)
+
+        db.query("SELECT onboardingStep FROM profile").use {
+            it.moveToFirst()
+            assertEquals("onboarding is still finished", "done", it.getString(0))
+        }
+        db.query("SELECT amountPaise FROM income_sources").use {
+            it.moveToFirst()
+            assertEquals(4_500_000L, it.getLong(0))
+        }
+        db.query("SELECT name FROM goals").use {
+            it.moveToFirst()
+            assertEquals("Manali", it.getString(0))
+        }
+        for (table in listOf("plans", "plan_versions")) {
+            db.query("SELECT COUNT(*) FROM $table").use {
+                it.moveToFirst()
+                assertEquals("$table starts empty: no plan chosen yet", 0, it.getInt(0))
+            }
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV4RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 4, true).close()
+    }
 }
