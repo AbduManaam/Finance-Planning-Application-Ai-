@@ -6,6 +6,10 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ### Added
 - **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
+
+## [0.4.0] — M3: onboarding
+
+### Added
 - **Onboarding: goals** (M3.4, FR-14, FR-15):
   - Presets (Emergency fund, Trip, Bike, Phone, Wedding, Course) and custom goals, with target, amount already saved and an optional target month (next month or later).
   - Goals are in priority order: the first gets money first; ↑ and ↓ move a goal.

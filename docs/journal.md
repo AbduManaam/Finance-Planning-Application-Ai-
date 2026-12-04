@@ -410,6 +410,10 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Fix:* the tests compute the month with `YearMonth` arithmetic. The app code already did; only the tests did arithmetic on the number.
    - *Lesson:* YYYYMM is a key, not a number to add to. Run date tests across a year boundary (December here caught it).
 
+## Release v0.4.0 — M3 onboarding
+
+M3 is complete: onboarding data (M3.1), About you and Income (M3.2), fixed costs (M3.3), goals and Home "Finish setup" (M3.4). PRs #25–#28, all green, 64 device tests on the last run. The founder checked the preview APK on a phone: install, open, onboarding and the SMS permission prompt all work.
+
 ## Phase 15 — the monthly amount while typing (FR-12)
 
 A fixed cost paid every few months was only read back as a monthly amount **after** it was saved, on its card. The founder's phone check found the gap: on the form, "₹12,000" next to "Every year" reads as ₹12,000 a month.
