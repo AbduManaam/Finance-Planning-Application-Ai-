@@ -4,6 +4,8 @@
 
 > **v2.2 (2026-12-04)** merges the founder's SRS v2.1 (commercial model) into v1.1. The commercial model is now decided and changes real requirements: the app works with **no account at all** (login is needed only for backup and paid plans), there are **three plans** with a complete one-month trial, **plan packs** are a one-time purchase valid for **one year**, **Scan & Pay moves from v2 into v1** as a Plus feature, and **bill splitting is dropped**. Two additions come from the Kerala market rather than the business model: a **pay-day notification driven by the credit SMS** (FR-83 to FR-85) and **money from abroad as a named income type** (FR-80 to FR-82). Sections 1.2, 1.5, 2.2, 3, 4.1, 4.2, 4.8, 4.13, the new 4.14 and 4.15, 6.1 and 8 all changed.
 >
+> **Clarifications (2026-12-04):** FR-77 does not count rule choices made during onboarding (Q-N), and v1 plans all income in one combined view with one daily safe-to-spend number (Q-O), which also narrows FR-9 and FR-82. Sections 4.2, 4.5, 6.3 and 8 changed.
+>
 > **Numbering:** the new requirements from v2.1 are numbered **FR-80 onward**. FR-77, FR-78 and FR-79 keep the meaning they already have in this repository (rule change once a day, SMS catch-up after a restart, skippable onboarding); they are built, tested and referenced in merged pull requests, so they are never renumbered.
 >
 > v1.1 (2026-11-30): open decisions D-1…D-6 and review questions Q-A…Q-D decided (§8); review fixes C1–C13 and T1–T4 applied. Rounding and formulas: `docs/adr/0003-money-and-rounding.md`.
@@ -200,10 +202,10 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-6 | Onboarding shall ask age band and occupation (student, first job, salaried, freelancer, family, retired, etc.).             | Must     | Values saved; used only to suggest a rule                       |
 | FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day (1–31).                              | Must     | Salary ₹45,000 on the 7th saves and starts cycles on the 7th    |
 | FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults to ₹500 and may be ₹0.              | Must     | With minimum ₹0, nothing is planned from it until money arrives |
-| FR-9 | The user shall choose one plan for all income or one plan per source, and which income pays fixed costs (salary suggested). | Must     | Choice saved and shown in the plan summary                      |
+| FR-9 | The user shall say which income pays fixed costs (salary suggested). All income is planned **together, in one combined view with one daily safe-to-spend number** (Q-O, decided 2026-12-04); salary and irregular income keep separate engine treatment. One plan per income source is a Plus feature after v1. | Must     | Choice of paying income saved and shown in the plan summary; one daily number on Home however many incomes exist |
 | FR-80 | The income types offered shall include **money from abroad** (family or own earnings sent from outside India), named explicitly in both English and Malayalam. | Must | "Money from abroad" / "വിദേശത്തുനിന്നുള്ള പണം" appears in the income type list |
 | FR-81 | Money from abroad shall be planned as irregular income (FR-8) by default, with its own estimate and minimum, and shall not be assumed to arrive on a fixed date. | Must | Nothing is planned from it until money actually arrives, unless the user sets a minimum |
-| FR-82 | Where a household receives both a local salary and money from abroad, the user shall be able to plan each separately under FR-9. | Must | Two sources, two plans, one combined safe-to-spend |
+| FR-82 | Where a household receives both a local salary and money from abroad, both shall be planned in the one combined view under FR-9, the salary driving the regular budget and the money from abroad treated as irregular income (FR-8). Planning each source under its own plan is Plus after v1. | Must | Two sources, one combined plan, one daily safe-to-spend; nothing planned from the money from abroad above its minimum until it arrives |
 | FR-79 | Optional onboarding steps (age band and occupation, goals) may be skipped; skipped steps appear in a "Finish setup" list on Home until done. Fixed costs cannot be skipped but accept "I have no fixed costs". | Must | Skipping goals reaches Home with "Add a goal" in Finish setup; "I have no fixed costs" plans the whole income with no warning |
 
 ### 4.3 Fixed costs
@@ -235,7 +237,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-22 | Custom shall only save when parts total 100%.                                                                                | Must     | 105% shows an error and a fix suggestion                                 |
 | FR-23 | Zero-based shall let the user give every rupee a named job until ₹0 is left.                                                 | Must     | Save enabled only at ₹0 left                                             |
 | FR-24 | The split shall pay fixed costs first, floor each bucket to the rupee and put leftover rupees into Save.                     | Must     | Engine fixtures pass with no rupee lost                                  |
-| FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may change any time.                        | Should   | A second rule change on the same day is blocked with a message           |
+| FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may change any time. The limit starts only once onboarding has committed the plan: choosing and re-choosing a rule **during** onboarding is not a change (Q-N, decided 2026-12-04). | Should   | A second rule change on the same day is blocked with a message; a user who re-chose the rule three times in onboarding may still make one change the day the plan is activated |
 
 **Bucket kinds per rule** (decided Q-A). Only invest and save kinds count toward goals.
 
@@ -449,6 +451,7 @@ The app talks to six outside systems; all stored money data belongs to the user 
 | Income source   | type, name, amount, minimum, frequency, pay day, irregular flag                                                                     |
 | Fixed cost      | name, preset/custom, amount, due day, repeat months, paying income, end date                                                        |
 | Goal            | name, preset/custom, target, saved, target date (optional), priority, status                                                        |
+| Plan            | income source (null in the combined view), mode (`combined` in v1; `per_source` reserved for Plus, Q-O)                              |
 | Plan version    | rule, split, start date (first cycle that starts in the chosen month), reason (onboarding / next_month / future_month / mid_month / goal_fix) |
 | Cycle           | start, end, status (waiting_salary / active / closed), plan version                                                                 |
 | Bucket          | cycle, kind (spend / invest / save), name, planned, used                                                                            |
@@ -558,6 +561,8 @@ Decided by the product owner on 2026-11-30.
 | Q-J | Income frequency in v1 | **Monthly and irregular only** (decided 2026-12-02): the engine plans in monthly pay-day cycles; weekly or daily pay needs engine work and fixtures (later) | FR-7, FR-8 |
 | Q-K | Age bands | **18–24, 25–34, 35–44, 45–59, 60+** (decided 2026-12-02); used only to suggest a rule | FR-6 |
 | Q-L | Skipping onboarding steps | **Skippable:** age band and occupation, goals, notifications, SMS, app lock. **Not skippable:** language, login, at least one income. **Fixed costs:** no skip, but a one-tap "I have no fixed costs" (option B, decided 2026-12-02), because a skipped fixed cost would inflate safe-to-spend | FR-79 |
+| Q-N | Does choosing a rule during onboarding use up that day's one change? | **No** (decided 2026-12-04): the once-a-day limit starts only when onboarding commits the plan. The first choice and any re-choices inside onboarding are stored with reason `onboarding` and are not counted, so the first change after activation has the whole day's allowance | FR-77 |
+| Q-O | One plan for all income, or one per income source? | **One combined plan in v1** (decided 2026-12-04): Free shows one combined budget view and exactly one daily safe-to-spend number. Salary and irregular income still get separate engine treatment — salary drives the regular budget, irregular income is planned at its conservative minimum and tops its buckets up only when money actually arrives (FR-8). Fully independent per-income plans are a Plus feature after v1; the plan row carries `mode` (`combined`, with `per_source` reserved) so the data model does not have to change for it | FR-9, FR-82, FR-19 to FR-24 |
 | Q-M | Money input precision | **Whole rupees** when typed (decided 2026-12-03); stored as paise, so amounts from bank SMS keep their paise (M6) | FR-7, FR-11, FR-14 |
 
 | D-8 | Is cloud AI ever offered in the trial?     | **No** (decided 2026-12-04): it is the only feature with a real per-question cost, and giving it to every new install turns the best case from profit into loss | FR-88, FR-99 |
