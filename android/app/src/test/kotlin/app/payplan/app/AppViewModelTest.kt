@@ -94,8 +94,9 @@ private class FakeProfiles(
     }
 }
 
+/** Nobody is signed in by default: FR-1, the app is used without an account. */
 private class FakeSessions(
-    signedIn: Boolean = true,
+    signedIn: Boolean = false,
 ) : SessionStore {
     val session =
         MutableStateFlow(
@@ -174,11 +175,20 @@ class AppViewModelTest {
         }
 
     @Test
-    fun afterTheLanguageNobodySignedInSeesLogin() =
+    fun withNoAccountTheAppIsStillUsed() =
         runTest {
+            // FR-1: no login stands between the language choice and the app.
             val vm =
                 start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English), FakeSessions(false))
-            assertEquals(AppState.SignIn, vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English, signedIn = false), vm.state.value)
+        }
+
+    @Test
+    fun onboardingStartsWithoutAnAccount() =
+        runTest {
+            val profiles = FakeProfiles(profile(AppLanguage.English, OnboardingStep.AboutYou))
+            val vm = start(profiles, FakeLocales(AppLanguage.English), FakeSessions(false))
+            assertEquals(AppState.Onboarding(OnboardingStep.AboutYou), vm.state.value)
         }
 
     @Test
@@ -226,16 +236,17 @@ class AppViewModelTest {
         }
 
     @Test
-    fun signingInAndOutSwitchesBetweenHomeAndLogin() =
+    fun signingInAndOutOnlyChangesWhatSettingsOffers() =
         runTest {
+            // FR-1: an account buys backup and the paid features; it never takes the app away.
             val sessions = FakeSessions(signedIn = false)
             val vm = start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English), sessions)
 
             sessions.start(Session(PhoneNumber.parseIndian("9876543210")!!, Instant.parse("2026-12-01T10:00:00Z")))
-            assertEquals(AppState.Ready(AppLanguage.English), vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English, signedIn = true), vm.state.value)
 
             vm.signOut()
-            assertEquals(AppState.SignIn, vm.state.value)
+            assertEquals(AppState.Ready(AppLanguage.English, signedIn = false), vm.state.value)
         }
 
     /** What the screen shows, with a screen lock set on the phone unless said otherwise. */

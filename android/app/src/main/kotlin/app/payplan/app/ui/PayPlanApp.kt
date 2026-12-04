@@ -63,7 +63,11 @@ private data object HomeRoute
 @Serializable
 private data object SettingsRoute
 
-/** Top level: language, login, app lock, then the main screens. */
+/** FR-1: reached from Settings only, for backup, restore and paid features. */
+@Serializable
+private data object LoginDestination
+
+/** Top level: language, app lock, then the main screens. Login is in Settings (FR-1). */
 @Composable
 fun PayPlanApp(viewModel: AppViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -172,13 +176,17 @@ private fun TopScreenContent(
         AppState.Loading -> Unit
         AppState.DataUnavailable -> DataUnavailableScreen(onRetry = viewModel::retry)
         is AppState.ChooseLanguage -> LanguageScreen(selected = screen.shown, onChoose = viewModel::chooseLanguage)
-        AppState.SignIn -> LoginRoute()
         is AppState.Onboarding -> OnboardingStepScreen(screen.step)
         AppState.Locked -> LockScreen(onAsk = { onUnlock(false) }, onUnlockTap = { onUnlock(true) })
         is AppState.Ready ->
             MainScreens(
                 navController = navController,
-                state = SettingsState(screen.language, AppLockSetting(screen.appLockEnabled, lockAvailable)),
+                state =
+                    SettingsState(
+                        language = screen.language,
+                        appLock = AppLockSetting(screen.appLockEnabled, lockAvailable),
+                        signedIn = screen.signedIn,
+                    ),
                 actions =
                     SettingsActions(
                         onChooseLanguage = viewModel::chooseLanguage,
@@ -191,6 +199,7 @@ private fun TopScreenContent(
                             }
                         },
                         onSignOut = viewModel::signOut,
+                        onSignIn = { navController.navigate(LoginDestination) },
                         onOpenSecuritySettings = onOpenSecuritySettings,
                     ),
             )
@@ -222,6 +231,10 @@ private fun MainScreens(
         }
         composable<SettingsRoute> {
             SettingsScreen(state = state, actions = actions.copy(onBack = { navController.popBackStack() }))
+        }
+        composable<LoginDestination> {
+            // Signing in changes nothing else on screen (FR-1), so this screen closes itself.
+            LoginRoute(onDone = { navController.popBackStack() })
         }
     }
 }

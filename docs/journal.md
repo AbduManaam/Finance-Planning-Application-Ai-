@@ -441,3 +441,22 @@ A fixed cost paid every few months was only read back as a monthly amount **afte
 **Problems**
 
 1. **A slow answer could land beside a newer amount.** Found while writing the code, not on a phone: the engine call is suspending, so typing ₹12,000 then ₹24,000 could leave "₹1,000 each month" under ₹24,000. *Fix:* one job at a time, plus an identity check against the open form before the answer is stored, because cancellation cannot stop a coroutine that has already resumed. *Test:* `aLateAnswerNeverLandsBesideANewerAmount` uses a deliberately slow engine fake. *Lesson:* an async answer about typed input needs the input it was asked about carried with it.
+
+## Phase 16 — the app without an account (FR-1)
+
+Until now the login stood between the language choice and everything else: no account, no app. That is the wrong order for this product. Someone trying PayPlan for the first time has no reason to hand over a phone number before seeing what it does, and the plan lives on the phone anyway — the account buys backup, restore and the paid features, nothing else.
+
+**What changed**
+
+- `AppState.SignIn` is gone. The top level is language → onboarding → Home; a session no longer decides what is shown.
+- `AppState.Ready` carries `signedIn`, which is read in one place: the Account section of Settings. Signed out, it offers Sign in and says what an account is for. Signed in, it offers Log out.
+- The login screen is a destination under Settings with its own Back. On success it closes itself (`LoginUiState.signedIn`) instead of waiting for the top-level state to move, because the top-level state no longer moves.
+- Logging out now leaves the user on Home, not on a login screen.
+
+**Problems**
+
+1. **A login test still asserted the old blank state.** CI (`:app:testDebugUnitTest`) failed on `afterASuccessfulLoginTheScreenStartsAgainFromTheNumber`, which asserted `LoginUiState()` after a successful code. That test existed because the view model outlived the login screen, so the old number and code had to be cleared for the next time it was shown. It now belongs to the screen and is gone with it, and reports `signedIn = true` instead. *Fix:* the test asserts `LoginUiState(signedIn = true)` and says what that flag is for. *How to find it:* `./gradlew :app:testDebugUnitTest`, or grep for the state class a change touches. *Lesson:* a test's name records an assumption. When the assumption goes (here: "the view model outlives the screen"), the test is part of the change, not collateral — I searched the main sources for `AppState.SignIn` but not the tests for the state objects whose shape I changed.
+
+**Risk to watch**
+
+Backup, restore and the paid features (M10 onward) must each check for a session themselves; the app shell no longer does it for them. The check belongs next to the feature, which is also where the user can be told why it is asked for.

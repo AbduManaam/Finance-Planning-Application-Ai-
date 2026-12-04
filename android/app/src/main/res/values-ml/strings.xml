@@ -11,6 +11,10 @@
     <string name="settings_language">ഭാഷ</string>
     <string name="navigate_back">തിരികെ</string>
 
+    <string name="settings_account">അക്കൗണ്ട്</string>
+    <string name="settings_account_signed_out">അക്കൗണ്ട് ഇല്ലാതെ തന്നെ PayPlan പ്രവർത്തിക്കും. നിങ്ങളുടെ പ്ലാൻ ബാക്കപ്പ് ചെയ്യാനും പുതിയ ഫോണിൽ തിരികെ എടുക്കാനും മാത്രമാണ് ലോഗിൻ വേണ്ടത്.</string>
+    <string name="settings_account_signed_in">ലോഗിൻ ചെയ്തിരിക്കുന്നു. നിങ്ങളുടെ പ്ലാൻ ബാക്കപ്പ് ചെയ്യാനും പുതിയ ഫോണിൽ തിരികെ എടുക്കാനും കഴിയും.</string>
+    <string name="settings_sign_in">ലോഗിൻ ചെയ്യുക</string>
     <string name="settings_log_out">ലോഗ് ഔട്ട്</string>
     <string name="settings_app_lock">ആപ്പ് ലോക്ക്</string>
     <string name="settings_app_lock_body">PayPlan തുറക്കുമ്പോൾ വിരലടയാളം, മുഖം അല്ലെങ്കിൽ ഫോണിന്റെ PIN ചോദിക്കും.</string>
@@ -24,6 +28,7 @@
     <string name="lock_prompt_confirm_title">ഇത് നിങ്ങളാണെന്ന് ഉറപ്പാക്കുക</string>
 
     <string name="login_title">നിങ്ങളുടെ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക</string>
+    <string name="login_why">ബാക്കപ്പിനും തിരികെ എടുക്കാനും, പണം നൽകുന്ന സൗകര്യങ്ങൾക്കും മാത്രമാണ് അക്കൗണ്ട്. ബാക്കിയെല്ലാം അതില്ലാതെ പ്രവർത്തിക്കും.</string>
     <string name="login_phone_label">മൊബൈൽ നമ്പർ</string>
     <string name="login_send_code">കോഡ് അയയ്ക്കുക</string>
     <string name="login_invalid_phone">10 അക്ക ഇന്ത്യൻ മൊബൈൽ നമ്പർ നൽകുക.</string>

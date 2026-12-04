@@ -47,13 +47,15 @@ data class LoginUiState(
     val codeInput: String = "",
     val error: LoginError? = null,
     val busy: Boolean = false,
+    /** Set once the session is stored: the screen closes itself (FR-1). */
+    val signedIn: Boolean = false,
 )
 
 /**
- * Phone, then code (FR-1). On success the session is stored and the app's
- * top-level state moves to Home by itself; this screen does not navigate.
- * The view model lives as long as the activity, so a successful login resets
- * it: after Log out the screen starts again from the phone number.
+ * Phone, then code (FR-1). The app is used without an account; signing in is
+ * for backup, restore and paid features, so success closes the screen and
+ * leaves everything else as it was. This view model belongs to that screen,
+ * so it is gone once the screen is.
  */
 @HiltViewModel
 class LoginViewModel
@@ -103,7 +105,7 @@ class LoginViewModel
             if (current.busy || current.error is LoginError.Locked) return
             runStep {
                 when (val result = login.verify(phone, current.codeInput)) {
-                    VerifyResult.LoggedIn -> { _ -> LoginUiState() }
+                    VerifyResult.LoggedIn -> { _ -> LoginUiState(signedIn = true) }
                     VerifyResult.Malformed -> { state -> state }
                     is VerifyResult.WrongCode -> { state ->
                         state.copy(codeInput = "", error = LoginError.WrongCode(result.triesLeft))
