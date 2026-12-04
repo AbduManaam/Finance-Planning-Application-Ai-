@@ -132,11 +132,12 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun afterASuccessfulLoginTheScreenStartsAgainFromTheNumber() {
-        // The view model outlives the login; after Log out it must not show the old number and code.
+    fun aSuccessfulLoginSaysSoAndKeepsNothingTyped() {
+        // FR-1: the screen is reached from Settings and closes itself on success, so the
+        // number and code go with it. `signedIn` is what tells the screen to close.
         reachCodeStep()
         vm.onCodeChange("123456")
-        assertEquals(LoginUiState(), vm.state.value)
+        assertEquals(LoginUiState(signedIn = true), vm.state.value)
     }
 
     @Test
