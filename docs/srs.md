@@ -1,7 +1,11 @@
-# PayPlan — Software Requirements Specification (SRS) v1.1
+# PayPlan — Software Requirements Specification (SRS) v2.2
 
-2026-11-30 · Abdu Manam
+2026-12-04 · Abdu Manam
 
+> **v2.2 (2026-12-04)** merges the founder's SRS v2.1 (commercial model) into v1.1. The commercial model is now decided and changes real requirements: the app works with **no account at all** (login is needed only for backup and paid plans), there are **three plans** with a complete one-month trial, **plan packs** are a one-time purchase valid for **one year**, **Scan & Pay moves from v2 into v1** as a Plus feature, and **bill splitting is dropped**. Two additions come from the Kerala market rather than the business model: a **pay-day notification driven by the credit SMS** (FR-83 to FR-85) and **money from abroad as a named income type** (FR-80 to FR-82). Sections 1.2, 1.5, 2.2, 3, 4.1, 4.2, 4.8, 4.13, the new 4.14 and 4.15, 6.1 and 8 all changed.
+>
+> **Numbering:** the new requirements from v2.1 are numbered **FR-80 onward**. FR-77, FR-78 and FR-79 keep the meaning they already have in this repository (rule change once a day, SMS catch-up after a restart, skippable onboarding); they are built, tested and referenced in merged pull requests, so they are never renumbered.
+>
 > v1.1 (2026-11-30): open decisions D-1…D-6 and review questions Q-A…Q-D decided (§8); review fixes C1–C13 and T1–T4 applied. Rounding and formulas: `docs/adr/0003-money-and-rounding.md`.
 
 ## 1. Introduction
@@ -14,7 +18,7 @@ PayPlan is an Android app for people in India that plans each income before it i
 
 ### 1.2 Scope
 
-**In scope:** account and login, onboarding, fixed costs and goals (preset and custom), money-split rules, daily safe-to-spend, spend tracking (bank SMS, voice, manual), alerts, plan changes, month-end review, the AI assistant (Pro and Buddy), the Quick Ask bubble and Scan & Pay hand-off (v2), and an admin panel.
+**In scope:** onboarding without an account, optional OTP login, fixed costs and goals (preset and custom), money-split rules, daily safe-to-spend, the home-screen widget, spend tracking (bank SMS, voice, manual), alerts, plan changes, month-end review, the AI assistant (Pro and Buddy), the Scan & Pay hand-off, cloud backup, bill and receipt storage, the three commercial plans with billing and a one-month trial, plan packs, the Quick Ask bubble (v2), and an admin panel.
 
 **Out of scope (by decision):**
 
@@ -23,6 +27,10 @@ PayPlan is an Android app for people in India that plans each income before it i
 - Investment, stock, fund, tax or legal advice.
 
 - iPhone and web versions (Android only for now).
+
+- **Splitting bills with other people.** Dropped deliberately: it is a shared-expense product rather than a personal planner, it only works if the other people also install PayPlan, and a feature of that quality sitting in the Free plan removes the reason to subscribe.
+
+- **A travel pack.** A trip is one date and one total, which the Free plan already handles. A pack must do something Free genuinely cannot.
 
 ### 1.3 Audience
 
@@ -59,6 +67,11 @@ PayPlan is an Android app for people in India that plans each income before it i
 | Engine           | The app's own calculation code; all numbers come from it                                    |
 | Pro / Buddy      | The assistant's two reply styles: clear and calm, or casual and friendly                    |
 | v1 / v1.5 / v2   | Planned release versions (section 3)                                                        |
+| Free             | The no-cost plan: the complete planner, limited to 1 goal + emergency fund, 2 months of history, no backup, no scan and pay, no bill storage |
+| Plan pack        | A one-time purchase (₹49–99) that plans one big event or answers one big decision; active 365 days, read-only after |
+| PayPlan Plus     | The subscription (₹59/month or ₹499/year): every Free feature with no limits, every pack, backup, scan and pay, bill storage, insights |
+| Trial            | The first 30 days after install: every Plus feature and every pack, free, except cloud AI |
+| Entitlement      | The server's record of what a user has paid for; the phone's own claim is never trusted alone |
 
 ### 1.6 References
 
@@ -101,6 +114,15 @@ The phone holds the user's data and runs all calculations, so the app works offl
 | Retired users                 | Pension, care costs                                   | Big text, Malayalam, voice                      |
 | Admins (internal)             | Support, content and super admin                      | Manage system without seeing user money data    |
 
+Commercially the same people fall into four groups, and the difference matters because only three of them cost anything to serve:
+
+| Group           | What they have                                        | Cost to serve, per user per month |
+|-----------------|-------------------------------------------------------|-----------------------------------|
+| Free user       | The planner, limited (FR-92). No account needed       | ₹0.00 — nothing leaves the phone  |
+| Trial user      | Every Plus feature for 30 days, except cloud AI       | ₹0.33, once                       |
+| Pack buyer      | Free, plus one event pack for 365 days                | ₹0.03 + ₹0.30 once                |
+| Plus subscriber | Everything                                            | ₹0.18 (₹9.18 once cloud AI is live) |
+
 ### 2.3 Operating environment
 
 - Android 8.0 (API 26) and newer, including low-end phones with 3 GB RAM.
@@ -131,25 +153,31 @@ The phone holds the user's data and runs all calculations, so the app works offl
 
 ## 3. Release scope
 
-v1 is a complete, free money planner; v1.5 adds free on-device AI; v2 adds the paid cloud assistant, the Quick Ask bubble and Scan & Pay.
+v1 is a complete money planner **and the full commercial product**: the three plans, the one-month trial, packs and billing all ship in v1, because an app with no way to pay cannot be tested against its own business model. v1.5 adds free on-device AI; v2 adds the paid cloud assistant, the Quick Ask bubble and receipt auto-fill.
 
-| Area                                                  | v1       | v1.5 | v2       |
-|-------------------------------------------------------|----------|------|----------|
-| Login, onboarding, app lock                           | ✓        |      |          |
-| Fixed costs and goals (preset + custom)               | ✓        |      |          |
-| Rules, custom split, goal-date check                  | ✓        |      |          |
-| Home, safe to spend, alerts                           | ✓        |      |          |
-| Tracking: manual, voice, bank SMS                     | ✓        |      |          |
-| Bank statement upload (PDF/CSV)                       |          | ✓    |          |
-| Change plan (now / future month)                      | ✓        |      |          |
-| Month-end review, share card                          | ✓        |      |          |
-| Assistant: engine + templates (fixed questions)       | ✓        |      |          |
-| Assistant: on-device AI (free-form, supported phones) |          | ✓    |          |
-| Assistant: cloud AI (free-form, any phone, paid)      |          |      | ✓        |
-| Quick Ask floating bubble                             |          |      | ✓        |
-| Scan & Pay hand-off to UPI app                        |          |      | ✓        |
-| Bill / receipt photo reading                          |          |      | ✓        |
-| Admin panel                                           | ✓ (core) |      | ✓ (full) |
+| Area                                                      | v1       | v1.5 | v2       |
+|-----------------------------------------------------------|----------|------|----------|
+| Onboarding and app lock, **usable with no account**       | ✓        |      |          |
+| OTP login — only for backup and paid plans                | ✓        |      |          |
+| Fixed costs and goals (preset + custom)                   | ✓        |      |          |
+| Rules, custom split, goal-date check                      | ✓        |      |          |
+| Home, safe to spend, home-screen widget, alerts           | ✓        |      |          |
+| Tracking: manual, voice, bank SMS                         | ✓        |      |          |
+| Bank statement upload (PDF/CSV)                           |          | ✓    |          |
+| Change plan (now / future month)                          | ✓        |      |          |
+| Month-end review, share card                              | ✓        |      |          |
+| Assistant: engine + templates (fixed questions)           | ✓        |      |          |
+| **Three plans, 30-day trial, Google Play Billing**        | ✓        |      |          |
+| **Plan packs (Wedding first), 365-day validity**          | ✓        |      |          |
+| **Cloud backup and restore — Plus**                       | ✓        |      |          |
+| **Scan & Pay hand-off to UPI app — Plus** (moved from v2) | ✓        |      |          |
+| **Bill and receipt storage and search — packs, Plus**     | ✓        |      |          |
+| **Insights, subscription detector, forecasting — Plus**   | ✓        |      |          |
+| Assistant: on-device AI (free-form, supported phones)     |          | ✓    |          |
+| Assistant: cloud AI (free-form, any phone, Plus only)     |          |      | ✓        |
+| Quick Ask floating bubble                                 |          |      | ✓        |
+| Receipt OCR auto-fill (amount and shop from a photo)      |          |      | ✓        |
+| Admin panel                                               | ✓ (core) |      | ✓ (full) |
 
 ## 4. Functional requirements
 
@@ -159,7 +187,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 
 | ID   | Requirement                                                                                                   | Priority | Acceptance                                                                     |
 |------|---------------------------------------------------------------------------------------------------------------|----------|--------------------------------------------------------------------------------|
-| FR-1 | The app shall let the user sign up and log in with a mobile number and a one-time password (OTP) sent by SMS. | Must     | A valid OTP logs in; a wrong OTP shows an error; 5 wrong tries lock for 15 min |
+| FR-1 | The app shall be fully usable **without any account**. Sign-up and login with a mobile number and a one-time password (OTP) sent by SMS shall be required **only** to turn on cloud backup, restore on a new phone, or use a paid plan. | Must     | A new user completes onboarding and uses the planner with no login; a valid OTP logs in; a wrong OTP shows an error; 5 wrong tries lock for 15 min |
 | FR-2 | The app shall auto-fill the OTP from the SMS when possible.                                                   | Should   | OTP fills without typing on a supported phone                                  |
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fallback.                | Must     | With lock on, reopening the app asks for unlock; turning it off needs unlock   |
 | FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later.                       | Must     | Every screen shows in the chosen language                                      |
@@ -173,6 +201,9 @@ Each requirement below is one testable behaviour. All money values are stored as
 | FR-7 | The user shall add one or more income sources with type, amount, frequency and pay day (1–31).                              | Must     | Salary ₹45,000 on the 7th saves and starts cycles on the 7th    |
 | FR-8 | For irregular income, the app shall ask an estimate and a minimum; the minimum defaults to ₹500 and may be ₹0.              | Must     | With minimum ₹0, nothing is planned from it until money arrives |
 | FR-9 | The user shall choose one plan for all income or one plan per source, and which income pays fixed costs (salary suggested). | Must     | Choice saved and shown in the plan summary                      |
+| FR-80 | The income types offered shall include **money from abroad** (family or own earnings sent from outside India), named explicitly in both English and Malayalam. | Must | "Money from abroad" / "വിദേശത്തുനിന്നുള്ള പണം" appears in the income type list |
+| FR-81 | Money from abroad shall be planned as irregular income (FR-8) by default, with its own estimate and minimum, and shall not be assumed to arrive on a fixed date. | Must | Nothing is planned from it until money actually arrives, unless the user sets a minimum |
+| FR-82 | Where a household receives both a local salary and money from abroad, the user shall be able to plan each separately under FR-9. | Must | Two sources, two plans, one combined safe-to-spend |
 | FR-79 | Optional onboarding steps (age band and occupation, goals) may be skipped; skipped steps appear in a "Finish setup" list on Home until done. Fixed costs cannot be skipped but accept "I have no fixed costs". | Must | Skipping goals reaches Home with "Add a goal" in Finish setup; "I have no fixed costs" plans the whole income with no warning |
 
 ### 4.3 Fixed costs
@@ -253,6 +284,9 @@ On Arjun's ₹27,000 (plus ₹2,000 freelance to savings), standard rules save p
 | FR-42 | The app shall alert when a bucket reaches 80% and 100% used.                                                                | Must     | Spend at 80% sends one alert                        |
 | FR-43 | The app shall send salary-day, bill-due and weekly-summary alerts.                                                          | Must     | Each fires on its trigger                           |
 | FR-44 | The user shall choose which alerts to receive and set quiet hours.                                                          | Must     | Disabled alerts never fire; none during quiet hours |
+| FR-83 | When a **credit** matching a known income source is detected in a bank SMS, the app shall notify the user within one minute with the amount and a single action that opens the plan flow for that income. | Must | A ₹45,000 salary credit SMS produces "₹45,000 received — plan it?" and the tap opens the split screen with the amount filled |
+| FR-84 | FR-83 shall fire from the SMS itself, not from the calendar date, so that early, late or part-paid income is still caught. On the pay day, if no credit has been detected by 20:00 local time, the app shall send a quieter reminder instead. | Must | Salary paid on the 5th instead of the 7th still notifies on the 5th; no credit by the 7th at 20:00 sends the reminder |
+| FR-85 | FR-83 and FR-84 shall run entirely on the phone and shall send no push notification from the server. | Must | Works in airplane mode after the SMS arrives; no network call in the trace |
 
 ### 4.9 Changing the plan
 
@@ -285,7 +319,7 @@ On Arjun's ₹27,000 (plus ₹2,000 freelance to savings), standard rules save p
 | FR-59 | The assistant shall accept voice input and speak replies using the phone's built-in speech.                                      | Must         | Voice works without sending audio to a server                               |
 | FR-60 | The assistant shall refuse off-topic requests and any investment, tax or legal advice, politely.                                 | Must         | Refusal test set passes                                                     |
 | FR-61 | On supported phones, free-form questions shall be answered by an on-device model.                                                | Later (v1.5) | Works offline on a supported phone                                          |
-| FR-62 | Free-form questions on any phone shall use a cloud model through the backend, with streaming, a Stop button and a daily limit (3 free questions a day; more with the ₹49/month plan, D-2). The phone sends engine totals with each request. | Later (v2)   | Limit reached → template answer + upgrade message                           |
+| FR-62 | Free-form questions on any phone shall use a cloud model through the backend, with streaming, a Stop button and a monthly limit: **PayPlan Plus only, 100 questions a month** (FR-99), excluded from the free trial (FR-88, D-2). The phone sends engine totals with each request. | Later (v2)   | Limit reached → template answer + upgrade message                           |
 | FR-63 | If the AI fails or times out, the assistant shall fall back to the engine/template answer.                                       | Must         | Simulated failure still returns an answer                                   |
 
 ### 4.12 Quick Ask bubble (v2)
@@ -297,16 +331,54 @@ On Arjun's ₹27,000 (plus ₹2,000 freelance to savings), standard rules save p
 | FR-66 | After an OK answer, the user may add the spend to a bucket in one tap; it is matched later with the bank SMS. | Later (v2) | Spend ₹3,600 → ₹2,400; SMS later marks it matched                                  |
 | FR-67 | The bubble can be hidden by dragging to × and turned off in Settings.                                         | Later (v2) | Hidden bubble stays hidden until re-enabled                                        |
 
-### 4.13 Scan & Pay hand-off (v2)
+### 4.13 Scan & Pay hand-off (v1 — PayPlan Plus only)
 
 | ID    | Requirement                                                                                                            | Priority   | Acceptance                                    |
 |-------|------------------------------------------------------------------------------------------------------------------------|------------|-----------------------------------------------|
-| FR-68 | The user may scan a UPI QR, type the amount, pick a bucket and see a budget check before paying.                       | Later (v2) | Fresh Mart ₹540 → Spend ₹2,400 → ₹1,860 shown |
-| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; the app shall never see the PIN. | Later (v2) | Payment completes only in the UPI app         |
-| FR-70 | The payment shall be confirmed by matching the bank SMS.                                                               | Later (v2) | Pending record becomes Matched on SMS         |
-| FR-71 | The user may photograph a bill or receipt; the app reads amount and shop on the phone and suggests a bucket.           | Later (v2) | Clear receipt photo fills amount and shop     |
+| FR-68 | A **Plus subscriber or trial user** may scan a UPI QR, type the amount, pick a bucket and see a budget check before paying. On Free this shall show an upgrade prompt instead. | Must | Fresh Mart ₹540 → Spend ₹2,400 → ₹1,860 shown; a Free user sees the upgrade prompt |
+| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; the app shall never see the PIN. | Must | Payment completes only in the UPI app, verified on real phones with GPay, PhonePe and Paytm |
+| FR-70 | The payment shall be confirmed by matching the bank SMS.                                                               | Must | Pending record becomes Matched on SMS         |
+| FR-71 | The user may photograph a bill or receipt; the app reads amount and shop on the phone and suggests a bucket.           | Later (v2) | Clear receipt photo fills amount and shop. Storing and searching bills is v1 (FR-106, FR-110); only auto-fill is v2 |
 
-### 4.14 Admin panel
+### 4.14 Plans, trial, entitlement and billing
+
+| ID    | Requirement | Priority | Acceptance |
+|-------|-------------|----------|------------|
+| FR-86 | The app shall support three plans — Free, Plan pack and PayPlan Plus — and shall show the active plan, and its expiry where one applies, in Settings. | Must | Settings names the plan and the expiry date for a pack |
+| FR-87 | Every new install shall receive PayPlan Plus free for 30 days, with no payment method and no card required. | Must | A fresh install has Plus features on day 1 and still on day 30 |
+| FR-88 | The trial shall include **every** Plus feature and **every** pack, with one exception: the cloud AI assistant (FR-62) is excluded. | Must | Backup, scan and pay, bill storage, all packs work; cloud AI shows an upgrade message |
+| FR-89 | The trial shall be bound to the Google Play account, not to the app install. Reinstalling shall not grant a second trial. | Must | Uninstall and reinstall on the same account leaves the plan and remaining days unchanged |
+| FR-90 | On day 28 the app shall show the user their own month — amount tracked, number of payments, bills stored, backups taken — and then name exactly what Free loses. | Must | Screen lists the user's real figures, then the named losses, not a generic feature list |
+| FR-91 | When the trial ends with no purchase the account shall move to Free **without deleting anything**. Data beyond the Free limits becomes read-only. | Must | Month 3 of history is visible and exportable but not editable; no record is removed |
+| FR-92 | The Free plan shall **not** include scan and pay, cloud backup, bill and receipt storage, more than one goal besides the emergency fund, or more than two months of editable history. | Must | Each is either absent or shows an upgrade prompt on Free |
+| FR-93 | A plan pack shall be a one-time purchase, priced ₹49–99, active for **365 days** from the moment of purchase. | Must | Purchase date + 365 is shown as the expiry on the pack screen |
+| FR-94 | When a pack expires it shall become **read-only**: every number stays visible, the PDF stays exportable and stored bills stay downloadable; adding and editing are blocked. | Must | Day 366 — open, read and export succeed; "add payment" is blocked and offers a renewal |
+| FR-95 | The user may extend an expiring or expired pack by a further 365 days with a one-time purchase. | Should | Extension moves the expiry forward 365 days from the previous expiry |
+| FR-96 | PayPlan Plus shall be sold at ₹59/month or ₹499/year through Google Play Billing, and shall include every pack with no expiry while the subscription is active. | Must | Both products purchasable; a Plus subscriber's packs show no expiry date |
+| FR-97 | Every entitlement shall be verified server-side against the Google Play Developer API. The phone's own claim shall never be trusted on its own. | Must | A locally tampered entitlement is rejected by the backend |
+| FR-98 | Entitlements shall stay valid offline for up to 14 days from the last successful check, then fall back to Free with a clear, non-accusing message. | Must | Airplane mode on day 13 keeps Plus; day 15 explains why and how to restore |
+| FR-99 | Cloud AI shall be limited to 100 questions per subscriber per month, counted **server-side**, with a global monthly spend ceiling that disables the feature rather than exceeding it. | Must (v2) | Question 101 returns a template answer; reaching the ceiling disables cloud AI for everyone |
+| FR-100 | A purchase shall restore on any phone the user signs in to, and the restore path shall be reachable without contacting support. | Must | Sign in on a new phone restores the plan within one minute |
+| FR-101 | The app shall never make a payment, hold money, or store a card. All purchases happen inside Google Play. | Must | No card field exists anywhere in the app |
+
+### 4.15 Plan packs
+
+A pack plans one big **event** — with one exception: the loan / EMI payoff simulator is a **decision tool**, not an event, and has no vendors, contributions or checklist.
+
+| ID     | Requirement | Priority | Acceptance |
+|--------|-------------|----------|------------|
+| FR-102 | A pack shall split an event budget into six or more parts, each with its own amount and due date. These parts shall **not** count toward the Free goal limit (FR-92). | Must | A Free user with a Wedding pack still has their own goal plus the emergency fund |
+| FR-103 | The pack shall compute the monthly amount needed so each part is funded by **its own** date, rather than all parts by the final date. | Must | A venue advance due in month 3 is funded by month 3 |
+| FR-104 | The pack shall keep a vendor list with the advance paid and the balance due per vendor, and a running total still owed. | Must | Adding a ₹20,000 advance to a ₹60,000 vendor leaves ₹40,000 due and updates the total |
+| FR-105 | The pack shall record contributions from other people, and reduce the user's own monthly target as contributions arrive. | Must | A ₹25,000 contribution lowers the monthly target on the next recalculation |
+| FR-106 | The user may photograph a bill or receipt and attach it to a specific payment within the pack. Photos shall be compressed on the phone before any upload. | Must | Attached photo opens from that payment; stored file is under 200 KB |
+| FR-107 | A what-if shall show the new monthly amount when the event date or any part's budget changes, **before** the change is applied. | Must | Moving the date three months later shows the new amount with an explicit Apply step |
+| FR-108 | The pack shall provide a month-by-month checklist with a reminder before each milestone. | Must | A reminder fires ahead of each checklist date |
+| FR-109 | The user may export and share the whole pack plan as a PDF. | Must | PDF contains parts, timeline, vendors, contributions and totals |
+| FR-110 | The pack and its bills shall be backed up for pack buyers. Backup of **all other** data shall remain a Plus feature. | Must | A pack buyer's wedding data restores on a new phone; their daily history does not |
+| FR-111 | When a detected payment could belong to an active pack, the app shall ask the user whether it belongs to the pack or the normal plan **before** applying it. | Must | A ₹20,000 debit while a Wedding pack is active prompts the choice and applies only after it |
+
+### 4.16 Admin panel
 
 | ID    | Requirement                                                                                                                                       | Priority | Acceptance                                     |
 |-------|---------------------------------------------------------------------------------------------------------------------------------------------------|----------|------------------------------------------------|
@@ -358,6 +430,7 @@ The app talks to six outside systems; all stored money data belongs to the user 
 | OTP SMS gateway                         | Out                | Login codes                   | MSG91 (D-4), behind an interface; fake provider in development    |
 | Push service (Firebase Cloud Messaging) | Out                | Announcements, config refresh | Money alerts are computed on the phone and work without it        |
 | AI model provider                       | Out (backend only) | Cloud assistant (v2)          | Chosen later (D-4); interface + fake now; API key held on server  |
+| Google Play Billing                     | Out                | Purchases and subscriptions   | Verified server-side against the Google Play Developer API (FR-97); the app never stores a card |
 | Android speech, text-to-speech, ML Kit  | On phone           | Voice in/out, receipt reading | Free; no audio or images leave the phone                          |
 
 ### 6.2 User interface
@@ -382,6 +455,8 @@ The app talks to six outside systems; all stored money data belongs to the user 
 | Transaction     | amount, direction, merchant, bucket, source (SMS / voice / manual / bubble / scan), status (pending / matched / ignored / unsorted / cancelled) |
 | SMS rule        | match (sender or person), action (ignore / income / bucket)                                                                         |
 | Tracked account | bank, last 4 digits, tracked flag                                                                                                   |
+| Entitlement     | plan (free / pack / plus), product id, purchase token, start, expiry, last server check, trial flag                                 |
+| Pack            | kind (wedding / home / big purchase / loan simulator / festival), event date, parts (name, amount, due date), vendors, contributions, expiry |
 
 ### 6.4 Data rules
 
@@ -405,7 +480,7 @@ Five journeys cover most of the product; each lists the normal path and what hap
 
 **Actor:** new user (example: Arjun, salary ₹45,000, freelance min ₹5,000, fixed costs ₹18,000, goal Manali ₹40,000).
 
-1.  User picks a language and logs in with phone + OTP.
+1.  User picks a language. **No account and no login** (FR-1); OTP is asked for only if they later turn on backup or buy a plan.
 
 2.  Enters age, occupation, incomes, fixed costs (Rent, EMI + one custom cost) and a goal with an optional date.
 
@@ -468,7 +543,7 @@ Decided by the product owner on 2026-11-30.
 | \#  | Decision                                   | Decided                                                                                                  | Affects                    |
 |-----|--------------------------------------------|----------------------------------------------------------------------------------------------------------|----------------------------|
 | D-1 | App name                                   | **PayPlan**; application ID `in.payplan.app`, set in one place. Play Store and trademark check by the founder before launch | Branding, store listing    |
-| D-2 | Business model                             | **Freemium**; cloud AI later as ₹49/month; 3 free cloud questions a day; kept gateable                   | FR-62, AI cost             |
+| D-2 | Business model                             | **Free + one-time packs + PayPlan Plus** (decided 2026-12-04): Free forever; packs ₹49–99 once, active 1 year then read-only; Plus ₹59/month or ₹499/year including every pack; a complete 30-day trial for every new install, with cloud AI excluded. Cloud AI (v2) is Plus-only, 100 questions a month | FR-86 to FR-111, FR-62, AI cost |
 | D-3 | Does the Invest bucket count toward goals? | **Yes**, behind a config flag                                                                            | Goal dates in FR-16, FR-17 |
 | D-4 | OTP SMS provider and AI provider           | **MSG91** for OTP; AI provider later (interfaces + fakes)                                                | FR-1, FR-62                |
 | D-5 | Default daily spend floor                  | **₹200/day**, user-editable                                                                              | FR-18                      |
@@ -485,11 +560,15 @@ Decided by the product owner on 2026-11-30.
 | Q-L | Skipping onboarding steps | **Skippable:** age band and occupation, goals, notifications, SMS, app lock. **Not skippable:** language, login, at least one income. **Fixed costs:** no skip, but a one-tap "I have no fixed costs" (option B, decided 2026-12-02), because a skipped fixed cost would inflate safe-to-spend | FR-79 |
 | Q-M | Money input precision | **Whole rupees** when typed (decided 2026-12-03); stored as paise, so amounts from bank SMS keep their paise (M6) | FR-7, FR-11, FR-14 |
 
+| D-8 | Is cloud AI ever offered in the trial?     | **No** (decided 2026-12-04): it is the only feature with a real per-question cost, and giving it to every new install turns the best case from profit into loss | FR-88, FR-99 |
+
 **Still open** (decide before M10):
 
 | \#  | Question                                                                                                  | Affects       |
 |-----|-----------------------------------------------------------------------------------------------------------|---------------|
 | Q-F | How is the backup key recovered on a new phone? See ADR-0001 §5.                                         | FR-5, restore |
+| D-7 | Yearly price for PayPlan Plus: ₹499 (30% off monthly) or ₹624 (₹52/month, 12% off). Decide with a real test in the first paid month, not by guessing. | FR-96, revenue per subscriber |
+| D-9 | Pack extension price: ₹29, ₹49, or no extension offered.                                                 | FR-95         |
 
 ### Approval
 
