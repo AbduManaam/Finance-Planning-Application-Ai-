@@ -277,6 +277,65 @@ class FixedCostsViewModelTest {
         }
 
     @Test
+    fun aYearlyAmountIsReadAsAMonthlyOneWhileTyping() =
+        runTest {
+            // The founder's check: ₹12,000/year must say ₹1,000/month on the form,
+            // before the cost is saved.
+            val vm = start()
+            vm.openForm(preset = FixedCostPreset.Insurance)
+            vm.updateForm { it.copy(amount = "12000", repeatMonths = 12) }
+            advanceUntilIdle()
+
+            assertEquals(FormMonthly(1_200_000L, 12, 100_000L), vm.formMonthly)
+        }
+
+    @Test
+    fun aMonthlyCostNeedsNoMonthlyLine() =
+        runTest {
+            val vm = start()
+            vm.openForm(preset = FixedCostPreset.Rent)
+            vm.updateForm { it.copy(amount = "12000") }
+            advanceUntilIdle()
+
+            assertNull(vm.formMonthly)
+        }
+
+    @Test
+    fun closingTheFormTakesTheMonthlyLineWithIt() =
+        runTest {
+            val vm = start()
+            vm.openForm(preset = FixedCostPreset.Insurance)
+            vm.updateForm { it.copy(amount = "12000", repeatMonths = 12) }
+            advanceUntilIdle()
+            vm.cancelForm()
+            advanceUntilIdle()
+
+            assertNull(vm.formMonthly)
+        }
+
+    @Test
+    fun aLateAnswerNeverLandsBesideANewerAmount() =
+        runTest {
+            // The engine answers after the next keystroke: the stale ₹1,000 must not
+            // be shown next to ₹24,000, which is ₹2,000 a month.
+            val slow =
+                FixedCostMath { costs ->
+                    kotlinx.coroutines.delay(SLOW_MS)
+                    val monthly = costs.sumOf { it.amountPaise / it.repeatMonths / 100 * 100 }
+                    SetAside(monthly, costs.associate { it.id to monthly }, 3 * monthly)
+                }
+            val vm = FixedCostsViewModel(inputs, profiles, slow)
+            backgroundScope.launch(main.dispatcher) { vm.state.collect {} }
+
+            vm.openForm(preset = FixedCostPreset.Insurance)
+            vm.updateForm { it.copy(amount = "12000", repeatMonths = 12) }
+            vm.updateForm { it.copy(amount = "24000") }
+            advanceUntilIdle()
+
+            assertEquals(FormMonthly(2_400_000L, 12, 200_000L), vm.formMonthly)
+        }
+
+    @Test
     fun typingUpdatesTheFormImmediately() {
         // Snapshot state, no flow round trip: the value is there on the very next read.
         val vm = FixedCostsViewModel(inputs, profiles, math)
@@ -284,5 +343,9 @@ class FixedCostsViewModelTest {
         vm.updateForm { it.copy(amount = "1") }
         vm.updateForm { it.copy(amount = "12") }
         assertEquals("12", vm.form?.amount)
+    }
+
+    private companion object {
+        const val SLOW_MS = 50L
     }
 }
