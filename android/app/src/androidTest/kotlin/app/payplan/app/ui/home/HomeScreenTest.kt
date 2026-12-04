@@ -28,6 +28,7 @@ class HomeScreenTest {
                 HomeScreen(
                     HomeUiState(listOf(SetupItem.Goals)),
                     onOpenSettings = {},
+                    onOpenRules = {},
                     onOpenSetupItem = { opened += it },
                 )
             }
@@ -39,7 +40,11 @@ class HomeScreenTest {
 
     @Test
     fun aCompleteSetupHidesTheList() {
-        compose.setContent { PayPlanTheme { HomeScreen(HomeUiState(), onOpenSettings = {}, onOpenSetupItem = {}) } }
+        compose.setContent {
+            PayPlanTheme {
+                HomeScreen(HomeUiState(), onOpenSettings = {}, onOpenRules = {}, onOpenSetupItem = {})
+            }
+        }
         compose.onNodeWithText(res.getString(R.string.finish_setup_title)).assertDoesNotExist()
     }
 }
