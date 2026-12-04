@@ -510,3 +510,28 @@ M4.1 gave the app a typed way to ask the engine for a split. This phase gives th
 **Next**
 
 M4.3: the rules screen — six rules with explanation, who it suits and the trade-off (FR-19), the user's own amounts per month/week/day (FR-20), and the Recommended badge (FR-21).
+
+## Phase 19 — the rules screen (M4.3, FR-19–FR-21, FR-77)
+
+The first screen in the app that shows a plan. Until now the engine could split money and the database could store the result; nobody could see either.
+
+**What was built**
+
+- `PlanMath` (`app/plan/PlanMath.kt`): one call that asks the engine for everything the screen shows — `toPlan`, `standardRules`, `recommend`, a `split` per rule and `periods` for each rule's Spend. It returns `Ok`, `Shortfall`, `NoIncome` or `Failed`, so the screen has a sentence for each case instead of an empty list.
+- `RulesScreen`: six cards. Each has the rule's name, a one-line explanation, who it suits and its trade-off (FR-19), and Spend per month, week and day; opening a card lists every bucket's own amount (FR-20). The rule the engine suggests wears a Recommended badge and nothing else is locked (FR-21). Choosing one writes a plan version; a refused second change that day opens a dialog naming the day of the last change and the day the next is allowed (FR-77).
+- No arithmetic on money anywhere in the screen or the view model. The only division is basis points by 100 for Custom's label, which is a share, not money.
+- The amounts are spread over the calendar month's length. The pay-day cycle is M7; a day count is a date, not money, so it is worked out in the view model.
+
+**Problems**
+
+1. **A card's identity is not its rule id.** Custom has two presets — 70·15·15 and 60·20·20 — and the engine returns both under the one id `custom`. Opening one card would have opened the other, and the Recommended badge would have landed on whichever came first. *How it was detected:* writing the "open one card" test, when the key had to be chosen. *Fix:* each option carries a `key` of id plus position, and the Custom card takes its name from its own percentages, so the two differ on screen. *Test:* `openingACardsAmountsIsAskedForByItsOwnKey` and `everyStandardRuleIsOfferedWithItsShares`, which asserts the keys are distinct. *Lesson:* a list key must come from what makes a row unique on screen, not from what the source calls it.
+
+2. **The shares needed for the label were not in the result.** The split's allocations carry names and amounts, not percentages, so the Custom label had nothing to show. *Fix:* `RuleOption.shares` carries the rule's basis points, documented as "for the label only — never money". *Prevention:* keeping a display-only number in its own field, named so, is cheaper than a comment asking people not to do arithmetic on an amount.
+
+**Known partial**
+
+Zero-based's card is present and explained (FR-19's acceptance), but it cannot be chosen yet: a zero-based plan is a list of named jobs, and that editor is M4.4. FR-21's "any rule can be chosen" is therefore true of the five percentage rules now and of all six after M4.4.
+
+**Next**
+
+M4.4: Custom's own percentages with the 100% check (FR-22) and the zero-based job list (FR-23), both with before → after and nothing applied until the user taps Apply.

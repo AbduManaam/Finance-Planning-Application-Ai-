@@ -185,4 +185,51 @@
     <string name="finish_setup_about_you">നിങ്ങളെക്കുറിച്ച് പറയുക</string>
     <string name="finish_setup_fixed_costs">സ്ഥിര ചെലവുകൾ ചേർക്കുക</string>
     <string name="finish_setup_goals">ഒരു ലക്ഷ്യം ചേർക്കുക</string>
+    <!-- The plan rules (FR-19–FR-21, FR-77) -->
+    <string name="rules_title">നിങ്ങളുടെ പ്ലാൻ തിരഞ്ഞെടുക്കുക</string>
+    <string name="rules_open">നിങ്ങളുടെ പ്ലാൻ തിരഞ്ഞെടുക്കുക</string>
+    <string name="rules_to_plan">വരവ് %1$s − സ്ഥിര ചെലവ് %2$s = പ്ലാൻ ചെയ്യാൻ %3$s</string>
+    <string name="rules_recommended">ശുപാർശ ചെയ്യുന്നത്</string>
+    <string name="rules_chosen">നിങ്ങളുടെ പ്ലാൻ</string>
+    <string name="rules_choose">ഇത് തിരഞ്ഞെടുക്കുക</string>
+    <string name="rules_show_amounts">എന്റെ തുകകൾ കാണിക്കുക</string>
+    <string name="rules_hide_amounts">എന്റെ തുകകൾ മറയ്ക്കുക</string>
+    <string name="rules_suits">ആർക്ക് ചേരും</string>
+    <string name="rules_tradeoff">വിട്ടുവീഴ്ച</string>
+    <string name="rules_per_day">ദിവസം %1$s</string>
+    <string name="rules_per_week">ആഴ്ചയിൽ %1$s</string>
+    <string name="rules_spend_periods">ചെലവ്: മാസം %1$s · ആഴ്ചയിൽ %2$s · ദിവസം %3$s</string>
+    <string name="rules_bucket_row">%1$s — %2$s</string>
+    <string name="rules_blocked">ഒരു ദിവസം ഒരിക്കൽ മാത്രം പ്ലാൻ മാറ്റാം. %1$s-ന് നിങ്ങൾ മാറ്റി, അതിനാൽ അടുത്ത മാറ്റം %2$s മുതൽ.</string>
+    <string name="rules_blocked_ok">മനസ്സിലായി</string>
+    <string name="rules_no_income">ആദ്യം നിങ്ങളുടെ വരവ് ചേർക്കുക. പിന്നെ ഓരോ പ്ലാനും നിങ്ങളുടെ സ്വന്തം തുകകൾ കാണിക്കും.</string>
+    <string name="rules_shortfall">നിങ്ങളുടെ സ്ഥിര ചെലവുകൾ വരവിനെക്കാൾ %1$s കൂടുതലാണ്. ഒരു പ്ലാൻ തിരഞ്ഞെടുക്കും മുമ്പ് ചെലവ് കുറയ്ക്കുകയോ വരവ് ചേർക്കുകയോ ചെയ്യുക.</string>
+    <string name="rules_engine_failed">ഇപ്പോൾ പ്ലാൻ കണക്കാക്കാൻ കഴിയുന്നില്ല. ഒന്നും മാറ്റിയിട്ടില്ല.</string>
+    <string name="rules_save_failed">പ്ലാൻ സംരക്ഷിക്കാൻ കഴിഞ്ഞില്ല. ഒന്നും മാറ്റിയിട്ടില്ല.</string>
+
+    <string name="rule_r50_name">50·30·20</string>
+    <string name="rule_r50_about">പകുതി ആവശ്യങ്ങൾക്ക്, മൂന്നിലൊന്ന് ആഗ്രഹങ്ങൾക്ക്, അഞ്ചിലൊന്ന് സമ്പാദ്യം.</string>
+    <string name="rule_r50_suits">കുടുംബങ്ങൾക്ക്, ആവശ്യവും ആഗ്രഹവും വേറിട്ട് കാണാൻ ആഗ്രഹിക്കുന്നവർക്ക്.</string>
+    <string name="rule_r50_tradeoff">മറ്റ് പ്ലാനുകളെക്കാൾ സമ്പാദ്യം കുറവ്, പക്ഷേ ചെലവ് ഏറ്റവും സൗകര്യപ്രദം.</string>
+    <string name="rule_r75_name">75·15·10</string>
+    <string name="rule_r75_about">മുക്കാൽ ഭാഗം ചെലവിന്, 15% നിക്ഷേപം, 10% സമ്പാദ്യം.</string>
+    <string name="rule_r75_suits">ആദ്യ ജോലി അല്ലെങ്കിൽ സ്ഥിരമായ ശമ്പളം.</string>
+    <string name="rule_r75_tradeoff">തുടങ്ങാൻ എളുപ്പം, പക്ഷേ ലക്ഷ്യങ്ങൾ പതുക്കെ നിറയും.</string>
+    <string name="rule_r80_name">80·20</string>
+    <string name="rule_r80_about">രണ്ട് ബക്കറ്റ് മാത്രം: ചെലവും സമ്പാദ്യവും.</string>
+    <string name="rule_r80_suits">വിദ്യാർത്ഥികൾക്കും പെൻഷൻ വാങ്ങുന്നവർക്കും, ലളിതമാണ് പ്രധാനം.</string>
+    <string name="rule_r80_tradeoff">നിക്ഷേപം ഇല്ല, അതിനാൽ പണം വളരുന്നില്ല.</string>
+    <string name="rule_jars_name">6 ജാറുകൾ</string>
+    <string name="rule_jars_about">ആറ് ജാറുകൾ: ആവശ്യങ്ങൾ, വിനോദം, പഠനം, സമ്പാദ്യം, നിക്ഷേപം, ദാനം.</string>
+    <string name="rule_jars_suits">പഠനവും ദാനവും ബാക്കിയാവുന്നതല്ല, പ്ലാൻ ചെയ്യണം എന്നുള്ളവർക്ക്.</string>
+    <string name="rule_jars_tradeoff">മൂന്നിന് പകരം ആറ് ബക്കറ്റുകൾ ശ്രദ്ധിക്കണം.</string>
+    <string name="rule_custom_name">സ്വന്തം %1$d·%2$d·%3$d</string>
+    <string name="rule_custom_about">ചെലവ്, നിക്ഷേപം, സമ്പാദ്യം എന്നിവയ്ക്ക് നിങ്ങളുടെ സ്വന്തം ശതമാനം.</string>
+    <string name="rule_custom_suits">ലക്ഷ്യവും തീയതിയും ഉള്ളവർക്ക്, കണക്ക് അതിനൊത്ത് വരണം.</string>
+    <string name="rule_custom_tradeoff">നിങ്ങൾ തീരുമാനിക്കുന്നു, അതിനാൽ നിങ്ങൾ നോക്കണം: ഭാഗങ്ങൾ 100% ആകണം.</string>
+    <string name="rule_zero_name">സീറോ-ബേസ്ഡ്</string>
+    <string name="rule_zero_about">₹0 ബാക്കിയാകുന്നതുവരെ ഓരോ രൂപയ്ക്കും ഒരു ജോലി നൽകുന്നു.</string>
+    <string name="rule_zero_suits">എല്ലാ മാസവും വ്യത്യാസപ്പെടുന്ന ഫ്രീലാൻസ് അല്ലെങ്കിൽ ബിസിനസ് വരവ്.</string>
+    <string name="rule_zero_tradeoff">ഏറ്റവും കൂടുതൽ നിയന്ത്രണം, പണം വരുമ്പോൾ ഏറ്റവും കൂടുതൽ ചെയ്യാനും.</string>
+    <string name="rule_zero_next">പ്ലാൻ ഉണ്ടാക്കുമ്പോൾ സജ്ജമാക്കും: ഓരോ പണം വരുമ്പോഴും അതിന്റെ ജോലികൾ നൽകും.</string>
 </resources>
