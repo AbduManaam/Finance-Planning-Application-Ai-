@@ -36,7 +36,13 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = ONBOARDING_START) val onboardingStep: String = ONBOARDING_START,
     /** Q-L option B: the user said there are none, which differs from "not answered". */
     @ColumnInfo(defaultValue = "0") val noFixedCosts: Boolean = false,
-    /** FR-9: one plan per income source instead of one for all income. */
+    /**
+     * FR-9: the user's preference for one plan per income source. A
+     * preference only — `plans.mode` says how a plan was actually built, and
+     * nothing that plans money reads this. The onboarding question is hidden
+     * in v1 (Q-O) and returns at M12 with Plus; the column stays so the
+     * answer is not lost.
+     */
     @ColumnInfo(defaultValue = "0") val planPerSource: Boolean = false,
 ) {
     companion object {

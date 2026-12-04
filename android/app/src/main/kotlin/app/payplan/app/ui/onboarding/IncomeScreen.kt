@@ -126,7 +126,9 @@ fun IncomeScreen(
             }
         }
 
-        if (state.incomes.size > 1) PlanModeChoice(state.planPerSource, actions.onPlanPerSource)
+        if (PLAN_MODE_CHOICE_SHOWN && state.incomes.size > 1) {
+            PlanModeChoice(state.planPerSource, actions.onPlanPerSource)
+        }
 
         AnimatedVisibility(visible = state.saveFailed) {
             Text(text = stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
@@ -296,6 +298,23 @@ private fun PlanModeChoice(
         label = stringResource(R.string.income_plan_per_source),
     )
 }
+
+/**
+ * Whether the user is asked to plan each income separately (FR-9).
+ *
+ * **False for v1** (Q-O, decided 2026-12-04): all income is planned together
+ * in one combined view with one daily safe-to-spend number, so the question
+ * has nothing to switch and asking it would promise what v1 does not do. The
+ * choice returns with per-income plans in **M12, as a Plus feature**; the
+ * screen, the strings, `IncomeActions.onPlanPerSource` and the stored
+ * preference are all kept so that restoring it is this flag and the plan
+ * builder, not a rewrite.
+ *
+ * `profile.planPerSource`, which the toggle writes, is **only** that
+ * preference. How a plan was actually built is `plans.mode` on the plan row —
+ * see `PlanMode` and `LocalPlanRepository.planId`.
+ */
+private const val PLAN_MODE_CHOICE_SHOWN = false
 
 private val AMOUNT_PROBLEMS = setOf(InputProblem.AmountNotPositive, InputProblem.AmountTooLarge)
 private val PAY_DAY_PROBLEMS = setOf(InputProblem.PayDayMissing, InputProblem.PayDayOutOfRange)

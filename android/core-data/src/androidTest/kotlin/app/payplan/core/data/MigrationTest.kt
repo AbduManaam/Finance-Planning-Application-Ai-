@@ -75,15 +75,19 @@ class MigrationTest {
 
         val db = helper.runMigrationsAndValidate(dbName, 3, true)
 
-        db.query("SELECT language, ageBand, occupation, onboardingStep, noFixedCosts, planPerSource FROM profile").use {
-            it.moveToFirst()
-            assertEquals("en", it.getString(0))
-            assertTrue("age band not answered yet", it.isNull(1))
-            assertTrue("occupation not answered yet", it.isNull(2))
-            assertEquals("an existing user starts onboarding", "about_you", it.getString(3))
-            assertEquals(0, it.getInt(4))
-            assertEquals(0, it.getInt(5))
-        }
+        db
+            .query(
+                "SELECT language, ageBand, occupation, onboardingStep, noFixedCosts, planPerSource " +
+                    "FROM profile",
+            ).use {
+                it.moveToFirst()
+                assertEquals("en", it.getString(0))
+                assertTrue("age band not answered yet", it.isNull(1))
+                assertTrue("occupation not answered yet", it.isNull(2))
+                assertEquals("an existing user starts onboarding", "about_you", it.getString(3))
+                assertEquals(0, it.getInt(4))
+                assertEquals(0, it.getInt(5))
+            }
         db.query("SELECT COUNT(*) FROM session").use {
             it.moveToFirst()
             assertEquals("still signed in", 1, it.getInt(0))
@@ -151,37 +155,42 @@ class MigrationTest {
         db.close()
     }
 
+    /**
+     * A v4 database with real data in every table, migrated to v5. The data
+     * and the checks are in [seedV4Data] and its companions.
+     */
     @Test
-    fun v4ToV5AddsTheModeAndKeepsTheCombinedPlanSingle() {
+    fun v4ToV5KeepsEveryRecordAndDefaultsTheModeToCombined() {
         helper.createDatabase(dbName, 4).apply {
-            execSQL(
-                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled, onboardingStep) " +
-                    "VALUES (1, 'ml', 'buddy', 20000, 0, 'done')",
-            )
-            execSQL("INSERT INTO plans (id, incomeSourceId) VALUES (1, NULL)")
-            execSQL(
-                "INSERT INTO plan_versions " +
-                    "(id, planId, rule, splitJson, effectiveFromEpochDay, createdReason, " +
-                    "createdAtEpochMs, createdOnEpochDay) " +
-                    "VALUES (1, 1, 'r75', '{\"id\":\"r75\"}', 20793, 'onboarding', 1796000000000, 20793)",
-            )
+            seedV4Data()
             close()
         }
 
         val db = helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5)
 
-        // Q-O: the plan that was already there becomes the combined plan.
-        db.query("SELECT mode FROM plans WHERE id = 1").use {
-            it.moveToFirst()
-            assertEquals("combined", it.getString(0))
+        db.assertPlanSurvived()
+        db.assertMoneySurvived()
+        db.assertSettingsSurvived()
+        db.close()
+    }
+
+    @Test
+    fun afterV5OnlyOneCombinedPlanCanExist() {
+        helper.createDatabase(dbName, 4).apply {
+            execSQL("INSERT INTO plans (id, incomeSourceId) VALUES (1, NULL)")
+            close()
         }
-        db.query("SELECT rule FROM plan_versions").use {
-            it.moveToFirst()
-            assertEquals("the plan's history survives the migration", "r75", it.getString(0))
-        }
-        // v4's unique index let NULLs repeat; uniq_one_combined_plan does not.
+
+        val db = helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5)
+
+        // v4's unique index let NULLs repeat, so two plans for all income were
+        // possible; uniq_one_combined_plan does not allow a second.
         assertThrows(SQLException::class.java) {
             db.execSQL("INSERT INTO plans (id, incomeSourceId, mode) VALUES (2, NULL, 'combined')")
+        }
+        db.query("SELECT COUNT(*) FROM plans").use {
+            it.moveToFirst()
+            assertEquals("the refused insert changed nothing", 1, it.getInt(0))
         }
         db.close()
     }
