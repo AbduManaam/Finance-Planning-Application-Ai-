@@ -80,7 +80,7 @@ PayPlan plans each income **before** it is spent:
 
 **Decisions (SRS §8, decided 2026-11-30):**
 - D-1 app name **PayPlan**; application ID `in.payplan.app`, set in one place (`android/gradle.properties`)
-- D-2 **freemium**; cloud AI later at ₹49/month, 3 free cloud questions a day; keep it gateable
+- D-2 **Free + one-time packs (₹49–99, 1 year) + PayPlan Plus (₹59/month or ₹499/year)**, with a complete 30-day trial for every install; cloud AI (v2) is Plus-only, 100 questions a month and excluded from the trial. Billing, Scan & Pay and bill storage ship in v1
 - D-3 Invest counts toward goals: **yes**, behind a config flag
 - D-4 **MSG91** for OTP; AI provider later (interfaces plus fakes)
 - D-5 spend floor **₹200/day**, user-editable
@@ -290,15 +290,25 @@ Rule for all of them: **show the effect, ask once, never change the plan silentl
 | M1 | **Money engine** + all golden fixtures + property tests + gomobile build | FR-12, 15–24, 36–40, 48, 52; NFR-5 |
 | M2 | Android shell: theme tokens, navigation, i18n (EN/ML), Room + SQLCipher, app lock, login (fake OTP provider) | FR-1–5; NFR-1, 8, 18–19 |
 | M3 | Onboarding: incomes (pay day, irregular minimum), fixed costs **preset + custom**, goals **preset + custom + date** | FR-6–15 |
-| M4 | Rules screens, custom split, zero-based, **goal-date check** with suggestions | FR-16–24 |
-| M5 | Home, safe to spend, manual + voice entry, alerts, notification settings | FR-25–26, 41–44 |
-| M6 | SMS tracking end to end, credit/debit choices, ignore rules, Unsorted, duplicate merge, cash wallet | FR-27–35 |
-| M7 | Cycle and salary day, **change plan now / future month**, plan versions | FR-36–40, 45–50 |
+| M4 | **Plan engine + plan screen:** rules, custom split, zero-based | FR-19–24 |
+| M5 | Home, safe to spend, home-screen widget, no-spend streak, cash-flow calendar, **money from abroad** | FR-25–26, 41–44, 80–82 |
+| M6 | SMS tracking end to end, credit/debit choices, ignore rules, Unsorted, duplicate merge, cash wallet, **pay-day notification** | FR-27–35, 78, 83–85 |
+| M7 | Goal dates and the goal-date check, emergency fund in the plan, cycle and salary day, **change plan now / future month**, plan versions | FR-16–18, 36–40, 45–50, 77 |
 | M8 | Assistant v1 (router + templates + chips + voice), refusals, fallback | FR-54–60, 63 |
 | M9 | Month end, rollover, share card; data export and delete | FR-51–53, FR-5 |
-| M10 | Backend: auth, sync, push, parser-rules delivery; admin panel core | FR-72–76; NFR-14–16 |
-| M11 | Hardening: performance, accessibility, security review, Play listing assets, privacy policy draft, internal testing track | All NFRs |
-| Later | v1.5 on-device AI, statement upload · v2 cloud AI, bubble, Scan & Pay, receipt OCR | FR-61–62, 64–71 |
+| M10 | Backend: auth (OTP for backup and paid plans only), encrypted backup, push, parser-rules delivery, **entitlement checks**; admin panel core | FR-1, 72–76, 97–98, 100; NFR-14–16 |
+| M11 | **Pack framework + Wedding pack** | FR-102–111 |
+| M12 | **Play Billing, paywall, 30-day trial, 1-year pack expiry** | FR-86–96, 99, 101 |
+| M13 | **Bills and receipts: camera, compression, storage and search** | FR-106, 110 |
+| M14 | **Scan & Pay — QR + UPI deep link (Plus only)** | FR-68–70 |
+| M15 | **Insights, subscription detector, forecasting, PDF/Excel export** | Plus features in §3 |
+| M16 | Admin web (React + TypeScript) | FR-72–76 |
+| M17 | Hardening: performance, accessibility, Malayalam review, security review, Play listing assets, privacy policy | All NFRs |
+| M18 | **Closed test — 12 testers, 14 continuous days** (Google's clock; cannot be shortened) | — |
+| M19 | Store listing, legal, SMS permission declaration, rollout | — |
+| Later | v1.5 on-device AI, statement upload · v2 cloud AI, Quick Ask bubble, receipt OCR auto-fill | FR-61–62, 64–67, 71 |
+
+Dates for M4–M19 are in the founder's project plan (PayPlan — Plans, Costs and Project Plan v4.0, §11): M4 starts 7 December 2026, feature freeze 5 February 2027, target launch 25 February 2027. The two items that cannot be compressed are the 14-day closed test (M18) and Google's review (M19), so start the tester list and the `READ_SMS` declaration early rather than in sequence.
 
 ---
 

@@ -7,6 +7,19 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ### Added
 - **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
 
+### Changed
+- **SRS v2.2** (`docs/srs.md`): the commercial model is decided and changes real requirements.
+  - The app works **with no account**; OTP login is only for backup, restore and paid plans (FR-1).
+  - Three plans: Free; plan packs ₹49–99 once, active 1 year then read-only; PayPlan Plus ₹59/month or ₹499/year with every pack. Every new install gets a complete 30-day trial, cloud AI excluded (FR-86–FR-101, D-2, D-8).
+  - Plan packs plan one big event, with the loan/EMI simulator as the one exception: a decision tool, not an event (FR-102–FR-111).
+  - Scan & Pay moves from v2 into **v1** as a Plus feature; bill and receipt storage is v1, only receipt auto-fill stays v2 (FR-68–FR-71).
+  - **Bill splitting is dropped**, and so is a travel pack.
+  - New: money from abroad as a named income type (FR-80–FR-82, M5) and a pay-day notification driven by the credit SMS (FR-83–FR-85, M6).
+  - New requirements are numbered FR-80 onward: FR-77, FR-78 and FR-79 keep their built meaning and are never renumbered.
+  - Still open: D-7 (₹499 vs ₹624 a year) and D-9 (pack extension price).
+- **Milestones** (`docs/CLAUDE_CODE_PROMPT.md`): M4–M19 with the founder's dated project plan; launch target 25 February 2027.
+- **CLAUDE.md:** business model, the no-account rule and server-side entitlement checks.
+
 ## [0.4.0] — M3: onboarding
 
 ### Added
