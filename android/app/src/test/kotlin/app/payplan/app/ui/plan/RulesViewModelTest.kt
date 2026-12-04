@@ -46,8 +46,8 @@ class RulesViewModelTest {
     private val profiles = FakeProfileRepository()
     private val plans = FakePlanRepository()
 
-    /** Mid-month, so the phone's own zone cannot move the day. */
-    private val clock = Clock.fixed(Instant.parse("2026-12-10T06:00:00Z"), ZoneOffset.UTC)
+    /** Midday mid-month, so no machine's own zone can move the day under the view model. */
+    private val clock = Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC)
 
     private var answer: PlanMathResult = PlanMathResult.Ok(arjunsChoices())
     private val math = PlanMath { _, _, _, _ -> answer }
@@ -221,9 +221,14 @@ class RulesViewModelTest {
             assertNull(state().chosenRule)
         }
 
+    /**
+     * Keeps a subscriber on the flow for the test's lifetime and hands back its latest value.
+     * The collection goes to `backgroundScope`, which `runTest` cancels at the end; a plain
+     * `launch` would be a child the test waits on, and no test could ever finish.
+     */
     private fun <T> Flow<T>.collecting(scope: TestScope): () -> T {
         var latest: T? = null
-        scope.launch { collect { latest = it } }
+        scope.backgroundScope.launch(main.dispatcher) { collect { latest = it } }
         scope.advanceUntilIdle()
         return { checkNotNull(latest) }
     }
