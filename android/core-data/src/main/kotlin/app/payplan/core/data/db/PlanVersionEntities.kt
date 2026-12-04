@@ -1,5 +1,6 @@
 package app.payplan.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -11,8 +12,13 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * One plan. `incomeSourceId` is null for the usual case — one plan for all
- * income — and set when the user plans each income separately (FR-9,
- * `profile.planPerSource`). Added in schema v4.
+ * income — and set when the user plans each income separately (FR-9).
+ * Added in schema v4; [mode] in v5.
+ *
+ * **The partial index is not declared here.** Only one combined plan may ever
+ * exist, which in SQLite needs `CREATE UNIQUE INDEX … WHERE incomeSourceId IS
+ * NULL`; Room's `@Index` cannot express a `WHERE`, so `MIGRATION_4_5` creates
+ * it by hand under a name Room does not manage.
  */
 @Entity(
     tableName = "plans",
@@ -29,6 +35,12 @@ import kotlinx.coroutines.flow.Flow
 data class PlanEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val incomeSourceId: Long?,
+    /**
+     * `combined` or `per_source` (`PlanMode`). v1 writes only `combined`
+     * (Q-O); the value is kept on the row so adding per-income plans in Plus
+     * needs no migration.
+     */
+    @ColumnInfo(defaultValue = "'combined'") val mode: String = "combined",
 )
 
 /**

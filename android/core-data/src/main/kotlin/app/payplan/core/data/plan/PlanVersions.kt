@@ -20,6 +20,29 @@ data class PlanVersion(
     val createdAt: Instant,
 )
 
+/**
+ * How a plan covers the user's income (Q-O, SRS §8).
+ *
+ * v1 has one mode: all income is planned together and the app shows one daily
+ * safe-to-spend number. [PerSource] is reserved for the Plus feature that
+ * plans each income separately; nothing in v1 writes it.
+ *
+ * This, on the plan row, is the only thing that says how a plan was built.
+ * `profile.planPerSource` is the user's preference, recorded in onboarding and
+ * read by nothing that plans — see [PlanRepository].
+ */
+enum class PlanMode(
+    val key: String,
+) {
+    Combined("combined"),
+    PerSource("per_source"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): PlanMode = entries.firstOrNull { it.key == key } ?: Combined
+    }
+}
+
 /** Why a version was written (app-spec §6B `plan_versions.created_reason`). */
 enum class PlanChangeReason(
     val key: String,

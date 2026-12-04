@@ -64,6 +64,7 @@ interface ProfileDao {
  * v2: `session` and `login_attempts` (FR-1).
  * v3: onboarding (M3): `income_sources`, `fixed_costs`, `goals`, and profile columns.
  * v4: the plan (M4): `plans` and the append-only `plan_versions`.
+ * v5: `plans.mode` and the index that keeps the combined plan single (Q-O).
  */
 @Database(
     entities = [
@@ -76,7 +77,7 @@ interface ProfileDao {
         PlanEntity::class,
         PlanVersionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -132,6 +133,7 @@ abstract class PayPlanDatabase : RoomDatabase() {
             Room
                 .databaseBuilder(context, PayPlanDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(keyProvider.getOrCreateKey()))
+                .addMigrations(MIGRATION_4_5)
                 .build()
 
         internal fun defaultKeyProvider(

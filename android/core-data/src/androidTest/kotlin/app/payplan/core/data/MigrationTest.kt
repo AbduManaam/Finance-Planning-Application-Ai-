@@ -1,11 +1,14 @@
 package app.payplan.core.data
 
+import android.database.SQLException
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.payplan.core.data.db.MIGRATION_4_5
 import app.payplan.core.data.db.PayPlanDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -146,6 +149,53 @@ class MigrationTest {
             }
         }
         db.close()
+    }
+
+    @Test
+    fun v4ToV5AddsTheModeAndKeepsTheCombinedPlanSingle() {
+        helper.createDatabase(dbName, 4).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled, onboardingStep) " +
+                    "VALUES (1, 'ml', 'buddy', 20000, 0, 'done')",
+            )
+            execSQL("INSERT INTO plans (id, incomeSourceId) VALUES (1, NULL)")
+            execSQL(
+                "INSERT INTO plan_versions " +
+                    "(id, planId, rule, splitJson, effectiveFromEpochDay, createdReason, " +
+                    "createdAtEpochMs, createdOnEpochDay) " +
+                    "VALUES (1, 1, 'r75', '{\"id\":\"r75\"}', 20793, 'onboarding', 1796000000000, 20793)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5)
+
+        // Q-O: the plan that was already there becomes the combined plan.
+        db.query("SELECT mode FROM plans WHERE id = 1").use {
+            it.moveToFirst()
+            assertEquals("combined", it.getString(0))
+        }
+        db.query("SELECT rule FROM plan_versions").use {
+            it.moveToFirst()
+            assertEquals("the plan's history survives the migration", "r75", it.getString(0))
+        }
+        // v4's unique index let NULLs repeat; uniq_one_combined_plan does not.
+        assertThrows(SQLException::class.java) {
+            db.execSQL("INSERT INTO plans (id, incomeSourceId, mode) VALUES (2, NULL, 'combined')")
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV5RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5).close()
     }
 
     @Test
