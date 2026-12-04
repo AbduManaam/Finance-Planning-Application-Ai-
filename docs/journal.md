@@ -539,3 +539,29 @@ Zero-based's card is present and explained (FR-19's acceptance), but it cannot b
 **Next**
 
 M4.4: Custom's own percentages with the 100% check (FR-22) and the zero-based job list (FR-23), both with before → after and nothing applied until the user taps Apply.
+
+## Phase 21 — the plan's mode, and onboarding's free re-choices (FR-9, FR-77)
+
+Three things the founder decided on 2026-12-04, kept out of M4.4 on purpose: a schema change and an onboarding rule are not percentage editors, and reviewing them together would have made both harder to read.
+
+**What was built**
+
+- `plans.mode`, TEXT NOT NULL DEFAULT `'combined'`, with `PlanMode.PerSource` reserved. v1 writes only `combined`; `LocalPlanRepository` derives the value from the income source it was asked for, so a row can never claim to be combined while naming an income.
+- `uniq_one_combined_plan`, a partial unique index on `plans(mode) WHERE incomeSourceId IS NULL`.
+- `RulesViewModel` keeps the `Onboarding` reason until `profile.onboardingStep` is `done`.
+
+**Problems**
+
+1. **The migration could not be generated.** Adding a column with a literal default is exactly what Room's auto-migrations are for; the index is not. Only one combined plan may exist, which in SQLite needs `CREATE UNIQUE INDEX ... WHERE incomeSourceId IS NULL`, and Room's `@Index` has no `WHERE`. *How it was detected:* writing the entity, when there was nowhere to put the condition. *Fix:* `MIGRATION_4_5` by hand, registered with `addMigrations`, doing both steps. The index is named without Room's `index_` prefix so Room neither manages nor validates it; `MigrationTest.v4ToV5AddsTheModeAndKeepsTheCombinedPlanSingle` is what proves that assumption, because a mismatch fails `runMigrationsAndValidate`. *Lesson:* the half of a migration Room can generate does not decide how the other half is written.
+
+2. **SQLite's NULLs had hidden the hole for two versions.** v4 put a unique index on `incomeSourceId`, which reads as "one plan per income source, and one plan for all income". It only ever enforced the first half: NULLs are distinct in a SQLite unique index, so two combined plans were always possible, and only a transaction in `LocalPlanRepository` stopped them. *How it was detected:* re-reading that index while deciding where `mode` belonged; the KDoc written at v4 already admitted it. *Fix:* the partial index, with a test that inserts a second combined plan straight through the DAO and expects the database to refuse it. *Prevention:* a unique index over a nullable column is a comment, not a constraint, until something proves otherwise.
+
+3. **A test fake had been proving the wrong thing.** `RulesViewModelTest`'s fake repository refused a save once `saved.size` reached a threshold, so "a second rule change today is blocked" passed by counting *saves*. The real repository counts *changes* — an onboarding version is not one — so the real sequence is onboarding, then one change, then a refusal. The fake and the guard disagreed, and the view model test would have kept passing had the production rule been wrong. *How it was detected:* writing the Q-N test, where three onboarding choices should be free and the fake blocked the second. *Fix:* the fake counts non-onboarding saves, as the real DAO query does, and the FR-77 view model test performs the real sequence. *Prevention:* a fake that stands in for a rule should implement the rule, not a shape that happens to pass; the device test on the real repository is the reference.
+
+**Known partial**
+
+`profile.planPerSource` stays as it is, by the founder's instruction: the column, its repository method and the onboarding toggle are untouched. Nothing that plans money reads it — `LocalPlanRepository` is given a database, a clock and a zone, and cannot reach a profile — so the preference cannot become a second answer to how a plan was built. Under Q-O the onboarding toggle offers something v1 will not do; hiding it is a one-line UI change, put to the founder and not made here.
+
+**Note on the previous commit**
+
+`d3981e7` carried a message naming the CHANGELOG and the journal, but a failed edit meant it contained only `docs/traceability.md`; this commit holds the other two. The CHANGELOG bullets sit at the top of `[Unreleased] ### Added` on purpose, away from the `### Changed` lines PR #36 touches, so the two merge without a conflict.
