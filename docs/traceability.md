@@ -33,7 +33,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-22 | Custom shall only save when parts total 100% | Must | M1, M4 | engine/rules.go, android/engine-bridge Plan.kt | TestSRSAcceptance/FR-22, PlanTest.aSplitOverOneHundredPercentIsItsOwnAnswer, PlanDeviceTest.aSplitThatDoesNotTotalOneHundredPercentIsRefused | 🟨 |
 | FR-23 | Zero-based shall let the user give every rupee a named job until ₹0 is left | Must | M1, M4 | engine/split.go, android/engine-bridge Plan.kt | TestFixtureFreelanceZeroBased, TestSRSAcceptance/FR-23, PlanDeviceTest.zeroBasedNeedsEveryRupeeToHaveAJob | 🟨 |
 | FR-24 | The split shall pay fixed costs first, floor each bucket to the rupee and put leftover… | Must | M1, M4 | engine/split.go, android/engine-bridge Plan.kt | TestPropertySplit, FuzzSplit, TestSplitLeftoverGoesToSave, PlanDeviceTest.everySplitKeepsEveryRupee | 🟨 |
-| FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may ch… | Should | M7 | | | ⬜ |
+| FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may ch… | Should | M4, M7 | android/core-data PlanRepository.kt | PlanRepositoryTest.aSecondChangeOnTheSameDayIsBlocked, PlanRepositoryTest.theNextDayTheRuleCanChangeAgain | 🟨 |
 | FR-25 | The user shall add a spend manually (amount, bucket, category, note) | Must | M5 | | | ⬜ |
 | FR-26 | The user shall add a spend by voice ("Spent 200 on tea"); the app shall show the parsed… | Must | M5 | | | ⬜ |
 | FR-27 | With the user's permission, the app shall read new bank and UPI SMS on the phone and cr… | Must | M6 | | | ⬜ |
