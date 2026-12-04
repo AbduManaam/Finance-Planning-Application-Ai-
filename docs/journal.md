@@ -421,6 +421,10 @@ Until now the login stood between the language choice and everything else: no ac
 - The login screen is a destination under Settings with its own Back. On success it closes itself (`LoginUiState.signedIn`) instead of waiting for the top-level state to move, because the top-level state no longer moves.
 - Logging out now leaves the user on Home, not on a login screen.
 
+**Problems**
+
+1. **A login test still asserted the old blank state.** CI (`:app:testDebugUnitTest`) failed on `afterASuccessfulLoginTheScreenStartsAgainFromTheNumber`, which asserted `LoginUiState()` after a successful code. That test existed because the view model outlived the login screen, so the old number and code had to be cleared for the next time it was shown. It now belongs to the screen and is gone with it, and reports `signedIn = true` instead. *Fix:* the test asserts `LoginUiState(signedIn = true)` and says what that flag is for. *How to find it:* `./gradlew :app:testDebugUnitTest`, or grep for the state class a change touches. *Lesson:* a test's name records an assumption. When the assumption goes (here: "the view model outlives the screen"), the test is part of the change, not collateral — I searched the main sources for `AppState.SignIn` but not the tests for the state objects whose shape I changed.
+
 **Risk to watch**
 
 Backup, restore and the paid features (M10 onward) must each check for a session themselves; the app shell no longer does it for them. The check belongs next to the feature, which is also where the user can be told why it is asked for.
