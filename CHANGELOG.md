@@ -6,6 +6,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ### Added
 - **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
+- **The plan rules reach the app** (FR-19–FR-24): typed engine calls for the standard rules, the recommended rule, a percentage split, a zero-based plan and an amount per month/week/day. A split whose parts do not total 100% and a zero-based plan with money left over each come back as their own answer, so the plan screens can say what is wrong instead of showing an engine error.
 
 ### Changed
 - **SRS v2.2** (`docs/srs.md`): the commercial model is decided and changes real requirements.

@@ -460,3 +460,27 @@ Until now the login stood between the language choice and everything else: no ac
 **Risk to watch**
 
 Backup, restore and the paid features (M10 onward) must each check for a session themselves; the app shell no longer does it for them. The check belongs next to the feature, which is also where the user can be told why it is asked for.
+
+## Phase 17 — the plan rules reach the app (M4.1, FR-19–FR-24)
+
+M4 is the plan: six rules, the user's own amounts, a custom split and a zero-based plan. This first piece carries no screen — it is the typed path from Kotlin to the five engine methods the plan screens will call, so the screens can be written against Kotlin types instead of hand-digging JSON.
+
+**What was built**
+
+- `android/engine-bridge/.../Plan.kt`: `standardRules()`, `recommend()`, `split()`, `zeroBased()` and `periods()`, with `@Serializable` request and result types decoded by kotlinx (`ignoreUnknownKeys`, so a newer engine that answers with more fields still works). The older `ToPlan.kt` digs through `JsonObject` by hand; this is the shape the rest of M4 follows.
+- Two engine refusals are not errors but answers the screens must show, so each has its own result type:
+  - `SplitResult.NotHundredPercent` for the engine's `split_total` — FR-22's "these add up to 105%".
+  - `ZeroBasedResult.Unassigned(leftPaise)` for `unassigned`, carrying what has no job yet (negative when the jobs overspend) — FR-23's "Save only at ₹0 left".
+  Anything else stays `Failed(code, message)`: a bug to report, not a sentence for the user.
+- No arithmetic anywhere in the file. Every number in it came from the engine and is passed through as paise.
+- Tests: `PlanTest` (JVM, fake transport) checks the request JSON the engine receives and that each envelope decodes to the right type, including a malformed answer becoming `null` rather than a crash. `PlanDeviceTest` runs the real Go engine on a device over the Arjun fixtures — 75·15·10 on ₹27,000 → ₹20,250 / ₹4,050 / ₹2,700 and ₹675 a day, 50·30·20, 6 Jars, the freelance zero-based plan, the 105% refusal, the occupation mapping — plus FR-24 over every standard rule at four amounts (including 1 paise) asserting the buckets still add up to the exact input.
+
+**Problems**
+
+1. **A private helper that shadowed the one it was meant to call.** While writing `Plan.kt` I added a `Json.encodeToJsonElement` helper of my own; inside its body the same name resolved to itself, so it recursed. *How it was detected:* reading the file back before the first build, not by a compiler — the stdlib extension and my helper had the same signature, so it type-checked. *Fix:* deleted the helper and used `kotlinx.serialization.json.encodeToJsonElement` directly. *How to find it:* a local function or extension with the exact name of a stdlib one is almost always a mistake; detekt and ktlint do not flag it. *Prevention:* when a wrapper is wanted around a stdlib extension, give it a different name.
+
+2. **A CHANGELOG line landed in a released version without a conflict (from Phase 16, recorded here).** After v0.4.0 was tagged, merging `main` into the FR-12 branch put that branch's `### Added` line inside `## [0.4.0]` instead of `## [Unreleased]` — git matched on the nearest similar lines and merged cleanly, so nothing asked for a decision. *How it was detected:* reading `CHANGELOG.md` after the merge rather than trusting a clean merge. *Fix:* the line was moved back under `[Unreleased]`. *How to find it:* after any merge that touches `CHANGELOG.md`, read the heading above each line you added. *Prevention:* keep an empty `### Added` / `### Changed` skeleton under `[Unreleased]` so a merge has an anchor inside the right section, and do not add entries there while a release PR is open. A clean merge of a file whose structure is headings is worth no more trust than a conflicted one.
+
+**Next**
+
+M4.2 is the plan's own data: schema v4, `plan_versions` append-only, the chosen rule and custom percentages, and FR-77's once-a-day guard. FR-20 needs a day count to turn a month into a day; cycles arrive in M7, so M4 uses the calendar month's length until then — a date, not money, so Kotlin may work it out.
