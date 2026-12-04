@@ -195,4 +195,51 @@
     <string name="finish_setup_about_you">Tell us about you</string>
     <string name="finish_setup_fixed_costs">Add your fixed costs</string>
     <string name="finish_setup_goals">Add a goal</string>
+    <!-- The plan rules (FR-19–FR-21, FR-77) -->
+    <string name="rules_title">Choose your plan</string>
+    <string name="rules_open">Choose your plan</string>
+    <string name="rules_to_plan">%1$s income − %2$s fixed costs = %3$s to plan</string>
+    <string name="rules_recommended">Recommended</string>
+    <string name="rules_chosen">Your plan</string>
+    <string name="rules_choose">Choose this</string>
+    <string name="rules_show_amounts">Show my amounts</string>
+    <string name="rules_hide_amounts">Hide my amounts</string>
+    <string name="rules_suits">Suits</string>
+    <string name="rules_tradeoff">Trade-off</string>
+    <string name="rules_per_day">%1$s a day</string>
+    <string name="rules_per_week">%1$s a week</string>
+    <string name="rules_spend_periods">Spend: %1$s a month · %2$s a week · %3$s a day</string>
+    <string name="rules_bucket_row">%1$s — %2$s</string>
+    <string name="rules_blocked">A plan can change once a day. You changed it on %1$s, so the next change is from %2$s.</string>
+    <string name="rules_blocked_ok">Got it</string>
+    <string name="rules_no_income">Add your income first. Then every plan here shows your own amounts.</string>
+    <string name="rules_shortfall">Your fixed costs are %1$s more than your income. Lower a cost or add income before choosing a plan.</string>
+    <string name="rules_engine_failed">The plan cannot be worked out right now. Nothing was changed.</string>
+    <string name="rules_save_failed">The plan could not be saved. Nothing was changed.</string>
+
+    <string name="rule_r50_name">50·30·20</string>
+    <string name="rule_r50_about">Half for needs, a third for wants, a fifth saved.</string>
+    <string name="rule_r50_suits">Families, and anyone who wants needs and wants kept apart.</string>
+    <string name="rule_r50_tradeoff">Saves less than the other plans, but the spending is the most comfortable.</string>
+    <string name="rule_r75_name">75·15·10</string>
+    <string name="rule_r75_about">Three quarters to spend, 15% invested, 10% saved.</string>
+    <string name="rule_r75_suits">A first job or a steady salary.</string>
+    <string name="rule_r75_tradeoff">A simple start, but goals fill slowly.</string>
+    <string name="rule_r80_name">80·20</string>
+    <string name="rule_r80_about">Two buckets only: spend and save.</string>
+    <string name="rule_r80_suits">Students and anyone on a pension, where simple matters more.</string>
+    <string name="rule_r80_tradeoff">Nothing is invested, so money does not grow.</string>
+    <string name="rule_jars_name">6 Jars</string>
+    <string name="rule_jars_about">Six jars: needs, play, learning, savings, investing and giving.</string>
+    <string name="rule_jars_suits">Anyone who wants learning and giving planned, not left over.</string>
+    <string name="rule_jars_tradeoff">Six buckets to keep an eye on instead of three.</string>
+    <string name="rule_custom_name">Custom %1$d·%2$d·%3$d</string>
+    <string name="rule_custom_about">Your own percentages for spend, invest and save.</string>
+    <string name="rule_custom_suits">Anyone with a goal and a date who needs the numbers to fit it.</string>
+    <string name="rule_custom_tradeoff">You set it, so you check it: the parts must add up to 100%.</string>
+    <string name="rule_zero_name">Zero-based</string>
+    <string name="rule_zero_about">Every rupee gets a named job until ₹0 is left.</string>
+    <string name="rule_zero_suits">Freelance or business income that differs every month.</string>
+    <string name="rule_zero_tradeoff">The most control, and the most to do each time money arrives.</string>
+    <string name="rule_zero_next">Set up when the plan is built: each payment gets its jobs as it arrives.</string>
 </resources>
