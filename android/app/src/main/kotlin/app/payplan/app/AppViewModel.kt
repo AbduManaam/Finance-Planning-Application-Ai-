@@ -45,21 +45,20 @@ sealed interface AppState {
         val shown: AppLanguage?,
     ) : AppState
 
-    /** Language chosen, nobody signed in (FR-1). */
-    data object SignIn : AppState
-
-    /** Signed in, onboarding not finished (M3): the stored step is shown, so a restart resumes there. */
+    /** Onboarding not finished (M3): the stored step is shown, so a restart resumes there. */
     data class Onboarding(
         val step: OnboardingStep,
         val appLockEnabled: Boolean = false,
     ) : AppState
 
-    /** Signed in, app lock on and not yet unlocked (FR-3): nothing else is shown. See [withLock]. */
+    /** App lock on and not yet unlocked (FR-3): nothing else is shown. See [withLock]. */
     data object Locked : AppState
 
     data class Ready(
         val language: AppLanguage,
         val appLockEnabled: Boolean = false,
+        /** FR-1: an account is only for backup, restore and paid features; Settings offers it. */
+        val signedIn: Boolean = false,
     ) : AppState
 }
 
@@ -78,8 +77,8 @@ fun AppState.withLock(
 }
 
 /**
- * Whether the user turned the app lock on, for every signed-in screen that can
- * show money: onboarding shows incomes too, not only Home (FR-3, ADR-0002 T-3).
+ * Whether the user turned the app lock on, for every screen that can show
+ * money: onboarding shows incomes too, not only Home (FR-3, ADR-0002 T-3).
  */
 val AppState.lockEnabled: Boolean
     get() =
@@ -123,12 +122,14 @@ class AppViewModel
                     latest = profile
                     profile?.let { syncLanguage(it) }
                 }.combine(sessions.observe()) { profile, session ->
+                    // FR-1: the app is used without an account. A session only unlocks
+                    // backup, restore and paid features, so it never gates a screen.
                     when {
                         profile == null -> AppState.ChooseLanguage(locales.current())
-                        session == null -> AppState.SignIn
                         profile.onboardingStep != OnboardingStep.Done ->
                             AppState.Onboarding(profile.onboardingStep, profile.appLockEnabled)
-                        else -> AppState.Ready(profile.language, profile.appLockEnabled)
+                        else ->
+                            AppState.Ready(profile.language, profile.appLockEnabled, signedIn = session != null)
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }
 
@@ -161,7 +162,7 @@ class AppViewModel
             viewModelScope.launch { guarded { profiles.setAppLock(enabled) } }
         }
 
-        /** Ends the session on this phone; the sign-in screen follows. */
+        /** Ends the session on this phone. The app keeps working; backup stops (FR-1). */
         fun signOut() {
             viewModelScope.launch { guarded { sessions.end() } }
         }

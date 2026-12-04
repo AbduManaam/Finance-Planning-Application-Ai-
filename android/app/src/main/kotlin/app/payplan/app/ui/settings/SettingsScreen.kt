@@ -42,6 +42,8 @@ data class AppLockSetting(
 data class SettingsState(
     val language: AppLanguage,
     val appLock: AppLockSetting,
+    /** FR-1: an account is optional; it is what backup, restore and paid features need. */
+    val signedIn: Boolean = false,
 )
 
 /** Everything the Settings screen can ask for. */
@@ -49,12 +51,13 @@ data class SettingsActions(
     val onChooseLanguage: (AppLanguage) -> Unit = {},
     val onAppLockChange: (Boolean) -> Unit = {},
     val onSignOut: () -> Unit = {},
+    val onSignIn: () -> Unit = {},
     val onBack: () -> Unit = {},
     /** Opens the phone's security settings, where the user sets a screen lock. */
     val onOpenSecuritySettings: () -> Unit = {},
 )
 
-/** Settings: language (FR-4), app lock (FR-3), log out. */
+/** Settings: language (FR-4), app lock (FR-3), and the optional account (FR-1). */
 @Composable
 fun SettingsScreen(
     state: SettingsState,
@@ -70,7 +73,32 @@ fun SettingsScreen(
         Text(text = stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
         LanguagePicker(selected = state.language, onChoose = actions.onChooseLanguage)
         AppLockRow(state.appLock, actions.onAppLockChange, actions.onOpenSecuritySettings)
+        AccountRow(state.signedIn, actions)
+    }
+}
+
+/**
+ * FR-1: PayPlan is used without an account. Signing in is offered here, and
+ * only here, because it buys backup, restore and the paid features — nothing
+ * on any other screen waits for it.
+ */
+@Composable
+private fun AccountRow(
+    signedIn: Boolean,
+    actions: SettingsActions,
+) {
+    Text(text = stringResource(R.string.settings_account), style = MaterialTheme.typography.titleMedium)
+    Text(
+        text =
+            stringResource(
+                if (signedIn) R.string.settings_account_signed_in else R.string.settings_account_signed_out,
+            ),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (signedIn) {
         OutlinedButton(onClick = actions.onSignOut) { Text(stringResource(R.string.settings_log_out)) }
+    } else {
+        OutlinedButton(onClick = actions.onSignIn) { Text(stringResource(R.string.settings_sign_in)) }
     }
 }
 
@@ -137,7 +165,11 @@ private fun AppLockRow(
 private fun SettingsScreenPreview() {
     PayPlanTheme {
         SettingsScreen(
-            state = SettingsState(AppLanguage.English, AppLockSetting(enabled = true, available = true)),
+            state =
+                SettingsState(
+                    language = AppLanguage.English,
+                    appLock = AppLockSetting(enabled = true, available = true),
+                ),
             actions = SettingsActions(),
         )
     }

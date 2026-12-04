@@ -14,6 +14,10 @@
     <string name="settings_language">Language</string>
     <string name="navigate_back">Back</string>
 
+    <string name="settings_account">Account</string>
+    <string name="settings_account_signed_out">PayPlan works without an account. Sign in only to back up your plan and get it back on a new phone.</string>
+    <string name="settings_account_signed_in">Signed in. Your plan can be backed up and restored on a new phone.</string>
+    <string name="settings_sign_in">Sign in</string>
     <string name="settings_log_out">Log out</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_body">Ask for your fingerprint, face or phone PIN when PayPlan opens.</string>
@@ -27,6 +31,7 @@
     <string name="lock_prompt_confirm_title">Confirm it\'s you</string>
 
     <string name="login_title">Log in with your mobile number</string>
+    <string name="login_why">An account is only for backup and restore, and for the paid features. Everything else works without one.</string>
     <string name="login_phone_label">Mobile number</string>
     <string name="login_send_code">Send code</string>
     <string name="login_invalid_phone">Enter a 10-digit Indian mobile number.</string>

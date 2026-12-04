@@ -410,3 +410,17 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Fix:* the tests compute the month with `YearMonth` arithmetic. The app code already did; only the tests did arithmetic on the number.
    - *Lesson:* YYYYMM is a key, not a number to add to. Run date tests across a year boundary (December here caught it).
 
+## Phase 16 — the app without an account (FR-1)
+
+Until now the login stood between the language choice and everything else: no account, no app. That is the wrong order for this product. Someone trying PayPlan for the first time has no reason to hand over a phone number before seeing what it does, and the plan lives on the phone anyway — the account buys backup, restore and the paid features, nothing else.
+
+**What changed**
+
+- `AppState.SignIn` is gone. The top level is language → onboarding → Home; a session no longer decides what is shown.
+- `AppState.Ready` carries `signedIn`, which is read in one place: the Account section of Settings. Signed out, it offers Sign in and says what an account is for. Signed in, it offers Log out.
+- The login screen is a destination under Settings with its own Back. On success it closes itself (`LoginUiState.signedIn`) instead of waiting for the top-level state to move, because the top-level state no longer moves.
+- Logging out now leaves the user on Home, not on a login screen.
+
+**Risk to watch**
+
+Backup, restore and the paid features (M10 onward) must each check for a session themselves; the app shell no longer does it for them. The check belongs next to the feature, which is also where the user can be told why it is asked for.

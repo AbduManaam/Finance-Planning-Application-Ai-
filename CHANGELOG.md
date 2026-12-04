@@ -4,6 +4,9 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Changed
+- **The app is used without an account** (FR-1): the language choice is followed by onboarding, not by a login. Signing in moved into Settings, where it is offered for backup, restore and the paid features; logging out keeps the app working. Nothing on any other screen waits for an account.
+
 ### Added
 - **Onboarding: goals** (M3.4, FR-14, FR-15):
   - Presets (Emergency fund, Trip, Bike, Phone, Wedding, Course) and custom goals, with target, amount already saved and an optional target month (next month or later).

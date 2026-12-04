@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -34,8 +35,12 @@ import app.payplan.core.ui.theme.PayPlanTheme
 import app.payplan.core.ui.theme.Spacing
 
 @Composable
-fun LoginRoute(viewModel: LoginViewModel = hiltViewModel()) {
+fun LoginRoute(
+    onDone: () -> Unit,
+    viewModel: LoginViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.signedIn) { if (state.signedIn) onDone() }
     LoginScreen(
         state = state,
         actions =
@@ -46,6 +51,7 @@ fun LoginRoute(viewModel: LoginViewModel = hiltViewModel()) {
                 onVerify = viewModel::verify,
                 onResend = viewModel::resendCode,
                 onChangeNumber = viewModel::changeNumber,
+                onBack = onDone,
             ),
         showDevCode = BuildConfig.DEBUG,
     )
@@ -59,9 +65,10 @@ data class LoginActions(
     val onVerify: () -> Unit = {},
     val onResend: () -> Unit = {},
     val onChangeNumber: () -> Unit = {},
+    val onBack: () -> Unit = {},
 )
 
-/** FR-1: mobile number, then the 6-digit code. */
+/** FR-1: mobile number, then the 6-digit code. Only for backup, restore and paid features. */
 @Composable
 fun LoginScreen(
     state: LoginUiState,
@@ -73,11 +80,13 @@ fun LoginScreen(
         modifier = modifier.verticalScroll(rememberScrollState()).safeDrawingPadding().padding(Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
+        TextButton(onClick = actions.onBack) { Text(stringResource(R.string.navigate_back)) }
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary,
         )
+        Text(text = stringResource(R.string.login_why), style = MaterialTheme.typography.bodyMedium)
         val phone = state.phone
         if (phone == null) {
             PhoneStep(state, actions)
