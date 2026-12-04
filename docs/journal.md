@@ -410,6 +410,10 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Fix:* the tests compute the month with `YearMonth` arithmetic. The app code already did; only the tests did arithmetic on the number.
    - *Lesson:* YYYYMM is a key, not a number to add to. Run date tests across a year boundary (December here caught it).
 
+## Release v0.4.0 — M3 onboarding
+
+M3 is complete: onboarding data (M3.1), About you and Income (M3.2), fixed costs (M3.3), goals and Home "Finish setup" (M3.4). PRs #25–#28, all green, 64 device tests on the last run. The founder checked the preview APK on a phone: install, open, onboarding and the SMS permission prompt all work.
+
 ## SRS v2.2 — the commercial model
 
 The founder delivered SRS v2.1 and a plans/costs/project-plan document. v2.1 was written from SRS v1.0, so three of its requirement numbers (FR-77, FR-78, FR-79) collided with requirements this repository has already built and merged: rule change once a day, SMS catch-up after a restart, and skippable onboarding. His decision, and the right one: **never renumber shipped requirements.** The repo keeps FR-77 to FR-79, and the new, unbuilt block was renumbered to FR-80 onward (32 new requirements, FR-80 to FR-111).

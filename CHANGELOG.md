@@ -17,6 +17,8 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 - **Milestones** (`docs/CLAUDE_CODE_PROMPT.md`): M4–M19 with the founder's dated project plan; launch target 25 February 2027.
 - **CLAUDE.md:** business model, the no-account rule and server-side entitlement checks.
 
+## [0.4.0] — M3: onboarding
+
 ### Added
 - **Onboarding: goals** (M3.4, FR-14, FR-15):
   - Presets (Emergency fund, Trip, Bike, Phone, Wedding, Course) and custom goals, with target, amount already saved and an optional target month (next month or later).
