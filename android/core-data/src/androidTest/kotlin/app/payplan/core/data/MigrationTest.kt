@@ -184,9 +184,13 @@ class MigrationTest {
         val db = helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5)
 
         // v4's unique index let NULLs repeat, so two plans for all income were
-        // possible; uniq_one_combined_plan does not allow a second.
+        // possible. onlyCombined is 1 on the combined plan and its unique
+        // index allows no second — the row the app would write is refused.
         assertThrows(SQLException::class.java) {
-            db.execSQL("INSERT INTO plans (id, incomeSourceId, mode) VALUES (2, NULL, 'combined')")
+            db.execSQL(
+                "INSERT INTO plans (id, incomeSourceId, mode, onlyCombined) " +
+                    "VALUES (2, NULL, 'combined', 1)",
+            )
         }
         db.query("SELECT COUNT(*) FROM plans").use {
             it.moveToFirst()

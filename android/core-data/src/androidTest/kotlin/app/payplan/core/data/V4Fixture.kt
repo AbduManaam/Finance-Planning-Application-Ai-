@@ -54,12 +54,13 @@ internal fun SupportSQLiteDatabase.seedV4Data() {
 
 /** Q-O: the plan that existed becomes the combined plan, and nothing else moves. */
 internal fun SupportSQLiteDatabase.assertPlanSurvived() {
-    query("SELECT id, incomeSourceId, mode FROM plans").use {
+    query("SELECT id, incomeSourceId, mode, onlyCombined FROM plans").use {
         assertEquals("one plan, as before", 1, it.count)
         it.moveToFirst()
         assertEquals(1L, it.getLong(0))
         assertTrue("still the plan for all income", it.isNull(1))
         assertEquals("combined", it.getString(2))
+        assertEquals("flagged as the one combined plan", 1L, it.getLong(3))
     }
     // The plan's whole history, in order, byte for byte.
     query(

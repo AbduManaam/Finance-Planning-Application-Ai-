@@ -49,27 +49,24 @@ class LocalPlanRepository(
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : PlanRepository {
     /**
-     * The mode is [PlanMode.Combined] for every plan v1 creates (Q-O). This
+     * The mode is [PlanMode.Combined] for every plan v1 creates (Q-O), derived
+     * by [PlanEntity] from the income source so the row cannot contradict
+     * itself. This
      * class cannot read `profile.planPerSource` — it is handed a database and
      * a clock and nothing else — so the user's onboarding preference cannot
      * quietly become a second answer to how a plan was built. When per-income
      * plans arrive in Plus, the preference becomes the input that chooses this
      * value; until then the column records one fact, written in one place.
      *
-     * `uniq_one_combined_plan` (v5) keeps the combined plan single in the
-     * database; this transaction stops a race from reaching it.
+     * `PlanEntity.onlyCombined` and its unique index (v5) keep the combined
+     * plan single in the database; this transaction stops a race from
+     * reaching it.
      */
     override suspend fun planId(incomeSourceId: Long?): Long {
         val db = database()
         return db.withTransaction {
             val dao = db.planDao()
-            dao.forIncome(incomeSourceId)?.id
-                ?: dao.insert(
-                    PlanEntity(
-                        incomeSourceId = incomeSourceId,
-                        mode = if (incomeSourceId == null) PlanMode.Combined.key else PlanMode.PerSource.key,
-                    ),
-                )
+            dao.forIncome(incomeSourceId)?.id ?: dao.insert(PlanEntity(incomeSourceId = incomeSourceId))
         }
     }
 

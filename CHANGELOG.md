@@ -5,7 +5,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
-- **One combined plan, written on the plan row** (FR-9, Q-O): schema v5 adds `plans.mode`, `combined` in v1 with `per_source` reserved for the Plus feature that plans each income separately, so that feature needs no migration. A partial unique index now keeps the combined plan single: SQLite counts NULLs as distinct, so the v4 index on the income source allowed two plans with no income source.
+- **One combined plan, written on the plan row** (FR-9, Q-O): schema v5 adds `plans.mode`, `combined` in v1 with `per_source` reserved for the Plus feature that plans each income separately, so that feature needs no migration. A new `onlyCombined` flag and its unique index keep the combined plan single: SQLite counts NULLs as distinct, so the v4 index on the income source allowed two plans with no income source at all.
 - **The per-income plan question is hidden for v1** (FR-9, Q-O): all income is planned together, so the onboarding choice had nothing to switch. The column, the strings and the stored preference are kept; the choice returns at M12 with Plus.
 - **Changing your mind during onboarding is free** (FR-77, Q-N): the once-a-day limit on rule changes starts only when onboarding commits the plan. Every choice and re-choice inside onboarding is stored as an onboarding version, which the day's count ignores, so the first change after the plan is activated still has the whole day.
 - **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
