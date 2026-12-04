@@ -4,6 +4,8 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [0.4.0] — M3: onboarding
+
 ### Added
 - **Onboarding: goals** (M3.4, FR-14, FR-15):
   - Presets (Emergency fund, Trip, Bike, Phone, Wedding, Course) and custom goals, with target, amount already saved and an optional target month (next month or later).
