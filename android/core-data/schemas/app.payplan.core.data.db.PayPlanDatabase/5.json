@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "1d6c299e1b8daf7f3578fe3dfbdbfdc2",
+    "identityHash": "36ab82d339fc5c4980f585e92203ed65",
     "entities": [
       {
         "tableName": "profile",
@@ -336,7 +336,7 @@
       },
       {
         "tableName": "plans",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `incomeSourceId` INTEGER, `mode` TEXT NOT NULL DEFAULT 'combined', FOREIGN KEY(`incomeSourceId`) REFERENCES `income_sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `incomeSourceId` INTEGER, `mode` TEXT NOT NULL DEFAULT 'combined', `onlyCombined` INTEGER, FOREIGN KEY(`incomeSourceId`) REFERENCES `income_sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -355,6 +355,11 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "'combined'"
+          },
+          {
+            "fieldPath": "onlyCombined",
+            "columnName": "onlyCombined",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -372,6 +377,15 @@
             ],
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_plans_incomeSourceId` ON `${TABLE_NAME}` (`incomeSourceId`)"
+          },
+          {
+            "name": "index_plans_onlyCombined",
+            "unique": true,
+            "columnNames": [
+              "onlyCombined"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_plans_onlyCombined` ON `${TABLE_NAME}` (`onlyCombined`)"
           }
         ],
         "foreignKeys": [
@@ -475,7 +489,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1d6c299e1b8daf7f3578fe3dfbdbfdc2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '36ab82d339fc5c4980f585e92203ed65')"
     ]
   }
 }

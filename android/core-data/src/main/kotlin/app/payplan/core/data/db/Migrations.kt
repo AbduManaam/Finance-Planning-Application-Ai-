@@ -24,7 +24,7 @@ val MIGRATION_4_5 =
     object : Migration(4, 5) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE plans ADD COLUMN mode TEXT NOT NULL DEFAULT 'combined'")
-            db.execSQL("ALTER TABLE plans ADD COLUMN onlyCombined INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE plans ADD COLUMN onlyCombined INTEGER")
             db.execSQL(
                 "UPDATE plans SET onlyCombined = 1 WHERE incomeSourceId IS NULL " +
                     "AND id = (SELECT MIN(id) FROM plans WHERE incomeSourceId IS NULL)",
