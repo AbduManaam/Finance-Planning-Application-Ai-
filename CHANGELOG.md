@@ -4,6 +4,9 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Added
+- **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
+
 ### Changed
 - **SRS v2.2** (`docs/srs.md`): the commercial model is decided and changes real requirements.
   - The app works **with no account**; OTP login is only for backup, restore and paid plans (FR-1).

@@ -427,6 +427,21 @@ What actually changes for the build:
 - **Free's goal limit (1 goal + emergency fund)** is not enforced yet. The goals screen built in M3.4 has no limit, which is correct for now: every new install is in the trial. The limit arrives with billing in M12.
 - **Decisions already made here stay made:** Invest counts toward goals (D-3), MSG91 (D-4), the ₹200 daily floor (D-5).
 - **One wording fix:** the pack documents say "a pack = an event", but the loan/EMI payoff simulator is a decision tool, not an event. The SRS says so explicitly, so nobody later builds vendors and a checklist for it.
+
+## Phase 15 — the monthly amount while typing (FR-12)
+
+A fixed cost paid every few months was only read back as a monthly amount **after** it was saved, on its card. The founder's phone check found the gap: on the form, "₹12,000" next to "Every year" reads as ₹12,000 a month.
+
+**What was built**
+
+- Under the amount field, `₹12,000 · Every year = ₹1,000 each month`, for every repeat period above one month.
+- The number comes from the engine (`FixedCostMath.setAside` on the typed cost), never from Kotlin arithmetic: CLAUDE.md allows no second place where money is worked out.
+- The view model asks the engine on every change to the form, cancels the previous question, and shows an answer only while the form still holds the amount and period it was asked about. The screen checks the same thing again before drawing, so a frame between a keystroke and the engine's answer never shows a stale figure.
+
+**Problems**
+
+1. **A slow answer could land beside a newer amount.** Found while writing the code, not on a phone: the engine call is suspending, so typing ₹12,000 then ₹24,000 could leave "₹1,000 each month" under ₹24,000. *Fix:* one job at a time, plus an identity check against the open form before the answer is stored, because cancellation cannot stop a coroutine that has already resumed. *Test:* `aLateAnswerNeverLandsBesideANewerAmount` uses a deliberately slow engine fake. *Lesson:* an async answer about typed input needs the input it was asked about carried with it.
+
 ## Phase 16 — the app without an account (FR-1)
 
 Until now the login stood between the language choice and everything else: no account, no app. That is the wrong order for this product. Someone trying PayPlan for the first time has no reason to hand over a phone number before seeing what it does, and the plan lives on the phone anyway — the account buys backup, restore and the paid features, nothing else.

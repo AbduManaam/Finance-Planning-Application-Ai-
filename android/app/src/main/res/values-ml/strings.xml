@@ -143,6 +143,7 @@
     <string name="fixed_paid_from">%1$s-ൽ നിന്ന്</string>
     <string name="fixed_summary">%1$s · %2$s · %3$d-ാം തീയതി</string>
     <string name="fixed_set_aside">ഓരോ മാസവും %1$s മാറ്റിവയ്ക്കും</string>
+    <string name="fixed_monthly_hint">%1$s · %2$s = ഓരോ മാസവും %3$s</string>
     <string name="fixed_total">ഓരോ മാസവും മാറ്റിവയ്ക്കുന്നത്: %1$s</string>
     <string name="fixed_total_failed">മാസം മാറ്റിവയ്ക്കേണ്ട തുക കണക്കാക്കാനായില്ല. മുകളിലെ ചെലവുകൾ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="fixed_none">എനിക്ക് സ്ഥിര ചെലവുകളില്ല</string>
