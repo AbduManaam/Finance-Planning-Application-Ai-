@@ -410,6 +410,10 @@ Team: Abdu Manam (founder, product owner, Go backend) with Claude Code as develo
    - *Fix:* the tests compute the month with `YearMonth` arithmetic. The app code already did; only the tests did arithmetic on the number.
    - *Lesson:* YYYYMM is a key, not a number to add to. Run date tests across a year boundary (December here caught it).
 
+## Release v0.4.0 — M3 onboarding
+
+M3 is complete: onboarding data (M3.1), About you and Income (M3.2), fixed costs (M3.3), goals and Home "Finish setup" (M3.4). PRs #25–#28, all green, 64 device tests on the last run. The founder checked the preview APK on a phone: install, open, onboarding and the SMS permission prompt all work.
+
 ## Phase 16 — the app without an account (FR-1)
 
 Until now the login stood between the language choice and everything else: no account, no app. That is the wrong order for this product. Someone trying PayPlan for the first time has no reason to hand over a phone number before seeing what it does, and the plan lives on the phone anyway — the account buys backup, restore and the paid features, nothing else.
