@@ -4,7 +4,9 @@ Rules for every Claude Code session in this repo. Sources of truth, in order: `d
 
 ## Product non-negotiables
 
-- PayPlan **never holds, moves or pays money**. Payments happen only in the user's own UPI/bank app.
+- PayPlan **never holds, moves or pays money**. Payments happen only in the user's own UPI/bank app. All purchases happen inside Google Play; the app never stores a card.
+- **The app works with no account.** Login (OTP) is only for cloud backup, restore and paid plans (FR-1).
+- **Entitlements are verified server-side** against the Google Play Developer API; the phone's claim is never trusted alone (FR-97).
 - **No investment, stock, fund, tax or legal advice.** "Invest" is only a bucket name.
 - **Money = integer paise (int64 / Long)** everywhere. No floats, no `BigDecimal` in money paths. Rounding rules: ADR-0003.
 - **SMS text never leaves the phone.** Skip OTP and promo SMS. Store only amount, merchant/person, date, last 4 digits, SMS hash.
@@ -18,7 +20,7 @@ Rules for every Claude Code session in this repo. Sources of truth, in order: `d
 
 ## Decisions (do not reopen without asking)
 
-Name **PayPlan**, application ID `in.payplan.app` (only in `android/gradle.properties`; Kotlin packages use `app.payplan` because `in` is a Kotlin keyword). Freemium, cloud AI later (₹49/month, 3 free/day, gateable). Invest and Save count toward goals (config flag). MSG91 for OTP. Spend floor ₹200/day. Bucket kinds per rule: `docs/srs.md` §4.5. Full list: `docs/srs.md` §8.
+Name **PayPlan**, application ID `in.payplan.app` (only in `android/gradle.properties`; Kotlin packages use `app.payplan` because `in` is a Kotlin keyword). **Free + one-time packs + PayPlan Plus** (D-2): Free forever; packs ₹49–99 once, active 1 year then read-only; Plus ₹59/month or ₹499/year with every pack; every new install gets a complete 30-day trial, cloud AI excluded. Billing, Scan & Pay and bill storage are **v1**. Cloud AI (v2) is Plus-only, 100 questions a month. Invest and Save count toward goals (config flag). MSG91 for OTP. Spend floor ₹200/day. Bucket kinds per rule: `docs/srs.md` §4.5. Full list: `docs/srs.md` §8.
 
 ## Repository
 

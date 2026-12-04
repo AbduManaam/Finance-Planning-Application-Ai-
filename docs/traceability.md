@@ -8,7 +8,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 
 | ID | Requirement (short) | Priority | Milestone | Code | Tests | Status |
 |---|---|---|---|---|---|---|
-| FR-1 | The app shall let the user sign up and log in with a mobile number and a one-time passw… | Must | M2, M10 | android/core-data (auth: Login, PhoneNumber, stores; schema v2); android/app (LoginViewModel, LoginScreen) | LoginTest, PhoneNumberTest, LoginViewModelTest, AppViewModelTest; AuthStoresTest, MigrationTest, LoginScreenTest (device) | 🟨 app done on a fake backend (code 123456); server login M10 |
+| FR-1 | The app shall be fully usable without any account; OTP login only for backup, restore and paid plans | Must | M2, M10 | android/core-data (auth: Login, PhoneNumber, stores; schema v2); android/app (LoginViewModel, LoginScreen) | LoginTest, PhoneNumberTest, LoginViewModelTest, AppViewModelTest; AuthStoresTest, MigrationTest, LoginScreenTest (device) | 🟨 login screen done on a fake backend (code 123456); the no-account path and server login are M10 |
 | FR-2 | The app shall auto-fill the OTP from the SMS when possible | Should | M2, M10 | android/app LoginScreen (SMS OTP autofill content type; sixth digit submits) | LoginViewModelTest | 🟨 keyboard/autofill hint only; SMS Retriever needs the real MSG91 message (M10) |
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fa… | Must | M2 | android/app (lock: AppLockPolicy, AppLock, BiometricAuthenticator; LockScreen; Settings switch; FLAG_SECURE) | AppLockPolicyTest, AppViewModelTest; AppLockScreensTest, ProfileRepositoryTest (device) | ✅ (prompt itself checked by hand on a phone; emulator has no enrolled biometrics) |
 | FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later | Must | M2 | android/app (AppViewModel, LanguageScreen, SettingsScreen, AppCompatLocaleController); android/core-data (ProfileRepository) | AppViewModelTest; LanguageScreensTest, ProfileRepositoryTest (device) | ✅ (Malayalam text needs native-speaker review) |
@@ -78,15 +78,48 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-65 | Tapping the bubble shall listen to a question, check the plan and reply on screen and b… | Later (v2) | Later | engine/afford.go (verdict) | TestSRSAcceptance/FR-65 | 🟨 |
 | FR-66 | After an OK answer, the user may add the spend to a bucket in one tap; it is matched la… | Later (v2) | Later | | | ⬜ |
 | FR-67 | The bubble can be hidden by dragging to × and turned off in Settings | Later (v2) | Later | | | ⬜ |
-| FR-68 | The user may scan a UPI QR, type the amount, pick a bucket and see a budget check befor… | Later (v2) | Later | | | ⬜ |
-| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; t… | Later (v2) | Later | | | ⬜ |
-| FR-70 | The payment shall be confirmed by matching the bank SMS | Later (v2) | Later | | | ⬜ |
+| FR-68 | The user may scan a UPI QR, type the amount, pick a bucket and see a budget check befor… | Must | M14 | | | ⬜ |
+| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; t… | Must | M14 | | | ⬜ |
+| FR-70 | The payment shall be confirmed by matching the bank SMS | Must | M14 | | | ⬜ |
 | FR-71 | The user may photograph a bill or receipt; the app reads amount and shop on the phone a… | Later (v2) | Later | | | ⬜ |
 | FR-72 | Admins shall never see any user's money data (amounts, merchants, buckets, goals) | Must | M10 | | | ⬜ |
 | FR-73 | Admins shall see totals (signups, active users, retention, rule popularity from privacy… | Must | M10 | | | ⬜ |
 | FR-74 | Admins shall update SMS parser rules, presets, defaults, assistant prompts and feature… | Must | M10 | | | ⬜ |
 | FR-75 | Admins shall handle support tickets and data export/deletion requests with proof of com… | Must | M10 | | | ⬜ |
 | FR-76 | Every admin action shall be written to an append-only audit log; roles are Super admin,… | Must | M10 | | | ⬜ |
+
+| FR-80 | The income types offered shall include money from abroad, named in English and Malayalam | Must | M5 | | | ⬜ |
+| FR-81 | Money from abroad shall be planned as irregular income by default | Must | M5 | | | ⬜ |
+| FR-82 | A household with a local salary and money from abroad may plan each separately | Must | M5 | | | ⬜ |
+| FR-83 | A credit SMS matching an income source shall notify within a minute with a plan action | Must | M6 | | | ⬜ |
+| FR-84 | The pay-day notification fires from the SMS, not the date; a quieter reminder at 20:00 | Must | M6 | | | ⬜ |
+| FR-85 | The pay-day notification runs on the phone; no server push | Must | M6 | | | ⬜ |
+| FR-86 | Three plans (Free, Plan pack, PayPlan Plus); Settings shows the active plan and expiry | Must | M12 | | | ⬜ |
+| FR-87 | Every new install gets PayPlan Plus free for 30 days, with no card | Must | M12 | | | ⬜ |
+| FR-88 | The trial includes every Plus feature and every pack, except cloud AI | Must | M12 | | | ⬜ |
+| FR-89 | The trial is bound to the Google Play account; reinstalling grants no second trial | Must | M12 | | | ⬜ |
+| FR-90 | Day 28 shows the user's own month, then names exactly what Free loses | Must | M12 | | | ⬜ |
+| FR-91 | Trial end moves to Free without deleting anything; extra data becomes read-only | Must | M12 | | | ⬜ |
+| FR-92 | Free excludes scan and pay, backup, bill storage, >1 goal + EF, >2 months editable | Must | M12 | | | ⬜ |
+| FR-93 | A pack is a one-time purchase, ₹49–99, active 365 days from purchase | Must | M12 | | | ⬜ |
+| FR-94 | An expired pack is read-only: readable, exportable, bills downloadable; no edits | Must | M12 | | | ⬜ |
+| FR-95 | A pack may be extended by a further 365 days with a one-time purchase | Should | M12 | | | ⬜ |
+| FR-96 | Plus at ₹59/month or ₹499/year via Google Play Billing, including every pack | Must | M12 | | | ⬜ |
+| FR-97 | Entitlements verified server-side against the Google Play Developer API | Must | M10, M12 | | | ⬜ |
+| FR-98 | Entitlements valid offline 14 days, then fall back to Free with a clear message | Must | M10, M12 | | | ⬜ |
+| FR-99 | Cloud AI capped at 100 questions per subscriber per month, counted server-side | Must (v2) | Later | | | ⬜ |
+| FR-100 | A purchase restores on any phone the user signs in to, without contacting support | Must | M10, M12 | | | ⬜ |
+| FR-101 | The app never pays, holds money or stores a card; purchases happen in Google Play | Must | M12 | | | ⬜ |
+| FR-102 | A pack splits an event budget into 6+ parts that do not count toward the Free goal limit | Must | M11 | | | ⬜ |
+| FR-103 | Each part is funded by its own due date, not all by the final date | Must | M11 | | | ⬜ |
+| FR-104 | Vendor list with advance paid, balance due per vendor and a running total owed | Must | M11 | | | ⬜ |
+| FR-105 | Contributions from other people reduce the user's own monthly target | Must | M11 | | | ⬜ |
+| FR-106 | A bill photo attaches to a specific payment; compressed on the phone before upload | Must | M11, M13 | | | ⬜ |
+| FR-107 | A what-if shows the new monthly amount before the change is applied | Must | M11 | | | ⬜ |
+| FR-108 | Month-by-month checklist with a reminder before each milestone | Must | M11 | | | ⬜ |
+| FR-109 | The whole pack plan exports and shares as a PDF | Must | M11 | | | ⬜ |
+| FR-110 | Pack and its bills are backed up for pack buyers; all other backup is Plus | Must | M11, M13 | | | ⬜ |
+| FR-111 | A detected payment that could belong to an active pack asks before being applied | Must | M11 | | | ⬜ |
 
 ## Non-functional requirements
 
