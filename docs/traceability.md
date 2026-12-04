@@ -27,12 +27,12 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-16 | With no target date, the app shall calculate a ready-by month by month-by-month simulat… | Must | M1, M4 | engine/goals.go | TestFixtureGoalDates, TestPropertyMoreSavingsNeverLater | 🟨 |
 | FR-17 | With a target date, the app shall check it and, if missed, suggest in order: a standard… | Must | M1, M4 | engine/goalcheck.go | TestFixtureGoalDateCheckCustomSplit, TestGoalDateCheckTargetMonthNotCounted | 🟨 |
 | FR-18 | The app shall not suggest a split that leaves daily spend below a floor (default ₹200/d… | Must | M1, M4 | engine/goalcheck.go | TestGoalCheckRespectsFloor | 🟨 |
-| FR-19 | The app shall offer rules: 50·30·20, 75·15·10, 80·20, 6 Jars, Custom (presets 70·15·15,… | Must | M1, M4 | engine/rules.go | TestStandardRulesAreValidAndIndependent | 🟨 |
-| FR-20 | Each rule screen shall show the user's own amounts per month, week and day, and the goa… | Must | M1, M4 | engine/daily.go | TestFixtureSplit751510 | 🟨 |
-| FR-21 | The app shall recommend one rule from the user's profile without locking the others | Must | M1, M4 | engine/recommend.go | TestRecommend | 🟨 |
-| FR-22 | Custom shall only save when parts total 100% | Must | M1, M4 | engine/rules.go | TestSRSAcceptance/FR-22 | 🟨 |
-| FR-23 | Zero-based shall let the user give every rupee a named job until ₹0 is left | Must | M1, M4 | engine/split.go | TestFixtureFreelanceZeroBased, TestSRSAcceptance/FR-23 | 🟨 |
-| FR-24 | The split shall pay fixed costs first, floor each bucket to the rupee and put leftover… | Must | M1, M4 | engine/split.go | TestPropertySplit, FuzzSplit, TestSplitLeftoverGoesToSave | 🟨 |
+| FR-19 | The app shall offer rules: 50·30·20, 75·15·10, 80·20, 6 Jars, Custom (presets 70·15·15,… | Must | M1, M4 | engine/rules.go, android/engine-bridge Plan.kt | TestStandardRulesAreValidAndIndependent, PlanDeviceTest.theSixStandardRulesAreOfferedAndEachTotalsOneHundredPercent | 🟨 |
+| FR-20 | Each rule screen shall show the user's own amounts per month, week and day, and the goa… | Must | M1, M4 | engine/daily.go, android/engine-bridge Plan.kt | TestFixtureSplit751510, PlanTest.periodsReadsMonthWeekAndDay, PlanDeviceTest.seventyFiveFifteenTenOnArjunsToPlan | 🟨 |
+| FR-21 | The app shall recommend one rule from the user's profile without locking the others | Must | M1, M4 | engine/recommend.go, android/engine-bridge Plan.kt | TestRecommend, PlanDeviceTest.recommendMatchesTheOccupation | 🟨 |
+| FR-22 | Custom shall only save when parts total 100% | Must | M1, M4 | engine/rules.go, android/engine-bridge Plan.kt | TestSRSAcceptance/FR-22, PlanTest.aSplitOverOneHundredPercentIsItsOwnAnswer, PlanDeviceTest.aSplitThatDoesNotTotalOneHundredPercentIsRefused | 🟨 |
+| FR-23 | Zero-based shall let the user give every rupee a named job until ₹0 is left | Must | M1, M4 | engine/split.go, android/engine-bridge Plan.kt | TestFixtureFreelanceZeroBased, TestSRSAcceptance/FR-23, PlanDeviceTest.zeroBasedNeedsEveryRupeeToHaveAJob | 🟨 |
+| FR-24 | The split shall pay fixed costs first, floor each bucket to the rupee and put leftover… | Must | M1, M4 | engine/split.go, android/engine-bridge Plan.kt | TestPropertySplit, FuzzSplit, TestSplitLeftoverGoesToSave, PlanDeviceTest.everySplitKeepsEveryRupee | 🟨 |
 | FR-77 | The rule or its percentages may change at most once a day; fixed costs and goals may ch… | Should | M7 | | | ⬜ |
 | FR-25 | The user shall add a spend manually (amount, bucket, category, note) | Must | M5 | | | ⬜ |
 | FR-26 | The user shall add a spend by voice ("Spent 200 on tea"); the app shall show the parsed… | Must | M5 | | | ⬜ |
