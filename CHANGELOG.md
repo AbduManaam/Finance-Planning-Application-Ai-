@@ -14,6 +14,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 - **The rules screen** (FR-19–FR-21, FR-77): all six rules — 50·30·20, 75·15·10, 80·20, 6 Jars, Custom and Zero-based — each with a short explanation, who it suits and its trade-off. Every card shows the user's own amounts: Spend per month, week and day, and each bucket's amount when the card is opened. The rule the engine suggests for the user's occupation wears a Recommended badge and nothing else is locked. Choosing a rule saves a plan version; a second change on the same day is refused with the day of the last change and the day the next one is allowed. Reached from Home.
 
 ### Changed
+- **SRS v2.2 clarifications** (`docs/srs.md`, decided 2026-12-04): FR-77's once-a-day limit starts only when onboarding commits the plan, so choosing and re-choosing a rule inside onboarding costs nothing (Q-N); and v1 plans all income in **one combined view with one daily safe-to-spend number**, with salary and irregular income keeping separate engine treatment and per-income plans deferred to Plus (Q-O). FR-9, FR-82 and the plan entity in §6.3 follow.
 - **SRS v2.2** (`docs/srs.md`): the commercial model is decided and changes real requirements.
   - The app works **with no account**; OTP login is only for backup, restore and paid plans (FR-1).
   - Three plans: Free; plan packs ₹49–99 once, active 1 year then read-only; PayPlan Plus ₹59/month or ₹499/year with every pack. Every new install gets a complete 30-day trial, cloud AI excluded (FR-86–FR-101, D-2, D-8).

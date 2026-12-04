@@ -540,6 +540,25 @@ Zero-based's card is present and explained (FR-19's acceptance), but it cannot b
 
 M4.4: Custom's own percentages with the 100% check (FR-22) and the zero-based job list (FR-23), both with before → after and nothing applied until the user taps Apply.
 
+## Phase 20 — two decisions written down (FR-77, FR-9)
+
+Documentation only: no code changed, and PR #35 was deliberately left alone so the implementation scope stays separate.
+
+**What the founder decided (2026-12-04)**
+
+1. **FR-77, onboarding (Q-N).** The once-a-day rule-change limit starts only when onboarding commits the plan. The first choice *and any re-choices inside onboarding* are not changes, so the day the plan is activated still has its full allowance.
+2. **FR-9, several incomes (Q-O).** v1 Free plans all income in one combined view and shows exactly one daily safe-to-spend number. Salary and irregular income still get separate engine treatment: salary drives the regular budget, irregular income is planned at its conservative minimum and tops its buckets up only when money actually arrives. Independent per-income plans are a Plus feature after v1.
+3. **`plans.mode`,** TEXT NOT NULL DEFAULT `'combined'`, with `'per_source'` reserved. Recorded in the SRS; not yet built.
+
+**What this changed**
+
+FR-9's requirement no longer offers a v1 choice between one plan and one per source — it asks only which income pays fixed costs. FR-82 followed, because its acceptance line said "two sources, two plans", which v1 will not do. FR-77 gained the onboarding carve-out in both its requirement and its acceptance. §6.3 gained a `Plan` row carrying `mode`, so the reserved value is written down where the data model lives rather than only in a migration.
+
+**What the decisions do not yet match in the code**
+
+- Q-N is only half true today. `PlanVersionDao.changesOn` already ignores versions whose reason is `onboarding`, so the *first* choice costs nothing. But `RulesViewModel.choose` picks the reason by asking whether a version exists at all: the second save is `mid_month` even when the user is still inside onboarding, so a re-choice there would be refused. Closing it needs the view model to read `profile.onboardingStep` and keep using `onboarding` until that step is `done`. Left for the implementation task, not done here.
+- `plans.mode` does not exist in any schema version, and `profile.planPerSource` (a boolean, schema v3) currently carries the same intent. Adding `mode` without deciding which of the two is authoritative would leave two sources of truth. Reported to the founder before touching the schema.
+
 ## Phase 21 — the plan's mode, and onboarding's free re-choices (FR-9, FR-77)
 
 Three things the founder decided on 2026-12-04, kept out of M4.4 on purpose: a schema change and an onboarding rule are not percentage editors, and reviewing them together would have made both harder to read.
@@ -572,4 +591,6 @@ Two things worth stating plainly. First, `ALTER TABLE … ADD COLUMN … DEFAULT
 
 **Note on the previous commit**
 
-`d3981e7` carried a message naming the CHANGELOG and the journal, but a failed edit meant it contained only `docs/traceability.md`; this commit holds the other two. The CHANGELOG bullets sit at the top of `[Unreleased] ### Added` on purpose, away from the `### Changed` lines PR #36 touches, so the two merge without a conflict.
+`d3981e7` carried a message naming the CHANGELOG and the journal, but a failed edit meant it contained only `docs/traceability.md`; the next commit holds the other two.
+
+The CHANGELOG bullets were put at the top of `[Unreleased] ### Added`, away from the `### Changed` lines PR #36 touched, and that file did merge cleanly. This one did not: every PR appends a phase to the end of `docs/journal.md`, so #35, #36 and this branch each wrote a different ending and git stopped three times. Keeping both sides in order is quick, but the cost is now recurring, and the fix — one file per phase under `docs/journal/`, with the index generated — has been put to the founder as a change of its own.
