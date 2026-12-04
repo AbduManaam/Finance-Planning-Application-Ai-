@@ -18,6 +18,7 @@ import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,12 +42,25 @@ data class FixedCostForm(
     val problems: List<InputProblem> = emptyList(),
 )
 
+/**
+ * FR-12 on the open form: what the amount being typed works out to each
+ * month. Carries the amount and period it was worked out for, so a late
+ * answer is never shown beside a newer amount.
+ */
+data class FormMonthly(
+    val amountPaise: Long,
+    val repeatMonths: Int,
+    val monthlyPaise: Long,
+)
+
 data class FixedCostsUiState(
     val costs: List<FixedCost> = emptyList(),
     val incomes: List<IncomeSource> = emptyList(),
     /** From the engine (FR-12), always for exactly [costs]; null when it could not be worked out. */
     val setAside: SetAside? = null,
     val form: FixedCostForm? = null,
+    /** The monthly line under the amount on [form]; null while there is nothing to show. */
+    val formMonthly: FormMonthly? = null,
     val saveFailed: Boolean = false,
 ) {
     /** The engine refused the costs (a bug); shown instead of silently hiding the total. */
@@ -68,13 +82,29 @@ class FixedCostsViewModel
         private val profiles: ProfileRepository,
         private val math: FixedCostMath,
     ) : ViewModel() {
+        private var formState by mutableStateOf<FixedCostForm?>(null)
+
         /**
          * The open form, as typed. Compose snapshot state, read directly by the
          * screen: every key press updates it synchronously. Going through the
          * combined state flow would show each letter a frame late (typing lag).
+         * Every change asks the engine again for [formMonthly].
          */
-        var form by mutableStateOf<FixedCostForm?>(null)
+        var form: FixedCostForm?
+            get() = formState
+            private set(value) {
+                formState = value
+                refreshFormMonthly(value)
+            }
+
+        /**
+         * FR-12 while typing: "₹12,000 · Every year = ₹1,000 each month", so a
+         * yearly amount is understood before it is saved. It comes from the
+         * engine, like every money number (CLAUDE.md).
+         */
+        var formMonthly by mutableStateOf<FormMonthly?>(null)
             private set
+        private var monthlyJob: Job? = null
         private val saveFailed = MutableStateFlow(false)
 
         /** Costs and their set-aside travel together, so a total never sits next to another list. */
@@ -158,6 +188,34 @@ class FixedCostsViewModel
             }
 
         fun back() = write { profiles.setOnboardingStep(OnboardingStep.Income) }
+
+        /**
+         * Only the newest answer is shown: the previous job is cancelled, and a
+         * job that finished just as the form moved on throws its answer away.
+         */
+        private fun refreshFormMonthly(form: FixedCostForm?) {
+            monthlyJob?.cancel()
+            val amount = form?.amount?.let(Rupees::parse) ?: 0L
+            if (form == null || form.repeatMonths <= 1 || amount <= 0) {
+                formMonthly = null
+                return
+            }
+            val cost =
+                FixedCost(
+                    preset = form.preset,
+                    name = form.name,
+                    amountPaise = amount,
+                    dueDay = 1,
+                    repeatMonths = form.repeatMonths,
+                )
+            monthlyJob =
+                viewModelScope.launch {
+                    val monthly = math.setAside(listOf(cost))?.totalPaise
+                    if (formState === form) {
+                        formMonthly = monthly?.let { FormMonthly(amount, form.repeatMonths, it) }
+                    }
+                }
+        }
 
         private fun write(
             onFailure: () -> Unit = {},

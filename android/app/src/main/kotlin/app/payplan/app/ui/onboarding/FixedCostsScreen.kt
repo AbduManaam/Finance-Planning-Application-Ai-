@@ -46,7 +46,7 @@ import app.payplan.core.ui.theme.Spacing
 fun FixedCostsRoute(viewModel: FixedCostsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     FixedCostsScreen(
-        state = state.copy(form = viewModel.form),
+        state = state.copy(form = viewModel.form, formMonthly = viewModel.formMonthly),
         actions =
             FixedCostsActions(
                 onPreset = { viewModel.openForm(preset = it) },
@@ -101,7 +101,13 @@ fun FixedCostsScreen(
             label = "new cost",
         ) { adding ->
             if (adding != null) {
-                FixedCostFormCard(adding, stringResource(R.string.fixed_new_title), state.incomes, actions)
+                FixedCostFormCard(
+                    form = adding,
+                    title = stringResource(R.string.fixed_new_title),
+                    monthly = state.formMonthly,
+                    incomes = state.incomes,
+                    actions = actions,
+                )
             } else if (form == null) {
                 PresetChooser(actions)
             }
@@ -138,10 +144,11 @@ private fun CostsWithTotal(
             ) { editing ->
                 if (editing != null) {
                     FixedCostFormCard(
-                        editing,
-                        stringResource(R.string.editing_title, cost.name),
-                        state.incomes,
-                        actions,
+                        form = editing,
+                        title = stringResource(R.string.editing_title, cost.name),
+                        monthly = state.formMonthly,
+                        incomes = state.incomes,
+                        actions = actions,
                     )
                 } else {
                     FixedCostCard(
@@ -233,6 +240,7 @@ private fun FixedCostCard(
 private fun FixedCostFormCard(
     form: FixedCostForm,
     title: String,
+    monthly: FormMonthly?,
     incomes: List<IncomeSource>,
     actions: FixedCostsActions,
 ) {
@@ -258,6 +266,9 @@ private fun FixedCostFormCard(
                 },
             onChange = { text -> actions.onFormChange { it.copy(amount = text) } },
         )
+        // FR-12: a cost paid every few months is read as a monthly amount here,
+        // before it is saved, so "every year" is never mistaken for "a month".
+        MonthlyHint(form, monthly)
         OutlinedTextField(
             value = form.dueDay,
             onValueChange = { text ->
@@ -285,6 +296,30 @@ private fun FixedCostFormCard(
             Button(onClick = { actions.onFormSave(defaultName) }) { Text(stringResource(R.string.save)) }
             TextButton(onClick = actions.onFormCancel) { Text(stringResource(R.string.cancel)) }
         }
+    }
+}
+
+/** Shown only for the amount and period now on the form: a late answer is dropped. */
+@Composable
+private fun MonthlyHint(
+    form: FixedCostForm,
+    monthly: FormMonthly?,
+) {
+    val fits =
+        monthly != null &&
+            monthly.repeatMonths == form.repeatMonths &&
+            monthly.amountPaise == Rupees.parse(form.amount)
+    if (fits && monthly != null) {
+        Text(
+            text =
+                stringResource(
+                    R.string.fixed_monthly_hint,
+                    Rupees.format(monthly.amountPaise),
+                    stringResource(repeatLabelRes(monthly.repeatMonths)),
+                    Rupees.format(monthly.monthlyPaise),
+                ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

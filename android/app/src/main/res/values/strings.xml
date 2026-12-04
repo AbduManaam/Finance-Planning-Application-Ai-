@@ -148,6 +148,7 @@
     <string name="fixed_paid_from">Paid from %1$s</string>
     <string name="fixed_summary">%1$s · %2$s · due on day %3$d</string>
     <string name="fixed_set_aside">%1$s set aside each month</string>
+    <string name="fixed_monthly_hint">%1$s · %2$s = %3$s each month</string>
     <string name="fixed_total">Set aside each month: %1$s</string>
     <string name="fixed_total_failed">The monthly amount could not be worked out. Check the costs above, then try again.</string>
     <string name="fixed_none">I have no fixed costs</string>
