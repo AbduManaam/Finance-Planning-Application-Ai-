@@ -6,7 +6,9 @@ import app.payplan.app.locale.LocaleController
 import app.payplan.app.lock.Authenticator
 import app.payplan.app.lock.BiometricAuthenticator
 import app.payplan.app.plan.EngineFixedCostMath
+import app.payplan.app.plan.EnginePlanMath
 import app.payplan.app.plan.FixedCostMath
+import app.payplan.app.plan.PlanMath
 import app.payplan.core.data.auth.AuthRepository
 import app.payplan.core.data.auth.LocalLoginAttemptStore
 import app.payplan.core.data.auth.LocalSessionStore
@@ -90,4 +92,8 @@ interface PlatformModule {
 
     @Binds
     fun fixedCostMath(impl: EngineFixedCostMath): FixedCostMath
+
+    /** The plan's numbers (FR-19–FR-24). */
+    @Binds
+    fun planMath(impl: EnginePlanMath): PlanMath
 }

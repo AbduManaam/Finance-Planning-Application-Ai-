@@ -47,6 +47,7 @@ import app.payplan.app.ui.onboarding.AboutYouRoute
 import app.payplan.app.ui.onboarding.FixedCostsRoute
 import app.payplan.app.ui.onboarding.GoalsRoute
 import app.payplan.app.ui.onboarding.IncomeRoute
+import app.payplan.app.ui.plan.RulesRoute
 import app.payplan.app.ui.settings.AppLockSetting
 import app.payplan.app.ui.settings.SettingsActions
 import app.payplan.app.ui.settings.SettingsScreen
@@ -66,6 +67,10 @@ private data object SettingsRoute
 /** FR-1: reached from Settings only, for backup, restore and paid features. */
 @Serializable
 private data object LoginDestination
+
+/** FR-19–FR-21: the rules, reached from Home. */
+@Serializable
+private data object RulesDestination
 
 /** Top level: language, app lock, then the main screens. Login is in Settings (FR-1). */
 @Composable
@@ -227,7 +232,13 @@ private fun MainScreens(
 ) {
     NavHost(navController = navController, startDestination = HomeRoute) {
         composable<HomeRoute> {
-            HomeRoute(onOpenSettings = { navController.navigate(SettingsRoute) })
+            HomeRoute(
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenRules = { navController.navigate(RulesDestination) },
+            )
+        }
+        composable<RulesDestination> {
+            RulesRoute(onBack = { navController.popBackStack() })
         }
         composable<SettingsRoute> {
             SettingsScreen(state = state, actions = actions.copy(onBack = { navController.popBackStack() }))

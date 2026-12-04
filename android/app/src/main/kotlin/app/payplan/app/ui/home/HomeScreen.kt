@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,10 +28,16 @@ import app.payplan.core.ui.theme.Spacing
 @Composable
 fun HomeRoute(
     onOpenSettings: () -> Unit,
+    onOpenRules: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state = state, onOpenSettings = onOpenSettings, onOpenSetupItem = viewModel::open)
+    HomeScreen(
+        state = state,
+        onOpenSettings = onOpenSettings,
+        onOpenRules = onOpenRules,
+        onOpenSetupItem = viewModel::open,
+    )
 }
 
 /** Home placeholder until the plan screens arrive (M4–M5), with the "Finish setup" list (FR-79). */
@@ -38,6 +45,7 @@ fun HomeRoute(
 fun HomeScreen(
     state: HomeUiState,
     onOpenSettings: () -> Unit,
+    onOpenRules: () -> Unit,
     onOpenSetupItem: (SetupItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -52,6 +60,7 @@ fun HomeScreen(
         )
         Text(text = stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge)
         if (state.finishSetup.isNotEmpty()) FinishSetup(state.finishSetup, onOpenSetupItem)
+        Button(onClick = onOpenRules) { Text(stringResource(R.string.rules_open)) }
         Text(text = stringResource(R.string.home_placeholder), style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings_title)) }
     }
@@ -83,5 +92,12 @@ private fun SetupItem.labelRes(): Int =
 @Preview(showBackground = true)
 @Composable
 private fun HomeScreenPreview() {
-    PayPlanTheme { HomeScreen(HomeUiState(listOf(SetupItem.Goals)), onOpenSettings = {}, onOpenSetupItem = {}) }
+    PayPlanTheme {
+        HomeScreen(
+            state = HomeUiState(listOf(SetupItem.Goals)),
+            onOpenSettings = {},
+            onOpenRules = {},
+            onOpenSetupItem = {},
+        )
+    }
 }

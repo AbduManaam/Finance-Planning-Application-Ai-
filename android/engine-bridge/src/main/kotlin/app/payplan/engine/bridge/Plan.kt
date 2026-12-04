@@ -2,6 +2,7 @@ package app.payplan.engine.bridge
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -116,6 +117,13 @@ sealed interface ZeroBasedResult {
         val message: String,
     ) : ZeroBasedResult
 }
+
+/**
+ * The rule exactly as the engine is asked for it. This is what a plan version
+ * stores (`plan_versions.splitJson`): replaying a saved plan means sending the
+ * engine the same bytes again, so nothing else ever works out what a rule means.
+ */
+fun EngineRule.toEngineJson(): String = wire.encodeToString(this)
 
 /** FR-19: the standard rules, in the order the app offers them. */
 fun PayPlanEngine.standardRules(): List<EngineRule>? = decodeOrNull(call("standardRules", buildJsonObject { }))
