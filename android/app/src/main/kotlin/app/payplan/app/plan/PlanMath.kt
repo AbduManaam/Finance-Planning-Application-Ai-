@@ -114,17 +114,21 @@ class EnginePlanMath
             val rules = engine.standardRules() ?: return PlanMathResult.Failed
             val options =
                 rules.mapIndexed { index, rule -> option(index, rule, plan.toPlanPaise, daysInCycle, suggested) }
-            if (options.any { it == null }) return PlanMathResult.Failed
-            return PlanMathResult.Ok(
-                RuleChoices(
-                    incomePaise = incomePaise,
-                    monthlyFixedPaise = plan.monthlyFixedPaise,
-                    toPlanPaise = plan.toPlanPaise,
-                    daysInCycle = daysInCycle,
-                    options = options.filterNotNull(),
-                    zeroBasedRecommended = suggested == ZERO_BASED,
-                ),
-            )
+            // One rule the engine refuses is a bug in the rule, not a rule to hide.
+            return if (options.any { it == null }) {
+                PlanMathResult.Failed
+            } else {
+                PlanMathResult.Ok(
+                    RuleChoices(
+                        incomePaise = incomePaise,
+                        monthlyFixedPaise = plan.monthlyFixedPaise,
+                        toPlanPaise = plan.toPlanPaise,
+                        daysInCycle = daysInCycle,
+                        options = options.filterNotNull(),
+                        zeroBasedRecommended = suggested == ZERO_BASED,
+                    ),
+                )
+            }
         }
 
         private fun option(
@@ -134,8 +138,9 @@ class EnginePlanMath
             daysInCycle: Int,
             suggested: String?,
         ): RuleOption? {
-            val plan = (engine.split(toPlanPaise, rule) as? SplitResult.Ok)?.plan ?: return null
-            val spend = engine.periods(plan.totals.spendPaise, daysInCycle) ?: return null
+            val plan = (engine.split(toPlanPaise, rule) as? SplitResult.Ok)?.plan
+            val spend = plan?.let { engine.periods(it.totals.spendPaise, daysInCycle) }
+            if (plan == null || spend == null) return null
             return RuleOption(
                 key = "${rule.id}#$index",
                 id = rule.id,

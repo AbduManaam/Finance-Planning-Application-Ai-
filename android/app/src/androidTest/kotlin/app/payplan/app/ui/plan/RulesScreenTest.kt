@@ -170,80 +170,91 @@ class RulesScreenTest {
 }
 
 /** Arjun's ₹27,000 to plan, as the engine answers it (CLAUDE.md fixtures). */
-private fun arjunsChoices(): RuleChoices {
-    fun option(
-        key: String,
-        id: String,
-        buckets: List<EngineAllocation>,
-        shares: List<Int>,
-        totals: EngineKindTotals,
-        spend: EnginePeriod,
-        recommended: Boolean = false,
-    ) = RuleOption(key, id, buckets, shares, totals, spend, """{"id":"$id"}""", recommended)
-
-    return RuleChoices(
+private fun arjunsChoices() =
+    RuleChoices(
         incomePaise = 4_500_000,
         monthlyFixedPaise = 1_800_000,
         toPlanPaise = 2_700_000,
         daysInCycle = 30,
-        options =
-            listOf(
-                option(
-                    key = "r50#0",
-                    id = "r50",
-                    buckets =
-                        listOf(
-                            EngineAllocation("Needs", BucketKind.Spend, 1_350_000),
-                            EngineAllocation("Wants", BucketKind.Spend, 810_000),
-                            EngineAllocation("Savings", BucketKind.Save, 540_000),
-                        ),
-                    shares = listOf(5_000, 3_000, 2_000),
-                    totals = EngineKindTotals(2_160_000, 0, 540_000),
-                    spend = EnginePeriod(2_160_000, 504_000, 72_000),
-                ),
-                option(
-                    key = "r75#1",
-                    id = "r75",
-                    buckets =
-                        listOf(
-                            EngineAllocation("Spend", BucketKind.Spend, 2_025_000),
-                            EngineAllocation("Invest", BucketKind.Invest, 405_000),
-                            EngineAllocation("Save", BucketKind.Save, 270_000),
-                        ),
-                    shares = listOf(7_500, 1_500, 1_000),
-                    totals = EngineKindTotals(2_025_000, 405_000, 270_000),
-                    spend = EnginePeriod(2_025_000, 472_500, 67_500),
-                    recommended = true,
-                ),
-                option(
-                    key = "r80#2",
-                    id = "r80",
-                    buckets =
-                        listOf(
-                            EngineAllocation("Spend", BucketKind.Spend, 2_160_000),
-                            EngineAllocation("Save", BucketKind.Save, 540_000),
-                        ),
-                    shares = listOf(8_000, 2_000),
-                    totals = EngineKindTotals(2_160_000, 0, 540_000),
-                    spend = EnginePeriod(2_160_000, 504_000, 72_000),
-                ),
-                option(
-                    key = "jars#3",
-                    id = "jars",
-                    buckets = listOf(EngineAllocation("Necessities", BucketKind.Spend, 1_485_000)),
-                    shares = listOf(5_500, 1_000, 1_000, 1_000, 1_000, 500),
-                    totals = EngineKindTotals(2_160_000, 270_000, 270_000),
-                    spend = EnginePeriod(2_160_000, 504_000, 72_000),
-                ),
-                option(
-                    key = "custom#4",
-                    id = "custom",
-                    buckets = listOf(EngineAllocation("Spend", BucketKind.Spend, 1_890_000)),
-                    shares = listOf(7_000, 1_500, 1_500),
-                    totals = EngineKindTotals(1_890_000, 405_000, 405_000),
-                    spend = EnginePeriod(1_890_000, 441_000, 63_000),
-                ),
-            ),
+        options = listOf(fiftyThirtyTwenty(), seventyFiveFifteenTen(), eightyTwenty(), sixJars(), customSeventy()),
         zeroBasedRecommended = false,
     )
+
+private fun option(
+    index: Int,
+    id: String,
+    buckets: List<EngineAllocation>,
+    shares: List<Int>,
+    spend: EnginePeriod,
+): RuleOption {
+    fun total(kind: BucketKind) = buckets.filter { it.kind == kind }.sumOf { it.amountPaise }
+    return RuleOption(
+        key = "$id#$index",
+        id = id,
+        buckets = buckets,
+        shares = shares,
+        totals = EngineKindTotals(total(BucketKind.Spend), total(BucketKind.Invest), total(BucketKind.Save)),
+        spend = spend,
+        splitJson = """{"id":"$id"}""",
+        recommended = false,
+    )
 }
+
+private fun fiftyThirtyTwenty() =
+    option(
+        index = 0,
+        id = "r50",
+        buckets =
+            listOf(
+                EngineAllocation("Needs", BucketKind.Spend, 1_350_000),
+                EngineAllocation("Wants", BucketKind.Spend, 810_000),
+                EngineAllocation("Savings", BucketKind.Save, 540_000),
+            ),
+        shares = listOf(5_000, 3_000, 2_000),
+        spend = EnginePeriod(2_160_000, 504_000, 72_000),
+    )
+
+private fun seventyFiveFifteenTen() =
+    option(
+        index = 1,
+        id = "r75",
+        buckets =
+            listOf(
+                EngineAllocation("Spend", BucketKind.Spend, 2_025_000),
+                EngineAllocation("Invest", BucketKind.Invest, 405_000),
+                EngineAllocation("Save", BucketKind.Save, 270_000),
+            ),
+        shares = listOf(7_500, 1_500, 1_000),
+        spend = EnginePeriod(2_025_000, 472_500, 67_500),
+    ).copy(recommended = true)
+
+private fun eightyTwenty() =
+    option(
+        index = 2,
+        id = "r80",
+        buckets =
+            listOf(
+                EngineAllocation("Spend", BucketKind.Spend, 2_160_000),
+                EngineAllocation("Save", BucketKind.Save, 540_000),
+            ),
+        shares = listOf(8_000, 2_000),
+        spend = EnginePeriod(2_160_000, 504_000, 72_000),
+    )
+
+private fun sixJars() =
+    option(
+        index = 3,
+        id = "jars",
+        buckets = listOf(EngineAllocation("Necessities", BucketKind.Spend, 1_485_000)),
+        shares = listOf(5_500, 1_000, 1_000, 1_000, 1_000, 500),
+        spend = EnginePeriod(2_160_000, 504_000, 72_000),
+    )
+
+private fun customSeventy() =
+    option(
+        index = 4,
+        id = "custom",
+        buckets = listOf(EngineAllocation("Spend", BucketKind.Spend, 1_890_000)),
+        shares = listOf(7_000, 1_500, 1_500),
+        spend = EnginePeriod(1_890_000, 441_000, 63_000),
+    )
