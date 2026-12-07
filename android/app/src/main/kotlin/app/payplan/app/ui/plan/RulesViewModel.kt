@@ -11,6 +11,7 @@ import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
 import app.payplan.core.data.plan.PlanInputsRepository
 import app.payplan.core.data.plan.PlanRepository
+import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,7 +68,7 @@ class RulesViewModel
     constructor(
         private val plans: PlanRepository,
         inputs: PlanInputsRepository,
-        profiles: ProfileRepository,
+        private val profiles: ProfileRepository,
         private val math: PlanMath,
         private val clock: Clock,
     ) : ViewModel() {
@@ -136,13 +137,28 @@ class RulesViewModel
                         planId = id,
                         rule = option.id,
                         splitJson = option.splitJson,
-                        reason = if (first) PlanChangeReason.Onboarding else PlanChangeReason.MidMonth,
+                        reason =
+                            if (first || stillOnboarding()) {
+                                PlanChangeReason.Onboarding
+                            } else {
+                                PlanChangeReason.MidMonth
+                            },
                         effectiveFrom = today(),
                     )
                 }.onSuccess { blocked.value = it as? PlanChangeResult.AlreadyChangedToday }
                     .onFailure { e -> if (e.isStorageFailure()) saveFailed.value = true else throw e }
             }
         }
+
+        /**
+         * FR-77 and Q-N: the once-a-day limit starts only when onboarding has
+         * committed the plan. Until then every choice — the first and any
+         * re-choice — is stored as [PlanChangeReason.Onboarding], which the
+         * day's count ignores, so changing your mind during onboarding costs
+         * nothing. No profile row yet means onboarding has not finished either.
+         */
+        private suspend fun stillOnboarding(): Boolean =
+            profiles.observe().first()?.onboardingStep != OnboardingStep.Done
 
         /**
          * FR-20 needs a day count. The pay-day cycle arrives in M7; until then

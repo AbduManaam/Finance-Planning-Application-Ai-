@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -97,21 +98,31 @@ class OnboardingScreensTest {
                 paysFixedCosts = true,
             )
         val rent = IncomeSource(2, IncomeType.Rent, "Rent received", 1_000_000, IncomeFrequency.Monthly, payDay = 1)
-        val modes = mutableListOf<Boolean>()
+        val payers = mutableListOf<Long>()
         compose.setContent {
             PayPlanTheme {
                 IncomeScreen(
                     IncomeUiState(incomes = listOf(salary, rent)),
-                    IncomeActions(onPlanPerSource = {
-                        modes +=
-                            it
-                    }),
+                    IncomeActions(onPayer = { payers += it.id }),
                 )
             }
         }
         // The label, not the dot; scrolled into view first, as a user would on a small screen.
-        compose.onNodeWithText(text(R.string.income_plan_per_source)).performScrollTo().performClick()
-        assertEquals(listOf(true), modes)
+        compose.onAllNodesWithText(text(R.string.income_pays_fixed_costs))[1].performScrollTo().performClick()
+        assertEquals(listOf(2L), payers)
+    }
+
+    @Test
+    fun v1NeverAsksWhetherToPlanEachIncomeSeparately() {
+        // Q-O: v1 plans all income together, so the question has nothing to
+        // switch. It returns at M12 with Plus; see PLAN_MODE_CHOICE_SHOWN.
+        val salary = IncomeSource(1, IncomeType.Salary, "Salary", 4_500_000, IncomeFrequency.Monthly, payDay = 7)
+        val rent = IncomeSource(2, IncomeType.Rent, "Rent received", 1_000_000, IncomeFrequency.Monthly, payDay = 1)
+        compose.setContent {
+            PayPlanTheme { IncomeScreen(IncomeUiState(incomes = listOf(salary, rent)), IncomeActions()) }
+        }
+        compose.onNodeWithText(text(R.string.income_plan_mode)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.income_plan_per_source)).assertDoesNotExist()
     }
 
     @Test

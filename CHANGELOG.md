@@ -4,7 +4,13 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Security
+- Update the admin web development dependency `minimatch` from 11.0.9 to 11.0.10 to address the vulnerability reported by the CI OSV scan.
+
 ### Added
+- **One combined plan, written on the plan row** (FR-9, Q-O): schema v5 adds `plans.mode`, `combined` in v1 with `per_source` reserved for the Plus feature that plans each income separately, so that feature needs no migration. A new `onlyCombined` flag and its unique index keep the combined plan single: SQLite counts NULLs as distinct, so the v4 index on the income source allowed two plans with no income source at all.
+- **The per-income plan question is hidden for v1** (FR-9, Q-O): all income is planned together, so the onboarding choice had nothing to switch. The column, the strings and the stored preference are kept; the choice returns at M12 with Plus.
+- **Changing your mind during onboarding is free** (FR-77, Q-N): the once-a-day limit on rule changes starts only when onboarding commits the plan. Every choice and re-choice inside onboarding is stored as an onboarding version, which the day's count ignores, so the first change after the plan is activated still has the whole day.
 - **Fixed costs: the monthly amount while typing** (FR-12): a cost paid every few months shows "₹12,000 · Every year = ₹1,000 each month" under the amount, from the engine, before it is saved.
 - **The plan rules reach the app** (FR-19–FR-24): typed engine calls for the standard rules, the recommended rule, a percentage split, a zero-based plan and an amount per month/week/day. A split whose parts do not total 100% and a zero-based plan with money left over each come back as their own answer, so the plan screens can say what is wrong instead of showing an engine error.
 - **The plan is stored, append-only** (FR-19–FR-24, FR-77): schema v4 adds `plans` and `plan_versions`. Choosing a rule writes a new version and never edits an old one, so the plan's history stays readable for month-end review. The split is kept exactly as the engine gave it, so a saved plan is replayed by handing the same bytes back. A second rule change on the same day is refused with the day the last change was made and the day the next one may be (FR-77); the first choice, in onboarding, is not a change, so the user may still change their mind that day. The day boundary is the phone's own, not UTC.

@@ -1,13 +1,16 @@
 package app.payplan.core.data
 
 import android.content.Context
+import android.database.SQLException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.IncomeSourceEntity
 import app.payplan.core.data.db.PayPlanDatabase
+import app.payplan.core.data.db.PlanEntity
 import app.payplan.core.data.plan.LocalPlanRepository
 import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
+import app.payplan.core.data.plan.PlanMode
 import app.payplan.core.data.security.DatabaseKeyProvider
 import app.payplan.core.data.security.KeystoreKeyWrapper
 import kotlinx.coroutines.flow.first
@@ -185,6 +188,31 @@ class PlanRepositoryTest {
             val own = repo().planId(salaryId)
             assertEquals("a per-income plan is its own plan", true, all != own)
             assertEquals(own, repo().planId(salaryId))
+            // Q-O: a plan tied to one income is per_source, so the row can never
+            // say "combined" while naming an income. v1 never takes this branch.
+            assertEquals(PlanMode.PerSource.key, db.planDao().forIncome(salaryId)!!.mode)
+        }
+
+    @Test
+    fun thePlanForAllIncomeIsCombined() =
+        runBlocking {
+            // Q-O: v1 plans all income together, and the row says so. The
+            // repository is given a database and a clock only, so the user's
+            // `profile.planPerSource` preference cannot reach this value.
+            repo().planId()
+            assertEquals(PlanMode.Combined.key, db.planDao().forIncome(null)!!.mode)
+        }
+
+    @Test
+    fun aSecondCombinedPlanIsRefusedByTheDatabase() =
+        runBlocking {
+            // SQLite counts NULLs as distinct, so v4's unique index allowed two
+            // plans with no income source. uniq_one_combined_plan (v5) does not.
+            repo().planId()
+            assertThrows(SQLException::class.java) {
+                runBlocking { db.planDao().insert(PlanEntity(incomeSourceId = null)) }
+            }
+            Unit
         }
 
     @Test

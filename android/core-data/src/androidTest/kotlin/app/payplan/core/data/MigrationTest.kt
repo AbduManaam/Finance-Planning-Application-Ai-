@@ -1,11 +1,14 @@
 package app.payplan.core.data
 
+import android.database.SQLException
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.payplan.core.data.db.MIGRATION_4_5
 import app.payplan.core.data.db.PayPlanDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,15 +75,19 @@ class MigrationTest {
 
         val db = helper.runMigrationsAndValidate(dbName, 3, true)
 
-        db.query("SELECT language, ageBand, occupation, onboardingStep, noFixedCosts, planPerSource FROM profile").use {
-            it.moveToFirst()
-            assertEquals("en", it.getString(0))
-            assertTrue("age band not answered yet", it.isNull(1))
-            assertTrue("occupation not answered yet", it.isNull(2))
-            assertEquals("an existing user starts onboarding", "about_you", it.getString(3))
-            assertEquals(0, it.getInt(4))
-            assertEquals(0, it.getInt(5))
-        }
+        db
+            .query(
+                "SELECT language, ageBand, occupation, onboardingStep, noFixedCosts, planPerSource " +
+                    "FROM profile",
+            ).use {
+                it.moveToFirst()
+                assertEquals("en", it.getString(0))
+                assertTrue("age band not answered yet", it.isNull(1))
+                assertTrue("occupation not answered yet", it.isNull(2))
+                assertEquals("an existing user starts onboarding", "about_you", it.getString(3))
+                assertEquals(0, it.getInt(4))
+                assertEquals(0, it.getInt(5))
+            }
         db.query("SELECT COUNT(*) FROM session").use {
             it.moveToFirst()
             assertEquals("still signed in", 1, it.getInt(0))
@@ -146,6 +153,62 @@ class MigrationTest {
             }
         }
         db.close()
+    }
+
+    /**
+     * A v4 database with real data in every table, migrated to v5. The data
+     * and the checks are in [seedV4Data] and its companions.
+     */
+    @Test
+    fun v4ToV5KeepsEveryRecordAndDefaultsTheModeToCombined() {
+        helper.createDatabase(dbName, 4).apply {
+            seedV4Data()
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5)
+
+        db.assertPlanSurvived()
+        db.assertMoneySurvived()
+        db.assertSettingsSurvived()
+        db.close()
+    }
+
+    @Test
+    fun afterV5OnlyOneCombinedPlanCanExist() {
+        helper.createDatabase(dbName, 4).apply {
+            execSQL("INSERT INTO plans (id, incomeSourceId) VALUES (1, NULL)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5)
+
+        // v4's unique index let NULLs repeat, so two plans for all income were
+        // possible. onlyCombined is 1 on the combined plan and its unique
+        // index allows no second — the row the app would write is refused.
+        assertThrows(SQLException::class.java) {
+            db.execSQL(
+                "INSERT INTO plans (id, incomeSourceId, mode, onlyCombined) " +
+                    "VALUES (2, NULL, 'combined', 1)",
+            )
+        }
+        db.query("SELECT COUNT(*) FROM plans").use {
+            it.moveToFirst()
+            assertEquals("the refused insert changed nothing", 1, it.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV5RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5).close()
     }
 
     @Test

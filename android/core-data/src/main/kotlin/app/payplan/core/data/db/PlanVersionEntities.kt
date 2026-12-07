@@ -1,5 +1,6 @@
 package app.payplan.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -11,8 +12,17 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * One plan. `incomeSourceId` is null for the usual case — one plan for all
- * income — and set when the user plans each income separately (FR-9,
- * `profile.planPerSource`). Added in schema v4.
+ * income — and set when the user plans each income separately (FR-9).
+ * Added in schema v4; [mode] and [onlyCombined] in v5.
+ *
+ * **Why [onlyCombined] exists.** Only one combined plan may ever be stored.
+ * SQLite counts NULLs as distinct, so the unique index on [incomeSourceId]
+ * says "one plan per income source" and says nothing at all about the plan
+ * that has none. Expressing the rest directly would need a partial index
+ * (`… WHERE incomeSourceId IS NULL`), which Room's `@Index` cannot write and,
+ * being absent from the exported schema, would never be created on a fresh
+ * install. [onlyCombined] turns the same rule into a plain unique index Room
+ * declares, creates and validates: see that field.
  */
 @Entity(
     tableName = "plans",
@@ -24,11 +34,32 @@ import kotlinx.coroutines.flow.Flow
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["incomeSourceId"], unique = true)],
+    indices = [
+        Index(value = ["incomeSourceId"], unique = true),
+        Index(value = ["onlyCombined"], unique = true),
+    ],
 )
 data class PlanEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val incomeSourceId: Long?,
+    /**
+     * `combined` or `per_source` (`PlanMode`). v1 writes only `combined`
+     * (Q-O); the value is kept on the row so adding per-income plans in Plus
+     * needs no migration.
+     */
+    @ColumnInfo(defaultValue = "'combined'")
+    val mode: String = if (incomeSourceId == null) "combined" else "per_source",
+    /**
+     * `1` for the combined plan, `null` for a per-income plan — derived from
+     * [incomeSourceId] above, so the two can never disagree.
+     *
+     * The unique index on this column is what keeps the combined plan single:
+     * only one row may hold `1`, while every per-income row holds `null` and
+     * NULLs do not collide. Unlike a partial index, it is in the exported
+     * schema, so a phone that installs v5 fresh gets the same guarantee as one
+     * that upgrades to it.
+     */
+    val onlyCombined: Long? = if (incomeSourceId == null) 1L else null,
 )
 
 /**

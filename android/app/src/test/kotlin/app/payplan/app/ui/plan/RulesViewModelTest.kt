@@ -14,6 +14,7 @@ import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
 import app.payplan.core.data.plan.PlanRepository
 import app.payplan.core.data.plan.PlanVersion
+import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.engine.bridge.BucketKind
 import app.payplan.engine.bridge.EngineAllocation
 import app.payplan.engine.bridge.EngineKindTotals
@@ -53,6 +54,11 @@ class RulesViewModelTest {
     private val math = PlanMath { _, _, _, _ -> answer }
 
     private fun viewModel() = RulesViewModel(plans, inputs, profiles, math, clock)
+
+    /** Q-N: the once-a-day limit only starts once onboarding is finished. */
+    private fun onboardingFinished() {
+        profiles.profile.value = profiles.profile.value!!.copy(onboardingStep = OnboardingStep.Done)
+    }
 
     private fun withSalary() {
         inputs.incomes.value =
@@ -103,6 +109,7 @@ class RulesViewModelTest {
     fun theFirstChoiceIsOnboardingAndTheNextIsAChange() =
         runTest {
             withSalary()
+            onboardingFinished()
             val vm = viewModel()
             val state = vm.state.collecting(this)
 
@@ -122,6 +129,35 @@ class RulesViewModelTest {
     fun aSecondChangeTodayIsReportedToTheScreen() =
         runTest {
             withSalary()
+            onboardingFinished()
+            plans.blockFrom = 1
+            val vm = viewModel()
+            val state = vm.state.collecting(this)
+
+            // The onboarding choice, then the day's one change, then a refusal.
+            vm.choose(state().choices!!.options.first())
+            advanceUntilIdle()
+            vm.choose(state().choices!!.options[1])
+            advanceUntilIdle()
+            vm.choose(state().choices!!.options.first())
+            advanceUntilIdle()
+
+            // FR-77: the screen is told when the last change was, not just "no".
+            assertEquals(LocalDate.of(2026, 12, 10), state().changeBlocked?.lastChangedOn)
+            assertEquals(LocalDate.of(2026, 12, 11), state().changeBlocked?.nextAllowedOn)
+            assertEquals("the refused rule was not stored", "custom", state().chosenRule)
+
+            vm.dismissBlocked()
+            advanceUntilIdle()
+            assertNull(state().changeBlocked)
+        }
+
+    @Test
+    fun everyChoiceMadeDuringOnboardingIsFree() =
+        runTest {
+            // Q-N: the first choice and every re-choice inside onboarding are
+            // stored as onboarding, so none of them spends the day's one change.
+            withSalary()
             plans.blockFrom = 1
             val vm = viewModel()
             val state = vm.state.collecting(this)
@@ -130,15 +166,37 @@ class RulesViewModelTest {
             advanceUntilIdle()
             vm.choose(state().choices!!.options.last())
             advanceUntilIdle()
-
-            // FR-77: the screen is told when the last change was, not just "no".
-            assertEquals(LocalDate.of(2026, 12, 10), state().changeBlocked?.lastChangedOn)
-            assertEquals(LocalDate.of(2026, 12, 11), state().changeBlocked?.nextAllowedOn)
-            assertEquals("the refused rule was not stored", "r75", state().chosenRule)
-
-            vm.dismissBlocked()
+            vm.choose(state().choices!!.options.first())
             advanceUntilIdle()
-            assertNull(state().changeBlocked)
+
+            assertEquals(List(3) { PlanChangeReason.Onboarding }, plans.reasons)
+            assertNull("nothing was refused", state().changeBlocked)
+            assertEquals("r75", state().chosenRule)
+        }
+
+    @Test
+    fun theFirstChangeAfterOnboardingHasTheWholeDay() =
+        runTest {
+            // Q-N: three re-choices in onboarding, then the plan is activated.
+            // That day still has its one change.
+            withSalary()
+            plans.blockFrom = 1
+            val vm = viewModel()
+            val state = vm.state.collecting(this)
+
+            repeat(3) {
+                vm.choose(state().choices!!.options.first())
+                advanceUntilIdle()
+            }
+            onboardingFinished()
+            advanceUntilIdle()
+
+            vm.choose(state().choices!!.options.last())
+            advanceUntilIdle()
+
+            assertNull("the first change after activation is allowed", state().changeBlocked)
+            assertEquals(PlanChangeReason.MidMonth, plans.reasons.last())
+            assertEquals("custom", state().chosenRule)
         }
 
     @Test
@@ -239,7 +297,7 @@ class RulesViewModelTest {
         val reasons get() = saved.map { it.reason }
         private val versions = MutableStateFlow<List<PlanVersion>>(emptyList())
 
-        /** Refuse from this many saves on, as a second change on one day would. */
+        /** Refuse from this many *changes* on, as a second change on one day would. */
         var blockFrom: Int = Int.MAX_VALUE
         var failure: Throwable? = null
 
@@ -257,7 +315,8 @@ class RulesViewModelTest {
             effectiveFrom: LocalDate,
         ): PlanChangeResult {
             failure?.let { throw it }
-            if (saved.size >= blockFrom) {
+            val changes = reasons.count { it != PlanChangeReason.Onboarding }
+            if (reason != PlanChangeReason.Onboarding && changes >= blockFrom) {
                 return PlanChangeResult.AlreadyChangedToday(
                     lastChangedOn = effectiveFrom,
                     nextAllowedOn = effectiveFrom.plusDays(1),

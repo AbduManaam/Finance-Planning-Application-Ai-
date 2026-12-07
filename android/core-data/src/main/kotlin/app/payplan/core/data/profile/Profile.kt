@@ -45,7 +45,13 @@ data class Profile(
     val onboardingStep: OnboardingStep = OnboardingStep.AboutYou,
     /** "I have no fixed costs" (Q-L option B), which differs from "not answered". */
     val noFixedCosts: Boolean = false,
-    /** FR-9: one plan per income source instead of one for all income. */
+    /**
+     * FR-9: the user's **preference** for planning each income separately,
+     * recorded in onboarding. Nothing that plans money reads it: how a plan
+     * was built is `plans.mode` (`PlanMode`) on the plan row. Hidden in v1
+     * (Q-O) and returning at M12 with Plus; the column is kept so the
+     * preference survives until then.
+     */
     val planPerSource: Boolean = false,
 ) {
     companion object {
