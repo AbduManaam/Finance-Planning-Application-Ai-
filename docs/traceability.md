@@ -147,3 +147,5 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | NFR-20 | Cost | Monthly AI budget alert and hard limit; v1 needs no paid AI | M11 |  | ⬜ |
 | NFR-21 | Maintainability | Forced update for critical money-calculation fixes; parser rules updated from the server | M0, M11 | CI gates; forced update in M10 | 📄 |
 | NFR-22 | Observability | Alerts on server errors, slow APIs, sync failures and SMS parse-failure rate | M0, M11 | Planned M10 (CloudWatch alarms) | 📄 |
+
+Dependency security maintenance (ADR-0002 T-13): admin web minimatch updated to 11.0.10 on 2026-12-07 for the OSV finding in PR #37; see docs/journal.md.

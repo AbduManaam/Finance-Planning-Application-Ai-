@@ -596,3 +596,8 @@ Two things worth stating plainly. First, `ALTER TABLE … ADD COLUMN … DEFAULT
 `d3981e7` carried a message naming the CHANGELOG and the journal, but a failed edit meant it contained only `docs/traceability.md`; the next commit holds the other two.
 
 The CHANGELOG bullets were put at the top of `[Unreleased] ### Added`, away from the `### Changed` lines PR #36 touched, and that file did merge cleanly. This one did not: every PR appends a phase to the end of `docs/journal.md`, so #35, #36 and this branch each wrote a different ending and git stopped three times. Keeping both sides in order is quick, but the cost is now recurring, and the fix — one file per phase under `docs/journal/`, with the index generated — has been put to the founder as a change of its own.
+
+
+## 2026-12-07 — CI dependency scan fix
+
+PR #37 passed its application checks but failed OSV scanning because the admin web lockfile resolved minimatch 11.0.9. The scanner identifies 11.0.10 as the fixed version. A targeted npm lockfile update changes only minimatch and its registry integrity metadata; existing ESLint and TypeScript ESLint dependency ranges accept the patch. No vulnerability suppression or CI threshold change is needed. Acceptance: a clean npm install resolves 11.0.10 and the standard local checks pass. The hosted OSV scan must be rerun because this cloud environment blocks api.osv.dev.
