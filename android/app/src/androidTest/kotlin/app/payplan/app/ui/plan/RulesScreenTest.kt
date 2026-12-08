@@ -25,6 +25,7 @@ import app.payplan.engine.bridge.EnginePlan
 import app.payplan.engine.bridge.PayPlanEngine
 import app.payplan.engine.bridge.SplitResult
 import app.payplan.engine.bridge.split
+import app.payplan.engine.bridge.toEngineJson
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -172,17 +173,25 @@ class RulesScreenTest {
 
     @Test
     fun onlyTheSavedCustomConfigurationIsChosen() {
-        val first = customSeventy()
-        val second = first.copy(key = "custom#5", shares = listOf(6000, 2000, 2000), splitJson = "other split")
+        val first = customSeventy().copy(splitJson = requireNotNull(customRule("70", "15", "15")).toEngineJson())
+        val second =
+            first.copy(
+                key = "custom#5",
+                shares = listOf(6000, 2000, 2000),
+                splitJson = requireNotNull(customRule("60", "20", "20")).toEngineJson(),
+            )
+        val chosen = mutableListOf<RuleOption>()
         show(
             RulesUiState(
                 choices = arjunsChoices().copy(options = listOf(first, second)),
                 chosenRule = "custom",
                 chosenSplitJson = second.splitJson,
             ),
+            RulesActions({}, { chosen += it }, {}, {}),
         )
         compose.onAllNodesWithText(res.getString(R.string.rules_chosen)).assertCountEquals(1)
-        compose.onAllNodesWithText(res.getString(R.string.rules_choose)).assertCountEquals(1)
+        compose.onNodeWithText(res.getString(R.string.rules_choose)).performScrollTo().performClick()
+        assertEquals(listOf(first), chosen)
     }
 
     @Test
