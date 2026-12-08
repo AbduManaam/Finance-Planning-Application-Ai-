@@ -6,7 +6,7 @@ name: Gradle lockfiles
 on:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   locks:
     runs-on: ubuntu-latest
@@ -35,13 +35,3 @@ jobs:
           name: gradle-lockfiles
           path: android/*/gradle.lockfile
           retention-days: 7
-      - name: Save regenerated locks to PR40 branch (temporary repair)
-        if: github.ref == 'refs/heads/dependabot/gradle/android/gradle-minor-a05389d46a'
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- '*/gradle.lockfile'
-          if ! git diff --cached --quiet; then
-            git commit -m 'fix(android): regenerate dependency locks for PR40'
-            git push origin HEAD:dependabot/gradle/android/gradle-minor-a05389d46a
-          fi

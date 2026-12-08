@@ -4,6 +4,9 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Fixed
+- Regenerate all Android dependency lockfiles for the grouped dependency update (PR #40), including the app and engine bridge classpaths that still pinned older versions.
+
 ### Security
 - Update the admin web development dependency `minimatch` from 11.0.9 to 11.0.10 to address the vulnerability reported by the CI OSV scan.
 

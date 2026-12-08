@@ -641,3 +641,25 @@ source, dependencies, schemas, accepted ADRs or requirement decisions changed.
 
 Founder reviews the documentation PR and outstanding decisions in §23. Merge,
 implementation and architecture changes are not authorized by this review.
+
+
+## Phase 23 — complete Android dependency locks (PR #40)
+
+The grouped Android update changed catalog versions and two library lockfiles,
+but left the app and engine-bridge locks stale. For example, the app retained
+Room 2.8.4, Hilt 2.60.1 and Kotlin 2.4.21 while the catalog requested newer
+versions. Both Android CI jobs failed on the original PR; detailed log downloads
+were unavailable in the review environment, so the lock mismatch was verified
+from source rather than attributed to a specific inaccessible error message.
+
+Updated the branch with main, then ran the existing hosted `resolveAndLockAll
+--write-locks` workflow. Run 47971381212 succeeded on retry and generated the
+missing app/engine-bridge updates; no lock versions were hand-edited. A temporary
+branch-only workflow step committed generated locks because artifact downloads
+were blocked. That step and its write permission were removed before final CI.
+No application code, test expectations, checks or dependency updates were removed.
+
+Validation: generated locks inspected and whitespace checked; the normal full CI
+suite must pass on the final PR head before merge. The final check status is in
+PR #40. A green lockfile workflow alone is not application/device-test evidence.
+No functional requirement is marked complete by this dependency repair.
