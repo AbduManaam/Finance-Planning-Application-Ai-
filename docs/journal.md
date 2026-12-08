@@ -601,3 +601,43 @@ The CHANGELOG bullets were put at the top of `[Unreleased] ### Added`, away from
 ## 2026-12-07 — CI dependency scan fix
 
 PR #37 passed its application checks but failed OSV scanning because the admin web lockfile resolved minimatch 11.0.9. The scanner identifies 11.0.10 as the fixed version. A targeted npm lockfile update changes only minimatch and its registry integrity metadata; existing ESLint and TypeScript ESLint dependency ranges accept the patch. No vulnerability suppression or CI threshold change is needed. Acceptance: a clean npm install resolves 11.0.10 and the standard local checks pass. The hosted OSV scan must be rerun because this cloud environment blocks api.osv.dev.
+
+## Phase 22 — engineering master plan review (2026-12-08, documentation only)
+
+Reviewed the supplied `ENGINEERING_MASTER_PLAN.md` against remote main
+`1e748486e619307165fbc309fab6763da6a3320e` and added the corrected draft under
+`docs/`. PR37 is merged; its original F07/F24 fixes remain closed. No application
+source, dependencies, schemas, accepted ADRs or requirement decisions changed.
+
+**Corrections and limits**
+
+- Preserved SRS commerce/account/history decisions, existing API routes and
+  ECS Fargate deployment specification; labelled deployment alternatives, tools,
+  lifecycle design and stricter operational targets as proposals.
+- Recorded the unresolved cloud-AI quota, IST/device-zone and stale requirement
+  text conflicts without choosing silently or superseding any ADR.
+- Restored install-size, reliability, performance, SMS accuracy and background
+  key/capture requirements; added billing, backup/deletion and update-safety
+  acceptance considerations. Added immutable source references for findings.
+- PDFs/workbooks named inside the attachment were unavailable. Their figures
+  remain explicitly unverified; no price, legal/Play-policy or deployed-cloud
+  validation is claimed. Detailed prior Actions logs remain unverified.
+
+**Validation**
+
+- Remote SHA and PR37 merge metadata rechecked; baseline CI run 47859075663
+  remains reported successful by GitHub. This is not this documentation PR's CI.
+- Documentation checks passed: 45 local/pinned source-link targets and line
+  bounds, 26 unique finding IDs, balanced code fences and `git diff --check`.
+- Design-token drift check passed. `make check` then stopped because this
+  environment's `/usr/bin/go` is not the Go compiler (`Go: Unknown option: vet`).
+  Go tests/lint and Android/native tests were not completed locally; no full-suite
+  success is claimed. No Android source changed.
+- Initial npm install failed at the default cache path; retrying with a writable
+  `/tmp` cache passed clean install, TypeScript checking, ESLint, Vitest (one test)
+  and production build. Fresh npm audit reports zero vulnerabilities.
+
+**Next**
+
+Founder reviews the documentation PR and outstanding decisions in §23. Merge,
+implementation and architecture changes are not authorized by this review.
