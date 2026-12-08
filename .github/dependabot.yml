@@ -20,6 +20,11 @@ updates:
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: weekly }
+    ignore:
+      # Hilt 2.61 reads metadata only through Kotlin 2.4 (PR #40).
+      # Revisit when Hilt supports Kotlin 2.5 metadata; do not bypass its check.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">= 2.5.0"]
     groups:
       # AGP, the Gradle wrapper, Kotlin and Compose must move together: AGP 9
       # needs Gradle ≥ 9.6, and new Compose BOMs need a new AGP/compileSdk.

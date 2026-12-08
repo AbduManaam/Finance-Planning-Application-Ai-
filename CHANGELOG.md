@@ -4,6 +4,9 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Fixed
+- Repair the grouped Android update (PR #40): retain Kotlin 2.4.21 because Hilt 2.61 rejects Kotlin 2.5 metadata, defer incompatible Kotlin updates in Dependabot, and regenerate all module lockfiles.
+
 ### Security
 - Update the admin web development dependency `minimatch` from 11.0.9 to 11.0.10 to address the vulnerability reported by the CI OSV scan.
 
