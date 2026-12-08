@@ -232,4 +232,12 @@
     <string name="rule_zero_suits">എല്ലാ മാസവും വ്യത്യാസപ്പെടുന്ന ഫ്രീലാൻസ് അല്ലെങ്കിൽ ബിസിനസ് വരവ്.</string>
     <string name="rule_zero_tradeoff">ഏറ്റവും കൂടുതൽ നിയന്ത്രണം, പണം വരുമ്പോൾ ഏറ്റവും കൂടുതൽ ചെയ്യാനും.</string>
     <string name="rule_zero_next">പ്ലാൻ ഉണ്ടാക്കുമ്പോൾ സജ്ജമാക്കും: ഓരോ പണം വരുമ്പോഴും അതിന്റെ ജോലികൾ നൽകും.</string>
+    <string name="editor_open">സ്വന്തം വിഹിതങ്ങൾ പരീക്ഷിക്കുക</string>
+    <string name="editor_close">പ്രിവ്യൂ അടയ്ക്കുക</string>
+    <string name="editor_draft">ഇത് പ്രിവ്യൂ മാത്രമാണ്. നിലവിലെ പ്ലാൻ തുടരും.</string>
+    <string name="editor_spend">ചെലവ് (%)</string>
+    <string name="editor_invest">നിക്ഷേപം (%)</string>
+    <string name="editor_save">സമ്പാദ്യം (%)</string>
+    <string name="editor_invalid">പൂജ്യമോ അതിൽ കൂടുതലോ ഉള്ള ശതമാനങ്ങൾ നൽകുക. രണ്ട് ദശാംശ സ്ഥാനങ്ങൾ വരെ അനുവദനീയമാണ്. ആകെ 100% ആക്കുക.</string>
+    <string name="editor_amounts">ചെലവ് %1$s · നിക്ഷേപം %2$s · സമ്പാദ്യം %3$s</string>
 </resources>

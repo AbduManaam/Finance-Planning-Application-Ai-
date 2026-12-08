@@ -1,5 +1,6 @@
 package app.payplan.app.ui.plan
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.app.R
@@ -19,6 +21,11 @@ import app.payplan.engine.bridge.BucketKind
 import app.payplan.engine.bridge.EngineAllocation
 import app.payplan.engine.bridge.EngineKindTotals
 import app.payplan.engine.bridge.EnginePeriod
+import app.payplan.engine.bridge.EnginePlan
+import app.payplan.engine.bridge.PayPlanEngine
+import app.payplan.engine.bridge.SplitResult
+import app.payplan.engine.bridge.split
+import app.payplan.engine.bridge.toEngineJson
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -162,6 +169,52 @@ class RulesScreenTest {
             .performScrollTo()
             .performClick()
         assertEquals(listOf("r50#0"), opened)
+    }
+
+    @Test
+    fun onlyTheSavedCustomConfigurationIsChosen() {
+        val first = customSeventy().copy(splitJson = requireNotNull(customRule("70", "15", "15")).toEngineJson())
+        val second =
+            first.copy(
+                key = "custom#5",
+                shares = listOf(6000, 2000, 2000),
+                splitJson = requireNotNull(customRule("60", "20", "20")).toEngineJson(),
+            )
+        val chosen = mutableListOf<RuleOption>()
+        show(
+            RulesUiState(
+                choices = arjunsChoices().copy(options = listOf(first, second)),
+                chosenRule = "custom",
+                chosenSplitJson = second.splitJson,
+            ),
+            RulesActions({}, { chosen += it }, {}, {}),
+        )
+        compose.onAllNodesWithText(res.getString(R.string.rules_chosen)).assertCountEquals(1)
+        compose.onNodeWithText(res.getString(R.string.rules_choose)).performScrollTo().performClick()
+        assertEquals(listOf(first), chosen)
+    }
+
+    @Test
+    fun invalidEditsRemovePreviousEnginePreview() {
+        compose.setContent {
+            Column {
+                CustomEditor(10000) { _, _ ->
+                    SplitResult.Ok(EnginePlan(emptyList(), EngineKindTotals(7000, 1500, 1500)))
+                }
+            }
+        }
+        val amounts = res.getString(R.string.editor_amounts, "₹70", "₹15", "₹15")
+        compose.onNodeWithText(amounts).assertIsDisplayed()
+        compose.onNodeWithText(res.getString(R.string.editor_spend)).performTextReplacement("75")
+        compose.onNodeWithText(res.getString(R.string.editor_invalid)).assertIsDisplayed()
+        compose.onAllNodesWithText(amounts).assertCountEquals(0)
+    }
+
+    @Test
+    fun editedFractionalSharesUseTheNativeSplitContract() {
+        val rule = requireNotNull(customRule("62.25", "0", "37.75"))
+        val result = PayPlanEngine().split(40_000, rule) as SplitResult.Ok
+        assertEquals(EngineKindTotals(24_900, 0, 15_100), result.plan.totals)
     }
 
     private fun suits(resId: Int) = res.getString(R.string.rules_suits) + ": " + res.getString(resId)

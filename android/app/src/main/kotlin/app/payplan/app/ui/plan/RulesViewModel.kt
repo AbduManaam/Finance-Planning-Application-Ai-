@@ -50,12 +50,16 @@ data class RulesUiState(
     val shortfallPaise: Long = 0,
     /** The rule in force, or null before one is chosen. */
     val chosenRule: String? = null,
+    val chosenSplitJson: String? = null,
     /** The card whose amounts are open. */
     val openCard: String? = null,
     /** FR-77: set when a change was refused because one was already saved today. */
     val changeBlocked: PlanChangeResult.AlreadyChangedToday? = null,
     val saveFailed: Boolean = false,
 )
+
+internal fun RulesUiState.isChosen(option: RuleOption): Boolean =
+    option.id == chosenRule && (option.id != "custom" || option.splitJson == chosenSplitJson)
 
 /**
  * The rules screen (FR-19–FR-21, FR-77). Every amount on it comes from the
@@ -97,6 +101,7 @@ class RulesViewModel
                     problem = result.problem(),
                     shortfallPaise = (result as? PlanMathResult.Shortfall)?.shortfallPaise ?: 0,
                     chosenRule = version?.rule,
+                    chosenSplitJson = version?.splitJson,
                     openCard = open,
                     changeBlocked = stopped,
                     saveFailed = failed,

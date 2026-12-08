@@ -242,4 +242,12 @@
     <string name="rule_zero_suits">Freelance or business income that differs every month.</string>
     <string name="rule_zero_tradeoff">The most control, and the most to do each time money arrives.</string>
     <string name="rule_zero_next">Set up when the plan is built: each payment gets its jobs as it arrives.</string>
+    <string name="editor_open">Preview a custom split</string>
+    <string name="editor_close">Close preview</string>
+    <string name="editor_draft">Preview only. Your current plan stays active.</string>
+    <string name="editor_spend">Spend (%)</string>
+    <string name="editor_invest">Invest (%)</string>
+    <string name="editor_save">Save (%)</string>
+    <string name="editor_invalid">Enter non-negative percentages with up to two decimal places. Adjust the shares to total 100%.</string>
+    <string name="editor_amounts">Spend %1$s · Invest %2$s · Save %3$s</string>
 </resources>
