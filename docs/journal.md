@@ -663,3 +663,17 @@ Validation: generated locks inspected and whitespace checked; the normal full CI
 suite must pass on the final PR head before merge. The final check status is in
 PR #40. A green lockfile workflow alone is not application/device-test evidence.
 No functional requirement is marked complete by this dependency repair.
+
+
+**Follow-up: compiler compatibility**
+
+Lock regeneration exposed a second blocker. The Android check in run
+48023223709 failed at `:app:hiltJavaCompileDebug`: Hilt reported metadata version
+2.5.0 while its maximum supported version is 2.4.0. A temporary CI annotation
+made the compiler diagnostic available through the Checks API despite blocked
+log downloads. The fix retains the existing Kotlin 2.4.21 compiler plugins
+instead of suppressing metadata validation or changing application code. Other
+requested library updates remain. Dependabot defers Kotlin >=2.5 until Hilt
+supports its metadata; revisit this constraint with the next compatible Hilt
+release. Regenerate locks again after retaining Kotlin, remove temporary
+diagnostics/write permissions, and require all checks on the final head.
