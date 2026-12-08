@@ -4,6 +4,10 @@ FR/NFR → milestone → code → tests. Generated from `docs/srs.md` on 2026-11
 
 Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to build · ✅ done (tests green) · 📄 covered by docs/design only
 
+## Engineering planning reference
+
+[Engineering master plan](ENGINEERING_MASTER_PLAN.md) records the reviewed baseline, findings, outstanding decisions and proposed delivery gates. It does not change FR/NFR acceptance or implementation status; no requirement is marked complete by the documentation review.
+
 ## Functional requirements
 
 | ID | Requirement (short) | Priority | Milestone | Code | Tests | Status |

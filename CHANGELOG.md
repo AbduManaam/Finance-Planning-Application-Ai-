@@ -8,6 +8,7 @@ All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelo
 - Update the admin web development dependency `minimatch` from 11.0.9 to 11.0.10 to address the vulnerability reported by the CI OSV scan.
 
 ### Added
+- Reviewed engineering master plan (`docs/ENGINEERING_MASTER_PLAN.md`): pinned audit baseline, accepted-versus-proposed decisions, source conflicts, missing acceptance requirements and unresolved roadmap gates. Documentation only; no architecture or implementation changes.
 - **One combined plan, written on the plan row** (FR-9, Q-O): schema v5 adds `plans.mode`, `combined` in v1 with `per_source` reserved for the Plus feature that plans each income separately, so that feature needs no migration. A new `onlyCombined` flag and its unique index keep the combined plan single: SQLite counts NULLs as distinct, so the v4 index on the income source allowed two plans with no income source at all.
 - **The per-income plan question is hidden for v1** (FR-9, Q-O): all income is planned together, so the onboarding choice had nothing to switch. The column, the strings and the stored preference are kept; the choice returns at M12 with Plus.
 - **Changing your mind during onboarding is free** (FR-77, Q-N): the once-a-day limit on rule changes starts only when onboarding commits the plan. Every choice and re-choice inside onboarding is stored as an onboarding version, which the day's count ignores, so the first change after the plan is activated still has the whole day.
