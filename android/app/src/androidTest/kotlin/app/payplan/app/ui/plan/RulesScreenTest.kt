@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.app.R
@@ -19,11 +20,13 @@ import app.payplan.engine.bridge.BucketKind
 import app.payplan.engine.bridge.EngineAllocation
 import app.payplan.engine.bridge.EngineKindTotals
 import app.payplan.engine.bridge.EnginePeriod
+import app.payplan.engine.bridge.EnginePlan
+import app.payplan.engine.bridge.SplitResult
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
 
 /** The rules screen's acceptance checks (FR-19, FR-20, FR-21, FR-77). */
 @RunWith(AndroidJUnit4::class)
@@ -162,6 +165,35 @@ class RulesScreenTest {
             .performScrollTo()
             .performClick()
         assertEquals(listOf("r50#0"), opened)
+    }
+
+    @Test
+    fun onlyTheSavedCustomConfigurationIsChosen() {
+        val first = customSeventy()
+        val second = first.copy(key = "custom#5", shares = listOf(6000, 2000, 2000), splitJson = "other split")
+        show(
+            RulesUiState(
+                choices = arjunsChoices().copy(options = listOf(first, second)),
+                chosenRule = "custom",
+                chosenSplitJson = second.splitJson,
+            ),
+        )
+        compose.onAllNodesWithText(res.getString(R.string.rules_chosen)).assertCountEquals(1)
+        compose.onAllNodesWithText(res.getString(R.string.rules_choose)).assertCountEquals(1)
+    }
+
+    @Test
+    fun invalidEditsRemovePreviousEnginePreview() {
+        compose.setContent {
+            CustomEditor(10000) { _, _ ->
+                SplitResult.Ok(EnginePlan(emptyList(), EngineKindTotals(7000, 1500, 1500)))
+            }
+        }
+        val amounts = res.getString(R.string.editor_amounts, "₹70", "₹15", "₹15")
+        compose.onNodeWithText(amounts).assertIsDisplayed()
+        compose.onNodeWithText(res.getString(R.string.editor_spend)).performTextReplacement("75")
+        compose.onNodeWithText(res.getString(R.string.editor_invalid)).assertIsDisplayed()
+        compose.onAllNodesWithText(amounts).assertCountEquals(0)
     }
 
     private fun suits(resId: Int) = res.getString(R.string.rules_suits) + ": " + res.getString(resId)

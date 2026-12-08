@@ -42,6 +42,7 @@ fun RulesRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     RulesScreen(
         state = state,
+        editor = { amount -> CustomEditorRoute(amount) },
         actions =
             RulesActions(
                 onToggle = viewModel::toggle,
@@ -69,6 +70,7 @@ fun RulesScreen(
     state: RulesUiState,
     actions: RulesActions,
     modifier: Modifier = Modifier,
+    editor: @Composable (Long) -> Unit = {},
 ) {
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).safeDrawingPadding().padding(Spacing.xl),
@@ -87,11 +89,12 @@ fun RulesScreen(
         state.choices?.options?.forEach { option ->
             RuleCard(
                 option = option,
-                chosen = option.id == state.chosenRule,
+                chosen = option.id == state.chosenRule && (option.id != "custom" || option.splitJson == state.chosenSplitJson),
                 open = state.openCard == option.key,
                 actions = actions,
             )
         }
+        state.choices?.let { editor(it.toPlanPaise) }
         if (state.choices != null) ZeroBasedCard(recommended = state.choices.zeroBasedRecommended)
         TextButton(onClick = actions.onBack) { Text(stringResource(R.string.navigate_back)) }
     }

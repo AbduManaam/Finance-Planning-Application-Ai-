@@ -677,3 +677,7 @@ requested library updates remain. Dependabot defers Kotlin >=2.5 until Hilt
 supports its metadata; revisit this constraint with the next compatible Hilt
 release. Regenerate locks again after retaining Kotlin, remove temporary
 diagnostics/write permissions, and require all checks on the final head.
+
+## M4 — custom percentage preview (FR-22, F03)
+
+The Rules screen previews a draft against the current amount to plan using the existing Go split contract. Percentages accept hundredths; invalid shares hide the previous result. The chosen badge compares the stored rule payload for Custom. Applying a draft depends on the activation and replan work (F05/F06). The editor has no repository write path.
