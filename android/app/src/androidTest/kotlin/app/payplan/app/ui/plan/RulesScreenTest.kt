@@ -1,5 +1,6 @@
 package app.payplan.app.ui.plan
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,12 +22,14 @@ import app.payplan.engine.bridge.EngineAllocation
 import app.payplan.engine.bridge.EngineKindTotals
 import app.payplan.engine.bridge.EnginePeriod
 import app.payplan.engine.bridge.EnginePlan
+import app.payplan.engine.bridge.PayPlanEngine
 import app.payplan.engine.bridge.SplitResult
-import java.time.LocalDate
+import app.payplan.engine.bridge.split
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /** The rules screen's acceptance checks (FR-19, FR-20, FR-21, FR-77). */
 @RunWith(AndroidJUnit4::class)
@@ -185,8 +188,10 @@ class RulesScreenTest {
     @Test
     fun invalidEditsRemovePreviousEnginePreview() {
         compose.setContent {
-            CustomEditor(10000) { _, _ ->
-                SplitResult.Ok(EnginePlan(emptyList(), EngineKindTotals(7000, 1500, 1500)))
+            Column {
+                CustomEditor(10000) { _, _ ->
+                    SplitResult.Ok(EnginePlan(emptyList(), EngineKindTotals(7000, 1500, 1500)))
+                }
             }
         }
         val amounts = res.getString(R.string.editor_amounts, "₹70", "₹15", "₹15")
@@ -194,6 +199,13 @@ class RulesScreenTest {
         compose.onNodeWithText(res.getString(R.string.editor_spend)).performTextReplacement("75")
         compose.onNodeWithText(res.getString(R.string.editor_invalid)).assertIsDisplayed()
         compose.onAllNodesWithText(amounts).assertCountEquals(0)
+    }
+
+    @Test
+    fun editedFractionalSharesUseTheNativeSplitContract() {
+        val rule = requireNotNull(customRule("62.25", "0", "37.75"))
+        val result = PayPlanEngine().split(40_000, rule) as SplitResult.Ok
+        assertEquals(EngineKindTotals(24_900, 0, 15_100), result.plan.totals)
     }
 
     private fun suits(resId: Int) = res.getString(R.string.rules_suits) + ": " + res.getString(resId)

@@ -89,7 +89,7 @@ fun RulesScreen(
         state.choices?.options?.forEach { option ->
             RuleCard(
                 option = option,
-                chosen = option.id == state.chosenRule && (option.id != "custom" || option.splitJson == state.chosenSplitJson),
+                chosen = state.isChosen(option),
                 open = state.openCard == option.key,
                 actions = actions,
             )

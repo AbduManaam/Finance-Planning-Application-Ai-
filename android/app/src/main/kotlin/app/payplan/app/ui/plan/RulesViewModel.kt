@@ -58,6 +58,9 @@ data class RulesUiState(
     val saveFailed: Boolean = false,
 )
 
+internal fun RulesUiState.isChosen(option: RuleOption): Boolean =
+    option.id == chosenRule && (option.id != "custom" || option.splitJson == chosenSplitJson)
+
 /**
  * The rules screen (FR-19–FR-21, FR-77). Every amount on it comes from the
  * engine through [PlanMath]; this class only decides what is shown.

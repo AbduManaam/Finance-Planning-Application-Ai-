@@ -21,8 +21,9 @@ internal fun customRule(
     invest: String,
     save: String,
 ): EngineRule? {
+    val kinds = listOf(BucketKind.Spend, BucketKind.Invest, BucketKind.Save)
     val buckets =
-        listOf(spend, invest, save).zip(listOf(BucketKind.Spend, BucketKind.Invest, BucketKind.Save)).map { (input, kind) ->
+        listOf(spend, invest, save).zip(kinds).map { (input, kind) ->
             if (!percent.matches(input)) return null
             val whole = input.substringBefore('.').toInt()
             val fraction = input.substringAfter('.', "").padEnd(2, '0').toInt()
