@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.5.0"
+# Hilt 2.61 cannot read Kotlin 2.5 metadata (PR #40).
+kotlin = "2.4.21"
 compose-bom = "2026.12.00"
 activity-compose = "1.10.1"
 core-ktx = "1.16.0"
