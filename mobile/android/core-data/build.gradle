@@ -36,7 +36,9 @@ ksp {
 }
 
 dependencies {
-    implementation "androidx.room:room-runtime:${rootProject.ext.roomVersion}"
+    // api: PayPlanDatabase (a RoomDatabase) is part of this module's API; the
+    // app watches its invalidation tracker for change events.
+    api "androidx.room:room-runtime:${rootProject.ext.roomVersion}"
     implementation "androidx.room:room-ktx:${rootProject.ext.roomVersion}"
     ksp "androidx.room:room-compiler:${rootProject.ext.roomVersion}"
     implementation "net.zetetic:sqlcipher-android:${rootProject.ext.sqlcipherVersion}"
