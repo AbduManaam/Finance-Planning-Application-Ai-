@@ -1,0 +1,12 @@
+# OSV-Scanner exceptions for mobile/package-lock.json. Each entry needs a
+# reason and an expiry; CI fails again when it expires.
+
+[[IgnoredVulns]]
+# glob <= 14.0.5: an absolute `ignore` pattern is bypassed when the root/cwd
+# path contains braces. Dev-only (Jest 29 and ESLint 8 pull glob 7); nothing of
+# it ships in the APK, and CI paths contain no braces. Jest 30 still uses glob
+# 13, and forcing glob 14 breaks Jest coverage. Remove when Jest moves to
+# glob >= 14.0.6.
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-31T00:00:00Z
+reason = "Dev-only glob in Jest/ESLint tooling; not shipped; no fixed version usable by Jest yet"
