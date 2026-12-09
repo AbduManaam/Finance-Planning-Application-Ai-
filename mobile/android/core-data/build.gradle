@@ -1,0 +1,49 @@
+// The encrypted on-phone database (ADR-0005), carried over unchanged from
+// android/core-data (ADR-0007): Room on SQLCipher with a Keystore-wrapped key.
+// Same file name, key file and Keystore alias, so the React Native app opens
+// the Kotlin app's data when it replaces it on Google Play.
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.google.devtools.ksp"
+
+android {
+    namespace "app.payplan.core.data"
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles "consumer-rules.pro"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets {
+        // Exported schemas are the baseline for the migration tests.
+        androidTest.assets.srcDirs += files("$projectDir/schemas")
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+ksp {
+    // Exported schemas are committed: they are the baseline for every
+    // migration test (CLAUDE.md change-impact protocol). CI fails on drift.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+dependencies {
+    implementation "androidx.room:room-runtime:${rootProject.ext.roomVersion}"
+    implementation "androidx.room:room-ktx:${rootProject.ext.roomVersion}"
+    ksp "androidx.room:room-compiler:${rootProject.ext.roomVersion}"
+    implementation "net.zetetic:sqlcipher-android:${rootProject.ext.sqlcipherVersion}"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:${rootProject.ext.coroutinesVersion}"
+    testImplementation "junit:junit:4.13.2"
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
+    androidTestImplementation "androidx.test:core:1.6.1"
+    androidTestImplementation "androidx.room:room-testing:${rootProject.ext.roomVersion}"
+}

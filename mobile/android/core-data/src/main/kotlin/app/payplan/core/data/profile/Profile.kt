@@ -1,0 +1,64 @@
+package app.payplan.core.data.profile
+
+import app.payplan.core.data.plan.AgeBand
+import app.payplan.core.data.plan.Occupation
+
+/** Languages the app ships (FR-4). [tag] is the BCP 47 tag stored in the profile. */
+enum class AppLanguage(
+    val tag: String,
+) {
+    English("en"),
+    Malayalam("ml"),
+    ;
+
+    companion object {
+        /** The language for [tag], or null if the app does not ship it. */
+        fun fromTag(tag: String?): AppLanguage? = entries.firstOrNull { it.tag == tag }
+    }
+}
+
+/** Onboarding steps in order (M3). The app resumes at the stored step after a restart. */
+enum class OnboardingStep(
+    val key: String,
+) {
+    AboutYou("about_you"),
+    Income("income"),
+    FixedCosts("fixed_costs"),
+    Goals("goals"),
+    Done("done"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): OnboardingStep = entries.firstOrNull { it.key == key } ?: AboutYou
+    }
+}
+
+/** The user's settings. Exists once the language has been chosen at first open. */
+data class Profile(
+    val language: AppLanguage,
+    val persona: String,
+    val dailyFloorPaise: Long,
+    val appLockEnabled: Boolean,
+    /** Null: skipped or not answered yet (FR-79); the rule suggestion then uses "other". */
+    val ageBand: AgeBand? = null,
+    val occupation: Occupation? = null,
+    val onboardingStep: OnboardingStep = OnboardingStep.AboutYou,
+    /** "I have no fixed costs" (Q-L option B), which differs from "not answered". */
+    val noFixedCosts: Boolean = false,
+    /**
+     * FR-9: the user's **preference** for planning each income separately,
+     * recorded in onboarding. Nothing that plans money reads it: how a plan
+     * was built is `plans.mode` (`PlanMode`) on the plan row. Hidden in v1
+     * (Q-O) and returning at M12 with Plus; the column is kept so the
+     * preference survives until then.
+     */
+    val planPerSource: Boolean = false,
+) {
+    companion object {
+        /** Assistant style (FR-56: pro or buddy) until the user picks one. */
+        const val DEFAULT_PERSONA = "pro"
+
+        /** ₹200 a day, the spend floor (D-5). */
+        const val DEFAULT_DAILY_FLOOR_PAISE = 20_000L
+    }
+}

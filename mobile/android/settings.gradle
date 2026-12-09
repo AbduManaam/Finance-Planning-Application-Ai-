@@ -3,4 +3,6 @@ plugins { id("com.facebook.react.settings") }
 extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
 rootProject.name = 'PayPlan'
 include ':app'
+// The encrypted database (ADR-0005), shared by screens and later the SMS receiver.
+include ':core-data'
 includeBuild('../node_modules/@react-native/gradle-plugin')

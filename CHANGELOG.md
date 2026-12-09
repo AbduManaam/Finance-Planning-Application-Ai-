@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 2: encrypted database (ADR-0005, ADR-0007)
+
+- Carry `core-data` (Room on SQLCipher, Keystore-wrapped key, migrations 1 to 5) into the React Native app unchanged, so the new app opens the Kotlin app's data on update.
+- Add the `PayPlanStore` TurboModule and the TypeScript `src/store` API for the profile, incomes, fixed costs, goals and plan versions, with change events and strict paise decoding. CI runs the store unit tests and the encrypted-database device tests for `mobile/`.
+
 ## Unreleased — React Native migration, phase 1 (ADR-0007)
 
 - Start the React Native (Community CLI) app in `mobile/`: New Architecture, Hermes, TypeScript; same application ID `in.payplan.app` (debug builds `.rn`).

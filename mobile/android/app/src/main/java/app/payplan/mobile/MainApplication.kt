@@ -1,7 +1,6 @@
 package app.payplan.mobile
 
 import android.app.Application
-import app.payplan.mobile.engine.PayPlanEnginePackage
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -16,7 +15,7 @@ class MainApplication : Application(), ReactApplication {
       packageList =
         PackageList(this).packages.apply {
           // App-local native modules (not autolinked).
-          add(PayPlanEnginePackage())
+          add(PayPlanPackage())
         },
     )
   }

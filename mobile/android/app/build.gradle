@@ -103,6 +103,12 @@ dependencies {
     implementation("com.facebook.react:react-android")
     // The Go money engine (gomobile AAR), built by `make engine-aar` (ADR-0004).
     implementation("app.payplan:payplan-engine:1.0.0")
+    implementation(project(":core-data"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:${rootProject.ext.coroutinesVersion}")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${rootProject.ext.coroutinesVersion}")
+    // Android's org.json is a stub in JVM unit tests; this is the real one.
+    testImplementation("org.json:json:20260814")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
