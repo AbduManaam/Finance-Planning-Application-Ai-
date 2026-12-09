@@ -7,7 +7,7 @@ import {
   EngineTransport,
   Json,
   PayPlanEngine,
-} from '../src/engine/engine';
+} from './engine';
 
 /**
  * Replays the engine's golden contract files (engine/mobile/testdata/golden)
@@ -15,7 +15,10 @@ import {
  * same JSON, and the recorded response must decode without loss. The real
  * native engine is replayed on a device in phase 2 (ADR-0007).
  */
-const GOLDEN_DIR = path.join(__dirname, '../../engine/mobile/testdata/golden');
+const GOLDEN_DIR = path.join(
+  __dirname,
+  '../../../../engine/mobile/testdata/golden',
+);
 
 type Golden = {
   method: string;

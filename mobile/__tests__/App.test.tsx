@@ -6,7 +6,7 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
-jest.mock('../src/specs/NativePayPlanEngine', () => ({
+jest.mock('../src/core/specs/NativePayPlanEngine', () => ({
   __esModule: true,
   default: {
     call: jest.fn(),
