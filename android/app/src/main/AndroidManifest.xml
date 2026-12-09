@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Money data must never go to Android cloud or device-to-device backup:
          PayPlan has its own end-to-end encrypted backup (ADR-0001). -->
     <application

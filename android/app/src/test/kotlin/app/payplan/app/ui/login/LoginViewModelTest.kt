@@ -77,6 +77,70 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun googleSignInCreatesAPhonelessSessionAndCancellationLeavesItEmpty() =
+        runTest {
+            val googleSession = Session(null, clock.instant(), userId = "google-user", provider = "google")
+            val googleAuth =
+                object : AuthRepository {
+                    override suspend fun requestOtp(phone: PhoneNumber) = Unit
+
+                    override suspend fun loginOtp(
+                        phone: PhoneNumber,
+                        code: String,
+                        now: Instant,
+                    ): Session? = null
+
+                    override suspend fun googleChallenge() = "server-nonce"
+
+                    override suspend fun loginGoogle(
+                        idToken: String,
+                        nonce: String,
+                    ): Session {
+                        assertEquals("server-nonce", nonce)
+                        assertEquals("verified-by-server", idToken)
+                        return googleSession
+                    }
+                }
+            val google = LoginViewModel(Login(googleAuth, attempts, sessions, clock), clock)
+            google.signInGoogle { null }
+            advanceUntilIdle()
+            assertNull(sessions.session.value)
+            assertNull(google.state.value.error)
+            assertFalse(google.state.value.busy)
+            google.signInGoogle { nonce ->
+                assertEquals("server-nonce", nonce)
+                "verified-by-server"
+            }
+            advanceUntilIdle()
+            assertEquals(googleSession, sessions.session.value)
+            assertTrue(google.state.value.signedIn)
+        }
+
+    @Test
+    fun serverLockIsShownWithoutTrustingLocalAttemptCount() =
+        runTest {
+            val server =
+                object : AuthRepository {
+                    override suspend fun requestOtp(phone: PhoneNumber): Unit =
+                        throw app.payplan.core.data.auth
+                            .AuthRejected("locked", retryAfter = 900)
+
+                    override suspend fun loginOtp(
+                        phone: PhoneNumber,
+                        code: String,
+                        now: Instant,
+                    ): Session? = null
+                }
+            val login = LoginViewModel(Login(server, attempts, sessions, clock), clock)
+            login.onPhoneChange("9876543210")
+            login.sendCode()
+            runCurrent()
+            assertEquals(LoginError.Locked(15), login.state.value.error)
+            assertNull(sessions.session.value)
+            login.changeNumber()
+        }
+
+    @Test
     fun anInvalidNumberIsExplainedAndNoCodeIsRequested() {
         vm.onPhoneChange("12345")
         vm.sendCode()
@@ -185,10 +249,11 @@ class LoginViewModelTest {
                 object : AuthRepository {
                     override suspend fun requestOtp(phone: PhoneNumber) = delay(1_000)
 
-                    override suspend fun verifyOtp(
+                    override suspend fun loginOtp(
                         phone: PhoneNumber,
                         code: String,
-                    ) = code == FakeAuthRepository.CODE
+                        now: Instant,
+                    ): Session? = if (code == FakeAuthRepository.CODE) Session(phone, now) else null
                 }
             val slow = LoginViewModel(Login(slowSend, attempts, sessions, clock), clock)
             slow.onPhoneChange("9876543210")

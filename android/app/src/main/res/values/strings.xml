@@ -30,7 +30,7 @@
     <string name="lock_prompt_title">Unlock PayPlan</string>
     <string name="lock_prompt_confirm_title">Confirm it\'s you</string>
 
-    <string name="login_title">Log in with your mobile number</string>
+    <string name="login_title">Sign in to PayPlan</string>
     <string name="login_why">An account is only for backup and restore, and for the paid features. Everything else works without one.</string>
     <string name="login_phone_label">Mobile number</string>
     <string name="login_send_code">Send code</string>
@@ -250,4 +250,13 @@
     <string name="editor_save">Save (%)</string>
     <string name="editor_invalid">Enter non-negative percentages with up to two decimal places. Adjust the shares to total 100%.</string>
     <string name="editor_amounts">Spend %1$s · Invest %2$s · Save %3$s</string>
+    <string name="login_google">Continue with Google</string>
+    <string name="login_or">or</string>
+    <string name="login_continue_without_account">Continue without account</string>
+    <string name="login_optional_note">Your everyday planner works without signing in.</string>
+    <string name="login_rejected">Sign-in could not be verified. Please try again.</string>
+    <string name="login_rate_limited">Please wait %1$d seconds before trying again.</string>
+    <string name="settings_logout_failed">Could not sign out. Check your connection and try again.</string>
+    <string name="settings_account_google">Signed in with Google</string>
+    <string name="settings_account_phone">Signed in with phone %1$s</string>
 </resources>

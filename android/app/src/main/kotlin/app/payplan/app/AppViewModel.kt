@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.payplan.app.locale.LocaleController
 import app.payplan.app.lock.AppLock
 import app.payplan.app.lock.Authenticator
+import app.payplan.core.data.auth.AuthRejected
+import app.payplan.core.data.auth.AuthUnavailable
 import app.payplan.core.data.auth.SessionStore
 import app.payplan.core.data.db.isStorageFailure
 import app.payplan.core.data.profile.AppLanguage
@@ -59,6 +61,9 @@ sealed interface AppState {
         val appLockEnabled: Boolean = false,
         /** FR-1: an account is only for backup, restore and paid features; Settings offers it. */
         val signedIn: Boolean = false,
+        val accountProvider: String? = null,
+        val maskedPhone: String? = null,
+        val logoutFailed: Boolean = false,
     ) : AppState
 }
 
@@ -102,6 +107,7 @@ class AppViewModel
     ) : ViewModel() {
         private val attempt = MutableStateFlow(0)
         private val writeFailed = MutableStateFlow(false)
+        private val logoutFailed = MutableStateFlow(false)
 
         /** Language writes run one at a time, in tap order, so the last tap is stored last. */
         private val writes = Mutex()
@@ -113,6 +119,9 @@ class AppViewModel
             attempt
                 .flatMapLatest { observeProfile() }
                 .combine(writeFailed) { state, failed -> if (failed) AppState.DataUnavailable else state }
+                .combine(
+                    logoutFailed,
+                ) { state, failed -> if (state is AppState.Ready) state.copy(logoutFailed = failed) else state }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppState.Loading)
 
         private fun observeProfile(): Flow<AppState> =
@@ -129,7 +138,13 @@ class AppViewModel
                         profile.onboardingStep != OnboardingStep.Done ->
                             AppState.Onboarding(profile.onboardingStep, profile.appLockEnabled)
                         else ->
-                            AppState.Ready(profile.language, profile.appLockEnabled, signedIn = session != null)
+                            AppState.Ready(
+                                profile.language,
+                                profile.appLockEnabled,
+                                signedIn = session != null,
+                                accountProvider = session?.provider,
+                                maskedPhone = session?.phone?.masked(),
+                            )
                     }
                 }.catch { e -> if (e.isStorageFailure()) emit(AppState.DataUnavailable) else throw e }
 
@@ -164,7 +179,16 @@ class AppViewModel
 
         /** Ends the session on this phone. The app keeps working; backup stops (FR-1). */
         fun signOut() {
-            viewModelScope.launch { guarded { sessions.end() } }
+            logoutFailed.value = false
+            viewModelScope.launch {
+                try {
+                    guarded { sessions.end() }
+                } catch (_: AuthUnavailable) {
+                    logoutFailed.value = true
+                } catch (_: AuthRejected) {
+                    logoutFailed.value = true
+                }
+            }
         }
 
         /** Opens the database again after [AppState.DataUnavailable]. */

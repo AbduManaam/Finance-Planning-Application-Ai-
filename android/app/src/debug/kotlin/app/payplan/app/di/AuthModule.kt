@@ -1,18 +1,23 @@
 package app.payplan.app.di
 
+import app.payplan.core.data.auth.AuthApi
 import app.payplan.core.data.auth.AuthRepository
-import app.payplan.core.data.auth.FakeAuthRepository
+import app.payplan.core.data.auth.RemoteAuthRepository
+import app.payplan.core.data.auth.SecureSessionStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** Debug builds: the fake login (code 123456) until the server login exists (M10). */
+/** All installed builds use real authentication; missing configuration fails closed. */
 @Module
 @InstallIn(SingletonComponent::class)
 object AuthModule {
     @Provides
     @Singleton
-    fun authRepository(): AuthRepository = FakeAuthRepository()
+    fun authRepository(
+        api: AuthApi,
+        sessions: SecureSessionStore,
+    ): AuthRepository = RemoteAuthRepository(api, sessions)
 }

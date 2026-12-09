@@ -5,7 +5,7 @@ Rules for every Claude Code session in this repo. Sources of truth, in order: `d
 ## Product non-negotiables
 
 - PayPlan **never holds, moves or pays money**. Payments happen only in the user's own UPI/bank app. All purchases happen inside Google Play; the app never stores a card.
-- **The app works with no account.** Login (OTP) is only for cloud backup, restore and paid plans (FR-1).
+- **The app works with no account.** Login (phone OTP or Google, ADR-0006) is only for cloud backup, restore and paid plans (FR-1).
 - **Entitlements are verified server-side** against the Google Play Developer API; the phone's claim is never trusted alone (FR-97).
 - **No investment, stock, fund, tax or legal advice.** "Invest" is only a bucket name.
 - **Money = integer paise (int64 / Long)** everywhere. No floats, no `BigDecimal` in money paths. Rounding rules: ADR-0003.

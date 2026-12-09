@@ -44,6 +44,9 @@ data class SettingsState(
     val appLock: AppLockSetting,
     /** FR-1: an account is optional; it is what backup, restore and paid features need. */
     val signedIn: Boolean = false,
+    val accountProvider: String? = null,
+    val maskedPhone: String? = null,
+    val logoutFailed: Boolean = false,
 )
 
 /** Everything the Settings screen can ask for. */
@@ -74,6 +77,15 @@ fun SettingsScreen(
         LanguagePicker(selected = state.language, onChoose = actions.onChooseLanguage)
         AppLockRow(state.appLock, actions.onAppLockChange, actions.onOpenSecuritySettings)
         AccountRow(state.signedIn, actions)
+        if (state.signedIn && state.accountProvider == "google") {
+            Text(stringResource(R.string.settings_account_google))
+        }
+        if (state.signedIn && state.maskedPhone != null) {
+            Text(stringResource(R.string.settings_account_phone, state.maskedPhone))
+        }
+        if (state.logoutFailed) {
+            Text(stringResource(R.string.settings_logout_failed), color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 

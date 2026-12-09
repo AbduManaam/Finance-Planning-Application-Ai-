@@ -681,3 +681,7 @@ diagnostics/write permissions, and require all checks on the final head.
 ## M4 — custom percentage preview (FR-22, F03)
 
 The Rules screen previews a draft against the current amount to plan using the existing Go split contract. Percentages accept hundredths; invalid shares hide the previous result. The chosen badge compares the stored rule payload for Custom. Applying a draft depends on the activation and replan work (F05/F06). The editor has no repository write path.
+
+## 2026-12-09 — Optional OTP and Google authentication (FR-1 / NFR-10)
+
+Founder approved retaining account-free planning and adding Google as an alternative to MSG91 OTP. Replaced installed-build fake/disabled repositories with HTTPS authentication, Keystore-encrypted session storage, server-side OTP limits, Google nonce verification and rotating sessions. Legacy fake sessions are not upgraded; planner schema unchanged. Provider credentials are not available; activation and live acceptance remain pending. A disposable local PostgreSQL cluster tests session concurrency/reuse without accessing existing databases. Android SDK availability and compatible race-test tooling are local verification constraints.

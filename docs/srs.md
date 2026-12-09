@@ -20,7 +20,7 @@ PayPlan is an Android app for people in India that plans each income before it i
 
 ### 1.2 Scope
 
-**In scope:** onboarding without an account, optional OTP login, fixed costs and goals (preset and custom), money-split rules, daily safe-to-spend, the home-screen widget, spend tracking (bank SMS, voice, manual), alerts, plan changes, month-end review, the AI assistant (Pro and Buddy), the Scan & Pay hand-off, cloud backup, bill and receipt storage, the three commercial plans with billing and a one-month trial, plan packs, the Quick Ask bubble (v2), and an admin panel.
+**In scope:** onboarding without an account, optional phone OTP or Google login (ADR-0006), fixed costs and goals (preset and custom), money-split rules, daily safe-to-spend, the home-screen widget, spend tracking (bank SMS, voice, manual), alerts, plan changes, month-end review, the AI assistant (Pro and Buddy), the Scan & Pay hand-off, cloud backup, bill and receipt storage, the three commercial plans with billing and a one-month trial, plan packs, the Quick Ask bubble (v2), and an admin panel.
 
 **Out of scope (by decision):**
 
@@ -189,7 +189,7 @@ Each requirement below is one testable behaviour. All money values are stored as
 
 | ID   | Requirement                                                                                                   | Priority | Acceptance                                                                     |
 |------|---------------------------------------------------------------------------------------------------------------|----------|--------------------------------------------------------------------------------|
-| FR-1 | The app shall be fully usable **without any account**. Sign-up and login with a mobile number and a one-time password (OTP) sent by SMS shall be required **only** to turn on cloud backup, restore on a new phone, or use a paid plan. | Must     | A new user completes onboarding and uses the planner with no login; a valid OTP logs in; a wrong OTP shows an error; 5 wrong tries lock for 15 min |
+| FR-1 | The app shall be fully usable **without any account**. Sign-up and login with either a mobile number and a one-time password (OTP) sent by SMS, or Google (ADR-0006), shall be required **only** to turn on cloud backup, restore on a new phone, or use a paid plan. | Must     | A new user completes onboarding and uses the planner with no login; a valid OTP logs in; a wrong OTP shows an error; 5 wrong tries lock for 15 min |
 | FR-2 | The app shall auto-fill the OTP from the SMS when possible.                                                   | Should   | OTP fills without typing on a supported phone                                  |
 | FR-3 | The app shall offer an app lock using the phone's fingerprint/face unlock with a PIN fallback.                | Must     | With lock on, reopening the app asks for unlock; turning it off needs unlock   |
 | FR-4 | The app shall support English and Malayalam, chosen at first open and changeable later.                       | Must     | Every screen shows in the chosen language                                      |
@@ -582,3 +582,7 @@ Decided by the product owner on 2026-11-30.
 | Product owner |      |          |      |
 | Tech lead     |      |          |      |
 | QA lead       |      |          |      |
+
+### Authentication addition (2026-12-09)
+
+Google sign-in is an optional alternative under FR-1; MSG91 (D-4), account-free planning and NFR-10 remain unchanged. See ADR-0006 and `auth-setup.md`. Provider linking is not implicit. Backend authentication code is now implemented pending provider configuration and release verification; M10 is the historical milestone, not a permanent requirement to refuse login.

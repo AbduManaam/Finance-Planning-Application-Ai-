@@ -1,21 +1,23 @@
 package app.payplan.app.di
 
+import app.payplan.core.data.auth.AuthApi
 import app.payplan.core.data.auth.AuthRepository
-import app.payplan.core.data.auth.NoAuthService
+import app.payplan.core.data.auth.RemoteAuthRepository
+import app.payplan.core.data.auth.SecureSessionStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/**
- * Release builds: no login service until M10, so every login is refused.
- * The fake lives only in the debug source set and cannot reach a release.
- */
+/** All installed builds use real authentication; missing configuration fails closed. */
 @Module
 @InstallIn(SingletonComponent::class)
 object AuthModule {
     @Provides
     @Singleton
-    fun authRepository(): AuthRepository = NoAuthService()
+    fun authRepository(
+        api: AuthApi,
+        sessions: SecureSessionStore,
+    ): AuthRepository = RemoteAuthRepository(api, sessions)
 }

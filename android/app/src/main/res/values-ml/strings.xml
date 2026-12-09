@@ -27,7 +27,7 @@
     <string name="lock_prompt_title">PayPlan അൺലോക്ക് ചെയ്യുക</string>
     <string name="lock_prompt_confirm_title">ഇത് നിങ്ങളാണെന്ന് ഉറപ്പാക്കുക</string>
 
-    <string name="login_title">നിങ്ങളുടെ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക</string>
+    <string name="login_title">PayPlan-ൽ സൈൻ ഇൻ ചെയ്യുക</string>
     <string name="login_why">ബാക്കപ്പിനും തിരികെ എടുക്കാനും, പണം നൽകുന്ന സൗകര്യങ്ങൾക്കും മാത്രമാണ് അക്കൗണ്ട്. ബാക്കിയെല്ലാം അതില്ലാതെ പ്രവർത്തിക്കും.</string>
     <string name="login_phone_label">മൊബൈൽ നമ്പർ</string>
     <string name="login_send_code">കോഡ് അയയ്ക്കുക</string>
@@ -240,4 +240,13 @@
     <string name="editor_save">സമ്പാദ്യം (%)</string>
     <string name="editor_invalid">പൂജ്യമോ അതിൽ കൂടുതലോ ഉള്ള ശതമാനങ്ങൾ നൽകുക. രണ്ട് ദശാംശ സ്ഥാനങ്ങൾ വരെ അനുവദനീയമാണ്. ആകെ 100% ആക്കുക.</string>
     <string name="editor_amounts">ചെലവ് %1$s · നിക്ഷേപം %2$s · സമ്പാദ്യം %3$s</string>
+    <string name="login_google">Google ഉപയോഗിച്ച് തുടരുക</string>
+    <string name="login_or">അല്ലെങ്കിൽ</string>
+    <string name="login_continue_without_account">അക്കൗണ്ടില്ലാതെ തുടരുക</string>
+    <string name="login_optional_note">സൈൻ ഇൻ ചെയ്യാതെ തന്നെ നിങ്ങളുടെ ദൈനംദിന പ്ലാനർ ഉപയോഗിക്കാം.</string>
+    <string name="login_rejected">സൈൻ ഇൻ സ്ഥിരീകരിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="login_rate_limited">വീണ്ടും ശ്രമിക്കുന്നതിന് മുമ്പ് %1$d സെക്കൻഡ് കാത്തിരിക്കുക.</string>
+    <string name="settings_logout_failed">സൈൻ ഔട്ട് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് ബന്ധം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="settings_account_google">Google ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്തു</string>
+    <string name="settings_account_phone">%1$s എന്ന ഫോൺ നമ്പർ ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്തു</string>
 </resources>

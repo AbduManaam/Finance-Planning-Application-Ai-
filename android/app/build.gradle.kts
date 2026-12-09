@@ -14,6 +14,17 @@ android {
     }
 
     defaultConfig {
+        fun publicSetting(name: String): String {
+            val value =
+                providers
+                    .gradleProperty(name)
+                    .orElse(providers.environmentVariable(name))
+                    .orElse("")
+                    .get()
+            return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        }
+        buildConfigField("String", "PAYPLAN_API_URL", publicSetting("PAYPLAN_API_URL"))
+        buildConfigField("String", "PAYPLAN_GOOGLE_CLIENT_ID", publicSetting("PAYPLAN_GOOGLE_CLIENT_ID"))
         // Set only in gradle.properties (D-1).
         applicationId = providers.gradleProperty("payplan.applicationId").get()
         minSdk = 26
@@ -35,7 +46,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // For trying the app on a phone at real speed: release optimisations (R8, not
-        // debuggable), signed with the debug key and using the fake login (src/preview).
+        // debuggable), signed with the debug key and using the real login service (src/preview).
         // A debug build is far slower and misleads about smoothness. Never distributed:
         // the debug key cannot publish to Play.
         create("preview") {
@@ -50,7 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
-        // BuildConfig.DEBUG shows the fake login code in debug builds only.
+        // Public API URL and Google web-client ID; credentials are never embedded.
         buildConfig = true
     }
     lint {
@@ -61,6 +72,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     implementation(project(":core-ui"))
     implementation(project(":core-data"))
     implementation(project(":engine-bridge"))

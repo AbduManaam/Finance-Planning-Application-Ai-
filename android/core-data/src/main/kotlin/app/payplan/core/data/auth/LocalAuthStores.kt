@@ -39,7 +39,10 @@ class LocalSessionStore(
 
     override suspend fun start(session: Session) {
         database().sessionDao().upsert(
-            SessionEntity(phoneE164 = session.phone.e164, startedAtEpochMs = session.startedAt.toEpochMilli()),
+            SessionEntity(
+                phoneE164 = requireNotNull(session.phone).e164,
+                startedAtEpochMs = session.startedAt.toEpochMilli(),
+            ),
         )
     }
 

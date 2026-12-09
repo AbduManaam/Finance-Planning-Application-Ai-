@@ -590,3 +590,7 @@ Everything in v1 is free; only cloud AI for free-form chat and a premium realist
 8.  Month-end review, backup, backend hardening
 
 9.  v2: Quick Ask bubble, Scan & Pay
+
+### Optional Google authentication (ADR-0006, 2026-12-09)
+
+Login now offers Continue with Google, phone OTP, and Continue without account. Google-only accounts do not require a phone. Both providers establish the same PayPlan sessions; signing in neither starts backup nor buys a plan. The original M10 OTP-only scaffold is superseded by the additive API contract and setup steps in `auth-setup.md`. Existing planner data and offline navigation are unchanged.

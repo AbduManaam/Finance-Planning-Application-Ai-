@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"payplan/backend/internal/auth"
 	"payplan/backend/internal/config"
 	"payplan/backend/internal/httpapi"
 )
@@ -29,9 +30,24 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	var authentication *auth.Handler
+	if os.Getenv("PAYPLAN_AUTH_ENABLED") == "true" {
+		startup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		authentication, err = auth.Open(startup, auth.Config{
+			DatabaseURL: os.Getenv("PAYPLAN_DATABASE_URL"), RedisURL: os.Getenv("PAYPLAN_REDIS_URL"),
+			JWTKey: os.Getenv("PAYPLAN_JWT_KEY"), HMACKey: os.Getenv("PAYPLAN_PHONE_HMAC_KEY"),
+			GoogleClientID: os.Getenv("PAYPLAN_GOOGLE_CLIENT_ID"),
+			MSG91Key:       os.Getenv("PAYPLAN_MSG91_AUTH_KEY"), MSG91Template: os.Getenv("PAYPLAN_MSG91_TEMPLATE_ID"),
+		})
+		if err != nil {
+			return err
+		}
+		defer authentication.Close()
+	}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewRouter(),
+		Handler:           httpapi.NewRouter(authentication),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

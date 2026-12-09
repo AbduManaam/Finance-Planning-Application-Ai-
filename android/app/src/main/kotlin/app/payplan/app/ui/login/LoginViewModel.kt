@@ -2,10 +2,12 @@ package app.payplan.app.ui.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.payplan.core.data.auth.AuthRejected
 import app.payplan.core.data.auth.AuthUnavailable
 import app.payplan.core.data.auth.Login
 import app.payplan.core.data.auth.PhoneNumber
 import app.payplan.core.data.auth.RequestCodeResult
+import app.payplan.core.data.auth.SignInCancelled
 import app.payplan.core.data.auth.VerifyResult
 import app.payplan.core.data.db.isStorageFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,6 +40,12 @@ sealed interface LoginError {
 
     /** The login service cannot be reached (or does not exist yet in this build). */
     data object ServiceUnavailable : LoginError
+
+    data object Rejected : LoginError
+
+    data class RateLimited(
+        val seconds: Int,
+    ) : LoginError
 }
 
 data class LoginUiState(
@@ -69,7 +77,17 @@ class LoginViewModel
 
         private var lockCountdown: Job? = null
 
+        fun signInGoogle(tokenProvider: suspend (String) -> String?) {
+            if (_state.value.busy) return
+            runStep {
+                login.google(tokenProvider)
+                val change: (LoginUiState) -> LoginUiState = { LoginUiState(signedIn = true) }
+                change
+            }
+        }
+
         fun onPhoneChange(input: String) {
+            if (_state.value.busy) return
             val cleaned = input.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }.take(MAX_PHONE_CHARS)
             _state.update { it.copy(phoneInput = cleaned, error = null) }
         }
@@ -88,6 +106,7 @@ class LoginViewModel
         }
 
         fun changeNumber() {
+            if (_state.value.busy) return
             lockCountdown?.cancel()
             _state.update { it.copy(phone = null, codeInput = "", error = null) }
         }
@@ -147,11 +166,19 @@ class LoginViewModel
                     runCatching { step() }.getOrElse { e ->
                         val error =
                             when {
+                                e is SignInCancelled -> null
+                                e is AuthRejected ->
+                                    when (e.reason) {
+                                        "locked" -> startLock(clock.instant().plusSeconds(e.retryAfter.toLong()))
+                                        "rate_limited" -> LoginError.RateLimited(e.retryAfter)
+                                        "wrong_code" -> LoginError.WrongCode(e.triesLeft)
+                                        else -> LoginError.Rejected
+                                    }
                                 e is AuthUnavailable -> LoginError.ServiceUnavailable
                                 e.isStorageFailure() -> LoginError.Unavailable
                                 else -> throw e
                             }
-                        { state: LoginUiState -> state.copy(error = error) }
+                        { state: LoginUiState -> state.copy(error = error, codeInput = "") }
                     }
                 _state.update { change(it).copy(busy = false) }
                 val now = _state.value

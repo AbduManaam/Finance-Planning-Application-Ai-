@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
@@ -28,7 +30,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.payplan.app.BuildConfig
 import app.payplan.app.R
 import app.payplan.core.data.auth.PhoneNumber
 import app.payplan.core.ui.theme.PayPlanTheme
@@ -39,6 +40,7 @@ fun LoginRoute(
     onDone: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.signedIn) { if (state.signedIn) onDone() }
     LoginScreen(
@@ -52,8 +54,9 @@ fun LoginRoute(
                 onResend = viewModel::resendCode,
                 onChangeNumber = viewModel::changeNumber,
                 onBack = onDone,
+                onGoogle = { viewModel.signInGoogle { nonce -> googleToken(context, nonce) } },
             ),
-        showDevCode = BuildConfig.DEBUG,
+        showDevCode = false,
     )
 }
 
@@ -66,6 +69,7 @@ data class LoginActions(
     val onResend: () -> Unit = {},
     val onChangeNumber: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onGoogle: () -> Unit = {},
 )
 
 /** FR-1: mobile number, then the 6-digit code. Only for backup, restore and paid features. */
@@ -93,6 +97,10 @@ fun LoginScreen(
         } else {
             CodeStep(phone, state, actions, showDevCode)
         }
+        TextButton(onClick = actions.onBack, enabled = !state.busy) {
+            Text(stringResource(R.string.login_continue_without_account))
+        }
+        Text(stringResource(R.string.login_optional_note), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -102,19 +110,26 @@ private fun PhoneStep(
     actions: LoginActions,
 ) {
     Text(text = stringResource(R.string.login_title), style = MaterialTheme.typography.titleLarge)
+    OutlinedButton(onClick = actions.onGoogle, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.login_google))
+    }
+    Text(stringResource(R.string.login_or))
     OutlinedTextField(
         value = state.phoneInput,
         onValueChange = actions.onPhoneChange,
         label = { Text(stringResource(R.string.login_phone_label)) },
         prefix = { Text("+91 ") },
         singleLine = true,
+        enabled = !state.busy,
         isError = state.error != null,
         supportingText = state.error?.let { { ErrorText(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { actions.onSendCode() }),
         modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.PhoneNumber },
     )
-    Button(onClick = actions.onSendCode, enabled = !state.busy) { Text(stringResource(R.string.login_send_code)) }
+    Button(onClick = actions.onSendCode, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.login_send_code))
+    }
 }
 
 @Composable
@@ -135,7 +150,7 @@ private fun CodeStep(
         singleLine = true,
         isError = state.error != null,
         supportingText = state.error?.let { { ErrorText(it) } },
-        enabled = state.error !is LoginError.Locked,
+        enabled = !state.busy && state.error !is LoginError.Locked,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { actions.onVerify() }),
         // Lets the keyboard or autofill offer the code from the SMS (FR-2).
@@ -165,6 +180,8 @@ private fun ErrorText(error: LoginError) {
                 pluralStringResource(R.plurals.login_locked, error.minutesLeft, error.minutesLeft)
             LoginError.Unavailable -> stringResource(R.string.login_unavailable)
             LoginError.ServiceUnavailable -> stringResource(R.string.login_service_unavailable)
+            LoginError.Rejected -> stringResource(R.string.login_rejected)
+            is LoginError.RateLimited -> stringResource(R.string.login_rate_limited, error.seconds)
         },
     )
 }

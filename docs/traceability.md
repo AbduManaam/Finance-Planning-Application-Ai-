@@ -153,3 +153,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | NFR-22 | Observability | Alerts on server errors, slow APIs, sync failures and SMS parse-failure rate | M0, M11 | Planned M10 (CloudWatch alarms) | 📄 |
 
 Dependency security maintenance (ADR-0002 T-13): admin web minimatch updated to 11.0.10 on 2026-12-07 for the OSV finding in PR #37; see docs/journal.md.
+
+## FR-1 / NFR-10 authentication extension — 2026-12-09
+
+Implementation: `backend/internal/auth/`, Android `core-data/.../auth/`, login screen, build-specific AuthModule, and Settings account state. Tests: backend `auth_test.go`, `providers_test.go`, `store_integration_test.go`; Android `LoginViewModelTest`, `LoginScreenTest`, `AppViewModelTest`. ADR-0006 preserves account-free planning and adds Google. Live Google/MSG91 and device acceptance are not yet verified. See `auth-setup.md`.

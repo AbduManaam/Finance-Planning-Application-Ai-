@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — authentication (FR-1 / NFR-10)
+
+- Add optional Google sign-in alongside MSG91 phone OTP, preserving account-free planning.
+- Add backend session rotation/revocation and encrypted Android credentials. Provider setup and live device acceptance remain pending.
+
 All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [Unreleased]

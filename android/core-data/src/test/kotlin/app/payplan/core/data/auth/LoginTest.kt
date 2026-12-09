@@ -59,10 +59,11 @@ private class CountingAuth : AuthRepository {
         sent++
     }
 
-    override suspend fun verifyOtp(
+    override suspend fun loginOtp(
         phone: PhoneNumber,
         code: String,
-    ) = code == FakeAuthRepository.CODE
+        now: Instant,
+    ): Session? = if (code == FakeAuthRepository.CODE) Session(phone, now) else null
 }
 
 /** FR-1: a valid OTP logs in; a wrong OTP shows an error; 5 wrong tries lock for 15 min (ADR-0002 T-4). */

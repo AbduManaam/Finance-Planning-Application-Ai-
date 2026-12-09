@@ -25,11 +25,19 @@ interface LoginAttemptStore {
     )
 }
 
-/** The signed-in user on this phone. Tokens arrive with the backend (M10). */
+/** The signed-in user on this phone. Never log credentials. */
 data class Session(
-    val phone: PhoneNumber,
+    val phone: PhoneNumber?,
     val startedAt: Instant,
-)
+    val userId: String = "",
+    val provider: String = "phone",
+    val accessToken: String = "",
+    val refreshToken: String = "",
+    val expiresAt: Instant = Instant.EPOCH,
+    val refreshExpiresAt: Instant = Instant.EPOCH,
+) {
+    override fun toString(): String = "Session(provider=$provider, credentials=redacted)"
+}
 
 interface SessionStore {
     /** The session, or null when nobody is signed in. */
@@ -65,7 +73,7 @@ sealed interface VerifyResult {
 
 /**
  * Phone + OTP login with the FR-1 lockout: 5 wrong codes lock that number for
- * 15 minutes (ADR-0002 T-4). The server enforces the same limit from M10; this
+ * 15 minutes (ADR-0002 T-4). The server enforces the same limit independently; this
  * copy gives the user an immediate answer and works with the fake backend.
  * The lock uses the phone's clock, so moving the clock forward ends it early;
  * only the server's lock is a security boundary.
@@ -89,16 +97,26 @@ class Login(
         if (!otpFormat.matches(code)) return VerifyResult.Malformed
         val current = attempts.get(phone)
         val lock = activeLock(current)
-        return when {
-            lock != null -> VerifyResult.Locked(lock)
-            auth.verifyOtp(phone, code) -> signIn(phone)
-            else -> recordFailure(phone, current)
+        return if (lock != null) {
+            VerifyResult.Locked(lock)
+        } else {
+            val session = auth.loginOtp(phone, code, clock.instant())
+            if (session != null) signIn(phone, session) else recordFailure(phone, current)
         }
     }
 
-    private suspend fun signIn(phone: PhoneNumber): VerifyResult {
+    suspend fun google(tokenProvider: suspend (String) -> String?) {
+        val nonce = auth.googleChallenge()
+        val token = tokenProvider(nonce) ?: throw SignInCancelled()
+        sessions.start(auth.loginGoogle(token, nonce))
+    }
+
+    private suspend fun signIn(
+        phone: PhoneNumber,
+        session: Session,
+    ): VerifyResult {
         attempts.set(phone, LoginAttempts.NONE)
-        sessions.start(Session(phone, clock.instant()))
+        sessions.start(session)
         return VerifyResult.LoggedIn
     }
 

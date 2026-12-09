@@ -26,6 +26,21 @@ class LoginScreenTest {
     private fun text(id: Int) = resources.getString(id)
 
     @Test
+    fun googleAndGuestActionsDoNotRequireAPhoneNumber() {
+        var google = 0
+        var guest = 0
+        compose.setContent {
+            PayPlanTheme {
+                LoginScreen(LoginUiState(), LoginActions(onGoogle = { google++ }, onBack = { guest++ }))
+            }
+        }
+        compose.onNodeWithText(text(R.string.login_google)).performClick()
+        compose.onNodeWithText(text(R.string.login_continue_without_account)).performClick()
+        assertEquals(1, google)
+        assertEquals(1, guest)
+    }
+
+    @Test
     fun phoneStepReportsTheNumberAndSend() {
         val typed = mutableListOf<String>()
         var sent = 0

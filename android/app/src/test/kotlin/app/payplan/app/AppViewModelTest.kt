@@ -243,7 +243,15 @@ class AppViewModelTest {
             val vm = start(FakeProfiles(profile(AppLanguage.English)), FakeLocales(AppLanguage.English), sessions)
 
             sessions.start(Session(PhoneNumber.parseIndian("9876543210")!!, Instant.parse("2026-12-01T10:00:00Z")))
-            assertEquals(AppState.Ready(AppLanguage.English, signedIn = true), vm.state.value)
+            assertEquals(
+                AppState.Ready(
+                    AppLanguage.English,
+                    signedIn = true,
+                    accountProvider = "phone",
+                    maskedPhone = PhoneNumber.parseIndian("9876543210")!!.masked(),
+                ),
+                vm.state.value,
+            )
 
             vm.signOut()
             assertEquals(AppState.Ready(AppLanguage.English, signedIn = false), vm.state.value)

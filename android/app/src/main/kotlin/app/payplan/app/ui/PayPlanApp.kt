@@ -191,6 +191,9 @@ private fun TopScreenContent(
                         language = screen.language,
                         appLock = AppLockSetting(screen.appLockEnabled, lockAvailable),
                         signedIn = screen.signedIn,
+                        accountProvider = screen.accountProvider,
+                        maskedPhone = screen.maskedPhone,
+                        logoutFailed = screen.logoutFailed,
                     ),
                 actions =
                     SettingsActions(
