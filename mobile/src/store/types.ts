@@ -1,0 +1,137 @@
+/**
+ * Shapes of the encrypted store's data (mirrors StoreJson.kt). Money is
+ * integer paise, dates are "YYYY-MM-DD", target months are YYYYMM numbers.
+ */
+
+export type Language = 'en' | 'ml';
+export type OnboardingStep =
+  | 'about_you'
+  | 'income'
+  | 'fixed_costs'
+  | 'goals'
+  | 'done';
+export type AgeBand = '18_24' | '25_34' | '35_44' | '45_59' | '60_plus';
+export type Occupation =
+  | 'student'
+  | 'first_job'
+  | 'salaried'
+  | 'freelancer'
+  | 'family'
+  | 'retired'
+  | 'other';
+
+export interface Profile {
+  language: Language;
+  persona: string;
+  dailyFloorPaise: number;
+  appLockEnabled: boolean;
+  ageBand: AgeBand | null;
+  occupation: Occupation | null;
+  onboardingStep: OnboardingStep;
+  noFixedCosts: boolean;
+  planPerSource: boolean;
+}
+
+export type IncomeType =
+  | 'salary'
+  | 'freelance'
+  | 'business'
+  | 'pension'
+  | 'rent'
+  | 'allowance'
+  | 'other';
+
+export interface IncomeSource {
+  /** 0 for a new income. */
+  id: number;
+  type: IncomeType;
+  name: string;
+  amountPaise: number;
+  frequency: 'monthly' | 'irregular';
+  payDay: number | null;
+  minimumPaise: number | null;
+  paysFixedCosts: boolean;
+}
+
+export type FixedCostPreset =
+  | 'rent'
+  | 'emi'
+  | 'bills'
+  | 'insurance'
+  | 'phone_internet'
+  | 'school_fees'
+  | 'family_support';
+
+export interface FixedCost {
+  id: number;
+  preset: FixedCostPreset | null;
+  name: string;
+  amountPaise: number;
+  dueDay: number;
+  /** 1, 2, 3, 6 or 12. */
+  repeatMonths: number;
+  paidFromIncomeId: number | null;
+  endsOnEpochDay: number | null;
+}
+
+export type GoalPreset =
+  | 'emergency_fund'
+  | 'trip'
+  | 'bike'
+  | 'phone'
+  | 'wedding'
+  | 'course';
+
+export interface Goal {
+  id: number;
+  preset: GoalPreset | null;
+  name: string;
+  targetPaise: number;
+  savedPaise: number;
+  /** YYYYMM, e.g. 202706. */
+  targetYearMonth: number | null;
+  /** 1 is filled first. */
+  priority: number;
+}
+
+/** Validation problems a screen shows (InputProblem in core-data). */
+export type InputProblem =
+  | 'NameMissing'
+  | 'AmountNotPositive'
+  | 'AmountTooLarge'
+  | 'PayDayOutOfRange'
+  | 'PayDayMissing'
+  | 'MinimumNegative'
+  | 'MinimumAboveEstimate'
+  | 'MinimumOnMonthlyIncome'
+  | 'DueDayOutOfRange'
+  | 'RepeatNotSupported'
+  | 'SavedNegative'
+  | 'SavedAboveTarget'
+  | 'TargetMonthInvalid';
+
+export type SaveResult = { id: number } | { problems: InputProblem[] };
+
+export type PlanChangeReason =
+  | 'onboarding'
+  | 'next_month'
+  | 'future_month'
+  | 'mid_month'
+  | 'goal_fix';
+
+export interface PlanVersion {
+  id: number;
+  planId: number;
+  rule: string;
+  /** The engine's split, stored byte for byte; never parsed for money here. */
+  splitJson: string;
+  effectiveFrom: string;
+  reason: PlanChangeReason;
+  createdAtEpochMs: number;
+}
+
+export type ChooseResult =
+  | { saved: PlanVersion }
+  | { alreadyChangedToday: { lastChangedOn: string; nextAllowedOn: string } };
+
+export type StoreArea = 'profile' | 'inputs' | 'plan';

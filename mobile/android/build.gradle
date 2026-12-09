@@ -1,0 +1,39 @@
+buildscript {
+    ext {
+        buildToolsVersion = "37.0.0"
+        minSdkVersion = 26
+        compileSdkVersion = 37
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
+        // core-data (ADR-0005/0007). Versions chosen for React Native's Kotlin
+        // 2.2: KSP is the release paired with it, and Room and coroutines are
+        // built with Kotlin no newer than 2.2.
+        kspVersion = "2.2.0-2.0.2"
+        roomVersion = "2.7.2"
+        sqlcipherVersion = "4.21.0"
+        coroutinesVersion = "1.10.2"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:$kspVersion")
+    }
+}
+
+allprojects {
+    repositories {
+        // Project-local Maven repository with the engine AAR (`make engine-aar`).
+        maven {
+            url = uri("$rootDir/../../android/.engine-repo")
+            content { includeGroup("app.payplan") }
+        }
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
