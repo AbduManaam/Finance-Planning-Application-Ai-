@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 1 (ADR-0007)
+
+- Start the React Native (Community CLI) app in `mobile/`: New Architecture, Hermes, TypeScript; same application ID `in.payplan.app` (debug builds `.rn`).
+- Add the `PayPlanEngine` TurboModule over the Go engine AAR, a JS envelope decoder that rejects non-safe-integer money, a startup contract check, and Jest replay of all engine golden files. CI builds debug and release (R8) APKs.
+
 All notable changes to PayPlan. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
 ## [Unreleased]

@@ -681,3 +681,7 @@ diagnostics/write permissions, and require all checks on the final head.
 ## M4 — custom percentage preview (FR-22, F03)
 
 The Rules screen previews a draft against the current amount to plan using the existing Go split contract. Percentages accept hundredths; invalid shares hide the previous result. The chosen badge compares the stored rule payload for Custom. Applying a draft depends on the activation and replan work (F05/F06). The editor has no repository write path.
+
+## 2026-12-09 — React Native migration, phase 1 (ADR-0007)
+
+Founder chose to rebuild the app in React Native before launch after an assessment estimating 4 to 6 weeks to parity and a launch move to about April 2027. Scaffolded with the Community CLI (RN 0.88.2) in `mobile/`, removed iOS files (Android only), raised min SDK to 26, kept backup exclusion and the strict network config (debug alone allows Metro cleartext), and enabled R8. The engine is reached through a Kotlin TurboModule over the unchanged gomobile AAR; the JS decoder mirrors `engine-bridge` and refuses numbers outside the safe integer range so paise cannot lose precision. Jest replays all 17 golden envelopes; the device replay through the TurboModule is phase 2. The container cannot reach dl.google.com, so the Gradle build is verified only in CI; the generated codegen spec signatures were checked locally. The Kotlin app stays until parity.
