@@ -1,4 +1,4 @@
-import { PayPlanStore, StoreError, StoreTransport } from '../src/store/store';
+import { PayPlanStore, StoreError, StoreTransport } from './store';
 
 /** Records the request and answers with a fixed envelope. */
 function answering(envelope: unknown) {

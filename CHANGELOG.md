@@ -5,6 +5,11 @@
 - Carry `core-data` (Room on SQLCipher, Keystore-wrapped key, migrations 1 to 5) into the React Native app unchanged, so the new app opens the Kotlin app's data on update.
 - Add the `PayPlanStore` TurboModule and the TypeScript `src/store` API for the profile, incomes, fixed costs, goals and plan versions, with change events and strict paise decoding. CI runs the store unit tests and the encrypted-database device tests for `mobile/`.
 
+## Unreleased — React Native app folder structure (ADR-0008)
+
+- Organise `mobile/src` by feature: `app/`, `features/`, `domain/`, `core/` (engine, store, native specs), `ui/`, `i18n/`. Existing code moved, no behaviour change.
+- Enforce the import rules with `eslint-plugin-boundaries`; 15 tests prove each rule with real imports. ADR-0008 also records the backend's package-by-feature layout and the admin web layout.
+
 ## Unreleased — React Native migration, phase 1 (ADR-0007)
 
 - Start the React Native (Community CLI) app in `mobile/`: New Architecture, Hermes, TypeScript; same application ID `in.payplan.app` (debug builds `.rn`).
