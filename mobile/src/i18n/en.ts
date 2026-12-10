@@ -50,6 +50,10 @@ export const en = {
       unavailable:
         'Sign-in isn’t available in this version yet. You can continue without an account.',
       cancelled: 'Sign-in was cancelled.',
+      no_google_account:
+        'There is no Google account on this phone. Add one in phone Settings, or continue with your mobile number.',
+      google_failed:
+        'Google sign-in didn’t work. Try again, or continue with your mobile number.',
       network: 'No connection. Check your internet and try again.',
       invalid_phone: 'Enter a 10-digit mobile number.',
       wrong_code: 'That code is not right. Check the SMS and try again.',
