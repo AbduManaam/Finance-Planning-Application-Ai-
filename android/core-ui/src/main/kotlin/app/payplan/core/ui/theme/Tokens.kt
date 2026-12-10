@@ -25,6 +25,9 @@ internal object LightTokens {
     val onSuccess = Color(0xFFFFFFFF)
     val warning = Color(0xFF8A5300)
     val onWarning = Color(0xFFFFFFFF)
+    val bucketSpend = Color(0xFF2E7D4F)
+    val bucketInvest = Color(0xFF5B5BD6)
+    val bucketSave = Color(0xFFA86F0C)
 }
 
 internal object DarkTokens {
@@ -47,6 +50,9 @@ internal object DarkTokens {
     val onSuccess = Color(0xFF0B3A1C)
     val warning = Color(0xFFF5C07A)
     val onWarning = Color(0xFF3F2600)
+    val bucketSpend = Color(0xFF7FCB9C)
+    val bucketInvest = Color(0xFFA9A9F5)
+    val bucketSave = Color(0xFFF0C068)
 }
 
 internal object TypeTokens {

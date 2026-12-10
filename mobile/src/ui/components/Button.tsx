@@ -1,0 +1,94 @@
+import React from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { radius, sizes, spacing, useColors, type ColorName } from '../theme';
+import { AppText } from './AppText';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'text';
+
+export interface ButtonProps {
+  label: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  busy?: boolean;
+  /** Shown before the label, e.g. a brand mark. */
+  leading?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}
+
+/** Full-width pill button. Primary is the dark "ink" button from the design. */
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled = false,
+  busy = false,
+  leading,
+  style,
+  testID,
+}: ButtonProps): React.JSX.Element {
+  const colors = useColors();
+  const inactive = disabled || busy;
+  const look: Record<
+    ButtonVariant,
+    { bg: string; fg: ColorName; border?: string }
+  > = {
+    primary: { bg: colors.onBackground, fg: 'background' },
+    secondary: {
+      bg: colors.surface,
+      fg: 'onSurface',
+      border: colors.surfaceVariant,
+    },
+    text: { bg: 'transparent', fg: 'onSurfaceVariant' },
+  };
+  const { bg, fg, border } = look[variant];
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.base,
+        {
+          backgroundColor: bg,
+          borderColor: border ?? 'transparent',
+          opacity: inactive ? 0.4 : pressed ? 0.85 : 1,
+        },
+        style,
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={colors[fg]} />
+      ) : (
+        <View style={styles.row}>
+          {leading}
+          <AppText variant="labelLarge" color={fg}>
+            {label}
+          </AppText>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: sizes.minTouchTarget + 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+});

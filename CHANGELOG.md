@@ -5,6 +5,13 @@
 - Add the `PayPlanLock` TurboModule: the phone's own unlock (fingerprint, face, PIN, pattern or password) and the process-wide lock state, which locks at start and after a minute in the background. The lock policy and its tests are ported unchanged from the Kotlin app.
 - Add `src/core/lock` and the `useAppLock` hook in `src/features/lock`: the app is gated only when the lock is on and an unlock is due; turning it on needs a phone screen lock and one successful unlock; turning it off is always allowed. The lock screen itself comes with the navigation work.
 
+## Unreleased — MVP screens, batch 1: sign-in and onboarding (React Native)
+
+- Add the shared design system for `mobile/`: `design/generate.mjs` now also emits `mobile/src/ui/theme/tokens.ts`; new bucket colours (Spend, Invest, Save) in `design/tokens.json`; `ui/components` (AppText, Button, Card, Chip, ChoiceRow, TextField, Sheet, Screen, AppMark) and string-only rupee formatting and parsing (`ui/format/money.ts`, no arithmetic on money).
+- Add sign-in first (FR-1): Continue with Google, mobile number with a 6-digit OTP screen, and "Continue without an account". Screens only: release builds report sign-in as unavailable until the backend is wired; debug builds use a preview gateway (code 123456).
+- Add onboarding after language choice: age, occupation, incomes (bottom sheet), fixed costs (presets or your own, or none), a goal with an optional target month, and which income pays fixed costs (2+ incomes only). Inputs are saved to the encrypted store and resume where the user left off. The per-income plan question stays hidden in v1 (FR-9).
+- Add English and Malayalam strings for all of the above (`i18n/en.ts`, `i18n/ml.ts`, typed so no key can be missing). Malayalam is machine-drafted and needs a native review.
+
 ## Unreleased — React Native migration, phase 2: encrypted database (ADR-0005, ADR-0007)
 
 - Carry `core-data` (Room on SQLCipher, Keystore-wrapped key, migrations 1 to 5) into the React Native app unchanged, so the new app opens the Kotlin app's data on update.

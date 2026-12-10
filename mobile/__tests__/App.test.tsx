@@ -13,11 +13,22 @@ jest.mock('../src/core/specs/NativePayPlanEngine', () => ({
     contractVersion: () => 1,
   },
 }));
+jest.mock('../src/core/specs/NativePayPlanStore', () => ({
+  __esModule: true,
+  default: {
+    call: jest.fn(async (method: string) =>
+      JSON.stringify({ result: method.endsWith('.get') ? null : [] }),
+    ),
+    onChanged: jest.fn(),
+  },
+}));
 
-test('renders and reports the engine as ready', async () => {
+test('a fresh install opens on sign-in', async () => {
   let tree: ReactTestRenderer.ReactTestRenderer | undefined;
-  await ReactTestRenderer.act(() => {
+  await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(<App />);
   });
-  expect(JSON.stringify(tree!.toJSON())).toContain('Money engine ready');
+  const json = JSON.stringify(tree!.toJSON());
+  expect(json).toContain('Continue with Google');
+  expect(json).toContain('Continue without an account');
 });

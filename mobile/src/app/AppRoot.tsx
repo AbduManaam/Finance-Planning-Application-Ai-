@@ -1,10 +1,36 @@
-import React, { useMemo } from 'react';
-import { StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BackHandler,
+  StatusBar,
+  StyleSheet,
+  View,
+  useColorScheme,
+} from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
-import { en } from '../i18n/en';
+import { store, StoreError } from '../core/store';
+import { OtpScreen } from '../features/auth/screens/OtpScreen';
+import { SignInScreen } from '../features/auth/screens/SignInScreen';
+import {
+  OnboardingProvider,
+  needsPayerStep,
+  useOnboarding,
+} from '../features/onboarding/hooks/useOnboarding';
+import { AgeScreen } from '../features/onboarding/screens/AgeScreen';
+import { FixedCostsScreen } from '../features/onboarding/screens/FixedCostsScreen';
+import { GoalScreen } from '../features/onboarding/screens/GoalScreen';
+import { IncomeScreen } from '../features/onboarding/screens/IncomeScreen';
+import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
+import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
+import { OnboardingDoneScreen } from '../features/onboarding/screens/OnboardingDoneScreen';
+import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
+import { I18nProvider, en, type Language } from '../i18n';
+import { AppText, useColors } from '../ui';
+import { resumeStack, type Route } from './routes';
 
-/** Phase 1 shell: proves the native Go engine loads with the right contract. */
+/** Pause on the OTP "Verified" tick before moving on. */
+const VERIFIED_PAUSE_MS = 600;
+
 function AppRoot(): React.JSX.Element {
   const engineOk = useMemo(() => {
     try {
@@ -17,25 +43,173 @@ function AppRoot(): React.JSX.Element {
       throw e;
     }
   }, []);
+  const [language, setLanguage] = useState<Language>('en');
+  const [stack, setStack] = useState<Route[] | null>(null);
 
+  useEffect(() => {
+    store
+      .profile()
+      .then(profile => {
+        if (profile) {
+          setLanguage(profile.language);
+        }
+        setStack(resumeStack(profile ? profile.onboardingStep : null));
+      })
+      .catch(e => {
+        if (!(e instanceof StoreError)) {
+          throw e;
+        }
+        setStack([{ name: 'signIn' }]);
+      });
+  }, []);
+
+  const scheme = useColorScheme();
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" />
-      <SafeAreaView style={styles.container}>
-        <View>
-          <Text style={styles.title}>{en.appName}</Text>
-          <Text>{engineOk ? en.engineReady : en.engineFailed}</Text>
-          <Text style={styles.note}>{en.migrationNote}</Text>
-        </View>
-      </SafeAreaView>
+      <StatusBar
+        barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'}
+      />
+      <I18nProvider language={language}>
+        {!engineOk ? (
+          <Message text={en.engineFailed} />
+        ) : stack === null ? (
+          <Message text="" />
+        ) : (
+          <OnboardingProvider>
+            <Navigator
+              stack={stack}
+              setStack={setStack}
+              onLanguage={setLanguage}
+            />
+          </OnboardingProvider>
+        )}
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }
 
+function Navigator({
+  stack,
+  setStack,
+  onLanguage,
+}: {
+  stack: Route[];
+  setStack: React.Dispatch<React.SetStateAction<Route[] | null>>;
+  onLanguage: (l: Language) => void;
+}): React.JSX.Element {
+  const o = useOnboarding();
+  const push = useCallback(
+    (r: Route) => setStack(s => [...(s ?? []), r]),
+    [setStack],
+  );
+  const replace = useCallback((r: Route) => setStack([r]), [setStack]);
+  const back = useCallback(
+    () => setStack(s => (s && s.length > 1 ? s.slice(0, -1) : s)),
+    [setStack],
+  );
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stack.length > 1) {
+        back();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [stack.length, back]);
+
+  const route = stack[stack.length - 1];
+  const toLanguage = () => replace({ name: 'language' });
+
+  switch (route.name) {
+    case 'signIn':
+      return (
+        <SignInScreen
+          onSignedIn={toLanguage}
+          onSkip={toLanguage}
+          onCodeSent={(phone, request) => push({ name: 'otp', phone, request })}
+        />
+      );
+    case 'otp':
+      return (
+        <OtpScreen
+          phone={route.phone}
+          request={route.request}
+          onVerified={() => setTimeout(toLanguage, VERIFIED_PAUSE_MS)}
+          onChangeNumber={back}
+        />
+      );
+    case 'language':
+      return (
+        <LanguageScreen
+          onLanguage={onLanguage}
+          onDone={() => push({ name: 'age' })}
+        />
+      );
+    case 'age':
+      return (
+        <AgeScreen onBack={back} onNext={() => push({ name: 'occupation' })} />
+      );
+    case 'occupation':
+      return (
+        <OccupationScreen
+          onBack={back}
+          onNext={() => push({ name: 'income' })}
+        />
+      );
+    case 'income':
+      return (
+        <IncomeScreen onBack={back} onNext={() => push({ name: 'fixed' })} />
+      );
+    case 'fixed':
+      return (
+        <FixedCostsScreen onBack={back} onNext={() => push({ name: 'goal' })} />
+      );
+    case 'goal':
+      return (
+        <GoalScreen
+          onBack={back}
+          onNext={() =>
+            push({
+              name: needsPayerStep(o.incomes, o.fixedCosts)
+                ? 'payer'
+                : 'onboardingDone',
+            })
+          }
+        />
+      );
+    case 'payer':
+      return (
+        <PayerScreen
+          onBack={back}
+          onNext={() => push({ name: 'onboardingDone' })}
+        />
+      );
+    case 'onboardingDone':
+      return <OnboardingDoneScreen />;
+  }
+}
+
+function Message({ text }: { text: string }): React.JSX.Element {
+  const colors = useColors();
+  return (
+    <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <AppText variant="bodyLarge" style={styles.text}>
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 28, fontWeight: '600', marginBottom: 8 },
-  note: { marginTop: 16, opacity: 0.6 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  text: { textAlign: 'center' },
 });
 
 export default AppRoot;
