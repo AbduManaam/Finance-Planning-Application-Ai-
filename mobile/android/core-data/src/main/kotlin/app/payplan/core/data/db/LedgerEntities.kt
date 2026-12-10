@@ -11,7 +11,7 @@ import androidx.room.Query
  * One spend (FR-25). Money is integer paise. The bucket is kept by name and
  * kind as the plan showed it when the spend was saved, so changing the rule
  * later never moves an old spend (FR-77: the plan's past stays readable).
- * `source` is `manual` (FR-25) or `sms` (FR-27); voice comes later (FR-26).
+ * `source` is `manual` (FR-25), `sms` (FR-27) or `scan` (FR-68); voice comes later (FR-26).
  */
 @Entity(tableName = "spends", indices = [Index("spentOnEpochDay")])
 data class SpendEntity(

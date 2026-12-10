@@ -22,6 +22,11 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
+import app.payplan.core.data.scanpay.ScanAnswerRejected
+import app.payplan.core.data.scanpay.ScanPayment
+import app.payplan.core.data.scanpay.ScanPayments
+import app.payplan.core.data.scanpay.ScanStart
+import app.payplan.core.data.scanpay.ScanStatus
 import app.payplan.core.data.security.DatabaseKeyUnavailable
 import app.payplan.core.data.sms.CaptureOutcome
 import app.payplan.core.data.sms.CapturedSms
@@ -54,7 +59,8 @@ class PayPlanStoreTest {
     private val spends = FakeSpends()
     private val cycles = FakeCycles()
     private val sms = FakeSms()
-    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles, sms, ZoneId.of("Asia/Kolkata"))
+    private val scans = FakeScans()
+    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles, sms, scans, ZoneId.of("Asia/Kolkata"))
 
     private suspend fun call(
         method: String,
@@ -209,6 +215,35 @@ class PayPlanStoreTest {
             assertEquals(0, call("ledger.spends", """{"from":"2027-01-01","to":"2027-01-31"}""").getJSONArray("result").length())
             call("ledger.deleteSpend", """{"id":1}""")
             assertTrue(spends.rows.isEmpty())
+        }
+
+    @Test
+    fun `a scan payment is recorded exactly, answered once, and listed`() =
+        runTest {
+            val start =
+                """{"payeeName":"Fresh Mart","amountPaise":54000,"bucketName":"Spend","bucketKind":"spend","category":null}"""
+            assertEquals(1L, call("scan.start", start).getJSONObject("result").getLong("id"))
+            assertEquals(54_000L, scans.started.single().amountPaise)
+
+            val paid = call("scan.confirm", """{"id":1,"paid":true}""").getJSONObject("result")
+            assertEquals("pending", paid.getString("status"))
+            // 13:00 UTC is 18:30 in India: the local day.
+            assertEquals("2026-12-10", paid.getString("handedOffOn"))
+            assertEquals("rejected", call("scan.confirm", """{"id":1,"paid":false}""").getJSONObject("error").getString("code"))
+
+            val list = call("scan.recent").getJSONArray("result")
+            assertEquals("Fresh Mart", list.getJSONObject(0).getString("payeeName"))
+        }
+
+    @Test
+    fun `a bad scan payment returns problems and records nothing`() =
+        runTest {
+            val zero = """{"payeeName":null,"amountPaise":0,"bucketName":"","bucketKind":"spend"}"""
+            val problems = call("scan.start", zero).getJSONObject("result").getJSONArray("problems")
+            assertEquals(listOf("AmountNotPositive", "BucketMissing"), (0 until problems.length()).map { problems.getString(it) })
+            val fraction = """{"amountPaise":540.5,"bucketName":"Spend","bucketKind":"spend"}"""
+            assertEquals("bad_request", call("scan.start", fraction).getJSONObject("error").getString("code"))
+            assertTrue(scans.started.isEmpty())
         }
 
     @Test
@@ -543,4 +578,39 @@ private class FakeCycles : CycleRepository {
         goalSaved = goalSavedAfter
         return MonthClose.Closed(review.also { reviews[review.cycleId] = it })
     }
+}
+
+private class FakeScans : ScanPayments {
+    val started = mutableListOf<ScanStart>()
+    private val rows = mutableListOf<ScanPayment>()
+
+    override suspend fun start(start: ScanStart): Long {
+        started += start
+        val id = rows.size + 1L
+        rows +=
+            ScanPayment(
+                id = id,
+                payeeName = start.payeeName,
+                amountPaise = start.amountPaise,
+                bucketName = start.bucketName,
+                bucketKind = start.bucketKind,
+                category = start.category,
+                status = ScanStatus.Opened,
+                spendId = null,
+                handedOffAtEpochMs = Instant.parse("2026-12-10T13:00:00Z").toEpochMilli(),
+            )
+        return id
+    }
+
+    override suspend fun confirm(
+        id: Long,
+        paid: Boolean,
+    ): ScanPayment {
+        val i = rows.indexOfFirst { it.id == id }
+        if (i < 0 || rows[i].status != ScanStatus.Opened) throw ScanAnswerRejected("already answered")
+        rows[i] = rows[i].copy(status = if (paid) ScanStatus.Pending else ScanStatus.Cancelled, spendId = if (paid) 9 else null)
+        return rows[i]
+    }
+
+    override suspend fun recent(): List<ScanPayment> = rows.reversed()
 }

@@ -329,6 +329,52 @@ class MigrationTest {
     }
 
     @Test
+    fun v9ToV10KeepsSpendsAndSmsAndAddsAnEmptyScanPaymentsTable() {
+        helper.createDatabase(dbName, 9).apply {
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, createdAtEpochMs) " +
+                    "VALUES (1, 54000, 'Spend', 'spend', NULL, NULL, 20432, 'sms', 0)",
+            )
+            execSQL(
+                "INSERT INTO sms_transactions (id, smsHash, direction, kind, amountPaise, counterparty, accountLast4, " +
+                    "sentAtEpochMs, status, spendId, createdAtEpochMs) " +
+                    "VALUES (1, 'h', 'debit', 'normal', 54000, 'FRESHMART', '1234', 0, 'tracked', 1, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5)
+
+        db.query("SELECT amountPaise, source FROM spends WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(54000L, c.getLong(0))
+            assertEquals("sms", c.getString(1))
+        }
+        db.query("SELECT status, spendId FROM sms_transactions WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("tracked", c.getString(0))
+            assertEquals(1L, c.getLong(1))
+        }
+        db.query("SELECT COUNT(*) FROM scan_payments").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV10RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5).close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

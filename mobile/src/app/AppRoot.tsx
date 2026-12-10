@@ -48,6 +48,7 @@ import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
 import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
+import { ScanPayScreen } from '../features/scanpay/screens/ScanPayScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { SmsReviewScreen } from '../features/sms/screens/SmsReviewScreen';
 import { SmsSettingsScreen } from '../features/sms/screens/SmsSettingsScreen';
@@ -481,6 +482,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="monthEnd" component={MonthEndRoute} />
         <Plan.Screen name="smsReview" component={SmsReviewRoute} />
         <Plan.Screen name="ask" component={AskRoute} />
+        <Plan.Screen name="scanPay" component={ScanPayRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
@@ -641,6 +643,19 @@ function SmsReviewRoute({
   );
 }
 
+/** Scan & Pay gets the buckets, Spend left and the afford check from Home's own figures. */
+function ScanPayRoute({ navigation }: PlanProps<'scanPay'>): React.JSX.Element {
+  const home = useHome();
+  return (
+    <ScanPayScreen
+      buckets={home.buckets.map(b => ({ name: b.name, kind: b.kind }))}
+      spendLeft={home.spendLeft}
+      check={home.check}
+      onBack={navigation.goBack}
+    />
+  );
+}
+
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   const setup = useFinishSetup();
   const sms = useSmsHome();
@@ -659,6 +674,7 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
       onChangePlan={() => navigation.push('rules')}
       onReview={() => navigation.push('monthEnd')}
       onAsk={() => navigation.push('ask')}
+      onScanPay={() => navigation.push('scanPay')}
       setup={setup}
       onFinish={item =>
         navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')

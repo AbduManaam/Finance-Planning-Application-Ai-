@@ -151,8 +151,8 @@ export interface Spend {
   note: string | null;
   /** "YYYY-MM-DD". */
   spentOn: string;
-  /** Typed (FR-25) or added from a bank SMS (FR-27). */
-  source: 'manual' | 'sms';
+  /** Typed (FR-25), added from a bank SMS (FR-27) or by Scan & Pay (FR-68). */
+  source: 'manual' | 'sms' | 'scan';
 }
 
 /** Validation problems for a spend (SpendProblem in core-data). */
@@ -259,4 +259,36 @@ export interface SmsRule {
   id: number;
   /** The counterparty, lower case. */
   match: string;
+}
+
+/**
+ * Where a Scan & Pay hand-off stands (FR-68–FR-70): `opened` (the UPI app was
+ * opened, no answer yet), `pending` (the user paid; the spend waits for the
+ * bank SMS), `matched` (a bank SMS confirmed it), `cancelled`.
+ */
+export type ScanStatus = 'opened' | 'pending' | 'matched' | 'cancelled';
+
+/** A Scan & Pay hand-off. Never the QR text or the payee's UPI ID. */
+export interface ScanPayment {
+  id: number;
+  payeeName: string | null;
+  amountPaise: number;
+  bucketName: string;
+  bucketKind: BucketKind;
+  category: string | null;
+  status: ScanStatus;
+  /** The spend added on "I paid". */
+  spendId: number | null;
+  /** "YYYY-MM-DD" in local time. */
+  handedOffOn: string;
+  handedOffAtEpochMs: number;
+}
+
+/** What is about to be paid in the user's UPI app. Money is integer paise. */
+export interface ScanStart {
+  payeeName: string | null;
+  amountPaise: number;
+  bucketName: string;
+  bucketKind: BucketKind;
+  category: string | null;
 }

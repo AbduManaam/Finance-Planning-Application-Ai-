@@ -9,6 +9,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Scan & Pay (FR-69): see whether a UPI app can take a upi://pay link.
+         No camera permission: Google's code scanner reads the QR (ADR-0010). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="upi" android:host="pay" />
+        </intent>
+    </queries>
+
     <!-- Money data must never go to Android cloud or device-to-device backup:
          PayPlan has its own end-to-end encrypted backup (ADR-0001). -->
     <application
@@ -57,5 +66,9 @@
         </intent-filter>
       </receiver>
       <receiver android:name=".sms.SmsActionReceiver" android:exported="false" />
+      <!-- Play services fetches the code scanner with the app (Scan & Pay, FR-68). -->
+      <meta-data
+        android:name="com.google.mlkit.vision.DEPENDENCIES"
+        android:value="barcode_ui" />
     </application>
 </manifest>

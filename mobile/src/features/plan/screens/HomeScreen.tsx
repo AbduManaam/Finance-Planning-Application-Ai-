@@ -58,6 +58,7 @@ export function HomeScreen({
   onChangePlan,
   onReview,
   onAsk,
+  onScanPay,
   setup = [],
   onFinish,
   sms,
@@ -71,6 +72,8 @@ export function HomeScreen({
   onReview?: () => void;
   /** Opens the assistant (FR-54–FR-60). */
   onAsk?: () => void;
+  /** Opens Scan & Pay (FR-68). */
+  onScanPay?: () => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -259,6 +262,14 @@ export function HomeScreen({
           variant="secondary"
           label={s.ask.open}
           onPress={onAsk}
+        />
+      ) : null}
+      {onScanPay ? (
+        <Button
+          testID="open-scan-pay"
+          variant="secondary"
+          label={s.scanPay.open}
+          onPress={onScanPay}
         />
       ) : null}
       <AppText variant="titleMedium">{s.home.recent}</AppText>

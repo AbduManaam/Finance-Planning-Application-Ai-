@@ -46,7 +46,7 @@ v1 ships everything below except the rows marked v2. Rows marked **New** were ad
 | Assistant           | "Can I afford this?" in Pro or Buddy voice, with impact on goals; text + voice input                                                                  | v1           |
 | Month end           | Review, unspent rolls to Save, one suggestion, share card with amounts hidden                                                                         | v1           |
 | Quick Ask bubble    | Floating voice bubble over other apps; answers OK / not OK and adds the spend to a bucket                                                             | v2           |
-| Scan & Pay hand-off | Scan QR, pick bucket, budget check, open the user's UPI app, match by SMS                                                                             | v2           |
+| Scan & Pay hand-off | Scan QR, pick bucket, budget check, open the user's UPI app, match by SMS (Plus and trial)                                                            | v1           |
 
 ## 3. Fixed costs and goals: presets + custom
 
@@ -401,7 +401,7 @@ The phone holds the real data and works offline; the server keeps an end-to-end 
 │ WorkManager · backup, reminders                 │        │ S3 · encrypted backup blobs          │
 │ SMS parser · stays on device                    │        │ Assistant · LLM + engine tools       │
 └───────▲──────────────────────▲──────────────────┘        └──────────┬───────────────┬───────────┘
-        │ Bank SMS             │ UPI intent (v2)                     │ totals only    │
+        │ Bank SMS             │ UPI intent                          │ totals only    │
    Bank / UPI SMS       User's UPI app                            LLM API        FCM push
 ```
 
@@ -420,7 +420,7 @@ Only the server talks to the LLM, and it sends bucket totals, never SMS text.
 | assistant    | chat UI, Pro / Buddy persona, voice in/out                                                               |
 | review       | month end, rollover, share card                                                                          |
 | bubble (v2)  | overlay service (SYSTEM_ALERT_WINDOW), Quick Ask                                                         |
-| scanpay (v2) | CameraX + ML Kit barcode, UPI intent hand-off, SMS match                                                 |
+| scanpay      | Google code scanner (no camera permission), UPI intent hand-off, SMS match (ADR-0010)                    |
 | backup       | WorkManager: encrypt on the phone, upload/restore the backup blob (ADR-0001)                             |
 
 ### 7.4 Database
@@ -559,7 +559,7 @@ Everything in v1 is free; only cloud AI for free-form chat and a premium realist
 
 - Google Play: READ_SMS / RECEIVE_SMS are restricted permissions; SMS-based money management is a listed exception but needs the Permissions Declaration Form. Check current policy before submission.
 
-- Overlay (v2) needs "Display over other apps"; Scan & Pay (v2) uses the standard UPI intent, so the app never touches PINs or money.
+- Overlay (v2) needs "Display over other apps"; Scan & Pay uses the standard UPI intent, so the app never touches PINs or money.
 
 ### 7.8 Testing
 

@@ -4043,5 +4043,39 @@
         "spent": 775000
       }
     }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 10,
+      "floor": 20000,
+      "price": 54000,
+      "spendLeft": 240000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 18600,
+        "dailyBefore": 24000,
+        "spendLeftAfter": 186000,
+        "verdict": "tight"
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 10,
+      "floor": 20000,
+      "price": 10000,
+      "spendLeft": 240000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 23000,
+        "dailyBefore": 24000,
+        "spendLeftAfter": 230000,
+        "verdict": "ok"
+      }
+    }
   }
 ]
