@@ -328,8 +328,14 @@ ${html}<p class="version muted">Version ${escapeHtml(data.version ?? '')}</p>
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Flags: --strict, and --config=, --legal=, --out= to build from other files (used by the tests).
+  const flag = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const strict = process.argv.includes('--strict');
-  const result = await build();
+  const result = await build({
+    ...(flag('config') && { configPath: resolve(flag('config')) }),
+    ...(flag('legal') && { legalDir: resolve(flag('legal')) }),
+    ...(flag('out') && { outDir: resolve(flag('out')) }),
+  });
   for (const problem of result.problems) console.warn(`${strict ? 'error' : 'warning'}: ${problem}`);
   if (strict && result.problems.length) {
     console.error('Release build refused: fill site.config.json and publish docs/legal first.');
