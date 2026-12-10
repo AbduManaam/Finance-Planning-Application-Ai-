@@ -105,6 +105,13 @@ interface GoalDao {
     @Query("SELECT COALESCE(MAX(priority), 0) FROM goals")
     suspend fun maxPriority(): Int
 
+    /** FR-52: a month's Save rollover added to a goal (the engine adds it up). */
+    @Query("UPDATE goals SET savedPaise = :savedPaise WHERE id = :id")
+    suspend fun setSaved(
+        id: Long,
+        savedPaise: Long,
+    )
+
     @Query("SELECT priority FROM goals WHERE id = :id")
     suspend fun priorityOf(id: Long): Int?
 

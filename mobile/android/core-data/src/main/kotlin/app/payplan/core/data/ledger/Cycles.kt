@@ -2,6 +2,7 @@ package app.payplan.core.data.ledger
 
 import androidx.room.withTransaction
 import app.payplan.core.data.db.CycleEntity
+import app.payplan.core.data.db.MonthReviewEntity
 import app.payplan.core.data.db.PayPlanDatabase
 import java.time.Clock
 import java.time.LocalDate
@@ -28,6 +29,46 @@ sealed interface CycleStart {
     ) : CycleStart
 }
 
+/** Where a month's unspent Spend goes (FR-52). */
+enum class RolloverTo(
+    val key: String,
+) {
+    /** The default. */
+    Save("save"),
+    NextSpend("next_spend"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): RolloverTo? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/**
+ * A month's closing review (FR-51, FR-52). The amounts are the engine's
+ * (`rollover`); [goalId] is the goal the Save rollover was added to.
+ */
+data class MonthReview(
+    val id: Long = 0,
+    val cycleId: Long,
+    val unspentPaise: Long,
+    val rolloverTo: RolloverTo,
+    val toSavePaise: Long,
+    val toNextSpendPaise: Long,
+    val goalId: Long? = null,
+)
+
+/** What happened when a month was closed. */
+sealed interface MonthClose {
+    data class Closed(
+        val review: MonthReview,
+    ) : MonthClose
+
+    /** The month was already closed: nothing changed, the first review stands. */
+    data class AlreadyClosed(
+        val review: MonthReview,
+    ) : MonthClose
+}
+
 /**
  * Plan months on the encrypted database (FR-36–FR-38). A month starts only
  * when the user confirms the salary (FR-37); the dates come from the engine.
@@ -42,6 +83,25 @@ interface CycleRepository {
      * closed the day before, so no day is in two months.
      */
     suspend fun start(cycle: Cycle): CycleStart
+
+    /**
+     * The month before the running one (the one a review is for, FR-51), or
+     * before the month for pay date [before].
+     */
+    suspend fun previous(before: LocalDate? = null): Cycle?
+
+    /** The saved review of a month, or null while it is not closed. */
+    suspend fun review(cycleId: Long): MonthReview?
+
+    /**
+     * Closes a month once (FR-52). With [goalSavedAfter], the goal's saved
+     * amount is set to it in the same transaction, so the rollover is never
+     * added twice.
+     */
+    suspend fun close(
+        review: MonthReview,
+        goalSavedAfter: Long? = null,
+    ): MonthClose
 }
 
 class LocalCycleRepository(
@@ -75,7 +135,58 @@ class LocalCycleRepository(
             }
         }
     }
+
+    override suspend fun previous(before: LocalDate?): Cycle? {
+        val dao = database().cycleDao()
+        val scheduled = before?.toEpochDay() ?: dao.latest()?.scheduledEpochDay ?: return null
+        return dao.before(scheduled)?.toModel()
+    }
+
+    override suspend fun review(cycleId: Long): MonthReview? = database().monthReviewDao().forCycle(cycleId)?.toModel()
+
+    override suspend fun close(
+        review: MonthReview,
+        goalSavedAfter: Long?,
+    ): MonthClose {
+        require(review.toSavePaise >= 0 && review.toNextSpendPaise >= 0) { "rollover amounts are never negative" }
+        require((review.goalId == null) == (goalSavedAfter == null)) { "a goal needs its new saved amount" }
+        val db = database()
+        return db.withTransaction {
+            val reviews = db.monthReviewDao()
+            val existing = reviews.forCycle(review.cycleId)
+            if (existing != null) {
+                MonthClose.AlreadyClosed(existing.toModel())
+            } else {
+                val row =
+                    MonthReviewEntity(
+                        cycleId = review.cycleId,
+                        unspentPaise = review.unspentPaise,
+                        rolloverTo = review.rolloverTo.key,
+                        toSavePaise = review.toSavePaise,
+                        toNextSpendPaise = review.toNextSpendPaise,
+                        goalId = review.goalId,
+                        createdAtEpochMs = clock.millis(),
+                    )
+                val id = reviews.insert(row)
+                if (review.goalId != null && goalSavedAfter != null) {
+                    db.goalDao().setSaved(review.goalId, goalSavedAfter)
+                }
+                MonthClose.Closed(row.copy(id = id).toModel())
+            }
+        }
+    }
 }
+
+private fun MonthReviewEntity.toModel() =
+    MonthReview(
+        id = id,
+        cycleId = cycleId,
+        unspentPaise = unspentPaise,
+        rolloverTo = RolloverTo.fromKey(rolloverTo) ?: RolloverTo.Save,
+        toSavePaise = toSavePaise,
+        toNextSpendPaise = toNextSpendPaise,
+        goalId = goalId,
+    )
 
 private fun CycleEntity.toModel() =
     Cycle(

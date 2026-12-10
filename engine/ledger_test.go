@@ -120,3 +120,53 @@ func TestSumAddsSignedAmounts(t *testing.T) {
 		t.Fatalf("too many: %v", err)
 	}
 }
+
+func TestByCategoryBiggestFirstThenByName(t *testing.T) {
+	got, err := ByCategory([]Tagged{
+		{Key: "food", Amount: Rupees(1_200)},
+		{Key: "travel", Amount: Rupees(800)},
+		{Key: "food", Amount: Rupees(450)},
+		{Key: "bills", Amount: Rupees(800)},
+	})
+	must(t, err)
+	want := []CategoryTotal{
+		{Key: "food", Total: Rupees(1_650)},
+		{Key: "bills", Total: Rupees(800)},
+		{Key: "travel", Total: Rupees(800)},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("row %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if _, err := ByCategory([]Tagged{{Key: "x", Amount: 0}}); !errors.Is(err, ErrZeroSpend) {
+		t.Fatalf("zero spend: %v", err)
+	}
+	empty, err := ByCategory(nil)
+	must(t, err)
+	if len(empty) != 0 {
+		t.Fatalf("empty = %+v", empty)
+	}
+}
+
+func TestPercentOfRoundsDown(t *testing.T) {
+	for _, c := range []struct {
+		part, whole Paise
+		want        int
+	}{
+		{Rupees(19_940), Rupees(20_250), 98},
+		{Rupees(20_250), Rupees(20_250), 100},
+		{Rupees(22_000), Rupees(20_250), 108},
+		{-Rupees(50), Rupees(20_250), -1},
+		{Rupees(10), 0, 0},
+	} {
+		got, err := PercentOf(c.part, c.whole)
+		must(t, err)
+		if got != c.want {
+			t.Errorf("PercentOf(%d, %d) = %d, want %d", c.part, c.whole, got, c.want)
+		}
+	}
+}

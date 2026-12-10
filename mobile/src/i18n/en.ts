@@ -397,6 +397,44 @@ export const en = {
     },
   },
 
+  monthEnd: {
+    title: (month: string) => `Your ${month} review`,
+    spentOfPlan: (spent: string, plan: string, percent: number) =>
+      `${spent} of ${plan} spent (${percent}%)`,
+    leftOver: (amount: string) => `${amount} left over`,
+    overBy: (amount: string) => `${amount} over your Spend plan`,
+    toGoals: (amount: string) => `Your plan sends ${amount} a month to goals.`,
+    whereItWent: 'Where it went',
+    noSpends: 'No spends were added this month.',
+    other: 'Other',
+    goalDates: 'Goal dates',
+    tipTitle: 'One idea for next month',
+    tips: {
+      over: 'You went over. Watch your biggest category, or try a plan with more Spend.',
+      under:
+        'You spent well under plan. You could send more to your goals with Change plan.',
+      onTrack: 'Right on plan. Keep it going.',
+    },
+    rolloverTitle: 'Where should the leftover go?',
+    toSave: 'Save (recommended)',
+    toNextSpend: 'Next month’s Spend',
+    toGoal: (amount: string, goal: string) =>
+      `${amount} will be added to ${goal}.`,
+    toSaveOnly: (amount: string) => `${amount} goes to Save.`,
+    toNext: (amount: string) => `Next month’s Spend grows by ${amount}.`,
+    nothingToRoll: 'Nothing is left over, so nothing rolls over.',
+    close: 'Close the month',
+    share: 'Share (no amounts)',
+    shareText: (month: string, percent: number) =>
+      `My ${month} with PayPlan: I spent ${percent}% of my spending plan.`,
+    alreadyClosed: 'This month is already closed.',
+    none: 'No month has ended yet.',
+    failed: 'The review could not be worked out. Please try again.',
+    notSaved: 'The month could not be closed. Please try again.',
+    reviewReady: (month: string) => `Your ${month} review is ready`,
+    openReview: 'See the review',
+  },
+
   home: {
     hello: 'Hello',
     safeToday: 'Safe to spend today',

@@ -9,7 +9,8 @@ import {
   payDateOfMonth,
   payDayOf,
 } from '../../../domain/cycle';
-import { changesWithin, planAt, readSplit } from '../../../domain/planVersions';
+import { monthSpend, monthVersions } from '../../../domain/monthBudget';
+import { readSplit } from '../../../domain/planVersions';
 
 export type { Spend } from '../../../core/store';
 import {
@@ -56,6 +57,8 @@ export interface HomeState {
    * confirmed (FR-37: the old month keeps running), otherwise `none`.
    */
   salary: 'none' | 'early' | 'late';
+  /** The month before this one ended and has no review yet (FR-51). */
+  reviewDue: string | null;
   /** Starts the next month from today, once the salary is in (FR-37). */
   startMonth(): Promise<boolean>;
   /** What a spend would do, before it is added. */
@@ -89,6 +92,7 @@ export function useHome(): HomeState {
     cycle: null,
     nextPayDay: null,
     salary: 'none',
+    reviewDue: null,
   });
   /** Bumped after a spend is saved or removed, to read the spends again. */
   const [version, setVersion] = useState(0);
@@ -151,12 +155,24 @@ export function useHome(): HomeState {
       }
       // The month's plan is the version in force when it began; changes made
       // right now since then move money for the rest of it (FR-46, FR-48).
-      const anchor =
-        cycle.start > cycle.scheduled ? cycle.start : cycle.scheduled;
-      const monthBase = planAt(history, anchor) ?? current;
-      const changes = changesWithin(history, monthBase, anchor, day);
-      const inForce =
-        changes.length > 0 ? changes[changes.length - 1] : monthBase;
+      const { monthBase, changes, inForce } = monthVersions(
+        history,
+        current,
+        cycle,
+        day,
+      );
+      // What last month rolled into this month's Spend (FR-52).
+      let carriedIn = 0;
+      let reviewDue: string | null = null;
+      try {
+        const before = await store.previousCycle(cycle.scheduled);
+        const review = before ? await store.monthReview(before.id) : null;
+        carriedIn = review?.toNextSpendPaise ?? 0;
+        reviewDue =
+          before !== null && review === null ? before.scheduled : null;
+      } catch {
+        return fail();
+      }
       const baseSplit = readSplit(monthBase.splitJson);
       const saved = readSplit(inForce.splitJson);
       if (baseSplit === null || saved === null) {
@@ -208,29 +224,17 @@ export function useHome(): HomeState {
         : daysFrom(day, nextPayDay) <= EARLY_SALARY_DAYS
         ? 'early'
         : 'none';
-      if (cycle.partial) {
-        const share = await math.firstCycleBudget(
-          spendMonth,
-          daysFrom(cycle.start, cycle.end) + 1,
-          daysFrom(cycle.scheduled, cycle.end) + 1,
-        );
-        if (share === null) {
-          return fail();
-        }
-        spendMonth = share;
+      const budget = await monthSpend(
+        math,
+        cycle,
+        spendMonth,
+        changes,
+        carriedIn,
+      );
+      if (budget === null) {
+        return fail();
       }
-      if (changes.length > 0) {
-        const moved = await math.sum([
-          spendMonth,
-          ...changes
-            .map(c => readSplit(c.splitJson))
-            .map(v => (v?.kind === 'rule' && v.moves ? v.moves.spend : 0)),
-        ]);
-        if (moved === null) {
-          return fail();
-        }
-        spendMonth = moved;
-      }
+      spendMonth = budget;
       const status = await math.spendStatus(
         spendMonth,
         spends
@@ -258,6 +262,7 @@ export function useHome(): HomeState {
           cycle,
           nextPayDay,
           salary,
+          reviewDue,
         });
       }
     })();

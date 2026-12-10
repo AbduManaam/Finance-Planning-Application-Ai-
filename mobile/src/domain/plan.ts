@@ -363,6 +363,36 @@ export class PlanMath {
     return r.ok ? (r.result as { budget: number }).budget : null;
   }
 
+  /** Where a month's unspent Spend goes (FR-52); overspent rolls nothing. */
+  async rollover(
+    unspent: number,
+    to: 'save' | 'next_spend',
+  ): Promise<{ toSave: number; toNextSpend: number } | null> {
+    const r = await this.engine.call('rollover', { unspent, to });
+    return r.ok
+      ? (r.result as unknown as { toSave: number; toNextSpend: number })
+      : null;
+  }
+
+  /** Spending per category, biggest first (FR-51). */
+  async byCategory(
+    items: { key: string; amount: number }[],
+  ): Promise<{ key: string; total: number }[] | null> {
+    const r = await this.engine.call('byCategory', {
+      items: items as unknown as Json,
+    });
+    return r.ok
+      ? (r.result as unknown as { totals: { key: string; total: number }[] })
+          .totals
+      : null;
+  }
+
+  /** A whole percent, rounded down: the share card shows no rupees (FR-53). */
+  async percentOf(part: number, whole: number): Promise<number | null> {
+    const r = await this.engine.call('percentOf', { part, whole });
+    return r.ok ? (r.result as { percent: number }).percent : null;
+  }
+
   /** Adds amounts in the engine; the app never adds money itself. */
   async sum(amounts: number[]): Promise<number | null> {
     const r = await this.engine.call('sum', { amounts });

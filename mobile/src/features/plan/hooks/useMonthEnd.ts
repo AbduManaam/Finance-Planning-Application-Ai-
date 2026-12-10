@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Cycle, Goal, MonthReview, RolloverTo } from '../../../core/store';
+import { monthSpend, monthVersions } from '../../../domain/monthBudget';
+import { INVEST_COUNTS, monthOf } from '../../../domain/plan';
+import { readSplit } from '../../../domain/planVersions';
+import { usePlan, type GoalDate } from './usePlan';
+
+export type { RolloverTo } from '../../../core/store';
+
+/**
+ * A Save rollover is added to the first goal not yet reached (founder decision
+ * 2026-12-10), so goal dates
+ * stay honest (the engine fixtures count November's ₹310 in its goal money).
+ */
+export const ROLLOVER_COUNTS_TO_GOALS = true;
+
+/** How many categories the review lists. */
+export const TOP_CATEGORIES = 3;
+
+/** The one suggestion the review makes (FR-51). */
+export type Tip = 'over' | 'under' | 'onTrack';
+
+export interface MonthEndReview {
+  cycle: Cycle;
+  /** Spend for the month (shared, changed and carried in as Home had it). */
+  spendPlan: number;
+  spent: number;
+  /** Spend left at the end; below zero when overspent. */
+  unspent: number;
+  /** Spent as a whole percent of the plan, rounded down (also the share card's). */
+  percentSpent: number;
+  /** Money a month the plan sends to goals. */
+  toGoals: number;
+  /** Biggest spending categories; `other` for spends with none. */
+  categories: { key: string; total: number }[];
+  goalsBefore: GoalDate[];
+  /** Goal dates once the Save rollover is added to `goal`. */
+  goalsAfter: GoalDate[];
+  tip: Tip;
+}
+
+export interface MonthEndState {
+  loading: boolean;
+  failed: boolean;
+  /** No month has ended yet. */
+  none: boolean;
+  /** This month was already closed: the saved review. */
+  closed: MonthReview | null;
+  review: MonthEndReview | null;
+  rolloverTo: RolloverTo;
+  setRolloverTo(to: RolloverTo): void;
+  /** The engine's split of what was left, for the chosen target. */
+  rollover: { toSave: number; toNextSpend: number } | null;
+  /** The goal a Save rollover goes to, or null. */
+  goal: Goal | null;
+  /** Saves the review and the rollover once (FR-52). */
+  close(): Promise<boolean>;
+}
+
+/** The review of the month that just ended (FR-51, FR-52). */
+export function useMonthEnd(): MonthEndState {
+  const plan = usePlan();
+  const { math, store, base, goals, history, current, today, loading, reload } =
+    plan;
+  const [state, setState] = useState<{
+    loading: boolean;
+    failed: boolean;
+    none: boolean;
+    closed: MonthReview | null;
+    review: MonthEndReview | null;
+  }>({ loading: true, failed: false, none: false, closed: null, review: null });
+  const [rolloverTo, setRolloverTo] = useState<RolloverTo>('save');
+  const [rollover, setRollover] = useState<{
+    toSave: number;
+    toNextSpend: number;
+  } | null>(null);
+  const [goalsAfter, setGoalsAfter] = useState<GoalDate[] | null>(null);
+  const goal = ROLLOVER_COUNTS_TO_GOALS
+    ? goals.find(g => g.savedPaise < g.targetPaise) ?? null
+    : null;
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+    let live = true;
+    const done = (s: Partial<typeof state>) =>
+      live &&
+      setState({
+        loading: false,
+        failed: false,
+        none: false,
+        closed: null,
+        review: null,
+        ...s,
+      });
+    const fail = () => done({ failed: true });
+    (async () => {
+      if (base === null || current === null) {
+        return fail();
+      }
+      try {
+        const cycle = await store.previousCycle();
+        if (cycle === null) {
+          return done({ none: true });
+        }
+        const closed = await store.monthReview(cycle.id);
+        if (closed !== null) {
+          return done({ closed });
+        }
+        const before = await store.previousCycle(cycle.scheduled);
+        const carried = before ? await store.monthReview(before.id) : null;
+        const spends = (await store.spends(cycle.start, cycle.end)).filter(
+          sp => sp.bucketKind === 'spend',
+        );
+        const { monthBase, changes } = monthVersions(
+          history,
+          current,
+          cycle,
+          cycle.end,
+        );
+        const split = readSplit(monthBase.splitJson);
+        if (split === null) {
+          return fail();
+        }
+        let fullMonth: number;
+        let toGoals: number | null;
+        if (split.kind === 'rule') {
+          const r = await math.summary(base.toPlan, split.rule, goals, today);
+          if (!r.ok) {
+            return fail();
+          }
+          fullMonth = r.value.totals.spend;
+          toGoals = r.value.goalsPerMonth;
+        } else {
+          const r = await math.zeroBased(split.amount, split.jobs);
+          if (!r.complete) {
+            return fail();
+          }
+          fullMonth = r.totals.spend;
+          toGoals = await math.sum([
+            r.totals.save,
+            INVEST_COUNTS ? r.totals.invest : 0,
+          ]);
+        }
+        const spendPlan = await monthSpend(
+          math,
+          cycle,
+          fullMonth,
+          changes,
+          carried?.toNextSpendPaise ?? 0,
+        );
+        if (spendPlan === null || toGoals === null) {
+          return fail();
+        }
+        const [status, categories] = await Promise.all([
+          math.spendStatus(
+            spendPlan,
+            spends.map(sp => sp.amountPaise),
+            1,
+          ),
+          math.byCategory(
+            spends.map(sp => ({
+              key: sp.category ?? 'other',
+              amount: sp.amountPaise,
+            })),
+          ),
+        ]);
+        if (status === null || categories === null) {
+          return fail();
+        }
+        const percentSpent = await math.percentOf(status.spent, spendPlan);
+        const month = monthOf(today);
+        const goalsBefore = await math.simulateGoals(
+          month,
+          [{ from: month, amount: toGoals }],
+          goals,
+        );
+        if (percentSpent === null || goalsBefore === null) {
+          return fail();
+        }
+        const tip: Tip =
+          status.spendLeft < 0
+            ? 'over'
+            : percentSpent < 80
+            ? 'under'
+            : 'onTrack';
+        done({
+          review: {
+            cycle,
+            spendPlan,
+            spent: status.spent,
+            unspent: status.spendLeft,
+            percentSpent,
+            toGoals,
+            categories: categories.slice(0, TOP_CATEGORIES),
+            goalsBefore,
+            goalsAfter: goalsBefore,
+            tip,
+          },
+        });
+      } catch {
+        return fail();
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [loading, base, current, history, goals, math, store, today]);
+
+  // The rollover and goal dates follow the user's choice (FR-52).
+  const review = state.review;
+  useEffect(() => {
+    if (review === null) {
+      return;
+    }
+    let live = true;
+    setRollover(null);
+    setGoalsAfter(null);
+    (async () => {
+      const r = await math.rollover(review.unspent, rolloverTo);
+      if (r === null || !live) {
+        return;
+      }
+      let goalsAfter = review.goalsBefore;
+      if (goal !== null && r.toSave > 0) {
+        const saved = await math.sum([goal.savedPaise, r.toSave]);
+        const month = monthOf(today);
+        const after =
+          saved === null
+            ? null
+            : await math.simulateGoals(
+                month,
+                [{ from: month, amount: review.toGoals }],
+                goals.map(g =>
+                  g.id === goal.id ? { ...g, savedPaise: saved } : g,
+                ),
+              );
+        if (after !== null) {
+          goalsAfter = after;
+        }
+      }
+      if (live) {
+        setRollover(r);
+        setGoalsAfter(goalsAfter);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [review, rolloverTo, goal, goals, math, today]);
+
+  const close = useCallback(async () => {
+    if (review === null || rollover === null) {
+      return false;
+    }
+    const toGoal = goal !== null && rollover.toSave > 0 ? goal : null;
+    try {
+      const savedAfter = toGoal
+        ? await math.sum([toGoal.savedPaise, rollover.toSave])
+        : null;
+      if (toGoal && savedAfter === null) {
+        return false;
+      }
+      await store.closeMonth(
+        {
+          cycleId: review.cycle.id,
+          unspentPaise: review.unspent,
+          rolloverTo,
+          toSavePaise: rollover.toSave,
+          toNextSpendPaise: rollover.toNextSpend,
+          goalId: toGoal?.id ?? null,
+        },
+        savedAfter,
+      );
+    } catch {
+      return false;
+    }
+    await reload();
+    return true;
+  }, [review, rollover, goal, math, store, rolloverTo, reload]);
+
+  return {
+    ...state,
+    review:
+      review === null
+        ? null
+        : { ...review, goalsAfter: goalsAfter ?? review.goalsBefore },
+    rolloverTo,
+    setRolloverTo,
+    rollover,
+    goal,
+    close,
+  };
+}

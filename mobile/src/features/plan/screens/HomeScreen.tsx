@@ -47,6 +47,7 @@ const isCategory = (v: string | null): v is Category =>
 export function HomeScreen({
   onSettings,
   onChangePlan,
+  onReview,
   setup = [],
   onFinish,
 }: {
@@ -54,6 +55,8 @@ export function HomeScreen({
   onSettings?: () => void;
   /** Opens the rule list to change the plan (FR-45). */
   onChangePlan?: () => void;
+  /** Opens the month-end review (FR-51). */
+  onReview?: () => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -126,6 +129,21 @@ export function HomeScreen({
               onPress={() => onFinish(item)}
             />
           ))}
+        </Card>
+      ) : null}
+      {onReview && home.reviewDue ? (
+        <Card testID="review-due" style={styles.setup}>
+          <AppText variant="titleMedium">
+            {s.monthEnd.reviewReady(
+              s.goal.monthsLong[Number(home.reviewDue.split('-')[1]) - 1],
+            )}
+          </AppText>
+          <Button
+            testID="open-review"
+            variant="secondary"
+            label={s.monthEnd.openReview}
+            onPress={onReview}
+          />
         </Card>
       ) : null}
       {home.salary !== 'none' && home.nextPayDay ? (

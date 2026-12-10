@@ -28,6 +28,10 @@ interface CycleDao {
     @Query("SELECT * FROM cycles ORDER BY scheduledEpochDay DESC LIMIT 1")
     suspend fun latest(): CycleEntity?
 
+    /** The month before the one for [scheduledEpochDay]: the one to review (FR-51). */
+    @Query("SELECT * FROM cycles WHERE scheduledEpochDay < :scheduledEpochDay ORDER BY scheduledEpochDay DESC LIMIT 1")
+    suspend fun before(scheduledEpochDay: Long): CycleEntity?
+
     @Insert
     suspend fun insert(cycle: CycleEntity): Long
 
@@ -37,4 +41,32 @@ interface CycleDao {
         id: Long,
         endEpochDay: Long,
     )
+}
+
+/**
+ * A month's closing review (FR-51, FR-52): what was left of Spend and where
+ * it went. One row per month; written once, never edited.
+ */
+@Entity(tableName = "month_reviews", indices = [Index(value = ["cycleId"], unique = true)])
+data class MonthReviewEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val cycleId: Long,
+    /** Spend left at the month's end; below zero when overspent. */
+    val unspentPaise: Long,
+    /** `save` (default) or `next_spend` (FR-52). */
+    val rolloverTo: String,
+    val toSavePaise: Long,
+    val toNextSpendPaise: Long,
+    /** The goal the Save rollover was added to, if any. */
+    val goalId: Long?,
+    val createdAtEpochMs: Long,
+)
+
+@Dao
+interface MonthReviewDao {
+    @Query("SELECT * FROM month_reviews WHERE cycleId = :cycleId")
+    suspend fun forCycle(cycleId: Long): MonthReviewEntity?
+
+    @Insert
+    suspend fun insert(review: MonthReviewEntity): Long
 }

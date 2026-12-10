@@ -3,6 +3,8 @@ package app.payplan.mobile.store
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
+import app.payplan.core.data.ledger.MonthClose
+import app.payplan.core.data.ledger.MonthReview
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
@@ -225,6 +227,25 @@ class PayPlanStoreTest {
             assertEquals("bad_request", errorCode(call("cycle.start", """{"scheduled":"1 Dec","start":"2026-12-01","end":"2026-12-31","partial":false}""")))
         }
 
+    @Test
+    fun `a month is closed once, and a goal rollover needs its new saved amount`() =
+        runTest {
+            val review =
+                """{"review":{"cycleId":1,"unspentPaise":31000,"rolloverTo":"save",""" +
+                    """"toSavePaise":31000,"toNextSpendPaise":0,"goalId":2},"goalSavedAfter":31000}"""
+            assertTrue(call("review.get", """{"cycleId":1}""").isNull("result"))
+            val closed = call("review.close", review).getJSONObject("result").getJSONObject("closed")
+            assertEquals(31000L, closed.getLong("toSavePaise"))
+            assertEquals(31000L, cycles.goalSaved)
+            assertTrue(call("review.close", review).getJSONObject("result").has("alreadyClosed"))
+            assertEquals("save", call("review.get", """{"cycleId":1}""").getJSONObject("result").getString("rolloverTo"))
+            val noAmount = review.replace(""","goalSavedAfter":31000""", "").replace(""""cycleId":1""", """"cycleId":2""")
+            assertEquals("bad_request", errorCode(call("review.close", noAmount)))
+            val elsewhere = review.replace("\"save\"", "\"elsewhere\"").replace(""""cycleId":1""", """"cycleId":3""")
+            assertEquals("bad_request", errorCode(call("review.close", elsewhere)))
+            assertTrue(call("cycle.previous").isNull("result"))
+        }
+
     private fun errorCode(envelope: JSONObject) = envelope.getJSONObject("error").getString("code")
 }
 
@@ -357,5 +378,21 @@ private class FakeCycles : CycleRepository {
         val now = running
         if (now != null && !now.scheduled.isBefore(cycle.scheduled)) return CycleStart.AlreadyStarted(now)
         return CycleStart.Started(cycle.copy(id = 1).also { running = it })
+    }
+
+    val reviews = mutableMapOf<Long, MonthReview>()
+    var goalSaved: Long? = null
+
+    override suspend fun previous(before: LocalDate?): Cycle? = null
+
+    override suspend fun review(cycleId: Long): MonthReview? = reviews[cycleId]
+
+    override suspend fun close(
+        review: MonthReview,
+        goalSavedAfter: Long?,
+    ): MonthClose {
+        reviews[review.cycleId]?.let { return MonthClose.AlreadyClosed(it) }
+        goalSaved = goalSavedAfter
+        return MonthClose.Closed(review.also { reviews[review.cycleId] = it })
     }
 }
