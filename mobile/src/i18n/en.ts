@@ -79,6 +79,25 @@ export const en = {
     mlNative: 'മലയാളം',
   },
 
+  font: {
+    title: 'Pick a font',
+    subtitle: 'You can change it any time in Settings.',
+    sample: '₹675 a day to spend',
+    next: 'Next',
+    names: {
+      system: "Your phone's font",
+      inter: 'Inter',
+      jakarta: 'Plus Jakarta Sans',
+      serif: 'Source Serif',
+    },
+    details: {
+      system: 'The font your phone uses everywhere',
+      inter: 'Clean and professional',
+      jakarta: 'Professional, a little rounder',
+      serif: 'Classic, like a book',
+    },
+  },
+
   age: {
     title: 'How old are you?',
     subtitle: 'This helps us suggest a plan that fits.',
@@ -679,7 +698,27 @@ export const en = {
     toNext: (amount: string) => `Next month’s Spend grows by ${amount}.`,
     nothingToRoll: 'Nothing is left over, so nothing rolls over.',
     close: 'Close the month',
-    share: 'Share (no amounts)',
+    share: 'Share a card (no amounts)',
+    shareReport: 'Monthly report (PDF)',
+    shareVia: 'Share with',
+    shareFailed: 'That could not be shared. Please try again.',
+    cardTitle: (month: string) => `My ${month} with PayPlan`,
+    cardLine: 'of my spending plan used',
+    cardGoal: (goal: string, when: string) => `${goal}: ${when}`,
+    cardFooter: 'PayPlan · plan your salary',
+    report: {
+      title: (month: string) => `PayPlan report · ${month}`,
+      dates: (from: string, to: string) => `${from} to ${to}`,
+      summary: 'Summary',
+      spendPlan: 'Spend plan',
+      spent: 'Spent',
+      left: 'Left over',
+      over: 'Over the plan by',
+      percent: 'Spend plan used',
+      toGoals: 'To goals each month',
+      footer:
+        'Made on your phone by PayPlan. It shows your amounts: share it only with people you trust.',
+    },
     shareText: (month: string, percent: number) =>
       `My ${month} with PayPlan: I spent ${percent}% of my spending plan.`,
     alreadyClosed: 'This month is already closed.',
@@ -749,6 +788,7 @@ export const en = {
     title: 'Settings',
     open: 'Settings',
     language: 'Language',
+    font: 'Font',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',
@@ -794,7 +834,17 @@ export const en = {
     account: (last4: string) => `A/c ··${last4}`,
     whichBucket: 'Which bucket is this from?',
     dontTrack: 'Don’t track',
-    alwaysFor: (who: string) => `Always for ${who}`,
+    neverTrack: (who: string) => `Never track ${who}`,
+    neverCount: (who: string) => `Never count money from ${who}`,
+    addedTo: (bucket: string, day: string) => `Added to ${bucket} · ${day}`,
+    countsIn: (month: string) =>
+      `It counts in ${month}, so this month's numbers don't change.`,
+    olderTitle: (n: number, month: string) =>
+      n === 1
+        ? `1 SMS is from before your plan started on ${month}.`
+        : `${n} SMS are from before your plan started on ${month}.`,
+    olderBody: 'They can’t change this month’s plan.',
+    skipOlder: 'Don’t track them',
     whatIsIt: 'What is it? Nothing changes until you choose.',
     incomeFrom: (name: string) => `Income: ${name}`,
     notInPlan: 'Not part of my plan',

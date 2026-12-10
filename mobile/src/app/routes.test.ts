@@ -7,9 +7,10 @@ test('a fresh install starts at sign-in', () => {
 test('a returning user resumes at the saved step with a back stack', () => {
   const names = (step: Parameters<typeof resumeStack>[0]) =>
     resumeStack(step).map(r => r.name);
-  expect(names('about_you')).toEqual(['language', 'age']);
+  expect(names('about_you')).toEqual(['language', 'font', 'age']);
   expect(names('fixed_costs')).toEqual([
     'language',
+    'font',
     'age',
     'occupation',
     'income',
@@ -20,8 +21,8 @@ test('a returning user resumes at the saved step with a back stack', () => {
 
 test('the saved stack becomes the navigator state, plan screens nested', () => {
   expect(navigationState(resumeStack('about_you'))).toEqual({
-    index: 1,
-    routes: [{ name: 'language' }, { name: 'age' }],
+    index: 2,
+    routes: [{ name: 'language' }, { name: 'font' }, { name: 'age' }],
   });
   expect(navigationState(resumeStack('done'))).toEqual({
     index: 0,

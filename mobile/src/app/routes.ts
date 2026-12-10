@@ -12,6 +12,7 @@ export type Route =
   | { name: 'signIn' }
   | { name: 'otp'; phone: string; request: OtpRequest }
   | { name: 'language' }
+  | { name: 'font' }
   | { name: 'age' }
   | { name: 'occupation' }
   | { name: 'income' }
@@ -51,7 +52,7 @@ export function resumeStack(
   step: OnboardingStepName | null,
   hasPlan = false,
 ): Route[] {
-  const base: Route[] = [{ name: 'language' }];
+  const base: Route[] = [{ name: 'language' }, { name: 'font' }];
   switch (step) {
     case null:
       return [{ name: 'signIn' }];

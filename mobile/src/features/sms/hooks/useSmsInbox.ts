@@ -26,6 +26,7 @@ export interface SmsInboxDeps {
     | 'smsLater'
     | 'smsApplyMatch'
     | 'smsUndo'
+    | 'currentCycle'
   >;
   device: Pick<SmsDevice, 'catchUp' | 'clearNotifications'>;
   subscribe: (listener: (area: StoreArea) => void) => () => void;
@@ -44,6 +45,10 @@ export interface SmsInboxState {
   /** Recent answers, for undo. */
   answered: SmsItem[];
   unsorted: number;
+  /** The first day of the current plan month, or null before the first one. */
+  monthStart: string | null;
+  /** The last answer that put a spend in a bucket, to say where it went. */
+  lastTracked: { item: SmsItem; bucket: string } | null;
   /** The last answer failed to save. */
   failed: boolean;
 }
@@ -73,15 +78,18 @@ export function useSmsInbox(deps: SmsInboxDeps = defaults) {
     waiting: [],
     answered: [],
     unsorted: 0,
+    monthStart: null,
+    lastTracked: null,
     failed: false,
   });
 
   const load = useCallback(async () => {
     try {
-      const [settings, waiting, answered] = await Promise.all([
+      const [settings, waiting, answered, cycle] = await Promise.all([
         store.smsSettings(),
         store.smsWaiting(),
         store.smsAnswered(),
+        store.currentCycle(),
       ]);
       const order = (i: SmsItem) => (i.status === 'pending' ? 0 : 1);
       setState(s => ({
@@ -90,6 +98,7 @@ export function useSmsInbox(deps: SmsInboxDeps = defaults) {
         waiting: [...waiting].sort((a, b) => order(a) - order(b)),
         answered,
         unsorted: settings.unsorted,
+        monthStart: cycle?.start ?? null,
       }));
     } catch (e) {
       if (!(e instanceof StoreError)) {
@@ -151,12 +160,32 @@ export function useSmsInbox(deps: SmsInboxDeps = defaults) {
         setState(s => ({ ...s, failed: e.code !== 'rejected' }));
         return false;
       }
-      setState(s => ({ ...s, failed: false }));
+      setState(s => ({
+        ...s,
+        failed: false,
+        lastTracked:
+          a.kind === 'track' ? { item, bucket: a.bucket.name } : null,
+      }));
       await load();
       return true;
     },
     [store, load],
   );
 
-  return { ...state, answer, reload: load };
+  /** Waiting items from before the current plan month: they can't change it. */
+  const older =
+    state.monthStart === null
+      ? []
+      : state.waiting.filter(i => i.sentOn < state.monthStart!);
+
+  /** "Don't track" for every older item, at the user's tap; false if one failed. */
+  const skipOlder = async (): Promise<boolean> => {
+    let ok = true;
+    for (const item of older) {
+      ok = (await answer(item, { kind: 'dontTrack', always: false })) && ok;
+    }
+    return ok;
+  };
+
+  return { ...state, older, answer, skipOlder, reload: load };
 }

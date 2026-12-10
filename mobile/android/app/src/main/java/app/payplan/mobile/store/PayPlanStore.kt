@@ -94,6 +94,12 @@ class PayPlanStore(
                 profile.setPersona(persona)
                 null
             },
+            "profile.setFont" to h { r ->
+                val font = r.requiredString("font")
+                if (font !in Profile.FONTS) throw BadRequest("unknown font")
+                profile.setFont(font)
+                null
+            },
             "profile.setAboutYou" to h { r ->
                 profile.setAboutYou(ageBand(r.optionalString("ageBand")), occupation(r.optionalString("occupation")))
                 null

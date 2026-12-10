@@ -93,6 +93,7 @@ internal fun Profile.toJson(): JSONObject =
         .put("onboardingStep", onboardingStep.key)
         .put("noFixedCosts", noFixedCosts)
         .put("planPerSource", planPerSource)
+        .put("font", font)
 
 internal fun IncomeSource.toJson(): JSONObject =
     JSONObject()

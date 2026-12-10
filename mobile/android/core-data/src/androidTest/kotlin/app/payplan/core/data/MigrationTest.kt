@@ -317,7 +317,28 @@ class MigrationTest {
     }
 
     @Test
-    fun v1ToV9RunsEveryMigration() {
+    fun v9ToV10KeepsTheProfileAndUsesThePhonesFont() {
+        helper.createDatabase(dbName, 9).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5)
+
+        db.query("SELECT language, persona, font FROM profile WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("ml", c.getString(0))
+            assertEquals("buddy", c.getString(1))
+            assertEquals("system", c.getString(2))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV10RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
@@ -325,7 +346,7 @@ class MigrationTest {
             )
             close()
         }
-        helper.runMigrationsAndValidate(dbName, 9, true, MIGRATION_4_5).close()
+        helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5).close()
     }
 
     @Test

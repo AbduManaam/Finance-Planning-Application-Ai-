@@ -9,6 +9,8 @@ import { FixedCostsScreen } from './screens/FixedCostsScreen';
 import { GoalScreen } from './screens/GoalScreen';
 import { IncomeScreen } from './screens/IncomeScreen';
 import { AgeScreen } from './screens/AgeScreen';
+import { FontScreen } from './screens/FontScreen';
+import { StyleSheet } from 'react-native';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -90,6 +92,26 @@ test('age: Next is enabled only after a choice, which is saved', async () => {
   await press(tree, 'age-25_34');
   expect(fake.state.profile?.ageBand).toBe('25_34');
   expect(nextDisabled(tree)).toBe(false);
+});
+
+test("font: the phone's own font until another is tapped, which is saved and previewed", async () => {
+  const onFont = jest.fn();
+  const { tree, fake } = await render(
+    <FontScreen onFont={onFont} onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  const sampleFamily = () =>
+    StyleSheet.flatten(
+      tree.root.findAll(
+        n => n.props.testID === 'font-sample' && n.props.style !== undefined,
+      )[0].props.style,
+    ).fontFamily;
+  expect(sampleFamily()).toBeUndefined();
+  await press(tree, 'font-inter');
+  expect(onFont).toHaveBeenCalledWith('inter');
+  expect(fake.state.profile?.font).toBe('inter');
+  expect(sampleFamily()).toBe('Inter');
+  await press(tree, 'font-serif');
+  expect(sampleFamily()).toBe('SourceSerif4');
 });
 
 const disabled = (tree: Renderer, id: string) =>

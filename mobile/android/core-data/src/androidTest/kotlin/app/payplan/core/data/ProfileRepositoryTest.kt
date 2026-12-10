@@ -97,6 +97,21 @@ class ProfileRepositoryTest {
         }
 
     @Test
+    fun fontIsSavedAndAnUnshippedStoredFontFallsBackToThePhones() =
+        runBlocking {
+            repository.setLanguage(AppLanguage.English)
+            assertEquals("system", repository.observe().first()?.font)
+            repository.setFont("serif")
+            assertEquals("serif", repository.observe().first()?.font)
+            assertEquals(
+                IllegalArgumentException::class,
+                runCatching { repository.setFont("comic") }.exceptionOrNull()?.let { it::class },
+            )
+            db.profileDao().upsert(checkNotNull(db.profileDao().get()).copy(font = "gone"))
+            assertEquals("system", repository.observe().first()?.font)
+        }
+
+    @Test
     fun anUnshippedStoredLanguageFallsBackToEnglish() =
         runBlocking {
             db.profileDao().upsert(

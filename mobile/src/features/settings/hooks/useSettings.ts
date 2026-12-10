@@ -3,6 +3,7 @@ import { AppState, Linking } from 'react-native';
 import { lock as appLock, type LockTransport } from '../../../core/lock';
 import {
   store as appStore,
+  type Font,
   type Language,
   type PayPlanStore,
 } from '../../../core/store';
@@ -11,7 +12,10 @@ import { createAppLockController } from '../../../domain/lock';
 /** What Settings needs from outside; real modules in the app, fakes in tests. */
 export interface SettingsDeps {
   lock: LockTransport;
-  store: Pick<PayPlanStore, 'profile' | 'setLanguage' | 'setAppLock'>;
+  store: Pick<
+    PayPlanStore,
+    'profile' | 'setLanguage' | 'setAppLock' | 'setFont'
+  >;
   /** Opens the phone's security settings, where the user sets a screen lock. */
   openSecuritySettings: () => Promise<void>;
 }
@@ -28,6 +32,8 @@ const defaults: SettingsDeps = {
 export interface SettingsState {
   loaded: boolean;
   language: Language;
+  /** The stored font; Settings maps unknown values to the phone's own. */
+  font: string;
   lockEnabled: boolean;
   /** False when the phone has no screen lock: the switch explains instead. */
   lockAvailable: boolean;
@@ -45,6 +51,7 @@ export interface SettingsState {
 export function useSettings(
   onLanguage: (language: Language) => void,
   deps: SettingsDeps = defaults,
+  onFont: (font: Font) => void = () => {},
 ) {
   const { lock, store, openSecuritySettings } = deps;
   const controller = useMemo(
@@ -54,6 +61,7 @@ export function useSettings(
   const [state, setState] = useState<SettingsState>({
     loaded: false,
     language: 'en',
+    font: 'system',
     lockEnabled: false,
     lockAvailable: lock.isAvailable(),
     explaining: false,
@@ -69,6 +77,7 @@ export function useSettings(
         patch({
           loaded: true,
           language: profile?.language ?? 'en',
+          font: profile?.font ?? 'system',
           lockEnabled: profile?.appLockEnabled ?? false,
         }),
       )
@@ -103,6 +112,13 @@ export function useSettings(
       onLanguage(language);
     });
 
+  const chooseFont = (font: Font) =>
+    run(async () => {
+      await store.setFont(font);
+      patch({ font });
+      onFont(font);
+    });
+
   const setLock = (wanted: boolean, promptTitle: string) => {
     if (!wanted) {
       return run(async () => {
@@ -127,6 +143,7 @@ export function useSettings(
   return {
     ...state,
     chooseLanguage,
+    chooseFont,
     setLock,
     closeExplain: () => patch({ explaining: false }),
     openSecuritySettings: () => {

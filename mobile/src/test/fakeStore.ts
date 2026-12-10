@@ -43,6 +43,7 @@ export const ARJUN: Seed = {
     onboardingStep: 'done',
     noFixedCosts: false,
     planPerSource: false,
+    font: 'system',
   },
   incomes: [
     {
@@ -137,6 +138,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       onboardingStep: 'about_you',
       noFixedCosts: false,
       planPerSource: false,
+      font: 'system',
     };
     return profile;
   };
@@ -148,6 +150,9 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     },
     'profile.setPersona': r => {
       ensureProfile().persona = r.persona;
+    },
+    'profile.setFont': r => {
+      ensureProfile().font = r.font;
     },
     'profile.setAboutYou': r => {
       const p = ensureProfile();

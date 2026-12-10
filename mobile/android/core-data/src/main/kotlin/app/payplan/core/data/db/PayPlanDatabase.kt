@@ -44,6 +44,8 @@ data class ProfileEntity(
      * answer is not lost.
      */
     @ColumnInfo(defaultValue = "0") val planPerSource: Boolean = false,
+    /** v10: the app's text font, one of `Profile.FONTS`; "system" is the phone's own font. */
+    @ColumnInfo(defaultValue = "system") val font: String = "system",
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1
@@ -94,7 +96,7 @@ interface ProfileDao {
         SmsAccountEntity::class,
         SmsSettingsEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -104,6 +106,7 @@ interface ProfileDao {
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {

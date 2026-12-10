@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import type { LockTransport } from '../../core/lock';
-import type { Language } from '../../core/store';
+import type { Font, Language } from '../../core/store';
 import { useSettings, type SettingsDeps } from './hooks/useSettings';
 
 // The default dependencies are TurboModules, which do not exist under Jest.
@@ -38,6 +38,10 @@ function fakes(opts: {
       calls.push(`lock:${enabled}`);
       return null;
     },
+    setFont: async (font: Font) => {
+      calls.push(`font:${font}`);
+      return null;
+    },
   };
   const deps: SettingsDeps = {
     lock,
@@ -54,12 +58,16 @@ afterEach(() => {
   ReactTestRenderer.act(() => mounted.splice(0).forEach(r => r.unmount()));
 });
 
-async function render(deps: SettingsDeps, onLanguage = (_: Language) => {}) {
+async function render(
+  deps: SettingsDeps,
+  onLanguage = (_: Language) => {},
+  onFont = (_: Font) => {},
+) {
   const ref: { current: ReturnType<typeof useSettings> | null } = {
     current: null,
   };
   function Probe() {
-    ref.current = useSettings(onLanguage, deps);
+    ref.current = useSettings(onLanguage, deps, onFont);
     return null;
   }
   await ReactTestRenderer.act(async () => {
@@ -88,6 +96,17 @@ test('choosing a language saves it and switches the strings', async () => {
   expect(calls).toEqual(['language:en']);
   expect(chosen).toEqual(['en']);
   expect(get().language).toBe('en');
+});
+
+test("the font is the phone's own until another is chosen, then redraws the app", async () => {
+  const { deps, calls } = fakes({ available: true, passes: true });
+  const chosen: Font[] = [];
+  const { get, act } = await render(deps, undefined, f => chosen.push(f));
+  expect(get().font).toBe('system');
+  await act(s => s.chooseFont('serif'));
+  expect(calls).toEqual(['font:serif']);
+  expect(chosen).toEqual(['serif']);
+  expect(get().font).toBe('serif');
 });
 
 test('a failed save says so and keeps the old language', async () => {

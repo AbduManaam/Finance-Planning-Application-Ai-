@@ -8,11 +8,13 @@ import {
   Chip,
   Screen,
   Segmented,
+  fontStyle,
   formatRupees,
   radius,
   spacing,
   typography,
   useColors,
+  useFont,
 } from '../../../ui';
 import { monthLabel, ruleName } from '../components/text';
 import {
@@ -412,6 +414,7 @@ export function AskScreen({
 }): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
+  const font = useFont();
   const plan = usePlan();
   const ask = useAsk(speech);
   const language = useLanguage();
@@ -464,6 +467,7 @@ export function AskScreen({
             style={[
               styles.input,
               typography.bodyLarge,
+              fontStyle(font),
               {
                 color: colors.onSurface,
                 backgroundColor: colors.surface,

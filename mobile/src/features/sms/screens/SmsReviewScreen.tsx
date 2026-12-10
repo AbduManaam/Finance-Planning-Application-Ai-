@@ -4,7 +4,10 @@ import { useStrings } from '../../../i18n';
 import { AppText, Button, Card, Screen, spacing } from '../../../ui';
 import {
   SmsItemCard,
+  useDayLabel,
+  useItemLine,
   useItemTitle,
+  useMonthLabel,
   type SmsBucket,
   type SmsIncome,
 } from '../components/SmsItemCard';
@@ -38,6 +41,9 @@ export function SmsReviewScreen({
   const [busy, setBusy] = useState(false);
   const [salaryIn, setSalaryIn] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
+  const dayLabel = useDayLabel();
+  const monthLabel = useMonthLabel();
+  const tracked = inbox.lastTracked;
 
   const answer = async (item: SmsItem, a: SmsAnswer) => {
     setBusy(true);
@@ -88,6 +94,42 @@ export function SmsReviewScreen({
         >
           {s.sms.notSaved}
         </AppText>
+      ) : null}
+      {tracked ? (
+        <AppText
+          testID="sms-tracked"
+          variant="bodyMedium"
+          accessibilityLiveRegion="polite"
+        >
+          {s.sms.addedTo(tracked.bucket, dayLabel(tracked.item.sentOn))}
+          {inbox.monthStart !== null && tracked.item.sentOn < inbox.monthStart
+            ? ` ${s.sms.countsIn(monthLabel(tracked.item.sentOn))}`
+            : ''}
+        </AppText>
+      ) : null}
+      {inbox.older.length > 0 && inbox.monthStart !== null ? (
+        <Card testID="sms-older" style={styles.card}>
+          <AppText variant="bodyLarge">
+            {s.sms.olderTitle(inbox.older.length, dayLabel(inbox.monthStart))}
+          </AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.sms.olderBody}
+          </AppText>
+          <Button
+            testID="sms-skip-older"
+            variant="secondary"
+            label={s.sms.skipOlder}
+            disabled={busy}
+            onPress={async () => {
+              setBusy(true);
+              try {
+                await inbox.skipOlder();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </Card>
       ) : null}
       {!inbox.loading && inbox.waiting.length === 0 ? (
         <AppText
@@ -152,6 +194,7 @@ function AnsweredRow({
 }): React.JSX.Element {
   const s = useStrings();
   const title = useItemTitle(item);
+  const line = useItemLine(item);
   const what =
     item.status === 'tracked'
       ? s.sms.answers.tracked(item.spend?.bucketName ?? '')
@@ -166,7 +209,7 @@ function AnsweredRow({
       <View style={styles.grow}>
         <AppText variant="bodyLarge">{title}</AppText>
         <AppText variant="labelMedium" color="onSurfaceVariant">
-          {what}
+          {what} · {line}
         </AppText>
       </View>
       {item.status !== 'done' ? (

@@ -84,6 +84,25 @@ export const ml: Strings = {
     mlNative: 'മലയാളം',
   },
 
+  font: {
+    title: 'ഒരു ഫോണ്ട് തിരഞ്ഞെടുക്കുക',
+    subtitle: 'സെറ്റിങ്സിൽ എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.',
+    sample: 'ദിവസം ₹675 ചെലവാക്കാം',
+    next: 'അടുത്തത്',
+    names: {
+      system: 'ഫോണിന്റെ ഫോണ്ട്',
+      inter: 'Inter',
+      jakarta: 'Plus Jakarta Sans',
+      serif: 'Source Serif',
+    },
+    details: {
+      system: 'ഫോൺ എല്ലായിടത്തും ഉപയോഗിക്കുന്ന ഫോണ്ട്',
+      inter: 'വൃത്തിയുള്ളതും പ്രൊഫഷണലും',
+      jakarta: 'പ്രൊഫഷണൽ, അൽപ്പം വൃത്താകൃതി',
+      serif: 'ക്ലാസിക്, ഒരു പുസ്തകം പോലെ',
+    },
+  },
+
   age: {
     title: 'നിങ്ങളുടെ പ്രായം?',
     subtitle: 'അനുയോജ്യമായ പ്ലാൻ നിർദ്ദേശിക്കാൻ ഇത് സഹായിക്കും.',
@@ -684,7 +703,27 @@ export const ml: Strings = {
     toNext: (amount: string) => `അടുത്ത മാസത്തെ ചെലവ് ${amount} കൂടും.`,
     nothingToRoll: 'ഒന്നും ബാക്കിയില്ല, അതിനാൽ ഒന്നും മാറ്റാനില്ല.',
     close: 'മാസം അവസാനിപ്പിക്കൂ',
-    share: 'ഷെയർ ചെയ്യൂ (തുകകളില്ലാതെ)',
+    share: 'ഒരു കാർഡ് ഷെയർ ചെയ്യൂ (തുകകളില്ലാതെ)',
+    shareReport: 'മാസ റിപ്പോർട്ട് (PDF)',
+    shareVia: 'ഷെയർ ചെയ്യാൻ',
+    shareFailed: 'ഷെയർ ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+    cardTitle: (month: string) => `PayPlan-നൊപ്പം എന്റെ ${month}`,
+    cardLine: 'ചെലവ് പ്ലാനിൽ നിന്ന് ഉപയോഗിച്ചു',
+    cardGoal: (goal: string, when: string) => `${goal}: ${when}`,
+    cardFooter: 'PayPlan · ശമ്പളം പ്ലാൻ ചെയ്യൂ',
+    report: {
+      title: (month: string) => `PayPlan റിപ്പോർട്ട് · ${month}`,
+      dates: (from: string, to: string) => `${from} മുതൽ ${to} വരെ`,
+      summary: 'ചുരുക്കം',
+      spendPlan: 'ചെലവ് പ്ലാൻ',
+      spent: 'ചെലവാക്കിയത്',
+      left: 'ബാക്കി',
+      over: 'പ്ലാനിനേക്കാൾ കൂടുതൽ',
+      percent: 'ഉപയോഗിച്ച ചെലവ് പ്ലാൻ',
+      toGoals: 'ഓരോ മാസവും ലക്ഷ്യങ്ങളിലേക്ക്',
+      footer:
+        'നിങ്ങളുടെ ഫോണിൽ PayPlan ഉണ്ടാക്കിയത്. ഇതിൽ നിങ്ങളുടെ തുകകളുണ്ട്: വിശ്വസിക്കുന്നവരുമായി മാത്രം ഷെയർ ചെയ്യുക.',
+    },
     shareText: (month: string, percent: number) =>
       `PayPlan-നൊപ്പം എന്റെ ${month}: ചെലവ് പ്ലാനിന്റെ ${percent}% ചെലവാക്കി.`,
     alreadyClosed: 'ഈ മാസം ഇതിനകം അവസാനിപ്പിച്ചു.',
@@ -756,6 +795,7 @@ export const ml: Strings = {
     title: 'സെറ്റിങ്സ്',
     open: 'സെറ്റിങ്സ്',
     language: 'ഭാഷ',
+    font: 'ഫോണ്ട്',
     appLock: 'ആപ്പ് ലോക്ക്',
     appLockBody:
       'PayPlan തുറക്കുമ്പോൾ വിരലടയാളം, മുഖം അല്ലെങ്കിൽ ഫോണിന്റെ PIN ചോദിക്കും.',
@@ -801,7 +841,15 @@ export const ml: Strings = {
     account: (last4: string) => `അക്കൗണ്ട് ··${last4}`,
     whichBucket: 'ഇത് ഏത് ബക്കറ്റിൽ നിന്നാണ്?',
     dontTrack: 'ട്രാക്ക് ചെയ്യേണ്ട',
-    alwaysFor: (who: string) => `${who}-ന് എപ്പോഴും`,
+    neverTrack: (who: string) => `${who} ഇനി ട്രാക്ക് ചെയ്യേണ്ട`,
+    neverCount: (who: string) => `${who}-ൽ നിന്നുള്ള പണം ഇനി കണക്കാക്കേണ്ട`,
+    addedTo: (bucket: string, day: string) => `${bucket}-ൽ ചേർത്തു · ${day}`,
+    countsIn: (month: string) =>
+      `ഇത് ${month}-ലാണ് കണക്കാക്കുന്നത്, അതിനാൽ ഈ മാസത്തെ തുകകൾ മാറില്ല.`,
+    olderTitle: (n: number, month: string) =>
+      `${n} SMS നിങ്ങളുടെ പ്ലാൻ ${month}-ന് തുടങ്ങുന്നതിന് മുമ്പുള്ളതാണ്.`,
+    olderBody: 'അവ ഈ മാസത്തെ പ്ലാനിനെ മാറ്റില്ല.',
+    skipOlder: 'അവ ട്രാക്ക് ചെയ്യേണ്ട',
     whatIsIt: 'ഇത് എന്താണ്? നിങ്ങൾ തിരഞ്ഞെടുക്കുന്നതുവരെ ഒന്നും മാറില്ല.',
     incomeFrom: (name: string) => `വരുമാനം: ${name}`,
     notInPlan: 'എന്റെ പ്ലാനിന്റെ ഭാഗമല്ല',
