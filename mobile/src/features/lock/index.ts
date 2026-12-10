@@ -1,2 +1,2 @@
 export { useAppLock } from './hooks/useAppLock';
-export type { EnableResult } from './hooks/appLockController';
+export type { EnableResult } from '../../domain/lock';

@@ -1,5 +1,5 @@
-import type { LockTransport } from '../../../core/lock';
-import { createAppLockController } from './appLockController';
+import type { LockTransport } from '../core/lock';
+import { createAppLockController } from './lock';
 
 function fakes(available: boolean, passes: boolean) {
   const titles: string[] = [];

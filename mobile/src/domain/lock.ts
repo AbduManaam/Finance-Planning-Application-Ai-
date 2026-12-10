@@ -1,4 +1,4 @@
-import type { LockTransport } from '../../../core/lock';
+import type { LockTransport } from '../core/lock';
 
 /** The part of the store the lock needs. */
 export interface LockSettingStore {

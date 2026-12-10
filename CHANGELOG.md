@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 4: Settings (FR-3, FR-4)
+
+- Add Settings, opened from Home: language (English or Malayalam, applied at once) and the App lock switch. Turning the lock on needs a phone screen lock and one successful unlock; without a screen lock the switch explains and offers the phone's security settings; turning it off is always allowed.
+- If the phone cannot open the saved data (lost key or a storage failure), the app now says so and offers Try again instead of starting onboarding over the data (ADR-0005).
+- Add `docs/rn-test-parity.md`: every Kotlin ViewModel test mapped to the React Native app as covered by Jest, untested, or missing.
+
 ## Unreleased — MVP screens: light theme and Google account chooser (React Native)
 
 - The app is light only, matching the design walkthrough, even when the phone is in dark mode. Light tokens moved closer to the walkthrough: background #F5F1EB, white cards, primary #1E6A4E, primary container #E1F1E5 (contrast checks pass).
@@ -15,6 +21,11 @@
 - Add Home after a plan is chosen (FR-41): safe to spend today, Spend left this month, the plan's buckets and goal dates. "Add a spend" shows the engine's afford verdict and the new daily amount before the spend is added (FR-54). Spends are kept for the session only until spend storage lands.
 - Reopening the app goes straight to Home once a plan is saved.
 - Add a `preview` build type and CI artifact `payplan-rn-preview-apk`: JavaScript bundled, R8, debug-signed, demo sign-in (code 123456) on. Release builds are unchanged.
+
+## Unreleased — React Native migration, phase 3: navigation and lock screen (FR-3, ADR-0007)
+
+- Move every screen onto React Navigation 7 (native stack, `react-native-screens`). The plan screens share one PlanProvider in a nested stack; Android back and transitions come from the navigator; the app still reopens where the user left off.
+- Add the lock screen (English and Malayalam): with App lock on, it covers the app at start and after a minute away, asks for the phone's unlock at once and again from its Unlock button. The app underneath stays mounted and is hidden from screen readers.
 
 ## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
 

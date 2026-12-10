@@ -15,12 +15,21 @@ jest.mock('../src/core/specs/NativePayPlanEngine', () => ({
 }));
 
 let mockProfile: object | null = null;
+let mockOpenFails = 0;
 jest.mock('../src/core/specs/NativePayPlanStore', () => ({
   __esModule: true,
   default: {
-    call: jest.fn(async (method: string) =>
-      JSON.stringify({ result: method.endsWith('.get') ? mockProfile : [] }),
-    ),
+    call: jest.fn(async (method: string) => {
+      if (method === 'profile.get' && mockOpenFails > 0) {
+        mockOpenFails -= 1;
+        return JSON.stringify({
+          error: { code: 'key_unavailable', message: '' },
+        });
+      }
+      return JSON.stringify({
+        result: method.endsWith('.get') ? mockProfile : [],
+      });
+    }),
     onChanged: () => ({ remove: () => {} }),
   },
 }));
@@ -71,6 +80,7 @@ const has = (tree: ReactTestRenderer.ReactTestRenderer, testID: string) =>
 
 beforeEach(() => {
   mockProfile = null;
+  mockOpenFails = 0;
   mockLock.locked = true;
   mockLock.asked = 0;
 });
@@ -101,4 +111,19 @@ test('with the lock on, the app asks for unlock and opens after it', async () =>
   // Back from a long trip away: locked again.
   await ReactTestRenderer.act(async () => mockLock.listener?.(true));
   expect(has(tree, 'lock-screen')).toBe(true);
+});
+
+test('data that cannot be opened is said so, never replaced by a fresh start', async () => {
+  mockProfile = returning(false);
+  mockOpenFails = 1;
+  const tree = await render();
+  expect(has(tree, 'data-unavailable')).toBe(true);
+  expect(has(tree, 'sign-in')).toBe(false);
+
+  const retry = tree.root.find(
+    n => n.props.testID === 'retry' && n.props.onPress,
+  );
+  await ReactTestRenderer.act(async () => retry.props.onPress());
+  expect(has(tree, 'data-unavailable')).toBe(false);
+  expect(has(tree, 'age')).toBe(true);
 });
