@@ -4,7 +4,11 @@
 
 These drafts are not legal advice. Have a lawyer practising Indian data protection law review them before launch.
 
-## Placeholders to fill
+## Placeholders
+
+Filled on 2026-12-10 with the founder's details: operator and grievance officer Abdu Manam, address Airport Road, Idimuzhikkal, Malappuram, Kerala 673634, contact abdumanam.dev@gmail.com, courts at Malappuram. Still open: `[WEBSITE_URL]` (when the site has a domain) and `[EFFECTIVE_DATE]` (on publishing).
+
+### Original placeholder list
 
 | Placeholder | Meaning |
 |---|---|
