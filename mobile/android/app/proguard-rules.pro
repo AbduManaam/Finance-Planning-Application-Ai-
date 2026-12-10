@@ -12,3 +12,9 @@
 # gomobile bindings are called from native code through JNI: keep them whole.
 -keep class go.** { *; }
 -keep class app.payplan.engine.** { *; }
+
+# Credential Manager finds its Play services provider by reflection (FR-1).
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}

@@ -1,13 +1,17 @@
 /**
  * Sign-in (FR-1). Login is only needed for cloud backup, restore and paid
- * plans; the app works fully without it. The real gateway (Google Sign-In
- * and the backend phone OTP on feat/FR-1-google-otp-auth) plugs in here.
+ * plans; the app works fully without it. Google sign-in is real
+ * (Credential Manager, google.ts); phone OTP waits for the backend (M10).
  */
 
 export type AuthFailure =
   /** This build has no sign-in backend yet. */
   | 'unavailable'
   | 'cancelled'
+  /** The phone has no Google account to sign in with. */
+  | 'no_google_account'
+  /** Google sign-in failed for another reason (setup, Play services). */
+  | 'google_failed'
   | 'network'
   | 'invalid_phone'
   | 'wrong_code'
@@ -22,6 +26,8 @@ export interface Session {
   method: 'google' | 'phone';
   /** The Google account the user picked, when known. */
   account?: string;
+  /** Google's signed ID token, for the backend to verify (ADR-0006). Never log or store it in plain text. */
+  idToken?: string;
 }
 
 export interface OtpRequest {

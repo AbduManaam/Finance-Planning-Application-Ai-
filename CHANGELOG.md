@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Real Google sign-in (FR-1)
+
+- "Continue with Google" now uses Google's own sign-in sheet (Android Credential Manager) and gets a Google-signed ID token for PayPlan's web client, replacing the demo account chooser. Debug and preview builds use it; release builds keep sign-in off until the backend verifies the token (M10).
+- Debug and preview builds are signed with a committed, non-secret `debug.keystore`, so their SHA-1 can be registered in Google Cloud. Setup steps and the values to register: `docs/google-sign-in-setup.md`.
+- New messages when the phone has no Google account or Google sign-in fails.
+
 ## Unreleased — App icon
 
 - Replace Android's default launcher icon with the PayPlan mark chosen by the founder: a green pie with the gold Save slice lifted out, on a warm cream background. Adaptive icon (any phone shape), round icon and themed (monochrome) icon for Android 13+; PNGs for every density.

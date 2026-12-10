@@ -734,3 +734,8 @@ Added `features/settings` (language and the App lock switch) and wired it from H
 ## 2026-12-10 — App icon
 
 The React Native app still shipped Android's template robot icon. The founder chose the "plan slice" mark from a set of options (same idea as the website logo). The foreground is a vector drawable inside the 66dp safe zone, so any launcher mask keeps the slice whole; the same drawable serves as the monochrome layer for themed icons. Legacy PNGs were rendered from the same shapes. A premium animal mark is still being explored; swapping it later only touches these resources.
+
+## 2026-12-10 — Real Google sign-in (FR-1)
+
+The founder created the Google Cloud OAuth clients, so the demo `AccountManager` chooser (`PayPlanAccounts`) was replaced by a `PayPlanGoogleSignIn` TurboModule on Credential Manager 1.6.0 and googleid 1.2.1, using `GetSignInWithGoogleOption` (Google's own sheet, which is what the founder expected). The token is returned to JavaScript in the session for the backend to verify later and is never logged or stored. Release builds stay on the unavailable gateway: until the server checks the token (ADR-0006, FR-97) a phone-side sign-in must not unlock anything. CI signed debug and preview builds with each runner's own debug key, so their SHA-1 changed every run and Google could never match it; a committed, non-secret `debug.keystore` fixes the SHA-1. The Web client secret the founder shared stays out of the repository; rotating it before launch is recommended. The Gradle build with the new dependencies is verified only in CI.
+
