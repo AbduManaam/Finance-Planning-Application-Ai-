@@ -361,6 +361,7 @@ export const en = {
     noSpends: 'No spends yet. Add one to see how your day changes.',
     yourPlan: 'Your plan',
     yourGoals: 'Your goals',
+    settings: 'Settings',
     failed: 'Your plan could not be loaded. Please try again.',
   },
   lock: {

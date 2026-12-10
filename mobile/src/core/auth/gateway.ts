@@ -20,6 +20,8 @@ export type AuthResult<T> =
 
 export interface Session {
   method: 'google' | 'phone';
+  /** The Google account the user picked, when known. */
+  account?: string;
 }
 
 export interface OtpRequest {

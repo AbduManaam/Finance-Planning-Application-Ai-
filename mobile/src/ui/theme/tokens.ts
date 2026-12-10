@@ -1,15 +1,15 @@
 // GENERATED from design/tokens.json by design/generate.mjs. Do not edit.
 
 export const lightColors = {
-  primary: '#1F5C45',
+  primary: '#1E6A4E',
   onPrimary: '#FFFFFF',
-  primaryContainer: '#CDEBDC',
+  primaryContainer: '#E1F1E5',
   onPrimaryContainer: '#0A2B1F',
   secondary: '#55624F',
   onSecondary: '#FFFFFF',
-  background: '#FBF7EF',
+  background: '#F5F1EB',
   onBackground: '#1C1B17',
-  surface: '#FFFDF8',
+  surface: '#FFFFFF',
   onSurface: '#1C1B17',
   surfaceVariant: '#ECE6DA',
   onSurfaceVariant: '#4A473F',

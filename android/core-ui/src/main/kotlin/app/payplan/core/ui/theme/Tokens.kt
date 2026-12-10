@@ -6,15 +6,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object LightTokens {
-    val primary = Color(0xFF1F5C45)
+    val primary = Color(0xFF1E6A4E)
     val onPrimary = Color(0xFFFFFFFF)
-    val primaryContainer = Color(0xFFCDEBDC)
+    val primaryContainer = Color(0xFFE1F1E5)
     val onPrimaryContainer = Color(0xFF0A2B1F)
     val secondary = Color(0xFF55624F)
     val onSecondary = Color(0xFFFFFFFF)
-    val background = Color(0xFFFBF7EF)
+    val background = Color(0xFFF5F1EB)
     val onBackground = Color(0xFF1C1B17)
-    val surface = Color(0xFFFFFDF8)
+    val surface = Color(0xFFFFFFFF)
     val onSurface = Color(0xFF1C1B17)
     val surfaceVariant = Color(0xFFECE6DA)
     val onSurfaceVariant = Color(0xFF4A473F)

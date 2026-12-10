@@ -22,7 +22,12 @@ import { useHome } from '../hooks/useHome';
 import { usePlan, type Afford } from '../hooks/usePlan';
 
 /** Home after a plan is chosen (FR-41 safe to spend, FR-54 afford check). */
-export function HomeScreen(): React.JSX.Element {
+export function HomeScreen({
+  onSettings,
+}: {
+  /** Shows a Settings button at the top when given. */
+  onSettings?: () => void;
+} = {}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
   const plan = usePlan();
@@ -57,6 +62,15 @@ export function HomeScreen(): React.JSX.Element {
       title={s.home.hello}
       subtitle={`${month} · ${ruleName(s, home.rule)}`}
     >
+      {onSettings ? (
+        <Button
+          testID="open-settings"
+          variant="text"
+          label={`⚙ ${s.home.settings}`}
+          onPress={onSettings}
+          style={styles.settings}
+        />
+      ) : null}
       <View style={[styles.hero, { backgroundColor: colors.primary }]}>
         <AppText variant="labelMedium" color="onPrimary">
           {s.home.safeToday}
@@ -236,4 +250,5 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   preview: { gap: spacing.xs },
+  settings: { alignSelf: 'flex-end', minHeight: 32 },
 });
