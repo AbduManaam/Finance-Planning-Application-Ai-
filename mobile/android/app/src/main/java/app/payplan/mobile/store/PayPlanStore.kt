@@ -4,6 +4,7 @@ import app.payplan.core.data.db.isStorageFailure
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
+import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
@@ -184,6 +185,19 @@ class PayPlanStore(
                     is CycleStart.AlreadyStarted -> JSONObject().put("alreadyStarted", result.cycle.toJson())
                 }
             },
+            // Month end (FR-51, FR-52): amounts as the engine worked them out.
+            "cycle.previous" to h { r -> cycles.previous(r.optionalString("before")?.let(::date))?.toJson() },
+            "review.get" to h { r -> cycles.review(r.requiredLong("cycleId"))?.toJson() },
+            "review.close" to h { r ->
+                val review = r.requiredObject("review").toMonthReview()
+                val goalSavedAfter = r.optionalLong("goalSavedAfter")
+                if (review.toSavePaise < 0 || review.toNextSpendPaise < 0) throw BadRequest("rollover amounts are never negative")
+                if ((review.goalId == null) != (goalSavedAfter == null)) throw BadRequest("goalId needs goalSavedAfter")
+                when (val result = cycles.close(review, goalSavedAfter)) {
+                    is MonthClose.Closed -> JSONObject().put("closed", result.review.toJson())
+                    is MonthClose.AlreadyClosed -> JSONObject().put("alreadyClosed", result.review.toJson())
+                }
+            },
         )
 
     /** Types a handler lambda as suspending (a bare lambda in `to` would not be). */
@@ -223,6 +237,7 @@ class PayPlanStore(
                 "plan_versions" to "plan",
                 "spends" to "ledger",
                 "cycles" to "ledger",
+                "month_reviews" to "ledger",
             )
     }
 }

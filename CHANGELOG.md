@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — M8: month-end review (FR-51, FR-52, FR-53)
+
+- When a pay month ends, Home shows "Your November review is ready". The review shows Spend used against the plan (with a percent), what was left over or overspent, the top three spending categories, goal dates before and after, and one tip for next month.
+- Left-over Spend goes to Save by default, added to the first goal not yet reached; or, if the user picks it, to next month's Spend. Nothing is saved until "Close the month", and a month closes only once (schema v8, `month_reviews`). Arjun's November: ₹19,940 of ₹20,250 spent (98%), ₹310 to Save; with next month's Spend chosen, December's Spend becomes ₹20,560.
+- Share sends a short text with percentages only, never rupee amounts.
+- New engine methods: `byCategory` (spending per category, biggest first) and `percentOf` (whole percent, rounded down).
+
 ## Unreleased — M7: change the plan (FR-45–FR-50)
 
 - Home has a **Change plan** button. Pick any rule (or set your own split), then choose when it starts: right now, next month, or a month up to a year ahead.

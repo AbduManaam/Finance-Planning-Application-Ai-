@@ -178,4 +178,23 @@ export interface Cycle {
 
 export type CycleStartResult = { started: Cycle } | { alreadyStarted: Cycle };
 
+/** Where a month's unspent Spend goes (FR-52); `save` is the default. */
+export type RolloverTo = 'save' | 'next_spend';
+
+/** A month's closing review (FR-51, FR-52). Money is integer paise. */
+export interface MonthReview {
+  cycleId: number;
+  /** Spend left at the month's end; below zero when overspent. */
+  unspentPaise: number;
+  rolloverTo: RolloverTo;
+  toSavePaise: number;
+  toNextSpendPaise: number;
+  /** The goal the Save rollover was added to, if any. */
+  goalId: number | null;
+}
+
+export type MonthCloseResult =
+  | { closed: MonthReview }
+  | { alreadyClosed: MonthReview };
+
 export type StoreArea = 'profile' | 'inputs' | 'plan' | 'ledger';

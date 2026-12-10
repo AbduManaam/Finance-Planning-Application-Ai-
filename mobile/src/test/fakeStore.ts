@@ -8,6 +8,7 @@ import type {
   Goal,
   IncomeSource,
   Cycle,
+  MonthReview,
   Profile,
   Spend,
 } from '../core/store/types';
@@ -20,6 +21,7 @@ interface Seed {
   plans?: SavedPlan[];
   spends?: Spend[];
   cycles?: Cycle[];
+  reviews?: MonthReview[];
 }
 
 interface SavedPlan {
@@ -116,6 +118,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let plans: SavedPlan[] = seed.plans ?? [];
   let spends: Spend[] = seed.spends ?? [];
   let cycles: Cycle[] = seed.cycles ?? [];
+  let reviews: MonthReview[] = seed.reviews ?? [];
   const latestCycle = () =>
     cycles.reduce<Cycle | null>(
       (a, c) => (a === null || c.scheduled > a.scheduled ? c : a),
@@ -274,6 +277,28 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       cycles = [...cycles, cycle];
       return { started: cycle };
     },
+    'cycle.previous': r => {
+      const before = r.before ?? latestCycle()?.scheduled ?? '';
+      return (
+        [...cycles]
+          .filter(c => c.scheduled < before)
+          .sort((a, b) => (a.scheduled < b.scheduled ? 1 : -1))[0] ?? null
+      );
+    },
+    'review.get': r => reviews.find(v => v.cycleId === r.cycleId) ?? null,
+    'review.close': r => {
+      const existing = reviews.find(v => v.cycleId === r.review.cycleId);
+      if (existing) {
+        return { alreadyClosed: existing };
+      }
+      reviews = [...reviews, r.review];
+      if (r.review.goalId !== null) {
+        goals = goals.map(g =>
+          g.id === r.review.goalId ? { ...g, savedPaise: r.goalSavedAfter } : g,
+        );
+      }
+      return { closed: r.review };
+    },
     'ledger.spends': r =>
       spends
         .filter(sp => sp.spentOn >= r.from && sp.spentOn <= r.to)
@@ -317,7 +342,16 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   return {
     transport,
     get state() {
-      return { profile, incomes, fixedCosts, goals, plans, spends, cycles };
+      return {
+        profile,
+        incomes,
+        fixedCosts,
+        goals,
+        plans,
+        spends,
+        cycles,
+        reviews,
+      };
     },
   };
 }

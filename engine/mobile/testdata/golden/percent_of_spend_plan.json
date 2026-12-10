@@ -1,0 +1,12 @@
+{
+  "method": "percentOf",
+  "request": {
+    "part": 1994000,
+    "whole": 2025000
+  },
+  "response": {
+    "result": {
+      "percent": 98
+    }
+  }
+}
