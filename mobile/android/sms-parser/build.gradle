@@ -1,0 +1,23 @@
+// Bank SMS parser (FR-27 to FR-31, NFR-6). Pure Kotlin on the JVM: no
+// Android, no I/O, no clock, so the corpus test runs anywhere. The SMS
+// receiver in :app calls it; SMS text is parsed here and never stored.
+apply plugin: "org.jetbrains.kotlin.jvm"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}
