@@ -142,7 +142,7 @@ func TestByCategoryBiggestFirstThenByName(t *testing.T) {
 			t.Fatalf("row %d = %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if _, err := ByCategory([]Tagged{{Key: "x", Amount: 0}}); err != ErrZeroSpend {
+	if _, err := ByCategory([]Tagged{{Key: "x", Amount: 0}}); !errors.Is(err, ErrZeroSpend) {
 		t.Fatalf("zero spend: %v", err)
 	}
 	empty, err := ByCategory(nil)
