@@ -1,15 +1,8 @@
 # Changelog
 
-## Unreleased — Custom split on sliders (FR-22)
+## Unreleased — App icon
 
-- Custom rule: each part (Spend, Invest, Save) is a slider in 1% steps, as in the design walkthrough, and shows its money as it moves ("50% · ₹13,500"). When the parts do not total 100%, the banner says by how much in % and ₹, and explains it ("That is ₹2,700 more than the ₹27,000 you have to plan"). Every amount comes from the engine's split.
-
-## Unreleased — React Native migration, phase 4: onboarding gaps (Q-I, FR-12, FR-14–16, FR-79)
-
-- About you: an "Under 18" choice explains that PayPlan is for adults and blocks moving on; the step can be skipped with "Skip for now", as can Occupation.
-- Fixed costs: a cost paid every few months shows "Sets aside ₹X a month", worked out by the engine (₹12,000 a year → ₹1,000 a month).
-- Goals: several goals, each with an amount already saved (never above the target), ordered with move up and down; the emergency fund suggestion comes back if it is removed.
-- Home shows a "Finish setup" card for skipped steps (about you, goals); finishing one returns to Home and the item disappears.
+- Replace Android's default launcher icon with the PayPlan mark chosen by the founder: a green pie with the gold Save slice lifted out, on a warm cream background. Adaptive icon (any phone shape), round icon and themed (monochrome) icon for Android 13+; PNGs for every density.
 
 ## Unreleased — React Native migration, phase 4: Settings (FR-3, FR-4)
 
