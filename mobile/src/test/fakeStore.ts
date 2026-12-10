@@ -15,6 +15,14 @@ interface Seed {
   incomes: IncomeSource[];
   fixedCosts: FixedCost[];
   goals: Goal[];
+  plans?: SavedPlan[];
+}
+
+interface SavedPlan {
+  rule: string;
+  splitJson: string;
+  reason: string;
+  effectiveFrom: string;
 }
 
 /** Arjun from CLAUDE.md: salary ₹45,000; Rent, EMI, Bills; Emergency fund then Manali. */
@@ -101,12 +109,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let incomes: IncomeSource[] = seed.incomes ?? [];
   let fixedCosts: FixedCost[] = seed.fixedCosts ?? [];
   let goals: Goal[] = seed.goals ?? [];
-  let plans: {
-    rule: string;
-    splitJson: string;
-    reason: string;
-    effectiveFrom: string;
-  }[] = [];
+  let plans: SavedPlan[] = seed.plans ?? [];
   let nextId = 100;
 
   const ensureProfile = (): Profile => {
@@ -187,6 +190,15 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       return { id };
     },
     'plan.id': () => ({ planId: 1 }),
+    'plan.current': () =>
+      plans.length === 0
+        ? null
+        : {
+            id: plans.length,
+            planId: 1,
+            ...plans[plans.length - 1],
+            createdAtEpochMs: 0,
+          },
     'plan.choose': r => {
       plans = [
         ...plans,

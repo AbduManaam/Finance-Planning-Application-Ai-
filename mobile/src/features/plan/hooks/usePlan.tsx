@@ -13,9 +13,11 @@ import {
   type Goal,
   type IncomeSource,
   type PayPlanStore,
+  type PlanVersion,
 } from '../../../core/store';
 import {
   PlanMath,
+  SPEND_FLOOR,
   daysInMonth,
   type PlanBase,
   type PlanError,
@@ -24,6 +26,7 @@ import {
 } from '../../../domain/plan';
 
 export type {
+  Afford,
   Allocation,
   GoalDate,
   Kind,
@@ -33,6 +36,7 @@ export type {
   Rule,
   RuleId,
   RuleSummary,
+  Verdict,
 } from '../../../domain/plan';
 
 /** One rule card on the list. Every amount comes from the engine. */
@@ -52,6 +56,10 @@ export interface PlanState {
   goals: Goal[];
   incomes: IncomeSource[];
   zeroRecommended: boolean;
+  /** The saved plan, or null before the user chooses one. */
+  current: PlanVersion | null;
+  /** The user's lowest comfortable spend a day, in paise. */
+  dailyFloor: number;
   /** Today, fixed while the screens are open so every figure uses one date. */
   today: Date;
   /** Days in this cycle (the calendar month until pay-day cycles, M5). */
@@ -93,6 +101,8 @@ export function PlanProvider({
       | 'goals'
       | 'incomes'
       | 'zeroRecommended'
+      | 'current'
+      | 'dailyFloor'
     >
   >({
     loading: true,
@@ -102,18 +112,23 @@ export function PlanProvider({
     goals: [],
     incomes: [],
     zeroRecommended: false,
+    current: null,
+    dailyFloor: SPEND_FLOOR,
   });
   const [fixedToday] = useState(today);
   const [fixedMath] = useState(math);
 
   const reload = useCallback(async () => {
     try {
-      const [profile, incomes, costs, goals] = await Promise.all([
+      const [profile, incomes, costs, goals, planId] = await Promise.all([
         store.profile(),
         store.incomes(),
         store.fixedCosts(),
         store.goals(),
+        store.planId(),
       ]);
+      const current = await store.currentPlan(planId);
+      const dailyFloor = profile?.dailyFloorPaise ?? SPEND_FLOOR;
       const ordered = [...goals].sort((a, b) => a.priority - b.priority);
       const base = await fixedMath.base(incomes, costs);
       if (!base.ok) {
@@ -168,6 +183,8 @@ export function PlanProvider({
         goals: ordered,
         incomes,
         zeroRecommended: suggested === 'zero',
+        current,
+        dailyFloor,
       });
     } catch (e) {
       if (e instanceof StoreError) {
@@ -190,13 +207,17 @@ export function PlanProvider({
     async (rule: Rule, splitJson: string): Promise<ChooseResult | null> => {
       try {
         const planId = await store.planId();
-        return await store.choosePlan({
+        const r = await store.choosePlan({
           planId,
           rule: rule.id,
           splitJson,
           reason: 'onboarding',
           effectiveFrom: isoDate(fixedToday),
         });
+        if ('saved' in r) {
+          setState(s => ({ ...s, current: r.saved }));
+        }
+        return r;
       } catch (e) {
         if (e instanceof StoreError) {
           return null;

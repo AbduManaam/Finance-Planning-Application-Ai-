@@ -55,7 +55,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-38 | A salary-like credit up to 5 days early shall prompt "Is this your salary? Start the ne… | Should | M1, M7 | engine/cycle.go | TestEarlyAndLateSalary | 🟨 |
 | FR-39 | If salary is lower or higher than expected, the app shall re-split on the real amount (… | Should | M1, M7 | engine/split.go | TestSRSAcceptance/FR-39 | 🟨 |
 | FR-40 | If income is less than fixed costs, the app shall warn and offer to cut a cost or use s… | Must | M1, M7 | engine/fixed.go | TestSRSAcceptance/FR-40 | 🟨 |
-| FR-41 | Home shall show safe to spend today, each bucket's left/used, goals with ready-by dates… | Must | M5 | | | ⬜ |
+| FR-41 | Home shall show safe to spend today, each bucket's left/used, goals with ready-by dates… | Must | M5 | mobile features/plan HomeScreen.tsx, useHome.ts; engine/daily.go | plan.test.tsx "home: safe to spend today" | 🟨 Safe to spend, buckets and goal dates; spends kept for the session until spend storage lands |
 | FR-42 | The app shall alert when a bucket reaches 80% and 100% used | Must | M5 | | | ⬜ |
 | FR-43 | The app shall send salary-day, bill-due and weekly-summary alerts | Must | M5 | | | ⬜ |
 | FR-44 | The user shall choose which alerts to receive and set quiet hours | Must | M5 | | | ⬜ |
@@ -68,7 +68,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-51 | At cycle end the app shall show a review: saved vs plan, top spending categories, goal-… | Must | M9 | | | ⬜ |
 | FR-52 | Unspent Spend shall roll to Save by default (or to next month's Spend if the user chooses) | Must | M1, M9 | engine/rollover.go | TestFixtureDecemberSplitAndRollover | 🟨 |
 | FR-53 | The user shall share a summary card with amounts hidden | Should | M9 | | | ⬜ |
-| FR-54 | The assistant shall answer "Can I afford ₹X?" with a verdict (OK / Not now / Tight), th… | Must | M8 | engine/afford.go (verdicts) | TestFixturePhoneFund, TestAffordTight | 🟨 |
+| FR-54 | The assistant shall answer "Can I afford ₹X?" with a verdict (OK / Not now / Tight), th… | Must | M8 | engine/afford.go (verdicts), mobile HomeScreen.tsx (add a spend) | TestFixturePhoneFund, TestAffordTight, plan.test.tsx "home: a spend" | 🟨 |
 | FR-55 | All numbers in any answer shall come from the engine; the AI shall never calculate | Must | M8 | | | ⬜ |
 | FR-56 | The user shall choose Pro (clear, calm) or Buddy (casual, Manglish allowed) style | Must | M8 | | | ⬜ |
 | FR-57 | v1 shall answer fixed questions (afford check, today's spend, goal date, what-if) with… | Must | M8 | | | ⬜ |

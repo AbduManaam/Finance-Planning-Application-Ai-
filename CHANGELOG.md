@@ -4,6 +4,11 @@
 
 - Rewrite `docs/legal/privacy-policy.md` and `docs/legal/terms-and-conditions.md` for the v1 launch build: account-free use, Google and phone OTP sign-in (MSG91), on-phone SMS reading, encrypted backup, Scan & Pay, bill storage, Google Play trial, packs and Plus, DPDP Act 2023 and Rules 2025 rights, grievance officer, retention periods. Both pages carry front matter so the website can publish them.
 - Add `docs/legal/README.md`: placeholders to fill, the product promises each page makes and their build status, the regulatory basis, and draft Play Data safety answers.
+## Unreleased — MVP screens, batch 3: Home and a demo APK (React Native)
+
+- Add Home after a plan is chosen (FR-41): safe to spend today, Spend left this month, the plan's buckets and goal dates. "Add a spend" shows the engine's afford verdict and the new daily amount before the spend is added (FR-54). Spends are kept for the session only until spend storage lands.
+- Reopening the app goes straight to Home once a plan is saved.
+- Add a `preview` build type and CI artifact `payplan-rn-preview-apk`: JavaScript bundled, R8, debug-signed, demo sign-in (code 123456) on. Release builds are unchanged.
 
 ## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
 

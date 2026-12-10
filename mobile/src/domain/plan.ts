@@ -82,6 +82,19 @@ export type Result<T> =
 /** "Invest" money counts toward goals (D-3, config flag). */
 export const INVEST_COUNTS = true;
 
+/** The lowest safe-to-spend a day before a spend counts as tight: ₹200 (CLAUDE.md). */
+export const SPEND_FLOOR = 20000;
+
+/** The afford check's answer (FR-54). */
+export type Verdict = 'ok' | 'tight' | 'not_now';
+
+export interface Afford {
+  verdict: Verdict;
+  spendLeftAfter: number;
+  dailyBefore: number;
+  dailyAfter: number;
+}
+
 /** "YYYY-MM" for a Date's month. Dates are not money. */
 export function monthOf(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
@@ -222,5 +235,27 @@ export class PlanMath {
       days: daysInMonth(today),
     });
     return r.ok ? (r.result as unknown as Period) : null;
+  }
+
+  /** Safe to spend today: Spend left over the days left, floored to the rupee. */
+  async dailySafe(spendLeft: number, daysLeft: number): Promise<number | null> {
+    const r = await this.engine.call('dailySafe', { spendLeft, daysLeft });
+    return r.ok ? (r.result as { daily: number }).daily : null;
+  }
+
+  /** What a spend does to Spend left and to today's safe amount (FR-54). */
+  async afford(
+    price: number,
+    spendLeft: number,
+    daysLeft: number,
+    floor: number = SPEND_FLOOR,
+  ): Promise<Afford | null> {
+    const r = await this.engine.call('afford', {
+      price,
+      spendLeft,
+      daysLeft,
+      floor,
+    });
+    return r.ok ? (r.result as unknown as Afford) : null;
   }
 }

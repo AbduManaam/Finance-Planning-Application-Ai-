@@ -25,6 +25,7 @@ import { OccupationScreen } from '../features/onboarding/screens/OccupationScree
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
 import { PlanProvider } from '../features/plan/hooks/usePlan';
 import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
+import { HomeScreen } from '../features/plan/screens/HomeScreen';
 import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
 import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
@@ -55,11 +56,15 @@ function AppRoot(): React.JSX.Element {
   useEffect(() => {
     store
       .profile()
-      .then(profile => {
+      .then(async profile => {
         if (profile) {
           setLanguage(profile.language);
         }
-        setStack(resumeStack(profile ? profile.onboardingStep : null));
+        const step = profile ? profile.onboardingStep : null;
+        const hasPlan =
+          step === 'done' &&
+          (await store.currentPlan(await store.planId())) !== null;
+        setStack(resumeStack(step, hasPlan));
       })
       .catch(e => {
         if (!(e instanceof StoreError)) {
@@ -194,6 +199,7 @@ function Navigator({
     case 'custom':
     case 'zero':
     case 'planReady':
+    case 'home':
       // One provider for all plan screens: it stays mounted between them.
       return <PlanProvider>{planScreen(route)}</PlanProvider>;
   }
@@ -218,7 +224,14 @@ function Navigator({
       case 'zero':
         return <ZeroBasedScreen onBack={back} onChosen={chosen} />;
       case 'planReady':
-        return <PlanReadyScreen chosen={r.chosen} />;
+        return (
+          <PlanReadyScreen
+            chosen={r.chosen}
+            onHome={() => replace({ name: 'home' })}
+          />
+        );
+      case 'home':
+        return <HomeScreen />;
     }
   }
 }

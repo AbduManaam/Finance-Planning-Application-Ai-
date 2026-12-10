@@ -20,7 +20,8 @@ export type PlanRoute =
   | { name: 'ruleDetail'; key: string }
   | { name: 'custom' }
   | { name: 'zero' }
-  | { name: 'planReady'; chosen: ChosenPlan };
+  | { name: 'planReady'; chosen: ChosenPlan }
+  | { name: 'home' };
 
 export type OnboardingStepName =
   | 'about_you'
@@ -29,8 +30,11 @@ export type OnboardingStepName =
   | 'goals'
   | 'done';
 
-/** Where a returning user lands, from the saved onboarding step. */
-export function resumeStack(step: OnboardingStepName | null): Route[] {
+/** Where a returning user lands: Home once a plan is saved, else the saved step. */
+export function resumeStack(
+  step: OnboardingStepName | null,
+  hasPlan = false,
+): Route[] {
   const base: Route[] = [{ name: 'language' }];
   switch (step) {
     case null:
@@ -62,6 +66,6 @@ export function resumeStack(step: OnboardingStepName | null): Route[] {
         { name: 'goal' },
       ];
     case 'done':
-      return [{ name: 'rules' }];
+      return hasPlan ? [{ name: 'home' }] : [{ name: 'rules' }];
   }
 }
