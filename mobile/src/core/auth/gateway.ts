@@ -49,8 +49,8 @@ export const unavailableGateway: AuthGateway = {
 };
 
 /**
- * Debug builds only (selected by `__DEV__`), so the screens can be reviewed
- * end to end: Google succeeds, any valid number gets a code, and the code
+ * Debug and preview (demo) builds only, so the screens can be reviewed end
+ * to end: Google succeeds, any valid number gets a code, and the code
  * "123456" verifies. Never reaches a release build.
  */
 export const devPreviewGateway: AuthGateway = {

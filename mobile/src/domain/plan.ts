@@ -1,0 +1,261 @@
+/**
+ * The plan's numbers, all from the Go engine (CLAUDE.md, ADR-0007). This file
+ * only shapes requests and checks responses; it never adds, divides or rounds
+ * an amount. Shared by the plan and onboarding features (and Home later).
+ */
+import {
+  engine as appEngine,
+  type Json,
+  type PayPlanEngine,
+} from '../core/engine';
+import type { FixedCost, Goal, IncomeSource, Occupation } from '../core/store';
+
+export type Kind = 'spend' | 'invest' | 'save';
+export type RuleId = 'r50' | 'r75' | 'r80' | 'jars' | 'custom' | 'zero';
+
+export interface BucketSpec {
+  name: string;
+  kind: Kind;
+  /** Share in basis points: 100 = 1%. A share, never money. */
+  bp: number;
+}
+
+export interface Rule {
+  id: RuleId;
+  buckets?: BucketSpec[];
+  amounts?: { invest: number; save: number };
+}
+
+export interface Allocation {
+  name: string;
+  kind: Kind;
+  amount: number;
+}
+
+export interface KindTotals {
+  spend: number;
+  invest: number;
+  save: number;
+}
+
+export interface Period {
+  month: number;
+  week: number;
+  day: number;
+}
+
+export interface GoalDate {
+  name: string;
+  /** "YYYY-MM". */
+  readyBy: string;
+  alreadyReached: boolean;
+  reachable: boolean;
+}
+
+export interface RuleSummary {
+  buckets: Allocation[];
+  totals: KindTotals;
+  spend: Period;
+  setAside: Period;
+  goalsPerMonth: number;
+  goals: GoalDate[];
+}
+
+export interface PlanBase {
+  income: number;
+  monthlyFixed: number;
+  toPlan: number;
+  emergencyFund: number;
+}
+
+export type PlanError =
+  /** Fixed costs are more than the income, by `shortfall` paise (FR-40). */
+  | { kind: 'shortfall'; shortfall: number }
+  | { kind: 'no_income' }
+  /** The engine refused: a bug, shown as such rather than hidden. */
+  | { kind: 'failed'; code: string };
+
+export type Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: PlanError };
+
+/** "Invest" money counts toward goals (D-3, config flag). */
+export const INVEST_COUNTS = true;
+
+/** The lowest safe-to-spend a day before a spend counts as tight: ₹200 (CLAUDE.md). */
+export const SPEND_FLOOR = 20000;
+
+/** The afford check's answer (FR-54). */
+export type Verdict = 'ok' | 'tight' | 'not_now';
+
+export interface Afford {
+  verdict: Verdict;
+  spendLeftAfter: number;
+  dailyBefore: number;
+  dailyAfter: number;
+}
+
+/** "YYYY-MM" for a Date's month. Dates are not money. */
+export function monthOf(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    '0',
+  )}`;
+}
+
+/** Days in a Date's month: the plan's cycle until pay-day cycles land (M5). */
+export function daysInMonth(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+}
+
+function failed<T>(code: string): Result<T> {
+  return { ok: false, error: { kind: 'failed', code } };
+}
+
+/** Everything the rule screens need, built on one engine. */
+export class PlanMath {
+  constructor(private readonly engine: PayPlanEngine = appEngine) {}
+
+  /** Income, fixed costs and the amount to plan (FR-9, FR-12, Q-O). */
+  async base(
+    incomes: IncomeSource[],
+    costs: FixedCost[],
+  ): Promise<Result<PlanBase>> {
+    if (incomes.length === 0) {
+      return { ok: false, error: { kind: 'no_income' } };
+    }
+    const sum = await this.engine.call('plannableIncome', {
+      incomes: incomes.map(i => ({
+        frequency: i.frequency,
+        amount: i.amountPaise,
+        ...(i.minimumPaise === null ? {} : { minimum: i.minimumPaise }),
+      })),
+    });
+    if (!sum.ok) {
+      return failed(sum.code);
+    }
+    const income = (sum.result as { income: number }).income;
+    if (income <= 0) {
+      return { ok: false, error: { kind: 'no_income' } };
+    }
+    const plan = await this.engine.call('toPlan', {
+      income,
+      costs: costs.map(c => ({
+        name: c.name,
+        amount: c.amountPaise,
+        repeatMonths: c.repeatMonths,
+      })),
+    });
+    if (!plan.ok) {
+      return plan.code === 'shortfall' && plan.shortfall !== undefined
+        ? { ok: false, error: { kind: 'shortfall', shortfall: plan.shortfall } }
+        : failed(plan.code);
+    }
+    const r = plan.result as {
+      monthlyFixed: number;
+      toPlan: number;
+      emergencyFund: number;
+    };
+    return { ok: true, value: { income, ...r } };
+  }
+
+  /** The rule suggested for this user (FR-21). Never locks the others. */
+  async recommend(
+    occupation: Occupation | null,
+    incomes: IncomeSource[],
+  ): Promise<RuleId | null> {
+    const r = await this.engine.call('recommend', {
+      occupation: occupation ?? 'other',
+      irregular: incomes.some(i => i.frequency === 'irregular'),
+    });
+    return r.ok ? (r.result as { rule: RuleId }).rule : null;
+  }
+
+  /** The preset rules in display order (FR-19). */
+  async standardRules(): Promise<Rule[] | null> {
+    const r = await this.engine.call('standardRules', {});
+    return r.ok ? (r.result as unknown as Rule[]) : null;
+  }
+
+  /** What one rule does with the month: buckets, periods and goal dates (FR-20). */
+  async summary(
+    toPlan: number,
+    rule: Rule,
+    goals: Goal[],
+    today: Date,
+  ): Promise<Result<RuleSummary>> {
+    const r = await this.engine.call('ruleSummary', {
+      toPlan,
+      rule: rule as unknown as Json,
+      daysInCycle: daysInMonth(today),
+      investCounts: INVEST_COUNTS,
+      start: monthOf(today),
+      goals: goals.map(g => ({
+        name: g.name,
+        target: g.targetPaise,
+        saved: g.savedPaise,
+      })),
+    });
+    return r.ok
+      ? { ok: true, value: r.result as unknown as RuleSummary }
+      : failed(r.code);
+  }
+
+  /**
+   * A zero-based plan (FR-23). `left` is what still needs a job; the plan is
+   * complete only when the engine accepts it with ₹0 left.
+   */
+  async zeroBased(
+    amount: number,
+    jobs: Allocation[],
+  ): Promise<
+    | { complete: true; totals: KindTotals }
+    | { complete: false; left: number | null }
+  > {
+    const r = await this.engine.call('zeroBased', {
+      amount,
+      jobs: jobs as unknown as Json,
+    });
+    if (r.ok) {
+      return {
+        complete: true,
+        totals: (r.result as unknown as { totals: KindTotals }).totals,
+      };
+    }
+    return {
+      complete: false,
+      left: r.code === 'unassigned' ? r.left ?? null : null,
+    };
+  }
+
+  /** Spreads a monthly amount over the cycle: month, week, day (FR-20). */
+  async periods(amount: number, today: Date): Promise<Period | null> {
+    const r = await this.engine.call('periods', {
+      amount,
+      days: daysInMonth(today),
+    });
+    return r.ok ? (r.result as unknown as Period) : null;
+  }
+
+  /** Safe to spend today: Spend left over the days left, floored to the rupee. */
+  async dailySafe(spendLeft: number, daysLeft: number): Promise<number | null> {
+    const r = await this.engine.call('dailySafe', { spendLeft, daysLeft });
+    return r.ok ? (r.result as { daily: number }).daily : null;
+  }
+
+  /** What a spend does to Spend left and to today's safe amount (FR-54). */
+  async afford(
+    price: number,
+    spendLeft: number,
+    daysLeft: number,
+    floor: number = SPEND_FLOOR,
+  ): Promise<Afford | null> {
+    const r = await this.engine.call('afford', {
+      price,
+      spendLeft,
+      daysLeft,
+      floor,
+    });
+    return r.ok ? (r.result as unknown as Afford) : null;
+  }
+}

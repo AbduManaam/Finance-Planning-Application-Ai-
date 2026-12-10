@@ -10,12 +10,107 @@ import type {
   Profile,
 } from '../core/store/types';
 
-export function fakeStoreTransport() {
-  let profile: Profile | null = null;
-  let incomes: IncomeSource[] = [];
-  let fixedCosts: FixedCost[] = [];
-  let goals: Goal[] = [];
-  let nextId = 1;
+interface Seed {
+  profile: Profile;
+  incomes: IncomeSource[];
+  fixedCosts: FixedCost[];
+  goals: Goal[];
+  plans?: SavedPlan[];
+}
+
+interface SavedPlan {
+  rule: string;
+  splitJson: string;
+  reason: string;
+  effectiveFrom: string;
+}
+
+/** Arjun from CLAUDE.md: salary ₹45,000; Rent, EMI, Bills; Emergency fund then Manali. */
+export const ARJUN: Seed = {
+  profile: {
+    language: 'en',
+    persona: 'pro',
+    dailyFloorPaise: 20000,
+    appLockEnabled: false,
+    ageBand: '25_34',
+    occupation: 'first_job',
+    onboardingStep: 'done',
+    noFixedCosts: false,
+    planPerSource: false,
+  },
+  incomes: [
+    {
+      id: 1,
+      type: 'salary',
+      name: 'Salary',
+      amountPaise: 4500000,
+      frequency: 'monthly',
+      payDay: 1,
+      minimumPaise: null,
+      paysFixedCosts: true,
+    },
+  ],
+  fixedCosts: [
+    {
+      id: 2,
+      preset: 'rent',
+      name: 'Rent',
+      amountPaise: 1200000,
+      dueDay: 5,
+      repeatMonths: 1,
+      paidFromIncomeId: null,
+      endsOnEpochDay: null,
+    },
+    {
+      id: 3,
+      preset: 'emi',
+      name: 'EMI',
+      amountPaise: 400000,
+      dueDay: 10,
+      repeatMonths: 1,
+      paidFromIncomeId: null,
+      endsOnEpochDay: null,
+    },
+    {
+      id: 4,
+      preset: 'bills',
+      name: 'Bills',
+      amountPaise: 200000,
+      dueDay: 15,
+      repeatMonths: 1,
+      paidFromIncomeId: null,
+      endsOnEpochDay: null,
+    },
+  ],
+  goals: [
+    {
+      id: 5,
+      preset: 'emergency_fund',
+      name: 'Emergency fund',
+      targetPaise: 5400000,
+      savedPaise: 0,
+      targetYearMonth: null,
+      priority: 1,
+    },
+    {
+      id: 6,
+      preset: 'trip',
+      name: 'Manali trip',
+      targetPaise: 4000000,
+      savedPaise: 0,
+      targetYearMonth: 202706,
+      priority: 2,
+    },
+  ],
+};
+
+export function fakeStoreTransport(seed: Partial<Seed> = {}) {
+  let profile: Profile | null = seed.profile ?? null;
+  let incomes: IncomeSource[] = seed.incomes ?? [];
+  let fixedCosts: FixedCost[] = seed.fixedCosts ?? [];
+  let goals: Goal[] = seed.goals ?? [];
+  let plans: SavedPlan[] = seed.plans ?? [];
+  let nextId = 100;
 
   const ensureProfile = (): Profile => {
     profile ??= {
@@ -86,6 +181,43 @@ export function fakeStoreTransport() {
       fixedCosts = fixedCosts.filter(c => c.id !== r.id);
     },
     'inputs.goals': () => goals,
+    'inputs.saveGoalFirst': r => {
+      const id = nextId++;
+      goals = [
+        { ...r.goal, id, priority: 1 },
+        ...goals.map(g => ({ ...g, priority: g.priority + 1 })),
+      ];
+      return { id };
+    },
+    'plan.id': () => ({ planId: 1 }),
+    'plan.current': () =>
+      plans.length === 0
+        ? null
+        : {
+            id: plans.length,
+            planId: 1,
+            ...plans[plans.length - 1],
+            createdAtEpochMs: 0,
+          },
+    'plan.choose': r => {
+      plans = [
+        ...plans,
+        {
+          rule: r.rule,
+          splitJson: r.splitJson,
+          reason: r.reason,
+          effectiveFrom: r.effectiveFrom,
+        },
+      ];
+      return {
+        saved: {
+          id: plans.length,
+          planId: 1,
+          ...plans[plans.length - 1],
+          createdAtEpochMs: 0,
+        },
+      };
+    },
     'inputs.saveGoal': r => {
       const id = nextId++;
       goals = [...goals, { ...r.goal, id }];
@@ -107,7 +239,7 @@ export function fakeStoreTransport() {
   return {
     transport,
     get state() {
-      return { profile, incomes, fixedCosts, goals };
+      return { profile, incomes, fixedCosts, goals, plans };
     },
   };
 }

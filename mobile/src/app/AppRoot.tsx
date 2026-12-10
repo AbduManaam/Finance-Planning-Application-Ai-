@@ -22,11 +22,18 @@ import { GoalScreen } from '../features/onboarding/screens/GoalScreen';
 import { IncomeScreen } from '../features/onboarding/screens/IncomeScreen';
 import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
 import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
-import { OnboardingDoneScreen } from '../features/onboarding/screens/OnboardingDoneScreen';
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
+import { PlanProvider } from '../features/plan/hooks/usePlan';
+import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
+import { HomeScreen } from '../features/plan/screens/HomeScreen';
+import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
+import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
+import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
+import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
 import { I18nProvider, en, type Language } from '../i18n';
 import { AppText, useColors } from '../ui';
-import { resumeStack, type Route } from './routes';
+import type { ChosenPlan } from '../features/plan/components/ChooseRule';
+import { resumeStack, type PlanRoute, type Route } from './routes';
 
 /** Pause on the OTP "Verified" tick before moving on. */
 const VERIFIED_PAUSE_MS = 600;
@@ -49,11 +56,15 @@ function AppRoot(): React.JSX.Element {
   useEffect(() => {
     store
       .profile()
-      .then(profile => {
+      .then(async profile => {
         if (profile) {
           setLanguage(profile.language);
         }
-        setStack(resumeStack(profile ? profile.onboardingStep : null));
+        const step = profile ? profile.onboardingStep : null;
+        const hasPlan =
+          step === 'done' &&
+          (await store.currentPlan(await store.planId())) !== null;
+        setStack(resumeStack(step, hasPlan));
       })
       .catch(e => {
         if (!(e instanceof StoreError)) {
@@ -121,6 +132,10 @@ function Navigator({
 
   const route = stack[stack.length - 1];
   const toLanguage = () => replace({ name: 'language' });
+  const toRules = () => {
+    o.setStep('done');
+    push({ name: 'rules' });
+  };
 
   switch (route.name) {
     case 'signIn':
@@ -171,23 +186,53 @@ function Navigator({
         <GoalScreen
           onBack={back}
           onNext={() =>
-            push({
-              name: needsPayerStep(o.incomes, o.fixedCosts)
-                ? 'payer'
-                : 'onboardingDone',
-            })
+            needsPayerStep(o.incomes, o.fixedCosts)
+              ? push({ name: 'payer' })
+              : toRules()
           }
         />
       );
     case 'payer':
-      return (
-        <PayerScreen
-          onBack={back}
-          onNext={() => push({ name: 'onboardingDone' })}
-        />
-      );
-    case 'onboardingDone':
-      return <OnboardingDoneScreen />;
+      return <PayerScreen onBack={back} onNext={toRules} />;
+    case 'rules':
+    case 'ruleDetail':
+    case 'custom':
+    case 'zero':
+    case 'planReady':
+    case 'home':
+      // One provider for all plan screens: it stays mounted between them.
+      return <PlanProvider>{planScreen(route)}</PlanProvider>;
+  }
+
+  function planScreen(r: PlanRoute): React.JSX.Element {
+    const chosen = (c: ChosenPlan) => replace({ name: 'planReady', chosen: c });
+    switch (r.name) {
+      case 'rules':
+        return (
+          <RuleListScreen
+            onOpen={key => push({ name: 'ruleDetail', key })}
+            onCustom={() => push({ name: 'custom' })}
+            onZero={() => push({ name: 'zero' })}
+          />
+        );
+      case 'ruleDetail':
+        return (
+          <RuleDetailScreen optionKey={r.key} onBack={back} onChosen={chosen} />
+        );
+      case 'custom':
+        return <CustomSplitScreen onBack={back} onChosen={chosen} />;
+      case 'zero':
+        return <ZeroBasedScreen onBack={back} onChosen={chosen} />;
+      case 'planReady':
+        return (
+          <PlanReadyScreen
+            chosen={r.chosen}
+            onHome={() => replace({ name: 'home' })}
+          />
+        );
+      case 'home':
+        return <HomeScreen />;
+    }
   }
 }
 

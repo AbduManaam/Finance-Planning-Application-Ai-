@@ -2,7 +2,7 @@
   "$comment": "Values shown on the website and filled into the legal pages (docs/legal). null = still to decide: the page shows the [PLACEHOLDER] and `npm run build:release` refuses to build. siteUrl is the public address, with any sub-path, and no trailing slash.",
   "siteUrl": null,
   "contactEmail": null,
-  "operatorLegalName": null,
+  "operatorLegalName": "Abdu Manam",
   "operatorAddress": null,
   "grievanceOfficerName": null,
   "jurisdictionCity": null,

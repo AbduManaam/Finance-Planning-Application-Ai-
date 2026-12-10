@@ -1,0 +1,985 @@
+[
+  {
+    "method": "plannableIncome",
+    "request": {
+      "incomes": [
+        {
+          "amount": 4500000,
+          "frequency": "monthly"
+        }
+      ]
+    },
+    "response": {
+      "result": {
+        "income": 4500000
+      }
+    }
+  },
+  {
+    "method": "toPlan",
+    "request": {
+      "costs": [
+        {
+          "amount": 1200000,
+          "name": "Rent",
+          "repeatMonths": 1
+        },
+        {
+          "amount": 400000,
+          "name": "EMI",
+          "repeatMonths": 1
+        },
+        {
+          "amount": 200000,
+          "name": "Bills",
+          "repeatMonths": 1
+        }
+      ],
+      "income": 4500000
+    },
+    "response": {
+      "result": {
+        "emergencyFund": 5400000,
+        "monthlyFixed": 1800000,
+        "toPlan": 2700000
+      }
+    }
+  },
+  {
+    "method": "recommend",
+    "request": {
+      "irregular": false,
+      "occupation": "first_job"
+    },
+    "response": {
+      "result": {
+        "rule": "r75"
+      }
+    }
+  },
+  {
+    "method": "standardRules",
+    "request": {},
+    "response": {
+      "result": [
+        {
+          "id": "r50",
+          "buckets": [
+            {
+              "name": "Needs",
+              "kind": "spend",
+              "bp": 5000
+            },
+            {
+              "name": "Wants",
+              "kind": "spend",
+              "bp": 3000
+            },
+            {
+              "name": "Savings",
+              "kind": "save",
+              "bp": 2000
+            }
+          ]
+        },
+        {
+          "id": "r75",
+          "buckets": [
+            {
+              "name": "Spend",
+              "kind": "spend",
+              "bp": 7500
+            },
+            {
+              "name": "Invest",
+              "kind": "invest",
+              "bp": 1500
+            },
+            {
+              "name": "Save",
+              "kind": "save",
+              "bp": 1000
+            }
+          ]
+        },
+        {
+          "id": "r80",
+          "buckets": [
+            {
+              "name": "Spend",
+              "kind": "spend",
+              "bp": 8000
+            },
+            {
+              "name": "Save",
+              "kind": "save",
+              "bp": 2000
+            }
+          ]
+        },
+        {
+          "id": "jars",
+          "buckets": [
+            {
+              "name": "Necessities",
+              "kind": "spend",
+              "bp": 5500
+            },
+            {
+              "name": "Play",
+              "kind": "spend",
+              "bp": 1000
+            },
+            {
+              "name": "Education",
+              "kind": "spend",
+              "bp": 1000
+            },
+            {
+              "name": "Long-term savings",
+              "kind": "save",
+              "bp": 1000
+            },
+            {
+              "name": "Financial freedom",
+              "kind": "invest",
+              "bp": 1000
+            },
+            {
+              "name": "Give",
+              "kind": "spend",
+              "bp": 500
+            }
+          ]
+        },
+        {
+          "id": "custom",
+          "buckets": [
+            {
+              "name": "Spend",
+              "kind": "spend",
+              "bp": 7000
+            },
+            {
+              "name": "Invest",
+              "kind": "invest",
+              "bp": 1500
+            },
+            {
+              "name": "Save",
+              "kind": "save",
+              "bp": 1500
+            }
+          ]
+        },
+        {
+          "id": "custom",
+          "buckets": [
+            {
+              "name": "Spend",
+              "kind": "spend",
+              "bp": 6000
+            },
+            {
+              "name": "Invest",
+              "kind": "invest",
+              "bp": 2000
+            },
+            {
+              "name": "Save",
+              "kind": "save",
+              "bp": 2000
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "r50",
+        "buckets": [
+          {
+            "name": "Needs",
+            "kind": "spend",
+            "bp": 5000
+          },
+          {
+            "name": "Wants",
+            "kind": "spend",
+            "bp": 3000
+          },
+          {
+            "name": "Savings",
+            "kind": "save",
+            "bp": 2000
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Needs",
+            "kind": "spend",
+            "amount": 1350000
+          },
+          {
+            "name": "Wants",
+            "kind": "spend",
+            "amount": 810000
+          },
+          {
+            "name": "Savings",
+            "kind": "save",
+            "amount": 540000
+          }
+        ],
+        "totals": {
+          "spend": 2160000,
+          "invest": 0,
+          "save": 540000
+        },
+        "spend": {
+          "month": 2160000,
+          "week": 504000,
+          "day": 72000
+        },
+        "setAside": {
+          "month": 540000,
+          "week": 126000,
+          "day": 18000
+        },
+        "goalsPerMonth": 540000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-08",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2028-04",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "r75",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 7500
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 1500
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 1000
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "amount": 2025000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "amount": 405000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "amount": 270000
+          }
+        ],
+        "totals": {
+          "spend": 2025000,
+          "invest": 405000,
+          "save": 270000
+        },
+        "spend": {
+          "month": 2025000,
+          "week": 472500,
+          "day": 67500
+        },
+        "setAside": {
+          "month": 675000,
+          "week": 157500,
+          "day": 22500
+        },
+        "goalsPerMonth": 675000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-06",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2027-12",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "r80",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 8000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 2000
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "amount": 2160000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "amount": 540000
+          }
+        ],
+        "totals": {
+          "spend": 2160000,
+          "invest": 0,
+          "save": 540000
+        },
+        "spend": {
+          "month": 2160000,
+          "week": 504000,
+          "day": 72000
+        },
+        "setAside": {
+          "month": 540000,
+          "week": 126000,
+          "day": 18000
+        },
+        "goalsPerMonth": 540000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-08",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2028-04",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "jars",
+        "buckets": [
+          {
+            "name": "Necessities",
+            "kind": "spend",
+            "bp": 5500
+          },
+          {
+            "name": "Play",
+            "kind": "spend",
+            "bp": 1000
+          },
+          {
+            "name": "Education",
+            "kind": "spend",
+            "bp": 1000
+          },
+          {
+            "name": "Long-term savings",
+            "kind": "save",
+            "bp": 1000
+          },
+          {
+            "name": "Financial freedom",
+            "kind": "invest",
+            "bp": 1000
+          },
+          {
+            "name": "Give",
+            "kind": "spend",
+            "bp": 500
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Necessities",
+            "kind": "spend",
+            "amount": 1485000
+          },
+          {
+            "name": "Play",
+            "kind": "spend",
+            "amount": 270000
+          },
+          {
+            "name": "Education",
+            "kind": "spend",
+            "amount": 270000
+          },
+          {
+            "name": "Long-term savings",
+            "kind": "save",
+            "amount": 270000
+          },
+          {
+            "name": "Financial freedom",
+            "kind": "invest",
+            "amount": 270000
+          },
+          {
+            "name": "Give",
+            "kind": "spend",
+            "amount": 135000
+          }
+        ],
+        "totals": {
+          "spend": 2160000,
+          "invest": 270000,
+          "save": 270000
+        },
+        "spend": {
+          "month": 2160000,
+          "week": 504000,
+          "day": 72000
+        },
+        "setAside": {
+          "month": 540000,
+          "week": 126000,
+          "day": 18000
+        },
+        "goalsPerMonth": 540000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-08",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2028-04",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "custom",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 7000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 1500
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 1500
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "amount": 1890000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "amount": 405000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "amount": 405000
+          }
+        ],
+        "totals": {
+          "spend": 1890000,
+          "invest": 405000,
+          "save": 405000
+        },
+        "spend": {
+          "month": 1890000,
+          "week": 441000,
+          "day": 63000
+        },
+        "setAside": {
+          "month": 810000,
+          "week": 189000,
+          "day": 27000
+        },
+        "goalsPerMonth": 810000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-05",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2027-10",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "custom",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 6000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 2000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 2000
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "amount": 1620000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "amount": 540000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "amount": 540000
+          }
+        ],
+        "totals": {
+          "spend": 1620000,
+          "invest": 540000,
+          "save": 540000
+        },
+        "spend": {
+          "month": 1620000,
+          "week": 378000,
+          "day": 54000
+        },
+        "setAside": {
+          "month": 1080000,
+          "week": 252000,
+          "day": 36000
+        },
+        "goalsPerMonth": 1080000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-03",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2027-07",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "id": "custom",
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "bp": 6500
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "bp": 1500
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "bp": 2000
+          }
+        ]
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Spend",
+            "kind": "spend",
+            "amount": 1755000
+          },
+          {
+            "name": "Invest",
+            "kind": "invest",
+            "amount": 405000
+          },
+          {
+            "name": "Save",
+            "kind": "save",
+            "amount": 540000
+          }
+        ],
+        "totals": {
+          "spend": 1755000,
+          "invest": 405000,
+          "save": 540000
+        },
+        "spend": {
+          "month": 1755000,
+          "week": 409500,
+          "day": 58500
+        },
+        "setAside": {
+          "month": 945000,
+          "week": 220500,
+          "day": 31500
+        },
+        "goalsPerMonth": 945000,
+        "goals": [
+          {
+            "name": "Emergency fund",
+            "readyBy": "2027-04",
+            "alreadyReached": false,
+            "reachable": true
+          },
+          {
+            "name": "Manali trip",
+            "readyBy": "2027-08",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "zeroBased",
+    "request": {
+      "amount": 2700000,
+      "jobs": []
+    },
+    "response": {
+      "error": {
+        "code": "unassigned",
+        "message": "engine: zero-based plan must reach ₹0 left (left 2700000 paise)",
+        "left": 2700000
+      }
+    }
+  },
+  {
+    "method": "zeroBased",
+    "request": {
+      "amount": 2700000,
+      "jobs": [
+        {
+          "amount": 2700000,
+          "kind": "save",
+          "name": "Rent buffer"
+        }
+      ]
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "name": "Rent buffer",
+            "kind": "save",
+            "amount": 2700000
+          }
+        ],
+        "totals": {
+          "spend": 0,
+          "invest": 0,
+          "save": 2700000
+        }
+      }
+    }
+  },
+  {
+    "method": "zeroBased",
+    "request": {
+      "amount": 2700000,
+      "jobs": [
+        {
+          "amount": 3000000,
+          "kind": "spend",
+          "name": "Too much"
+        }
+      ]
+    },
+    "response": {
+      "error": {
+        "code": "unassigned",
+        "message": "engine: zero-based plan must reach ₹0 left (left -300000 paise)",
+        "left": -300000
+      }
+    }
+  },
+  {
+    "method": "periods",
+    "request": {
+      "amount": 0,
+      "days": 30
+    },
+    "response": {
+      "result": {
+        "month": 0,
+        "week": 0,
+        "day": 0
+      }
+    }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "daysLeft": 30,
+      "spendLeft": 2025000
+    },
+    "response": {
+      "result": {
+        "daily": 67500
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 30,
+      "floor": 20000,
+      "price": 50000,
+      "spendLeft": 2025000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 65800,
+        "dailyBefore": 67500,
+        "spendLeftAfter": 1975000,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 30,
+      "floor": 20000,
+      "price": 2500000,
+      "spendLeft": 2025000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 0,
+        "dailyBefore": 67500,
+        "spendLeftAfter": -475000,
+        "verdict": "not_now"
+      }
+    }
+  }
+]
