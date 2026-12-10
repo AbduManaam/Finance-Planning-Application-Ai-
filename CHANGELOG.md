@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
+
+- Add the `PayPlanLock` TurboModule: the phone's own unlock (fingerprint, face, PIN, pattern or password) and the process-wide lock state, which locks at start and after a minute in the background. The lock policy and its tests are ported unchanged from the Kotlin app.
+- Add `src/core/lock` and the `useAppLock` hook in `src/features/lock`: the app is gated only when the lock is on and an unlock is due; turning it on needs a phone screen lock and one successful unlock; turning it off is always allowed. The lock screen itself comes with the navigation work.
+
 ## Unreleased — MVP screens, batch 2: choosing a plan (React Native)
 
 - Add two engine methods (additive, no contract bump): `plannableIncome` adds up several incomes (monthly at their amount, irregular at their minimum) and `ruleSummary` returns a rule's buckets, month/week/day amounts and goal dates in one call. Two new golden files.
