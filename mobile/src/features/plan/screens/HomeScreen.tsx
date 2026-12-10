@@ -5,6 +5,7 @@ import {
   AppText,
   Button,
   Card,
+  Chip,
   Screen,
   Sheet,
   TextField,
@@ -19,8 +20,22 @@ import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
 import { ruleName } from '../components/text';
 import type { SetupItem } from '../hooks/useFinishSetup';
-import { useHome } from '../hooks/useHome';
-import { usePlan, type Afford } from '../hooks/usePlan';
+import { useHome, type NewSpend, type Spend } from '../hooks/useHome';
+import { usePlan, type Afford, type Allocation } from '../hooks/usePlan';
+
+/** Categories offered on Add spend (FR-25); stored by key. */
+const CATEGORIES = [
+  'food',
+  'travel',
+  'shopping',
+  'bills',
+  'health',
+  'other',
+] as const;
+type Category = (typeof CATEGORIES)[number];
+
+const isCategory = (v: string | null): v is Category =>
+  CATEGORIES.includes(v as Category);
 
 /** Home after a plan is chosen (FR-41 safe to spend, FR-54 afford check). */
 export function HomeScreen({
@@ -140,10 +155,7 @@ export function HomeScreen({
       ) : (
         <Card style={styles.card}>
           {home.spends.map(sp => (
-            <View key={sp.id} style={styles.row}>
-              <AppText variant="bodyLarge">{sp.label}</AppText>
-              <AppText variant="bodyLarge">− {formatRupees(sp.amount)}</AppText>
-            </View>
+            <SpendRow key={sp.id} spend={sp} onRemove={home.remove} />
           ))}
         </Card>
       )}
@@ -164,41 +176,95 @@ export function HomeScreen({
       ) : null}
       <SpendSheet
         visible={adding}
+        buckets={home.buckets}
         onClose={() => setAdding(false)}
         check={home.check}
-        onAdd={async (label, amount) => {
-          const r = await home.add(label || s.home.defaultLabel, amount);
-          if (r) {
-            setLast(r);
+        onAdd={async (spend, preview) => {
+          const ok = await home.add(spend);
+          if (ok) {
+            setLast(spend.bucket.kind === 'spend' ? preview : null);
             setAdding(false);
           }
+          return ok;
         }}
       />
     </Screen>
   );
 }
 
+/** What a saved spend shows: the note, else its category, else its bucket. */
+function SpendRow({
+  spend,
+  onRemove,
+}: {
+  spend: Spend;
+  onRemove: (id: number) => Promise<void>;
+}): React.JSX.Element {
+  const s = useStrings();
+  const category = isCategory(spend.category)
+    ? s.home.categories[spend.category]
+    : null;
+  const what = spend.note ?? category ?? spend.bucketName;
+  const amount = formatRupees(spend.amountPaise);
+  return (
+    <View testID={`spend-${spend.id}`} style={styles.row}>
+      <View style={styles.rowText}>
+        <AppText variant="bodyLarge">{what}</AppText>
+        <AppText variant="labelMedium" color="onSurfaceVariant">
+          {category && spend.note
+            ? `${spend.bucketName} · ${category}`
+            : spend.bucketName}
+        </AppText>
+      </View>
+      <AppText variant="bodyLarge">− {amount}</AppText>
+      <Button
+        testID={`remove-spend-${spend.id}`}
+        variant="text"
+        label="✕"
+        accessibilityLabel={s.home.removeLabel(what, amount)}
+        onPress={() => onRemove(spend.id)}
+        style={styles.remove}
+      />
+    </View>
+  );
+}
+
+/** One bucket per name: the buckets a spend can come from. */
+function choices(buckets: Allocation[]): Allocation[] {
+  const seen = new Set<string>();
+  return buckets.filter(b => !seen.has(b.name) && seen.add(b.name));
+}
+
 function SpendSheet({
   visible,
+  buckets,
   onClose,
   check,
   onAdd,
 }: {
   visible: boolean;
+  buckets: Allocation[];
   onClose: () => void;
   check: (price: number) => Promise<Afford | null>;
-  onAdd: (label: string, amount: number) => Promise<void>;
+  onAdd: (spend: NewSpend, preview: Afford | null) => Promise<boolean>;
 }): React.JSX.Element {
   const s = useStrings();
+  const options = choices(buckets);
+  const firstSpend = options.find(b => b.kind === 'spend') ?? options[0];
   const [amount, setAmount] = useState('');
-  const [label, setLabel] = useState('');
+  const [note, setNote] = useState('');
+  const [bucketName, setBucketName] = useState<string | null>(null);
+  const [category, setCategory] = useState<Category | null>(null);
   const [preview, setPreview] = useState<Afford | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const paise = parseRupees(amount);
+  const bucket = options.find(b => b.name === bucketName) ?? firstSpend;
+  const fromSpend = bucket?.kind === 'spend';
 
   useEffect(() => {
     let live = true;
-    if (paise === null || paise <= 0) {
+    if (paise === null || paise <= 0 || !fromSpend) {
       setPreview(null);
       return;
     }
@@ -206,17 +272,33 @@ function SpendSheet({
     return () => {
       live = false;
     };
-  }, [paise, check]);
+  }, [paise, check, fromSpend]);
 
   const add = async () => {
     if (paise === null || paise <= 0) {
       setError(s.problems.AmountInvalid);
       return;
     }
-    await onAdd(label.trim(), paise);
-    setAmount('');
-    setLabel('');
-    setError(null);
+    if (bucket === undefined) {
+      return;
+    }
+    const ok = await onAdd(
+      {
+        amount: paise,
+        bucket: { name: bucket.name, kind: bucket.kind },
+        category,
+        note: note.trim() === '' ? null : note.trim(),
+      },
+      preview,
+    );
+    setFailed(!ok);
+    if (ok) {
+      setAmount('');
+      setNote('');
+      setCategory(null);
+      setBucketName(null);
+      setError(null);
+    }
   };
 
   return (
@@ -236,11 +318,42 @@ function SpendSheet({
         keyboardType="decimal-pad"
         error={error}
       />
+      {options.length > 1 ? (
+        <View style={styles.preview}>
+          <AppText variant="labelLarge">{s.home.fromBucket}</AppText>
+          <View style={styles.chips}>
+            {options.map(b => (
+              <Chip
+                key={b.name}
+                testID={`spend-bucket-${b.name}`}
+                label={b.name}
+                selected={b.name === bucket?.name}
+                onPress={() => setBucketName(b.name)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.preview}>
+        <AppText variant="labelLarge">{s.home.category}</AppText>
+        <View style={styles.chips}>
+          {CATEGORIES.map(c => (
+            <Chip
+              key={c}
+              testID={`spend-category-${c}`}
+              label={s.home.categories[c]}
+              selected={c === category}
+              onPress={() => setCategory(c === category ? null : c)}
+            />
+          ))}
+        </View>
+      </View>
       <TextField
         testID="spend-label"
         label={s.home.whatFor}
-        value={label}
-        onChangeText={setLabel}
+        value={note}
+        onChangeText={setNote}
+        maxLength={140}
       />
       {preview ? (
         <View style={styles.preview}>
@@ -259,6 +372,11 @@ function SpendSheet({
           </AppText>
         </View>
       ) : null}
+      {failed ? (
+        <AppText testID="spend-not-saved" variant="bodyMedium" color="error">
+          {s.home.notSaved}
+        </AppText>
+      ) : null}
     </Sheet>
   );
 }
@@ -271,7 +389,14 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   card: { gap: spacing.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  rowText: { flex: 1 },
+  remove: { minHeight: 32 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   preview: { gap: spacing.xs },
   settings: { alignSelf: 'flex-end', minHeight: 32 },
 });

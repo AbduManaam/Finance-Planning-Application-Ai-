@@ -1,7 +1,7 @@
 package app.payplan.mobile.store
 
 import app.payplan.core.data.db.isStorageFailure
-import app.payplan.core.data.plan.InputProblem
+import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
 import app.payplan.core.data.plan.PlanInputsRepository
@@ -36,6 +36,7 @@ class PayPlanStore(
     private val profile: ProfileRepository,
     private val inputs: PlanInputsRepository,
     private val plans: PlanRepository,
+    private val spends: SpendRepository,
 ) {
     suspend fun call(
         method: String,
@@ -151,13 +152,25 @@ class PayPlanStore(
                         )
                 }
             },
+            // Spends (FR-25): stored as given; the engine adds them up.
+            "ledger.spends" to h { r ->
+                spends.between(date(r.requiredString("from")), date(r.requiredString("to"))).toJsonArray { it.toJson() }
+            },
+            "ledger.addSpend" to h { r ->
+                val spend = r.requiredObject("spend").toSpend()
+                saved(spend.validate()) { spends.add(spend) }
+            },
+            "ledger.deleteSpend" to h { r ->
+                spends.delete(r.requiredLong("id"))
+                null
+            },
         )
 
     /** Types a handler lambda as suspending (a bare lambda in `to` would not be). */
     private fun h(block: suspend (JSONObject) -> Any?) = block
 
     private suspend fun saved(
-        problems: List<InputProblem>,
+        problems: List<Enum<*>>,
         save: suspend () -> Long,
     ): JSONObject =
         if (problems.isNotEmpty()) {
@@ -170,7 +183,7 @@ class PayPlanStore(
         try {
             LocalDate.parse(value)
         } catch (e: DateTimeParseException) {
-            throw BadRequest("effectiveFrom must be YYYY-MM-DD")
+            throw BadRequest("dates must be YYYY-MM-DD")
         }
 
     private fun error(
@@ -188,6 +201,7 @@ class PayPlanStore(
                 "goals" to "inputs",
                 "plans" to "plan",
                 "plan_versions" to "plan",
+                "spends" to "ledger",
             )
     }
 }

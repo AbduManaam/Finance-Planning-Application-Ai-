@@ -8,6 +8,7 @@ import type {
   Goal,
   IncomeSource,
   Profile,
+  Spend,
 } from '../core/store/types';
 
 interface Seed {
@@ -16,6 +17,7 @@ interface Seed {
   fixedCosts: FixedCost[];
   goals: Goal[];
   plans?: SavedPlan[];
+  spends?: Spend[];
 }
 
 interface SavedPlan {
@@ -110,6 +112,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let fixedCosts: FixedCost[] = seed.fixedCosts ?? [];
   let goals: Goal[] = seed.goals ?? [];
   let plans: SavedPlan[] = seed.plans ?? [];
+  let spends: Spend[] = seed.spends ?? [];
   let nextId = 100;
 
   const ensureProfile = (): Profile => {
@@ -228,6 +231,27 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     },
     'inputs.deleteGoal': r => {
       goals = goals.filter(g => g.id !== r.id);
+    },
+    'ledger.spends': r =>
+      spends
+        .filter(sp => sp.spentOn >= r.from && sp.spentOn <= r.to)
+        .sort((a, b) =>
+          a.spentOn === b.spentOn
+            ? b.id - a.id
+            : a.spentOn < b.spentOn
+            ? 1
+            : -1,
+        ),
+    'ledger.addSpend': r => {
+      if (r.spend.amountPaise <= 0) {
+        return { problems: ['AmountNotPositive'] };
+      }
+      const id = nextId++;
+      spends = [...spends, { ...r.spend, id }];
+      return { id };
+    },
+    'ledger.deleteSpend': r => {
+      spends = spends.filter(sp => sp.id !== r.id);
     },
     'inputs.setGoalOrder': r => {
       goals = (r.ids as number[]).map((id, i) => ({

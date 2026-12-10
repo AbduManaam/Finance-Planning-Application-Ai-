@@ -84,6 +84,10 @@ func classify(err error) errorBody {
 		return errorBody{Code: "no_save_bucket", Message: err.Error()}
 	case errors.Is(err, engine.ErrOutsideCycle):
 		return errorBody{Code: "outside_cycle", Message: err.Error()}
+	case errors.Is(err, engine.ErrZeroSpend):
+		return errorBody{Code: "zero_spend", Message: err.Error()}
+	case errors.Is(err, engine.ErrTooManySpends):
+		return errorBody{Code: "too_many_spends", Message: err.Error()}
 	case errors.Is(err, engine.ErrNoDaysLeft):
 		return errorBody{Code: "no_days_left", Message: err.Error()}
 	default:
@@ -246,6 +250,17 @@ var handlers = map[string]handler{
 			return nil, err
 		}
 		return map[string]engine.Paise{"daily": d}, nil
+	},
+	"spendStatus": func(req string) (any, error) {
+		in, err := decode[struct {
+			Budget   engine.Paise   `json:"budget"`
+			Spends   []engine.Paise `json:"spends"`
+			DaysLeft int            `json:"daysLeft"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.Status(in.Budget, in.Spends, in.DaysLeft)
 	},
 	"replan": func(req string) (any, error) {
 		in, err := decode[engine.ReplanInput](req)

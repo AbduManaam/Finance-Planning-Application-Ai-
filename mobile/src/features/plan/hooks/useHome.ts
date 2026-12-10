@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Spend } from '../../../core/store';
+
+export type { Spend } from '../../../core/store';
 import {
+  isoDate,
   usePlan,
   type Afford,
   type Allocation,
   type GoalDate,
+  type Kind,
   type Rule,
 } from './usePlan';
 
-/** A spend added on Home. Kept for this session only until spends are stored. */
-export interface HomeSpend {
-  id: number;
-  label: string;
+/** What the Add spend sheet sends (FR-25). Money is integer paise. */
+export interface NewSpend {
   amount: number;
+  bucket: { name: string; kind: Kind };
+  category: string | null;
+  note: string | null;
 }
 
 export interface HomeState {
@@ -27,11 +33,16 @@ export interface HomeState {
   daysLeft: number;
   goalDates: GoalDate[];
   goalsPerMonth: number;
-  spends: HomeSpend[];
+  /** This cycle's saved spends, newest first. */
+  spends: Spend[];
   /** What a spend would do, before it is added. */
   check(price: number): Promise<Afford | null>;
-  /** Adds a spend; Spend left and today's amount come back from the engine. */
-  add(label: string, price: number): Promise<Afford | null>;
+  /**
+   * Saves a spend; Spend left and today's amount are worked out again by the
+   * engine from every saved spend. False when it could not be saved.
+   */
+  add(spend: NewSpend): Promise<boolean>;
+  remove(id: number): Promise<void>;
 }
 
 type Saved =
@@ -81,7 +92,7 @@ export function daysLeftInCycle(
 export function useHome(): HomeState {
   const plan = usePlan();
   const [state, setState] = useState<
-    Omit<HomeState, 'check' | 'add' | 'spends'>
+    Omit<HomeState, 'check' | 'add' | 'remove'>
   >({
     loading: true,
     failed: false,
@@ -93,9 +104,11 @@ export function useHome(): HomeState {
     daysLeft: plan.days,
     goalDates: [],
     goalsPerMonth: 0,
+    spends: [],
   });
-  const [spends, setSpends] = useState<HomeSpend[]>([]);
-  const { math, today, days, goals, base, current, loading } = plan;
+  /** Bumped after a spend is saved or removed, to read the spends again. */
+  const [version, setVersion] = useState(0);
+  const { math, store, today, days, goals, base, current, loading } = plan;
 
   useEffect(() => {
     if (loading) {
@@ -135,8 +148,20 @@ export function useHome(): HomeState {
         buckets = saved.jobs;
         spendMonth = r.totals.spend;
       }
-      const daily = await math.dailySafe(spendMonth, daysLeft);
-      if (daily === null) {
+      let spends: Spend[];
+      try {
+        spends = await store.spends(current.effectiveFrom, isoDate(today));
+      } catch {
+        return fail();
+      }
+      const status = await math.spendStatus(
+        spendMonth,
+        spends
+          .filter(sp => sp.bucketKind === 'spend')
+          .map(sp => sp.amountPaise),
+        daysLeft,
+      );
+      if (status === null) {
         return fail();
       }
       if (live) {
@@ -146,18 +171,19 @@ export function useHome(): HomeState {
           rule,
           buckets,
           spendMonth,
-          spendLeft: spendMonth,
-          daily,
+          spendLeft: status.spendLeft,
+          daily: status.daily,
           daysLeft,
           goalDates,
           goalsPerMonth,
+          spends,
         });
       }
     })();
     return () => {
       live = false;
     };
-  }, [loading, current, base, goals, math, today, days]);
+  }, [loading, current, base, goals, math, store, today, days, version]);
 
   const check = useCallback(
     (price: number) =>
@@ -166,29 +192,40 @@ export function useHome(): HomeState {
   );
 
   const add = useCallback(
-    async (label: string, price: number) => {
-      const r = await math.afford(
-        price,
-        state.spendLeft,
-        state.daysLeft,
-        plan.dailyFloor,
-      );
-      if (r === null) {
-        return null;
+    async (spend: NewSpend) => {
+      try {
+        const saved = await store.addSpend({
+          id: 0,
+          amountPaise: spend.amount,
+          bucketName: spend.bucket.name,
+          bucketKind: spend.bucket.kind,
+          category: spend.category,
+          note: spend.note,
+          spentOn: isoDate(today),
+          source: 'manual',
+        });
+        if ('problems' in saved) {
+          return false;
+        }
+      } catch {
+        return false;
       }
-      setState(s => ({
-        ...s,
-        spendLeft: r.spendLeftAfter,
-        daily: r.dailyAfter,
-      }));
-      setSpends(list => [
-        { id: list.length + 1, label, amount: price },
-        ...list,
-      ]);
-      return r;
+      setVersion(v => v + 1);
+      return true;
     },
-    [math, state.spendLeft, state.daysLeft, plan.dailyFloor],
+    [store, today],
   );
 
-  return { ...state, spends, check, add };
+  const remove = useCallback(
+    async (id: number) => {
+      try {
+        await store.deleteSpend(id);
+      } finally {
+        setVersion(v => v + 1);
+      }
+    },
+    [store],
+  );
+
+  return { ...state, check, add, remove };
 }

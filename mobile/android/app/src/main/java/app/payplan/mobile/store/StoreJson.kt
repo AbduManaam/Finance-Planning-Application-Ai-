@@ -1,5 +1,8 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.BucketKind
+import app.payplan.core.data.ledger.Spend
+import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
@@ -13,6 +16,8 @@ import app.payplan.core.data.plan.PlanVersion
 import app.payplan.core.data.profile.Profile
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 // JSON shapes shared with mobile/src/store/types.ts. Money is integer paise;
 // dates are "YYYY-MM-DD". Requests are decoded strictly: a wrong type or a
@@ -160,6 +165,34 @@ internal fun PlanVersion.toJson(): JSONObject =
         .put("effectiveFrom", effectiveFrom.toString())
         .put("reason", reason.key)
         .put("createdAtEpochMs", createdAt.toEpochMilli())
+
+internal fun Spend.toJson(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("amountPaise", amountPaise)
+        .put("bucketName", bucketName)
+        .put("bucketKind", bucketKind.key)
+        .put("category", category ?: JSONObject.NULL)
+        .put("note", note ?: JSONObject.NULL)
+        .put("spentOn", spentOn.toString())
+        .put("source", source.key)
+
+internal fun JSONObject.toSpend(): Spend =
+    Spend(
+        id = optionalLong("id") ?: 0,
+        amountPaise = requiredLong("amountPaise"),
+        bucketName = requiredString("bucketName"),
+        bucketKind = key(requiredString("bucketKind"), "bucket kind", BucketKind::fromKey),
+        category = optionalString("category"),
+        note = optionalString("note"),
+        spentOn =
+            try {
+                LocalDate.parse(requiredString("spentOn"))
+            } catch (e: DateTimeParseException) {
+                throw BadRequest("spentOn must be YYYY-MM-DD")
+            },
+        source = key(requiredString("source"), "source", SpendSource::fromKey),
+    )
 
 internal fun ageBand(value: String?): AgeBand? = value?.let { key(it, "age band", AgeBand::fromKey) }
 

@@ -36,6 +36,7 @@ export type {
   Rule,
   RuleId,
   RuleSummary,
+  SpendStatus,
   Verdict,
 } from '../../../domain/plan';
 
@@ -65,6 +66,8 @@ export interface PlanState {
   /** Days in this cycle (the calendar month until pay-day cycles, M5). */
   days: number;
   math: PlanMath;
+  /** The store the plan was read from; Home saves spends to it. */
+  store: PayPlanStore;
   reload(): Promise<void>;
   /** Saves the rule as the plan from today (FR-77 does not count onboarding, Q-N). */
   choose(rule: Rule, splitJson: string): Promise<ChooseResult | null>;
@@ -234,10 +237,11 @@ export function PlanProvider({
       today: fixedToday,
       days: daysInMonth(fixedToday),
       math: fixedMath,
+      store,
       reload,
       choose,
     }),
-    [state, fixedToday, fixedMath, reload, choose],
+    [state, fixedToday, fixedMath, store, reload, choose],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

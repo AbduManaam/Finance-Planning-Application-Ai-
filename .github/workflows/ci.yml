@@ -162,6 +162,20 @@ jobs:
       - name: Unit tests (store, key provider), debug and release (R8) APKs
         working-directory: mobile/android
         run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleRelease
+      - name: Room schemas are committed (no drift)
+        # The exported schema is the baseline for the next migration test, so a
+        # schema change must be committed with its migration (CLAUDE.md). The
+        # diff printed here is the file to commit.
+        working-directory: mobile/android
+        run: |
+          changes=$(git status --porcelain -- core-data/schemas)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            git add -N core-data/schemas
+            git diff -- core-data/schemas
+            echo "::error::Room schema changed: commit mobile/android/core-data/schemas with a migration"
+            exit 1
+          fi
       - name: Upload the debug APK (manual checks on a phone)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

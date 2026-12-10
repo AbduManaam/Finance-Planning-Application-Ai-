@@ -12,6 +12,8 @@ import type {
   PlanVersion,
   Profile,
   SaveResult,
+  Spend,
+  SpendSaveResult,
   StoreArea,
 } from './types';
 
@@ -88,6 +90,13 @@ export class PayPlanStore {
     effectiveFrom: string;
   }): Promise<ChooseResult> => this.run('plan.choose', choice);
 
+  // Spends (FR-25): stored as given; the engine adds them up.
+  spends = (from: string, to: string): Promise<Spend[]> =>
+    this.run('ledger.spends', { from, to });
+  addSpend = (spend: Spend): Promise<SpendSaveResult> =>
+    this.run('ledger.addSpend', { spend: spend as unknown as Json });
+  deleteSpend = (id: number) => this.run<null>('ledger.deleteSpend', { id });
+
   private async run<T>(method: string, request: Json = {}): Promise<T> {
     let raw: string;
     try {
@@ -105,5 +114,10 @@ export class PayPlanStore {
 
 /** Area names the native side may announce; anything else is ignored. */
 export function isStoreArea(value: string): value is StoreArea {
-  return value === 'profile' || value === 'inputs' || value === 'plan';
+  return (
+    value === 'profile' ||
+    value === 'inputs' ||
+    value === 'plan' ||
+    value === 'ledger'
+  );
 }

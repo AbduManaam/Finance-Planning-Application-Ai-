@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — M5: spends are saved (FR-25)
+
+- Spends added on Home are now saved in the encrypted database (schema v6, new `spends` table) and stay after the app restarts. Each spend keeps its amount, the bucket it came from, an optional category (Food, Travel, Shopping, Bills, Health, Other) and an optional note.
+- Safe to spend today and Spend left are worked out by the engine from every saved spend (new `spendStatus` engine method; Arjun on 10 December: ₹6,550 spent of ₹20,250 over 22 days left → ₹13,700 left, ₹622 a day). A spend from Save or Invest is recorded but does not change today's amount.
+- A spend can be removed from the Recent list.
+- CI now fails if the React Native app's Room schema changes without the exported schema being committed, as the Kotlin app's job already did.
+
 ## Unreleased — Real Google sign-in (FR-1)
 
 - "Continue with Google" now uses Google's own sign-in sheet (Android Credential Manager) and gets a Google-signed ID token for PayPlan's web client, replacing the demo account chooser. Debug and preview builds use it; release builds keep sign-in off until the backend verifies the token (M10).

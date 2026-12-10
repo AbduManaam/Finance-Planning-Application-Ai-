@@ -243,8 +243,8 @@ test('home: safe to spend today, the plan and goal dates (FR-41)', async () => {
   expect(json).toContain('Dec 2027');
 });
 
-test('home: a spend shows its effect first, then lowers today’s amount (FR-54)', async () => {
-  const { tree } = await render(<HomeScreen />, arjunWithPlan());
+test('home: a spend shows its effect first, is saved, then lowers today’s amount (FR-25, FR-54)', async () => {
+  const { tree, fake } = await render(<HomeScreen />, arjunWithPlan());
   await press(tree, 'add-spend');
   await type(tree, 'spend-amount-input', '25000');
   expect(shown(tree, 'spend-verdict')).toBe(
@@ -253,11 +253,61 @@ test('home: a spend shows its effect first, then lowers today’s amount (FR-54)
   await type(tree, 'spend-amount-input', '500');
   expect(shown(tree, 'spend-verdict')).toBe('Fits your plan.');
   expect(text(tree)).toContain('₹675 → ₹658');
+  await press(tree, 'spend-category-food');
   await type(tree, 'spend-label', 'Lunch');
   await press(tree, 'save-spend');
   expect(shown(tree, 'home-daily')).toBe('₹658');
   expect(shown(tree, 'home-left')).toBe('₹19,750 left of ₹20,250 to spend');
   expect(text(tree)).toContain('Lunch');
+
+  // Saved exactly, so it is still there after the app restarts.
+  const saved = JSON.parse(
+    await fake.transport.call(
+      'ledger.spends',
+      JSON.stringify({ from: '2026-11-01', to: '2026-11-30' }),
+    ),
+  ).result;
+  expect(saved).toEqual([
+    {
+      id: expect.any(Number),
+      amountPaise: 50000,
+      bucketName: 'Spend',
+      bucketKind: 'spend',
+      category: 'food',
+      note: 'Lunch',
+      spentOn: '2026-11-15',
+      source: 'manual',
+    },
+  ]);
+  const again = await render(<HomeScreen />, {
+    ...arjunWithPlan(),
+    spends: saved,
+  });
+  expect(shown(again.tree, 'home-daily')).toBe('₹658');
+
+  await press(tree, `remove-spend-${saved[0].id}`);
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+  expect(text(tree)).not.toContain('Lunch');
+});
+
+test('home: a spend from Save is recorded but leaves today’s amount alone (FR-25)', async () => {
+  const { tree } = await render(<HomeScreen />, arjunWithPlan());
+  await press(tree, 'add-spend');
+  await type(tree, 'spend-amount-input', '1000');
+  await press(tree, 'spend-bucket-Save');
+  expect(
+    tree.root.findAll(n => n.props.testID === 'spend-verdict'),
+  ).toHaveLength(0);
+  await press(tree, 'save-spend');
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+  expect(
+    tree.root.findAll(
+      n =>
+        typeof n.type === 'string' &&
+        typeof n.props.testID === 'string' &&
+        /^spend-\d+$/.test(n.props.testID),
+    ),
+  ).toHaveLength(1);
 });
 
 test('home: the Settings button shows only when Settings is wired', async () => {

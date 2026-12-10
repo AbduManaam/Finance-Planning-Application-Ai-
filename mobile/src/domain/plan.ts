@@ -85,6 +85,13 @@ export const INVEST_COUNTS = true;
 /** The lowest safe-to-spend a day before a spend counts as tight: ₹200 (CLAUDE.md). */
 export const SPEND_FLOOR = 20000;
 
+/** Spend after the cycle's spends (engine spendStatus). */
+export interface SpendStatus {
+  spent: number;
+  spendLeft: number;
+  daily: number;
+}
+
 /** The afford check's answer (FR-54). */
 export type Verdict = 'ok' | 'tight' | 'not_now';
 
@@ -285,6 +292,23 @@ export class PlanMath {
   async dailySafe(spendLeft: number, daysLeft: number): Promise<number | null> {
     const r = await this.engine.call('dailySafe', { spendLeft, daysLeft });
     return r.ok ? (r.result as { daily: number }).daily : null;
+  }
+
+  /**
+   * Where Spend stands after the cycle's spends: spent, left (below zero when
+   * overspent) and safe to spend today (FR-25, FR-41). The engine adds up.
+   */
+  async spendStatus(
+    budget: number,
+    spends: number[],
+    daysLeft: number,
+  ): Promise<SpendStatus | null> {
+    const r = await this.engine.call('spendStatus', {
+      budget,
+      spends,
+      daysLeft,
+    });
+    return r.ok ? (r.result as unknown as SpendStatus) : null;
   }
 
   /** What a spend does to Spend left and to today's safe amount (FR-54). */

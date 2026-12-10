@@ -378,8 +378,21 @@ export const ml: Strings = {
     addSpendHint: 'പണമായോ മറ്റെവിടെയെങ്കിലുമോ കൊടുത്തോ? ഇവിടെ ചേർക്കൂ.',
     amount: 'തുക',
     whatFor: 'എന്തിന് (ഐച്ഛികം)',
-    defaultLabel: 'ചെലവ്',
     add: 'ചെലവ് ചേർക്കൂ',
+    fromBucket: 'ഏതിൽ നിന്ന്',
+    category: 'വിഭാഗം',
+    categories: {
+      food: 'ഭക്ഷണം',
+      travel: 'യാത്ര',
+      shopping: 'ഷോപ്പിംഗ്',
+      bills: 'ബില്ലുകൾ',
+      health: 'ആരോഗ്യം',
+      other: 'മറ്റുള്ളവ',
+    },
+    notSaved: 'ഈ ചെലവ് സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    remove: 'നീക്കം ചെയ്യൂ',
+    removeLabel: (what: string, amount: string) =>
+      `${what}, ${amount} നീക്കം ചെയ്യൂ`,
     verdict: {
       ok: 'നിങ്ങളുടെ പ്ലാനിൽ ഒതുങ്ങും.',
       tight: 'ഞെരുക്കം: ഇന്നത്തെ സുരക്ഷിത തുക നിങ്ങളുടെ പരിധിക്ക് താഴെയാകും.',
