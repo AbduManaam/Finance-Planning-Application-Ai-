@@ -11,7 +11,7 @@ effective_date: "[EFFECTIVE_DATE]"
 
 This policy explains what personal data the PayPlan Android app uses, why, where it goes, how long it is kept, and how you control it. It is written for people in India and follows the Digital Personal Data Protection Act, 2023 and its Rules, and the Information Technology Act, 2000 and its rules on reasonable security practices.
 
-PayPlan is provided by **[OPERATOR_LEGAL_NAME]**, [OPERATOR_ADDRESS] ("we", "us"). We are the data fiduciary for the personal data described here. You can reach us at **[CONTACT_EMAIL]**.
+PayPlan is provided by **Abdu Manam**, Airport Road, Idimuzhikkal, Malappuram, Kerala 673634, India ("we", "us"). We are the data fiduciary for the personal data described here. You can reach us at **abdumanam.dev@gmail.com**.
 
 ## 1. The short version
 
@@ -130,15 +130,15 @@ Under the DPDP Act you have the right to:
 
 **Most of this you can do yourself, right in the app.** Your money data is on your phone: you can see, edit and delete it at any time, and export it as a CSV or PDF file from Settings. Deleting your account in Settings removes your data from the phone, your account from our server and your encrypted backup. If you never created an account, uninstalling PayPlan or clearing its storage erases everything, and we hold nothing about you except anonymous crash reports.
 
-For anything else, including deleting an account from a phone you no longer have, email **[CONTACT_EMAIL]** from any address with the subject "Data request". We may ask you to confirm you own the account, for example with an OTP to your number. We will act on account deletion within 30 days and on other requests as soon as possible, and always within 90 days. You can also delete your account through our website at [WEBSITE_URL]/delete-account.
+For anything else, including deleting an account from a phone you no longer have, email **abdumanam.dev@gmail.com** from any address with the subject "Data request". We may ask you to confirm you own the account, for example with an OTP to your number. We will act on account deletion within 30 days and on other requests as soon as possible, and always within 90 days. You can also delete your account through our website at [WEBSITE_URL]/delete-account.
 
 ## 9. Grievance officer
 
 If you have a concern about your personal data, contact our grievance officer:
 
-**[GRIEVANCE_OFFICER_NAME]**, [OPERATOR_LEGAL_NAME]
-[OPERATOR_ADDRESS]
-Email: **[CONTACT_EMAIL]**
+**Abdu Manam**, Abdu Manam
+Airport Road, Idimuzhikkal, Malappuram, Kerala 673634, India
+Email: **abdumanam.dev@gmail.com**
 
 We will acknowledge your complaint within 48 hours and resolve it within 30 days. If you are not satisfied with our answer, you can complain to the Data Protection Board of India.
 
@@ -156,7 +156,7 @@ When we change this policy we update the effective date and version above. If a 
 
 ## 13. Contact
 
-[OPERATOR_LEGAL_NAME]
-[OPERATOR_ADDRESS]
-Email: [CONTACT_EMAIL]
+Abdu Manam
+Airport Road, Idimuzhikkal, Malappuram, Kerala 673634, India
+Email: abdumanam.dev@gmail.com
 Website: [WEBSITE_URL]

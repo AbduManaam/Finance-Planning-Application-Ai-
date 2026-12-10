@@ -9,7 +9,7 @@ effective_date: "[EFFECTIVE_DATE]"
 
 **Effective date:** [EFFECTIVE_DATE] · **Version:** 1.0
 
-These terms are an agreement between you and **[OPERATOR_LEGAL_NAME]**, [OPERATOR_ADDRESS] ("we", "us"), the provider of the PayPlan Android app. By installing or using PayPlan you agree to them. If you do not agree, please do not use the app. Our [privacy policy](privacy-policy.md) explains how we handle your personal data and forms part of these terms.
+These terms are an agreement between you and **Abdu Manam**, Airport Road, Idimuzhikkal, Malappuram, Kerala 673634, India ("we", "us"), the provider of the PayPlan Android app. By installing or using PayPlan you agree to them. If you do not agree, please do not use the app. Our [privacy policy](privacy-policy.md) explains how we handle your personal data and forms part of these terms.
 
 ## 1. What PayPlan is
 
@@ -29,7 +29,7 @@ You must be **18 or older** and able to enter a binding contract under Indian la
 
 You can use PayPlan without an account. An account, made by signing in with your mobile number or Google, is needed only for backup, restoring on a new phone, and paid plans.
 
-You are responsible for keeping your phone, your SIM and your Google account secure, and for activity in your PayPlan account. Tell us at [CONTACT_EMAIL] if you think someone else has accessed it. You can delete your account at any time in Settings.
+You are responsible for keeping your phone, your SIM and your Google account secure, and for activity in your PayPlan account. Tell us at abdumanam.dev@gmail.com if you think someone else has accessed it. You can delete your account at any time in Settings.
 
 ## 5. Your data
 
@@ -49,7 +49,7 @@ PayPlan has three plans:
 
 **Renewal and cancellation.** PayPlan Plus renews automatically at the end of each month or year until you cancel. Cancel at any time in Google Play → Profile → Payments and subscriptions → Subscriptions. Uninstalling the app does not cancel a subscription. After cancelling, Plus stays active until the end of the period you paid for, then your account moves to Free as described above.
 
-**Refunds.** Refunds are handled under Google Play's refund policy; you can request one through Google Play. If something you bought does not work and we cannot fix it, contact us at [CONTACT_EMAIL] and we will help with the refund request. Nothing in these terms limits your rights under the Consumer Protection Act, 2019.
+**Refunds.** Refunds are handled under Google Play's refund policy; you can request one through Google Play. If something you bought does not work and we cannot fix it, contact us at abdumanam.dev@gmail.com and we will help with the refund request. Nothing in these terms limits your rights under the Consumer Protection Act, 2019.
 
 **Checking purchases.** We confirm your purchases with Google Play from our server. To use paid features offline, the app accepts its last confirmation for up to 14 days. If it cannot check for longer, paid features pause until it can. Your data is not affected.
 
@@ -66,7 +66,7 @@ We may suspend or close an account that breaks these terms, after telling you wh
 
 ## 8. Our app and content
 
-PayPlan, its name, design and software belong to [OPERATOR_LEGAL_NAME]. We give you a personal, non-transferable, revocable licence to use the app on devices you own or control, for your own budgeting. Third-party components are used under their own licences, listed in the app.
+PayPlan, its name, design and software belong to Abdu Manam. We give you a personal, non-transferable, revocable licence to use the app on devices you own or control, for your own budgeting. Third-party components are used under their own licences, listed in the app.
 
 ## 9. Availability and changes
 
@@ -87,7 +87,7 @@ You can stop using PayPlan at any time by deleting your account and uninstalling
 
 ## 12. Law and disputes
 
-These terms are governed by the laws of India. Please contact us first at [CONTACT_EMAIL] so we can try to solve any problem. We will acknowledge your complaint within 48 hours and aim to resolve it within 30 days. If we cannot resolve it, the courts at [JURISDICTION_CITY] have jurisdiction, without affecting your right to approach a consumer commission under the Consumer Protection Act, 2019.
+These terms are governed by the laws of India. Please contact us first at abdumanam.dev@gmail.com so we can try to solve any problem. We will acknowledge your complaint within 48 hours and aim to resolve it within 30 days. If we cannot resolve it, the courts at Malappuram, Kerala have jurisdiction, without affecting your right to approach a consumer commission under the Consumer Protection Act, 2019.
 
 ## 13. Changes to these terms
 
@@ -95,7 +95,7 @@ We may update these terms. We will show the new effective date above and tell yo
 
 ## 14. Contact and grievance officer
 
-**[GRIEVANCE_OFFICER_NAME]**, [OPERATOR_LEGAL_NAME]
-[OPERATOR_ADDRESS]
-Email: [CONTACT_EMAIL]
+**Abdu Manam**, Abdu Manam
+Airport Road, Idimuzhikkal, Malappuram, Kerala 673634, India
+Email: abdumanam.dev@gmail.com
 Website: [WEBSITE_URL]
