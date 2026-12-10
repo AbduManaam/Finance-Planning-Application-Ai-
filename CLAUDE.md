@@ -29,6 +29,7 @@ engine/      Go money engine: pure, deterministic, no I/O, no time.Now(), no map
 backend/     Go API (chi, sqlc + pgx, asynq), /v1 and /admin/v1
 android/     Kotlin + Compose (app, core-ui, core-data, engine-bridge; later feature-*). Room schemas in core-data/schemas are committed
 admin-web/   React + TypeScript strict
+website/     Official static site (landing, /privacy, /terms, /delete-account); legal text from docs/legal, colours from design/tokens.json, no tracking
 design/      tokens.json → generated Tokens.kt and tokens.css (never edit generated files)
 docs/        srs.md, app-spec.md, adr/, traceability.md, journal.md (phases, problems, fixes: add an entry per PR)
 ```

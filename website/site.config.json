@@ -1,0 +1,11 @@
+{
+  "$comment": "siteUrl is the free GitHub Pages address and effectiveDate the planned launch day: replace both when a domain is bought or the launch date moves. Values shown on the website and filled into the legal pages (docs/legal). null = still to decide: the page shows the [PLACEHOLDER] and `npm run build:release` refuses to build. siteUrl is the public address, with any sub-path, and no trailing slash.",
+  "siteUrl": "https://abdumanaam.github.io/Finance-Planning-Application-Ai-",
+  "contactEmail": null,
+  "operatorLegalName": "Abdu Manam",
+  "operatorAddress": null,
+  "grievanceOfficerName": null,
+  "jurisdictionCity": null,
+  "effectiveDate": "25 February 2027",
+  "playStoreUrl": null
+}

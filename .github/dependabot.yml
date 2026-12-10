@@ -17,6 +17,10 @@ updates:
       - dependency-name: typescript
         versions: [">= 6.1.0"]
 
+  - package-ecosystem: npm
+    directory: /website
+    schedule: { interval: weekly }
+
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: weekly }

@@ -12,6 +12,7 @@ PayPlan never holds, moves or pays money, and gives no investment, tax or legal 
 | `backend/`   | Go API (`/v1`, `/admin/v1`): auth, config, encrypted backup      |
 | `android/`   | Kotlin + Jetpack Compose app (min SDK 26)                        |
 | `admin-web/` | React + TypeScript admin panel (totals only, never money data)   |
+| `website/`   | Official site: landing, /privacy, /terms, /delete-account (static) |
 | `design/`    | Design tokens (`tokens.json`) and the generator for Android/web  |
 | `docs/`      | SRS, app spec, ADRs, traceability, walkthrough notes             |
 
