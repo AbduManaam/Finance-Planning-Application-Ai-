@@ -292,6 +292,43 @@ class MigrationTest {
     }
 
     @Test
+    fun v8ToV9KeepsSpendsAndAddsEmptySmsTablesWithTrackingOff() {
+        helper.createDatabase(dbName, 8).apply {
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, createdAtEpochMs) " +
+                    "VALUES (1, 45000, 'Spend', 'spend', NULL, NULL, 20432, 'manual', 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 9, true, MIGRATION_4_5)
+
+        db.query("SELECT amountPaise FROM spends WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(45000L, c.getLong(0))
+        }
+        for (table in listOf("sms_transactions", "sms_rules", "sms_accounts", "sms_settings")) {
+            db.query("SELECT COUNT(*) FROM $table").use { c ->
+                c.moveToFirst()
+                assertEquals(table, 0, c.getInt(0))
+            }
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV9RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 9, true, MIGRATION_4_5).close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — M6: spends from bank SMS (FR-27–FR-31, FR-78, FR-83, FR-85)
+
+- Optional bank SMS tracking. Home offers "Track spends from bank SMS"; PayPlan's own disclosure screen (what is read, what is kept, that SMS text never leaves the phone) comes before Android's permission prompt. "Not now" asks again after a week. Everything works without it.
+- Each bank debit SMS raises a notification ("₹450 at ZUDIO: which bucket?") with **Don't track**. The new Bank SMS list adds a spend to a bucket with one tap, dated the day of the SMS. Nothing enters the plan without a tap.
+- A credit asks "What is it?": an income source, **Not part of my plan**, or **Ask me later**. Marking a salary credit while the salary is due offers to start the new month.
+- Refunds offer to put the money back in the original spend's bucket; a reversed or failed payment cancels an unanswered debit, or offers to remove a spend already added. Money between the user's own accounts is ignored.
+- "Always for …" stops questions about one shop or person. Settings → Bank SMS tracking turns it off, picks which accounts are read and lists ignored senders. Recent answers can be undone.
+- SMS are parsed on the phone by a new Kotlin module (`mobile/android/sms-parser`): only known bank and UPI senders, OTPs and adverts skipped. Only amount, shop or person, date, account last 4 digits and a hash are kept (schema v9: `sms_transactions`, `sms_rules`, `sms_accounts`, `sms_settings`). SMS that arrived while the phone was restarting are read from the inbox after unlock, once.
+- Draft Google Play SMS permission declaration: `docs/play/sms-permission-declaration.md`.
+
 ## Unreleased — M8: month-end review (FR-51, FR-52, FR-53)
 
 - When a pay month ends, Home shows "Your November review is ready". The review shows Spend used against the plan (with a percent), what was left over or overspent, the top three spending categories, goal dates before and after, and one tip for next month.

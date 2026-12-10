@@ -151,7 +151,8 @@ export interface Spend {
   note: string | null;
   /** "YYYY-MM-DD". */
   spentOn: string;
-  source: 'manual';
+  /** Typed (FR-25) or added from a bank SMS (FR-27). */
+  source: 'manual' | 'sms';
 }
 
 /** Validation problems for a spend (SpendProblem in core-data). */
@@ -197,4 +198,65 @@ export type MonthCloseResult =
   | { closed: MonthReview }
   | { alreadyClosed: MonthReview };
 
-export type StoreArea = 'profile' | 'inputs' | 'plan' | 'ledger';
+export type StoreArea = 'profile' | 'inputs' | 'plan' | 'ledger' | 'sms';
+
+/**
+ * Where a bank SMS item stands (FR-27–FR-31). `pending` and `later` wait for
+ * the user; the rest are answers (`tracked`, `ignored`, `income`,
+ * `not_in_plan`, `done`) or automatic (`cancelled`, `unsorted`).
+ */
+export type SmsStatus =
+  | 'pending'
+  | 'later'
+  | 'tracked'
+  | 'ignored'
+  | 'income'
+  | 'not_in_plan'
+  | 'cancelled'
+  | 'done'
+  | 'unsorted';
+
+export type SmsKind = 'normal' | 'refund' | 'reversal' | 'failed';
+
+/**
+ * One money movement read from a bank SMS. Never the SMS text (FR-29): only
+ * amount, counterparty, account last 4 digits and the day.
+ */
+export interface SmsItem {
+  id: number;
+  direction: 'debit' | 'credit' | null;
+  kind: SmsKind | null;
+  amountPaise: number | null;
+  /** The shop or person, as the bank wrote it. */
+  counterparty: string | null;
+  accountLast4: string | null;
+  /** "YYYY-MM-DD" in local time. */
+  sentOn: string;
+  sentAtEpochMs: number;
+  status: SmsStatus;
+  /** The spend it added, or the one a refund or reversal would remove. */
+  spend: Spend | null;
+  incomeSourceId: number | null;
+}
+
+export interface SmsSettings {
+  /** The user allowed SMS tracking on the disclosure screen. */
+  enabled: boolean;
+  /** "Not now": don't ask again before this day ("YYYY-MM-DD"). */
+  askAfter: string | null;
+  /** Items waiting for an answer. */
+  pending: number;
+  /** Bank SMS the parser could not read (NFR-6). */
+  unsorted: number;
+}
+
+export interface SmsAccount {
+  last4: string;
+  tracked: boolean;
+}
+
+export interface SmsRule {
+  id: number;
+  /** The counterparty, lower case. */
+  match: string;
+}

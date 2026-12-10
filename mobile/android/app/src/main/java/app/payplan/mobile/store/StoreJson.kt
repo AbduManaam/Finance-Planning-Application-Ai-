@@ -17,9 +17,12 @@ import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.plan.PlanVersion
 import app.payplan.core.data.profile.Profile
+import app.payplan.core.data.sms.SmsTxn
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
 // JSON shapes shared with mobile/src/store/types.ts. Money is integer paise;
@@ -224,6 +227,21 @@ internal fun JSONObject.toSpend(): Spend =
             },
         source = key(requiredString("source"), "source", SpendSource::fromKey),
     )
+
+/** An SMS item for the review list. Never the SMS text (FR-29). */
+internal fun SmsTxn.toJson(zone: ZoneId): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("direction", direction?.key ?: JSONObject.NULL)
+        .put("kind", kind?.key ?: JSONObject.NULL)
+        .put("amountPaise", amountPaise ?: JSONObject.NULL)
+        .put("counterparty", counterparty ?: JSONObject.NULL)
+        .put("accountLast4", accountLast4 ?: JSONObject.NULL)
+        .put("sentOn", Instant.ofEpochMilli(sentAtEpochMs).atZone(zone).toLocalDate().toString())
+        .put("sentAtEpochMs", sentAtEpochMs)
+        .put("status", status.key)
+        .put("spend", spend?.toJson() ?: JSONObject.NULL)
+        .put("incomeSourceId", incomeSourceId ?: JSONObject.NULL)
 
 internal fun ageBand(value: String?): AgeBand? = value?.let { key(it, "age band", AgeBand::fromKey) }
 

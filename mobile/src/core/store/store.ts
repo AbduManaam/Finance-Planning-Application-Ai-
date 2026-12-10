@@ -1,6 +1,7 @@
 import { decodeEnvelope, Json } from '../engine/engine';
 import type {
   AgeBand,
+  BucketKind,
   ChooseResult,
   Cycle,
   CycleStartResult,
@@ -17,6 +18,10 @@ import type {
   Profile,
   SaveResult,
   Spend,
+  SmsAccount,
+  SmsItem,
+  SmsRule,
+  SmsSettings,
   SpendSaveResult,
   StoreArea,
 } from './types';
@@ -125,6 +130,41 @@ export class PayPlanStore {
       goalSavedAfter,
     });
 
+  // Bank SMS (FR-27–FR-31): only these answers change the plan. A `rejected`
+  // StoreError means the item was answered meanwhile (for example from the
+  // notification).
+  smsSettings = (): Promise<SmsSettings> => this.run('sms.settings');
+  setSmsEnabled = (enabled: boolean) =>
+    this.run<null>('sms.setEnabled', { enabled });
+  smsAskAfter = (day: string) => this.run<null>('sms.askAfter', { day });
+  smsWaiting = (): Promise<SmsItem[]> => this.run('sms.waiting');
+  smsAnswered = (): Promise<SmsItem[]> => this.run('sms.answered');
+  smsTrack = (
+    id: number,
+    bucket: { name: string; kind: BucketKind },
+    category: string | null,
+  ): Promise<{ spendId: number }> =>
+    this.run('sms.track', {
+      id,
+      bucketName: bucket.name,
+      bucketKind: bucket.kind,
+      category,
+    });
+  smsDontTrack = (id: number, always: boolean) =>
+    this.run<null>('sms.dontTrack', { id, always });
+  smsIncome = (id: number, incomeSourceId: number) =>
+    this.run<null>('sms.income', { id, incomeSourceId });
+  smsNotInPlan = (id: number, always: boolean) =>
+    this.run<null>('sms.notInPlan', { id, always });
+  smsLater = (id: number) => this.run<null>('sms.later', { id });
+  smsApplyMatch = (id: number) => this.run<null>('sms.applyMatch', { id });
+  smsUndo = (id: number) => this.run<null>('sms.undo', { id });
+  smsAccounts = (): Promise<SmsAccount[]> => this.run('sms.accounts');
+  setSmsAccountTracked = (last4: string, tracked: boolean) =>
+    this.run<null>('sms.setAccountTracked', { last4, tracked });
+  smsRules = (): Promise<SmsRule[]> => this.run('sms.rules');
+  deleteSmsRule = (id: number) => this.run<null>('sms.deleteRule', { id });
+
   private async run<T>(method: string, request: Json = {}): Promise<T> {
     let raw: string;
     try {
@@ -146,6 +186,7 @@ export function isStoreArea(value: string): value is StoreArea {
     value === 'profile' ||
     value === 'inputs' ||
     value === 'plan' ||
-    value === 'ledger'
+    value === 'ledger' ||
+    value === 'sms'
   );
 }

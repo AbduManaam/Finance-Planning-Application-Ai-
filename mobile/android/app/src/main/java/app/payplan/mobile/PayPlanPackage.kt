@@ -6,7 +6,9 @@ import app.payplan.mobile.lock.PayPlanLockModule
 import app.payplan.mobile.specs.NativePayPlanEngineSpec
 import app.payplan.mobile.specs.NativePayPlanGoogleSignInSpec
 import app.payplan.mobile.specs.NativePayPlanLockSpec
+import app.payplan.mobile.specs.NativePayPlanSmsSpec
 import app.payplan.mobile.specs.NativePayPlanStoreSpec
+import app.payplan.mobile.sms.PayPlanSmsModule
 import app.payplan.mobile.store.PayPlanStoreModule
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.NativeModule
@@ -14,7 +16,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 
-/** Registers the app's own TurboModules: the money engine, the encrypted store, the app lock and Google sign-in. */
+/** Registers the app's own TurboModules: the money engine, the encrypted store, the app lock, Google sign-in and bank SMS tracking. */
 class PayPlanPackage : BaseReactPackage() {
     override fun getModule(
         name: String,
@@ -25,6 +27,7 @@ class PayPlanPackage : BaseReactPackage() {
             NativePayPlanStoreSpec.NAME -> PayPlanStoreModule(reactContext)
             NativePayPlanLockSpec.NAME -> PayPlanLockModule(reactContext)
             NativePayPlanGoogleSignInSpec.NAME -> PayPlanGoogleSignInModule(reactContext)
+            NativePayPlanSmsSpec.NAME -> PayPlanSmsModule(reactContext)
             else -> null
         }
 
@@ -35,6 +38,7 @@ class PayPlanPackage : BaseReactPackage() {
                 NativePayPlanStoreSpec.NAME to PayPlanStoreModule::class.java.name,
                 NativePayPlanLockSpec.NAME to PayPlanLockModule::class.java.name,
                 NativePayPlanGoogleSignInSpec.NAME to PayPlanGoogleSignInModule::class.java.name,
+                NativePayPlanSmsSpec.NAME to PayPlanSmsModule::class.java.name,
             ).mapValues { (name, className) ->
                 ReactModuleInfo(
                     name = name,

@@ -1,6 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Bank SMS tracking (FR-27, FR-78), asked only after the in-app
+         disclosure; Play "SMS-based money management" (docs/play). SMS text
+         is parsed on the phone and never stored or sent (FR-29). -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Money data must never go to Android cloud or device-to-device backup:
          PayPlan has its own end-to-end encrypted backup (ADR-0001). -->
@@ -26,6 +33,29 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- Our own notifications open the SMS review list (payplan://sms). -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="payplan" android:host="sms" />
+        </intent-filter>
       </activity>
+      <!-- Not direct-boot aware: nothing is read before the first unlock (FR-78, NFR-8).
+           BROADCAST_SMS makes sure only the system can deliver SMS here. -->
+      <receiver
+        android:name=".sms.SmsReceiver"
+        android:exported="true"
+        android:permission="android.permission.BROADCAST_SMS">
+        <intent-filter>
+            <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+        </intent-filter>
+      </receiver>
+      <receiver android:name=".sms.SmsBootReceiver" android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        </intent-filter>
+      </receiver>
+      <receiver android:name=".sms.SmsActionReceiver" android:exported="false" />
     </application>
 </manifest>

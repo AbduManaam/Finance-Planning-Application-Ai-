@@ -19,11 +19,12 @@ enum class BucketKind(
     }
 }
 
-/** How a spend was captured. Only manual entry exists in M5 (FR-25). */
+/** How a spend was captured: typed (FR-25) or from a bank SMS (FR-27). */
 enum class SpendSource(
     val key: String,
 ) {
     Manual("manual"),
+    Sms("sms"),
     ;
 
     companion object {

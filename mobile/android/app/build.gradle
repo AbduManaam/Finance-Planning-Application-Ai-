@@ -125,6 +125,8 @@ dependencies {
     // The Go money engine (gomobile AAR), built by `make engine-aar` (ADR-0004).
     implementation("app.payplan:payplan-engine:1.0.0")
     implementation(project(":core-data"))
+    // Bank SMS parser (FR-27–FR-31): pure Kotlin, SMS text never leaves it.
+    implementation(project(":sms-parser"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:${rootProject.ext.coroutinesVersion}")
     // App lock (FR-3): the phone's own unlock prompt, and the process going to the background.
     implementation("androidx.biometric:biometric:1.4.0")

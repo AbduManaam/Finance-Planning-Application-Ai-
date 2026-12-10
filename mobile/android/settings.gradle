@@ -5,4 +5,6 @@ rootProject.name = 'PayPlan'
 include ':app'
 // The encrypted database (ADR-0005), shared by screens and later the SMS receiver.
 include ':core-data'
+// Bank SMS parser (FR-27–FR-31): pure Kotlin, tested on the JVM.
+include ':sms-parser'
 includeBuild('../node_modules/@react-native/gradle-plugin')
