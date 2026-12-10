@@ -277,6 +277,19 @@ var handlers = map[string]handler{
 		}
 		return map[string]engine.Paise{"budget": b}, nil
 	},
+	"sum": func(req string) (any, error) {
+		in, err := decode[struct {
+			Amounts []engine.Paise `json:"amounts"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		t, err := engine.Sum(in.Amounts)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]engine.Paise{"total": t}, nil
+	},
 	"replan": func(req string) (any, error) {
 		in, err := decode[engine.ReplanInput](req)
 		if err != nil {

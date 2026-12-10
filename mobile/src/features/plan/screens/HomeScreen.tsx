@@ -21,7 +21,13 @@ import { PlanProblem } from '../components/PlanProblem';
 import { ruleName } from '../components/text';
 import type { SetupItem } from '../hooks/useFinishSetup';
 import { useHome, type NewSpend, type Spend } from '../hooks/useHome';
-import { usePlan, type Afford, type Allocation } from '../hooks/usePlan';
+import {
+  usePlan,
+  versionRule,
+  type Afford,
+  type Allocation,
+  type PlanVersion,
+} from '../hooks/usePlan';
 
 /** Categories offered on Add spend (FR-25); stored by key. */
 const CATEGORIES = [
@@ -40,11 +46,14 @@ const isCategory = (v: string | null): v is Category =>
 /** Home after a plan is chosen (FR-41 safe to spend, FR-54 afford check). */
 export function HomeScreen({
   onSettings,
+  onChangePlan,
   setup = [],
   onFinish,
 }: {
   /** Shows a Settings button at the top when given. */
   onSettings?: () => void;
+  /** Opens the rule list to change the plan (FR-45). */
+  onChangePlan?: () => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -56,6 +65,8 @@ export function HomeScreen({
   const [adding, setAdding] = useState(false);
   const [last, setLast] = useState<Afford | null>(null);
   const [startFailed, setStartFailed] = useState(false);
+  const [cancelNote, setCancelNote] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   if (plan.error) {
     return (
@@ -80,6 +91,10 @@ export function HomeScreen({
   const dayLabel = (day: string) => {
     const [, m, d] = day.split('-').map(Number);
     return `${d} ${s.goal.monthsLong[m - 1]}`;
+  };
+  const nameOf = (v: PlanVersion) => {
+    const rule = versionRule(v);
+    return rule ? ruleName(s, rule) : v.rule;
   };
 
   return (
@@ -189,6 +204,61 @@ export function HomeScreen({
         buckets={home.buckets}
         rule={home.rule.id === 'zero' ? undefined : home.rule}
       />
+      {plan.scheduled ? (
+        <Card testID="scheduled-change" style={styles.setup}>
+          <AppText variant="titleMedium">{s.change.scheduledTitle}</AppText>
+          <AppText variant="bodyLarge">
+            {s.change.scheduledBody(
+              nameOf(plan.scheduled),
+              dayLabel(plan.scheduled.effectiveFrom),
+            )}
+          </AppText>
+          <View style={styles.actions}>
+            {onChangePlan ? (
+              <Button
+                testID="edit-change"
+                variant="secondary"
+                label={s.change.edit}
+                onPress={onChangePlan}
+              />
+            ) : null}
+            <Button
+              testID="cancel-change"
+              variant="text"
+              label={s.change.cancelChange}
+              onPress={async () => {
+                const r = await plan.cancelScheduled();
+                setCancelNote(
+                  r === null
+                    ? s.change.notSaved
+                    : 'alreadyChangedToday' in r
+                    ? s.plan.alreadyChangedToday(
+                        dayLabel(r.alreadyChangedToday.nextAllowedOn),
+                      )
+                    : s.change.cancelled,
+                );
+              }}
+            />
+          </View>
+        </Card>
+      ) : null}
+      {cancelNote ? (
+        <AppText
+          testID="cancel-note"
+          variant="bodyMedium"
+          accessibilityLiveRegion="polite"
+        >
+          {cancelNote}
+        </AppText>
+      ) : null}
+      {onChangePlan ? (
+        <Button
+          testID="change-plan-open"
+          variant="secondary"
+          label={s.change.openChange}
+          onPress={onChangePlan}
+        />
+      ) : null}
       {home.goalDates.length > 0 ? (
         <GoalDates
           goals={plan.goals.map(g => ({
@@ -198,6 +268,30 @@ export function HomeScreen({
           dates={home.goalDates}
           perMonth={home.goalsPerMonth}
         />
+      ) : null}
+      {plan.history.length > 1 ? (
+        <>
+          <Button
+            testID="plan-history"
+            variant="text"
+            label={`${s.change.history} (${plan.history.length})`}
+            onPress={() => setShowHistory(v => !v)}
+          />
+          {showHistory ? (
+            <Card style={styles.card}>
+              {[...plan.history].reverse().map(v => (
+                <View key={v.id} testID={`history-${v.id}`}>
+                  <AppText variant="bodyLarge">
+                    {s.change.historyRow(nameOf(v), dayLabel(v.effectiveFrom))}
+                  </AppText>
+                  <AppText variant="labelMedium" color="onSurfaceVariant">
+                    {s.change.reasons[v.reason]}
+                  </AppText>
+                </View>
+              ))}
+            </Card>
+          ) : null}
+        </>
       ) : null}
       <SpendSheet
         visible={adding}
@@ -407,6 +501,7 @@ function SpendSheet({
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   setup: { gap: spacing.sm },
   hero: {
     borderRadius: radius.lg,

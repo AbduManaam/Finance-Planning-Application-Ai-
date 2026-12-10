@@ -85,6 +85,17 @@ export const INVEST_COUNTS = true;
 /** The lowest safe-to-spend a day before a spend counts as tight: ₹200 (CLAUDE.md). */
 export const SPEND_FLOOR = 20000;
 
+/** A change right now (engine replan, FR-47, FR-48). */
+export interface Replan {
+  /** Signed change per kind; they add up to zero. */
+  moves: KindTotals;
+  spendLeftAfter: number;
+  dailyBefore: number;
+  dailyAfter: number;
+  /** How far Spend is already over its new limit. */
+  overLimit: number;
+}
+
 /** Spend after the cycle's spends (engine spendStatus). */
 export interface SpendStatus {
   spent: number;
@@ -288,6 +299,12 @@ export class PlanMath {
     return r.ok ? (r.result as unknown as Period) : null;
   }
 
+  /** Spreads a month's amount over a given number of days (a pay month). */
+  async periodsOver(amount: number, days: number): Promise<Period | null> {
+    const r = await this.engine.call('periods', { amount, days });
+    return r.ok ? (r.result as unknown as Period) : null;
+  }
+
   /** Safe to spend today: Spend left over the days left, floored to the rupee. */
   async dailySafe(spendLeft: number, daysLeft: number): Promise<number | null> {
     const r = await this.engine.call('dailySafe', { spendLeft, daysLeft });
@@ -344,6 +361,56 @@ export class PlanMath {
       daysInCycle,
     });
     return r.ok ? (r.result as { budget: number }).budget : null;
+  }
+
+  /** Adds amounts in the engine; the app never adds money itself. */
+  async sum(amounts: number[]): Promise<number | null> {
+    const r = await this.engine.call('sum', { amounts });
+    return r.ok ? (r.result as { total: number }).total : null;
+  }
+
+  /**
+   * A change right now (FR-48): what each kind moves for the rest of the
+   * month, and Spend left and today's amount after it (FR-47).
+   */
+  async replan(input: {
+    toPlan: number;
+    old: Rule;
+    new: Rule;
+    daysLeft: number;
+    daysInCycle: number;
+    spendLeft: number;
+  }): Promise<Replan | null> {
+    const r = await this.engine.call('replan', {
+      toPlan: input.toPlan,
+      old: input.old as unknown as Json,
+      new: input.new as unknown as Json,
+      daysLeft: input.daysLeft,
+      daysInCycle: input.daysInCycle,
+      spendLeft: input.spendLeft,
+    });
+    return r.ok ? (r.result as unknown as Replan) : null;
+  }
+
+  /**
+   * Goal dates for money per month that changes from a month on (FR-16,
+   * FR-47): schedule segments are "YYYY-MM" months with an amount.
+   */
+  async simulateGoals(
+    start: string,
+    schedule: { from: string; amount: number }[],
+    goals: Goal[],
+  ): Promise<GoalDate[] | null> {
+    const r = await this.engine.call('simulateGoals', {
+      start,
+      schedule,
+      goals: goals.map(g => ({
+        name: g.name,
+        target: g.targetPaise,
+        saved: g.savedPaise,
+      })),
+    });
+    return r.ok ? (r.result as unknown as { goals: GoalDate[] }).goals : null;
   }
 
   /** What a spend does to Spend left and to today's safe amount (FR-54). */

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — M7: change the plan (FR-45–FR-50)
+
+- Home has a **Change plan** button. Pick any rule (or set your own split), then choose when it starts: right now, next month, or a month up to a year ahead.
+- Before anything is saved the app shows before → after, all from the engine: Spend left (or Spend a month), safe to spend a day, what moves between Spend, Invest and Save for the rest of this month, and each goal's ready month. Nothing changes until Apply (Arjun on 10 Dec to 70·15·15: ₹958 to Save, Spend left ₹13,700 → ₹12,742, ₹622 → ₹579 a day; from 1 Mar 2027 to 65·15·20: ₹18,900 → ₹17,550, ₹609 → ₹566 a day).
+- A change right now keeps the money already spent and moves only the rest of the month; Home's Spend for the month becomes the month's plan plus the moves (engine `sum`). It needs a percentage plan on both sides; a zero-based plan changes from a month ahead.
+- A change for later shows on Home as a saved change with Edit and Cancel. Cancelling keeps the plan in force and does not count as the day's one change (FR-77).
+- Every change is a new plan version; Home lists the plan history.
+
 ## Unreleased — M5: pay-day months (FR-36, FR-37, FR-38)
 
 - Home now runs on the real pay month: from the salary to the day before the next pay day (the salary that pays the fixed costs sets the day; irregular income only follows the calendar month). Months are saved in the encrypted database (schema v7, `cycles`).

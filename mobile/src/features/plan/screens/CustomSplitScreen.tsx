@@ -15,6 +15,7 @@ import {
   type BucketKind,
 } from '../../../ui';
 import { ChooseRule, type ChosenPlan } from '../components/ChooseRule';
+import type { PlanChoice } from '../hooks/useChangePlan';
 import { GoalDates } from '../components/GoalDates';
 import { PeriodSummary } from '../components/PeriodSummary';
 import { ruleName } from '../components/text';
@@ -41,9 +42,12 @@ const PRESETS: { shares: Shares; tight: boolean }[] = [
 export function CustomSplitScreen({
   onBack,
   onChosen,
+  onChange,
 }: {
   onBack: () => void;
   onChosen: (chosen: ChosenPlan) => void;
+  /** Once a plan is saved: opens the change screen (FR-45). */
+  onChange?: (choice: PlanChoice) => void;
 }): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -74,6 +78,7 @@ export function CustomSplitScreen({
           goals={custom.summary?.goals}
           disabled={!ok}
           onChosen={onChosen}
+          onChange={onChange}
         />
       }
     >

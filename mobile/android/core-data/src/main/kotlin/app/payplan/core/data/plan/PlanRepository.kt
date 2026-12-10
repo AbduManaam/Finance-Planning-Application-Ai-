@@ -89,7 +89,7 @@ class LocalPlanRepository(
         val today = LocalDate.now(clock.withZone(zone))
         return db.withTransaction {
             val dao = db.planVersionDao()
-            if (reason != PlanChangeReason.Onboarding && dao.changesOn(planId, today.toEpochDay()) > 0) {
+            if (reason.countsAsChange && dao.changesOn(planId, today.toEpochDay()) > 0) {
                 val last = dao.lastChangeDay(planId)?.let(LocalDate::ofEpochDay) ?: today
                 PlanChangeResult.AlreadyChangedToday(lastChangedOn = last, nextAllowedOn = today.plusDays(1))
             } else {

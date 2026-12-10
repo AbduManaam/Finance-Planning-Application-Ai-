@@ -53,7 +53,17 @@ enum class PlanChangeReason(
     FutureMonth("future_month"),
     MidMonth("mid_month"),
     GoalFix("goal_fix"),
+
+    /**
+     * FR-49: a scheduled change was cancelled. The version restates the plan
+     * in force from the same date (versions are append-only, FR-50). Not a
+     * change, so it never uses up the day's one change (FR-77).
+     */
+    Cancel("cancel"),
     ;
+
+    /** FR-77: only real changes count toward the one change a day. */
+    val countsAsChange: Boolean get() = this != Onboarding && this != Cancel
 
     companion object {
         fun fromKey(key: String): PlanChangeReason = entries.firstOrNull { it.key == key } ?: MidMonth

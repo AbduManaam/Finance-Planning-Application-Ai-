@@ -17,6 +17,7 @@ import {
   useColors,
 } from '../../../ui';
 import { ChooseRule, type ChosenPlan } from '../components/ChooseRule';
+import type { PlanChoice } from '../hooks/useChangePlan';
 import { useZeroBased } from '../hooks/useZeroBased';
 import type { Kind } from '../hooks/usePlan';
 
@@ -26,9 +27,12 @@ const KINDS: Kind[] = ['spend', 'save', 'invest'];
 export function ZeroBasedScreen({
   onBack,
   onChosen,
+  onChange,
 }: {
   onBack: () => void;
   onChosen: (chosen: ChosenPlan) => void;
+  /** Once a plan is saved: opens the change screen (FR-45). */
+  onChange?: (choice: PlanChoice) => void;
 }): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -48,6 +52,7 @@ export function ZeroBasedScreen({
           spend={zb.spend}
           disabled={!zb.complete}
           onChosen={onChosen}
+          onChange={onChange}
         />
       }
     >

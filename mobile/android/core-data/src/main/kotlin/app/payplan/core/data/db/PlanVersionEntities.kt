@@ -127,7 +127,7 @@ interface PlanVersionDao {
      */
     @Query(
         "SELECT COUNT(*) FROM plan_versions " +
-            "WHERE planId = :planId AND createdOnEpochDay = :epochDay AND createdReason != 'onboarding'",
+            "WHERE planId = :planId AND createdOnEpochDay = :epochDay AND createdReason NOT IN ('onboarding', 'cancel')",
     )
     suspend fun changesOn(
         planId: Long,
@@ -137,7 +137,7 @@ interface PlanVersionDao {
     /** The last day a rule change was saved, for the message that blocks a second one. */
     @Query(
         "SELECT MAX(createdOnEpochDay) FROM plan_versions " +
-            "WHERE planId = :planId AND createdReason != 'onboarding'",
+            "WHERE planId = :planId AND createdReason NOT IN ('onboarding', 'cancel')",
     )
     suspend fun lastChangeDay(planId: Long): Long?
 }

@@ -103,3 +103,20 @@ func TestFirstCycleBudgetRejectsBadDays(t *testing.T) {
 		t.Errorf("negative: got %v", err)
 	}
 }
+
+// 10 December change to 70·15·15: ₹6,750 a month to goals plus the ₹958 moved to Save.
+func TestSumAddsSignedAmounts(t *testing.T) {
+	got, err := Sum([]Paise{Rupees(4050), Rupees(2700), Rupees(958)})
+	if err != nil || got != Rupees(7708) {
+		t.Fatalf("got %d, %v", got, err)
+	}
+	if got, _ := Sum([]Paise{Rupees(100), -Rupees(958)}); got != -Rupees(858) {
+		t.Fatalf("signed: %d", got)
+	}
+	if _, err := Sum([]Paise{MaxAmount, MaxAmount}); !errors.Is(err, ErrOutOfRange) {
+		t.Fatalf("overflow: %v", err)
+	}
+	if _, err := Sum(make([]Paise, MaxSpends+1)); !errors.Is(err, ErrTooManySpends) {
+		t.Fatalf("too many: %v", err)
+	}
+}

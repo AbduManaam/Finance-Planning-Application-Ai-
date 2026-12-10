@@ -33,7 +33,11 @@ jest.setTimeout(30000);
 
 const NOV_15 = new Date(2026, 10, 15);
 
-async function render(ui: React.ReactElement, seed = ARJUN) {
+async function render(
+  ui: React.ReactElement,
+  seed = ARJUN,
+  today: Date = NOV_15,
+) {
   const fake = fakeStoreTransport(structuredClone(seed));
   let tree: Renderer | undefined;
   await act(async () => {
@@ -41,7 +45,7 @@ async function render(ui: React.ReactElement, seed = ARJUN) {
       <PlanProvider
         store={new PayPlanStore(fake.transport)}
         math={new PlanMath(recordedEngine())}
-        today={NOV_15}
+        today={today}
       >
         {ui}
       </PlanProvider>,

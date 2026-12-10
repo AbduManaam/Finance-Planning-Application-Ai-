@@ -368,6 +368,52 @@ export const ml: Strings = {
     },
   },
 
+  change: {
+    title: 'പ്ലാൻ മാറ്റൂ',
+    fromTo: (from: string, to: string) => `${from} → ${to}`,
+    changeTo: 'ഈ പ്ലാനിലേക്ക് മാറ്റൂ',
+    openChange: 'പ്ലാൻ മാറ്റൂ',
+    whenTitle: 'എപ്പോൾ മുതൽ?',
+    now: 'ഇപ്പോൾ തന്നെ',
+    nextMonth: (date: string) => `അടുത്ത മാസം (${date})`,
+    pickMonth: 'ഒരു മാസം തിരഞ്ഞെടുക്കൂ',
+    nowNotAllowed:
+      'ഇപ്പോൾ തന്നെ മാറ്റാൻ രണ്ടും ശതമാന പ്ലാനുകളാകണം, ഈ മാസം തീർന്നിട്ടുമുണ്ടാകരുത്. പകരം ഒരു മാസം തിരഞ്ഞെടുക്കൂ.',
+    beforeAfter: 'മുമ്പ് → ശേഷം',
+    spendLeftNow: 'ഈ മാസം ചെലവിന് ബാക്കി',
+    spendMonth: 'മാസം ചെലവിന്',
+    safeDaily: 'ദിവസം സുരക്ഷിതമായി ചെലവാക്കാം',
+    row: (before: string, after: string) => `${before} → ${after}`,
+    moved: (kind: string, amount: string) => `${kind}: ${amount}`,
+    restOfMonth:
+      'ഈ മാസത്തെ ബാക്കി ദിവസങ്ങൾക്ക് മാത്രം. ചെലവാക്കിയ പണം അതുപോലെ നിൽക്കും.',
+    overLimit: (amount: string) =>
+      `ഈ മാസത്തെ ചെലവുകൾ പുതിയ പരിധിയേക്കാൾ ${amount} കൂടുതലാണ്. അത്രയും അധികച്ചെലവായി കാണിക്കും.`,
+    goalDates: 'ലക്ഷ്യ തീയതികൾ',
+    startsOn: (date: string) => `${date} മുതൽ.`,
+    replaces: (date: string) =>
+      `${date}-ലേക്ക് സേവ് ചെയ്ത മാറ്റത്തിന് പകരമാണിത്.`,
+    nothingYet: 'Apply അമർത്തുന്നതുവരെ ഒന്നും മാറില്ല.',
+    apply: 'Apply',
+    failed: 'മാറ്റം കണക്കാക്കാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.',
+    notSaved: 'മാറ്റം സേവ് ചെയ്യാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.',
+    scheduledTitle: 'പ്ലാൻ മാറ്റം സേവ് ചെയ്തു',
+    scheduledBody: (rule: string, date: string) => `${rule} ${date} മുതൽ.`,
+    edit: 'മാറ്റൂ',
+    cancelChange: 'മാറ്റം റദ്ദാക്കൂ',
+    cancelled: 'മാറ്റം റദ്ദാക്കി. നിങ്ങളുടെ പ്ലാൻ തുടരും.',
+    history: 'പ്ലാൻ ചരിത്രം',
+    historyRow: (rule: string, date: string) => `${rule}, ${date} മുതൽ`,
+    reasons: {
+      onboarding: 'ആദ്യ പ്ലാൻ',
+      mid_month: 'ഇപ്പോൾ തന്നെ മാറ്റി',
+      next_month: 'അടുത്ത മാസം മുതൽ',
+      future_month: 'പിന്നീടുള്ള മാസം മുതൽ',
+      goal_fix: 'ലക്ഷ്യത്തിലെത്താൻ മാറ്റി',
+      cancel: 'ഷെഡ്യൂൾ ചെയ്ത മാറ്റം റദ്ദാക്കി',
+    },
+  },
+
   home: {
     hello: 'നമസ്കാരം',
     safeToday: 'ഇന്ന് സുരക്ഷിതമായി ചെലവാക്കാം',

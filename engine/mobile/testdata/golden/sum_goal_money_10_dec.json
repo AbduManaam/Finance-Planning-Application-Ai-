@@ -1,0 +1,15 @@
+{
+  "method": "sum",
+  "request": {
+    "amounts": [
+      405000,
+      270000,
+      95800
+    ]
+  },
+  "response": {
+    "result": {
+      "total": 770800
+    }
+  }
+}

@@ -72,3 +72,10 @@ export function payDayOf(incomes: IncomeSource[]): number {
 
 /** How many days before the pay date a salary may start the month (FR-38). */
 export const EARLY_SALARY_DAYS = 5;
+
+/** "YYYY-MM" for the month `n` months after the month a day falls in. */
+export function monthAfter(day: string, n: number): string {
+  const [y, m] = parts(day);
+  const index = y * 12 + (m - 1) + n;
+  return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`;
+}
