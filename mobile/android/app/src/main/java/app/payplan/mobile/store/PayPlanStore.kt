@@ -1,6 +1,7 @@
 package app.payplan.mobile.store
 
 import app.payplan.core.data.db.isStorageFailure
+import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
@@ -14,11 +15,14 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.security.DatabaseKeyUnavailable
+import app.payplan.core.data.sms.SmsAnswerRejected
+import app.payplan.core.data.sms.SmsInbox
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
 /**
@@ -29,7 +33,8 @@ import java.time.format.DateTimeParseException
  *     {"result": …}                         on success
  *     {"error": {"code": "…", "message": "…"}}  on failure
  *
- * Error codes: `key_unavailable` (the database key is lost: offer restore,
+ * Error codes: `rejected` (an SMS answer for an item that changed meanwhile),
+ * `key_unavailable` (the database key is lost: offer restore,
  * never start empty; ADR-0005), `storage` (disk or SQLCipher failure, may be
  * retried), `bad_request` and `unknown_method` (JavaScript bugs). Anything else
  * is a programming error here and is thrown, so it crashes loudly.
@@ -42,6 +47,8 @@ class PayPlanStore(
     private val plans: PlanRepository,
     private val spends: SpendRepository,
     private val cycles: CycleRepository,
+    private val sms: SmsInbox,
+    private val zone: ZoneId,
 ) {
     suspend fun call(
         method: String,
@@ -57,6 +64,8 @@ class PayPlanStore(
             JSONObject().put("result", handler(parsed) ?: JSONObject.NULL).toString()
         } catch (e: BadRequest) {
             error("bad_request", e.message.orEmpty())
+        } catch (e: SmsAnswerRejected) {
+            error("rejected", e.message.orEmpty())
         } catch (e: DatabaseKeyUnavailable) {
             error("key_unavailable", "the database key is not available")
         } catch (e: Exception) {
@@ -166,7 +175,10 @@ class PayPlanStore(
                 saved(spend.validate()) { spends.add(spend) }
             },
             "ledger.deleteSpend" to h { r ->
-                spends.delete(r.requiredLong("id"))
+                val id = r.requiredLong("id")
+                // A spend from an SMS no longer counts as tracked (FR-31).
+                sms.spendDeleted(id)
+                spends.delete(id)
                 null
             },
             // Plan months (FR-36–FR-38): dates as the engine built them.
@@ -197,6 +209,71 @@ class PayPlanStore(
                     is MonthClose.Closed -> JSONObject().put("closed", result.review.toJson())
                     is MonthClose.AlreadyClosed -> JSONObject().put("alreadyClosed", result.review.toJson())
                 }
+            },
+            // Bank SMS (FR-27–FR-31): only the user's answers change the plan.
+            "sms.settings" to h { _ ->
+                val settings = sms.settings()
+                JSONObject()
+                    .put("enabled", settings.enabled)
+                    .put("askAfter", settings.askAfter?.toString() ?: JSONObject.NULL)
+                    .put("pending", sms.pendingCount())
+                    .put("unsorted", sms.unsortedCount())
+            },
+            "sms.setEnabled" to h { r ->
+                sms.setEnabled(r.requiredBoolean("enabled"))
+                null
+            },
+            "sms.askAfter" to h { r ->
+                sms.askAfter(date(r.requiredString("day")))
+                null
+            },
+            "sms.waiting" to h { _ -> sms.waiting().toJsonArray { it.toJson(zone) } },
+            "sms.answered" to h { _ -> sms.answered().toJsonArray { it.toJson(zone) } },
+            "sms.track" to h { r ->
+                val spendId =
+                    sms.track(
+                        id = r.requiredLong("id"),
+                        bucketName = r.requiredString("bucketName").also { if (it.isBlank()) throw BadRequest("bucketName is empty") },
+                        bucketKind = key(r.requiredString("bucketKind"), "bucket kind", BucketKind::fromKey),
+                        category = r.optionalString("category"),
+                    )
+                JSONObject().put("spendId", spendId)
+            },
+            "sms.dontTrack" to h { r ->
+                sms.dontTrack(r.requiredLong("id"), r.requiredBoolean("always"))
+                null
+            },
+            "sms.income" to h { r ->
+                sms.markIncome(r.requiredLong("id"), r.requiredLong("incomeSourceId"))
+                null
+            },
+            "sms.notInPlan" to h { r ->
+                sms.notInPlan(r.requiredLong("id"), r.requiredBoolean("always"))
+                null
+            },
+            "sms.later" to h { r ->
+                sms.later(r.requiredLong("id"))
+                null
+            },
+            "sms.applyMatch" to h { r ->
+                sms.applyMatch(r.requiredLong("id"))
+                null
+            },
+            "sms.undo" to h { r ->
+                sms.undo(r.requiredLong("id"))
+                null
+            },
+            "sms.accounts" to h { _ ->
+                sms.accounts().toJsonArray { JSONObject().put("last4", it.last4).put("tracked", it.tracked) }
+            },
+            "sms.setAccountTracked" to h { r ->
+                sms.setAccountTracked(r.requiredString("last4"), r.requiredBoolean("tracked"))
+                null
+            },
+            "sms.rules" to h { _ -> sms.rules().toJsonArray { JSONObject().put("id", it.id).put("match", it.match) } },
+            "sms.deleteRule" to h { r ->
+                sms.deleteRule(r.requiredLong("id"))
+                null
             },
         )
 
@@ -238,6 +315,10 @@ class PayPlanStore(
                 "spends" to "ledger",
                 "cycles" to "ledger",
                 "month_reviews" to "ledger",
+                "sms_transactions" to "sms",
+                "sms_rules" to "sms",
+                "sms_accounts" to "sms",
+                "sms_settings" to "sms",
             )
     }
 }

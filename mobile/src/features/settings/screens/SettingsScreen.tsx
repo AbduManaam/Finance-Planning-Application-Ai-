@@ -16,12 +16,15 @@ export interface SettingsScreenProps {
   /** Updates the app's strings right away. */
   onLanguage: (language: Language) => void;
   onBack: () => void;
+  /** Opens Bank SMS tracking (FR-27). */
+  onSms?: () => void;
 }
 
-/** Settings: language (FR-4) and the app lock (FR-3). */
+/** Settings: language (FR-4), the app lock (FR-3) and bank SMS tracking (FR-27). */
 export function SettingsScreen({
   onLanguage,
   onBack,
+  onSms,
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -80,6 +83,25 @@ export function SettingsScreen({
           <Switch value={settings.lockEnabled} />
         </View>
       </Pressable>
+
+      {onSms ? (
+        <Pressable
+          testID="open-sms-settings"
+          accessibilityRole="button"
+          onPress={onSms}
+          style={[styles.row, { borderColor: colors.surfaceVariant }]}
+        >
+          <View style={styles.text}>
+            <AppText variant="titleMedium">{s.sms.settingsRow}</AppText>
+            <AppText variant="bodyMedium" color="onSurfaceVariant">
+              {s.sms.privacy}
+            </AppText>
+          </View>
+          <AppText variant="titleMedium" importantForAccessibility="no">
+            ›
+          </AppText>
+        </Pressable>
+      ) : null}
 
       {settings.failed ? (
         <AppText variant="bodyMedium" color="error">

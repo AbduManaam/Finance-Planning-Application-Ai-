@@ -11,7 +11,7 @@ import androidx.room.Query
  * One spend (FR-25). Money is integer paise. The bucket is kept by name and
  * kind as the plan showed it when the spend was saved, so changing the rule
  * later never moves an old spend (FR-77: the plan's past stays readable).
- * `source` is `manual` until voice and SMS capture arrive (FR-26, FR-27).
+ * `source` is `manual` (FR-25) or `sms` (FR-27); voice comes later (FR-26).
  */
 @Entity(tableName = "spends", indices = [Index("spentOnEpochDay")])
 data class SpendEntity(
@@ -40,6 +40,9 @@ interface SpendDao {
         fromEpochDay: Long,
         toEpochDay: Long,
     ): List<SpendEntity>
+
+    @Query("SELECT * FROM spends WHERE id = :id")
+    suspend fun get(id: Long): SpendEntity?
 
     @Query("DELETE FROM spends WHERE id = :id")
     suspend fun delete(id: Long)

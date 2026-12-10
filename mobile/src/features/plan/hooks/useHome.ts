@@ -69,13 +69,15 @@ export interface HomeState {
    */
   add(spend: NewSpend): Promise<boolean>;
   remove(id: number): Promise<void>;
+  /** Reads the spends again, after they changed elsewhere (bank SMS answers). */
+  reload(): void;
 }
 
 /** Home after a plan is chosen: every amount comes from the engine. */
 export function useHome(): HomeState {
   const plan = usePlan();
   const [state, setState] = useState<
-    Omit<HomeState, 'check' | 'add' | 'remove' | 'startMonth'>
+    Omit<HomeState, 'check' | 'add' | 'remove' | 'startMonth' | 'reload'>
   >({
     loading: true,
     failed: false,
@@ -346,5 +348,7 @@ export function useHome(): HomeState {
     return true;
   }, [math, store, today, payDay, state.nextPayDay]);
 
-  return { ...state, check, add, remove, startMonth };
+  const reload = useCallback(() => setVersion(v => v + 1), []);
+
+  return { ...state, check, add, remove, startMonth, reload };
 }

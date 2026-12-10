@@ -1,5 +1,7 @@
 import {
   NavigationContainer,
+  createNavigationContainerRef,
+  useFocusEffect,
   type CompositeScreenProps,
   type NavigationProp,
 } from '@react-navigation/native';
@@ -14,7 +16,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import { Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
 import { onStoreChanged, store, StoreError } from '../core/store';
@@ -47,6 +49,11 @@ import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
+import { SmsReviewScreen } from '../features/sms/screens/SmsReviewScreen';
+import { SmsSettingsScreen } from '../features/sms/screens/SmsSettingsScreen';
+import { SmsSetupScreen } from '../features/sms/screens/SmsSetupScreen';
+import { useHome } from '../features/plan/hooks/useHome';
+import { usePlan } from '../features/plan/hooks/usePlan';
 import { I18nProvider, en, useStrings, type Language } from '../i18n';
 import { AppText, Button, Screen, useColors } from '../ui';
 import {
@@ -56,11 +63,16 @@ import {
   type Route,
   type RootStackParamList,
 } from './routes';
+import { useSmsHome } from './smsHome';
+
+/** Our own SMS notifications open this (SmsNotifier.REVIEW_URL). */
+const SMS_REVIEW_URL = 'payplan://sms';
 
 /** Pause on the OTP "Verified" tick before moving on. */
 const VERIFIED_PAUSE_MS = 600;
 
 const Root = createNativeStackNavigator<RootStackParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
 const Plan = createNativeStackNavigator<PlanStackParamList>();
 
 type RootProps<N extends keyof RootStackParamList> = NativeStackScreenProps<
@@ -141,6 +153,27 @@ function AppRoot(): React.JSX.Element {
     [],
   );
 
+  // A tap on a bank SMS notification opens the review list, once a plan exists.
+  const planReady =
+    boot !== 'loading' &&
+    boot !== 'unavailable' &&
+    boot.stack.some(r => r.name === 'home');
+  useEffect(() => {
+    if (!planReady) {
+      return;
+    }
+    const open = (url: string | null | undefined) => {
+      if (url === SMS_REVIEW_URL && navigationRef.isReady()) {
+        navigationRef.navigate('plan', { screen: 'smsReview' });
+      }
+    };
+    Linking.getInitialURL()
+      .then(open)
+      .catch(() => {});
+    const sub = Linking.addEventListener('url', e => open(e.url));
+    return () => sub.remove();
+  }, [planReady]);
+
   return (
     <SafeAreaProvider>
       {/* The app is light only (ui/theme), so the status bar icons stay dark. */}
@@ -156,7 +189,10 @@ function AppRoot(): React.JSX.Element {
           <Locked enabled={appLockEnabled}>
             <OnboardingProvider>
               <LanguageSetter.Provider value={setLanguage}>
-                <NavigationContainer initialState={navigationState(boot.stack)}>
+                <NavigationContainer
+                  ref={navigationRef}
+                  initialState={navigationState(boot.stack)}
+                >
                   <Root.Navigator screenOptions={{ headerShown: false }}>
                     <Root.Screen name="signIn" component={SignInRoute} />
                     <Root.Screen name="otp" component={OtpRoute} />
@@ -178,6 +214,11 @@ function AppRoot(): React.JSX.Element {
                       component={SetupOccupationRoute}
                     />
                     <Root.Screen name="setupGoal" component={SetupGoalRoute} />
+                    <Root.Screen name="smsSetup" component={SmsSetupRoute} />
+                    <Root.Screen
+                      name="smsSettings"
+                      component={SmsSettingsRoute}
+                    />
                   </Root.Navigator>
                 </NavigationContainer>
               </LanguageSetter.Provider>
@@ -320,7 +361,42 @@ function SettingsRoute({
   navigation,
 }: RootProps<'settings'>): React.JSX.Element {
   const setLanguage = React.useContext(LanguageSetter);
-  return <SettingsScreen onLanguage={setLanguage} onBack={navigation.goBack} />;
+  return (
+    <SettingsScreen
+      onLanguage={setLanguage}
+      onBack={navigation.goBack}
+      onSms={() => navigation.push('smsSettings')}
+    />
+  );
+}
+
+/** The phone's own settings for PayPlan, where a refused SMS permission is allowed. */
+const openAppSettings = () => {
+  Linking.openSettings().catch(() => {});
+};
+
+function SmsSetupRoute({
+  navigation,
+}: RootProps<'smsSetup'>): React.JSX.Element {
+  return (
+    <SmsSetupScreen
+      onBack={navigation.goBack}
+      onDone={navigation.goBack}
+      onOpenPhoneSettings={openAppSettings}
+    />
+  );
+}
+
+function SmsSettingsRoute({
+  navigation,
+}: RootProps<'smsSettings'>): React.JSX.Element {
+  return (
+    <SmsSettingsScreen
+      onBack={navigation.goBack}
+      onTurnOn={() => navigation.push('smsSetup')}
+      onOpenPhoneSettings={openAppSettings}
+    />
+  );
 }
 
 /** Back to Home after finishing a skipped step (FR-79). */
@@ -403,6 +479,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="planReady" component={PlanReadyRoute} />
         <Plan.Screen name="changePlan" component={ChangePlanRoute} />
         <Plan.Screen name="monthEnd" component={MonthEndRoute} />
+        <Plan.Screen name="smsReview" component={SmsReviewRoute} />
         <Plan.Screen name="ask" component={AskRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
@@ -543,10 +620,41 @@ function DataUnavailable({
   );
 }
 
+/** The review list gets the plan's buckets and incomes from Home's own figures. */
+function SmsReviewRoute({
+  navigation,
+}: PlanProps<'smsReview'>): React.JSX.Element {
+  const plan = usePlan();
+  const home = useHome();
+  return (
+    <SmsReviewScreen
+      buckets={home.buckets.map(b => ({ name: b.name, kind: b.kind }))}
+      incomes={plan.incomes.map(i => ({
+        id: i.id,
+        name: i.name,
+        salary: i.type === 'salary' && i.frequency === 'monthly',
+      }))}
+      salaryDue={home.salary !== 'none'}
+      onStartMonth={home.startMonth}
+      onBack={navigation.goBack}
+    />
+  );
+}
+
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   const setup = useFinishSetup();
+  const sms = useSmsHome();
+  // Spends may have changed on another screen (bank SMS answers).
+  const [refresh, setRefresh] = useState(0);
+  useFocusEffect(useCallback(() => setRefresh(r => r + 1), []));
   return (
     <HomeScreen
+      refresh={refresh}
+      sms={{
+        ...sms,
+        onOpen: () => navigation.push('smsReview'),
+        onSetUp: () => navigation.navigate('smsSetup'),
+      }}
       onSettings={() => navigation.navigate('settings')}
       onChangePlan={() => navigation.push('rules')}
       onReview={() => navigation.push('monthEnd')}

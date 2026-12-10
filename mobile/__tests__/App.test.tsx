@@ -14,6 +14,11 @@ jest.mock('../src/core/specs/NativePayPlanEngine', () => ({
   },
 }));
 
+jest.mock('../src/core/specs/NativePayPlanSms', () => ({
+  __esModule: true,
+  default: { catchUp: async () => 0, clearNotifications: () => {} },
+}));
+
 let mockProfile: object | null = null;
 let mockOpenFails = 0;
 jest.mock('../src/core/specs/NativePayPlanStore', () => ({

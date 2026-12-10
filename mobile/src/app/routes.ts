@@ -22,6 +22,8 @@ export type Route =
   | { name: 'setupAge' }
   | { name: 'setupOccupation' }
   | { name: 'setupGoal' }
+  | { name: 'smsSetup' }
+  | { name: 'smsSettings' }
   | PlanRoute;
 
 /** The plan screens, which share one PlanProvider. */
@@ -33,6 +35,7 @@ export type PlanRoute =
   | { name: 'planReady'; chosen: ChosenPlan }
   | { name: 'changePlan'; choice: PlanChoice }
   | { name: 'monthEnd' }
+  | { name: 'smsReview' }
   | { name: 'ask' }
   | { name: 'home' };
 
@@ -108,6 +111,7 @@ const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
   'planReady',
   'changePlan',
   'monthEnd',
+  'smsReview',
   'ask',
   'home',
 ]);
