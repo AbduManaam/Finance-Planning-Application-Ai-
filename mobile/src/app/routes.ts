@@ -1,4 +1,5 @@
 import type { OtpRequest } from '../features/auth/hooks/useSignIn';
+import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 
 /** Every screen the app can show. React Navigation replaces this stack later. */
 export type Route =
@@ -11,7 +12,15 @@ export type Route =
   | { name: 'fixed' }
   | { name: 'goal' }
   | { name: 'payer' }
-  | { name: 'onboardingDone' };
+  | PlanRoute;
+
+/** The plan screens, which share one PlanProvider. */
+export type PlanRoute =
+  | { name: 'rules' }
+  | { name: 'ruleDetail'; key: string }
+  | { name: 'custom' }
+  | { name: 'zero' }
+  | { name: 'planReady'; chosen: ChosenPlan };
 
 export type OnboardingStepName =
   | 'about_you'
@@ -53,6 +62,6 @@ export function resumeStack(step: OnboardingStepName | null): Route[] {
         { name: 'goal' },
       ];
     case 'done':
-      return [{ name: 'onboardingDone' }];
+      return [{ name: 'rules' }];
   }
 }

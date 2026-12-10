@@ -11,6 +11,15 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock('../../core/specs/NativePayPlanEngine', () => ({
+  __esModule: true,
+  default: {
+    call: jest.fn(async () =>
+      JSON.stringify({ error: { code: 'test', message: 'no engine' } }),
+    ),
+    contractVersion: () => 1,
+  },
+}));
 jest.mock('../../core/specs/NativePayPlanStore', () => ({
   __esModule: true,
   default: { call: jest.fn(), onChanged: jest.fn() },

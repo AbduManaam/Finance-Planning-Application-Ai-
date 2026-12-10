@@ -1,0 +1,21 @@
+{
+  "method": "plannableIncome",
+  "request": {
+    "incomes": [
+      {
+        "frequency": "monthly",
+        "amount": 4500000
+      },
+      {
+        "frequency": "irregular",
+        "amount": 800000,
+        "minimum": 500000
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "income": 5000000
+    }
+  }
+}

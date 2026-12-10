@@ -1,0 +1,92 @@
+{
+  "method": "ruleSummary",
+  "request": {
+    "toPlan": 2700000,
+    "rule": {
+      "id": "r75",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1000
+        }
+      ]
+    },
+    "daysInCycle": 30,
+    "investCounts": true,
+    "start": "2026-11",
+    "goals": [
+      {
+        "name": "Emergency fund",
+        "target": 5400000,
+        "saved": 0
+      },
+      {
+        "name": "Manali trip",
+        "target": 4000000,
+        "saved": 0
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "amount": 2025000
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "amount": 405000
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "amount": 270000
+        }
+      ],
+      "totals": {
+        "spend": 2025000,
+        "invest": 405000,
+        "save": 270000
+      },
+      "spend": {
+        "month": 2025000,
+        "week": 472500,
+        "day": 67500
+      },
+      "setAside": {
+        "month": 675000,
+        "week": 157500,
+        "day": 22500
+      },
+      "goalsPerMonth": 675000,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "readyBy": "2027-06",
+          "alreadyReached": false,
+          "reachable": true
+        },
+        {
+          "name": "Manali trip",
+          "readyBy": "2027-12",
+          "alreadyReached": false,
+          "reachable": true
+        }
+      ]
+    }
+  }
+}

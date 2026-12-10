@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — MVP screens, batch 2: choosing a plan (React Native)
+
+- Add two engine methods (additive, no contract bump): `plannableIncome` adds up several incomes (monthly at their amount, irregular at their minimum) and `ruleSummary` returns a rule's buckets, month/week/day amounts and goal dates in one call. Two new golden files.
+- Add the rule list with the recommended badge (FR-19, FR-21), a rule detail with the user's own amounts per month, week and day and goal-ready months (FR-20), a custom split that only opens Choose at 100% (FR-22), zero-based with named jobs until ₹0 is left (FR-23), a confirm dialog before saving, and a Plan ready screen.
+- Onboarding suggests an emergency fund of 3 × fixed costs on the goal step; the old "all set" screen is replaced by the rule list.
+- Every number on these screens comes from the engine; screen tests replay calls recorded from the real Go engine on the Arjun fixtures.
+
 ## Unreleased — MVP screens, batch 1: sign-in and onboarding (React Native)
 
 - Add the shared design system for `mobile/`: `design/generate.mjs` now also emits `mobile/src/ui/theme/tokens.ts`; new bucket colours (Spend, Invest, Save) in `design/tokens.json`; `ui/components` (AppText, Button, Card, Chip, ChoiceRow, TextField, Sheet, Screen, AppMark) and string-only rupee formatting and parsing (`ui/format/money.ts`, no arithmetic on money).
