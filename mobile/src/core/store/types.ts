@@ -117,7 +117,9 @@ export type PlanChangeReason =
   | 'next_month'
   | 'future_month'
   | 'mid_month'
-  | 'goal_fix';
+  | 'goal_fix'
+  /** A scheduled change was cancelled (FR-49); not a change for FR-77. */
+  | 'cancel';
 
 export interface PlanVersion {
   id: number;

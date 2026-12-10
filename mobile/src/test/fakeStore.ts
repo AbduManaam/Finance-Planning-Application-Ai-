@@ -218,6 +218,13 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
             ...plans[plans.length - 1],
             createdAtEpochMs: 0,
           },
+    'plan.history': () =>
+      plans.map((p, i) => ({
+        id: i + 1,
+        planId: 1,
+        ...p,
+        createdAtEpochMs: i,
+      })),
     'plan.choose': r => {
       plans = [
         ...plans,

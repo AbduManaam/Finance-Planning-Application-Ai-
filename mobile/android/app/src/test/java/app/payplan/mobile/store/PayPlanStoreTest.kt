@@ -320,7 +320,7 @@ private class FakePlans : PlanRepository {
         reason: PlanChangeReason,
         effectiveFrom: LocalDate,
     ): PlanChangeResult {
-        if (reason != PlanChangeReason.Onboarding && versions.any { it.reason != PlanChangeReason.Onboarding }) {
+        if (reason.countsAsChange && versions.any { it.reason.countsAsChange }) {
             return PlanChangeResult.AlreadyChangedToday(today, today.plusDays(1))
         }
         val v = PlanVersion(versions.size + 1L, planId, rule, splitJson, effectiveFrom, reason, Instant.EPOCH)

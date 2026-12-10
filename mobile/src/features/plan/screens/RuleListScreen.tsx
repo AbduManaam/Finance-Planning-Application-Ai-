@@ -35,7 +35,7 @@ export function RuleListScreen({
   return (
     <Screen
       testID="rule-list"
-      title={s.plan.chooseTitle}
+      title={plan.current ? s.change.title : s.plan.chooseTitle}
       subtitle={
         plan.base
           ? s.plan.chooseSubtitle(formatRupees(plan.base.toPlan))

@@ -5,6 +5,7 @@ import type {
 } from '@react-navigation/native';
 import type { OtpRequest } from '../features/auth/hooks/useSignIn';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
+import type { PlanChoice } from '../features/plan/hooks/useChangePlan';
 
 /** Every screen the app can show, with its parameters. */
 export type Route =
@@ -30,6 +31,7 @@ export type PlanRoute =
   | { name: 'custom' }
   | { name: 'zero' }
   | { name: 'planReady'; chosen: ChosenPlan }
+  | { name: 'changePlan'; choice: PlanChoice }
   | { name: 'home' };
 
 export type OnboardingStepName =
@@ -102,6 +104,7 @@ const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
   'custom',
   'zero',
   'planReady',
+  'changePlan',
   'home',
 ]);
 

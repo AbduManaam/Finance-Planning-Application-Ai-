@@ -13,8 +13,15 @@ import {
   type Goal,
   type IncomeSource,
   type PayPlanStore,
+  type PlanChangeReason,
   type PlanVersion,
 } from '../../../core/store';
+import {
+  planAt,
+  readSplit,
+  scheduledChange,
+  withoutMoves,
+} from '../../../domain/planVersions';
 import {
   PlanMath,
   SPEND_FLOOR,
@@ -25,6 +32,7 @@ import {
   type RuleSummary,
 } from '../../../domain/plan';
 
+export type { PlanVersion } from '../../../core/store';
 export type {
   Afford,
   Allocation,
@@ -57,8 +65,12 @@ export interface PlanState {
   goals: Goal[];
   incomes: IncomeSource[];
   zeroRecommended: boolean;
-  /** The saved plan, or null before the user chooses one. */
+  /** The plan in force today, or null before the user chooses one. */
   current: PlanVersion | null;
+  /** A change saved for a later month and not cancelled (FR-49). */
+  scheduled: PlanVersion | null;
+  /** Every saved version, oldest first (FR-50). */
+  history: PlanVersion[];
   /** The user's lowest comfortable spend a day, in paise. */
   dailyFloor: number;
   /** Today, fixed while the screens are open so every figure uses one date. */
@@ -71,6 +83,17 @@ export interface PlanState {
   reload(): Promise<void>;
   /** Saves the rule as the plan from today (FR-77 does not count onboarding, Q-N). */
   choose(rule: Rule, splitJson: string): Promise<ChooseResult | null>;
+  /**
+   * Saves a change as a new version (FR-45, FR-46, FR-50): right now (the
+   * split carries the engine's moves, FR-48), or from a pay date ahead.
+   */
+  change(
+    splitJson: string,
+    rule: Rule,
+    when: { kind: 'now' } | { kind: 'from'; day: string; nextMonth: boolean },
+  ): Promise<ChooseResult | null>;
+  /** Cancels the scheduled change: the plan in force carries on (FR-49). */
+  cancelScheduled(): Promise<ChooseResult | null>;
 }
 
 const Context = createContext<PlanState | null>(null);
@@ -105,6 +128,8 @@ export function PlanProvider({
       | 'incomes'
       | 'zeroRecommended'
       | 'current'
+      | 'scheduled'
+      | 'history'
       | 'dailyFloor'
     >
   >({
@@ -116,6 +141,8 @@ export function PlanProvider({
     incomes: [],
     zeroRecommended: false,
     current: null,
+    scheduled: null,
+    history: [],
     dailyFloor: SPEND_FLOOR,
   });
   const [fixedToday] = useState(today);
@@ -130,7 +157,12 @@ export function PlanProvider({
         store.goals(),
         store.planId(),
       ]);
-      const current = await store.currentPlan(planId);
+      const history = [...(await store.planHistory(planId))].sort(
+        (a, b) => a.id - b.id,
+      );
+      const day = isoDate(fixedToday);
+      const current = planAt(history, day);
+      const scheduled = scheduledChange(history, day);
       const dailyFloor = profile?.dailyFloorPaise ?? SPEND_FLOOR;
       const ordered = [...goals].sort((a, b) => a.priority - b.priority);
       const base = await fixedMath.base(incomes, costs);
@@ -187,6 +219,8 @@ export function PlanProvider({
         incomes,
         zeroRecommended: suggested === 'zero',
         current,
+        scheduled,
+        history,
         dailyFloor,
       });
     } catch (e) {
@@ -218,7 +252,7 @@ export function PlanProvider({
           effectiveFrom: isoDate(fixedToday),
         });
         if ('saved' in r) {
-          setState(s => ({ ...s, current: r.saved }));
+          setState(s => ({ ...s, current: r.saved, history: [r.saved] }));
         }
         return r;
       } catch (e) {
@@ -231,6 +265,66 @@ export function PlanProvider({
     [store, fixedToday],
   );
 
+  const save = useCallback(
+    async (
+      rule: string,
+      splitJson: string,
+      reason: PlanChangeReason,
+      effectiveFrom: string,
+    ): Promise<ChooseResult | null> => {
+      try {
+        const planId = await store.planId();
+        const r = await store.choosePlan({
+          planId,
+          rule,
+          splitJson,
+          reason,
+          effectiveFrom,
+        });
+        if ('saved' in r) {
+          await reload();
+        }
+        return r;
+      } catch (e) {
+        if (e instanceof StoreError) {
+          return null;
+        }
+        throw e;
+      }
+    },
+    [store, reload],
+  );
+
+  const change = useCallback(
+    (
+      splitJson: string,
+      rule: Rule,
+      when: { kind: 'now' } | { kind: 'from'; day: string; nextMonth: boolean },
+    ) =>
+      when.kind === 'now'
+        ? save(rule.id, splitJson, 'mid_month', isoDate(fixedToday))
+        : save(
+            rule.id,
+            splitJson,
+            when.nextMonth ? 'next_month' : 'future_month',
+            when.day,
+          ),
+    [save, fixedToday],
+  );
+
+  const cancelScheduled = useCallback(async () => {
+    const { current, scheduled } = state;
+    if (current === null || scheduled === null) {
+      return null;
+    }
+    return save(
+      current.rule,
+      withoutMoves(current.splitJson),
+      'cancel',
+      scheduled.effectiveFrom,
+    );
+  }, [save, state]);
+
   const value = useMemo<PlanState>(
     () => ({
       ...state,
@@ -240,8 +334,19 @@ export function PlanProvider({
       store,
       reload,
       choose,
+      change,
+      cancelScheduled,
     }),
-    [state, fixedToday, fixedMath, store, reload, choose],
+    [
+      state,
+      fixedToday,
+      fixedMath,
+      store,
+      reload,
+      choose,
+      change,
+      cancelScheduled,
+    ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -263,4 +368,13 @@ export function percentOf(bp: number): number {
 /** "75·15·10" from a rule's shares. */
 export function sharesLabel(rule: Rule): string {
   return (rule.buckets ?? []).map(b => percentOf(b.bp)).join('·');
+}
+
+/** The rule a saved version holds; a zero-based plan has id "zero". */
+export function versionRule(v: PlanVersion): Rule | null {
+  const split = readSplit(v.splitJson);
+  if (split === null) {
+    return null;
+  }
+  return split.kind === 'rule' ? split.rule : { id: 'zero' };
 }

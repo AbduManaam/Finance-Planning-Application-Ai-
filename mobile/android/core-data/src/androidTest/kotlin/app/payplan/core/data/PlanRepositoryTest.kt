@@ -130,6 +130,18 @@ class PlanRepositoryTest {
         }
 
     @Test
+    fun cancellingAScheduledChangeIsNotADayChange() =
+        runBlocking {
+            // FR-49: a change scheduled for 1 January is cancelled the same day.
+            val plan = repo().planId()
+            repo().choose(plan, "r75", r75, PlanChangeReason.Onboarding, LocalDate.of(2026, 12, 1))
+            repo().choose(plan, "r50", r75, PlanChangeReason.NextMonth, LocalDate.of(2027, 1, 1))
+            val cancel = repo().choose(plan, "r75", r75, PlanChangeReason.Cancel, LocalDate.of(2027, 1, 1))
+            assertEquals(PlanChangeResult.Saved::class.java, cancel.javaClass)
+            assertEquals(3, repo().history(plan).size)
+        }
+
+    @Test
     fun theNextDayTheRuleCanChangeAgain() =
         runBlocking {
             val plan = repo().planId()

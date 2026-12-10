@@ -37,6 +37,7 @@ import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 import { useFinishSetup } from '../features/plan/hooks/useFinishSetup';
 import { PlanProvider } from '../features/plan/hooks/usePlan';
+import { ChangePlanScreen } from '../features/plan/screens/ChangePlanScreen';
 import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
 import { HomeScreen } from '../features/plan/screens/HomeScreen';
 import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
@@ -398,6 +399,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="custom" component={CustomRoute} />
         <Plan.Screen name="zero" component={ZeroRoute} />
         <Plan.Screen name="planReady" component={PlanReadyRoute} />
+        <Plan.Screen name="changePlan" component={ChangePlanRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
@@ -429,6 +431,7 @@ function RulesRoute({ navigation }: PlanProps<'rules'>): React.JSX.Element {
       onOpen={key => navigation.push('ruleDetail', { key })}
       onCustom={() => navigation.push('custom')}
       onZero={() => navigation.push('zero')}
+      onBack={navigation.canGoBack() ? navigation.goBack : undefined}
     />
   );
 }
@@ -442,6 +445,7 @@ function RuleDetailRoute({
       optionKey={route.params.key}
       onBack={navigation.goBack}
       onChosen={useChosen(navigation)}
+      onChange={choice => navigation.push('changePlan', { choice })}
     />
   );
 }
@@ -451,6 +455,7 @@ function CustomRoute({ navigation }: PlanProps<'custom'>): React.JSX.Element {
     <CustomSplitScreen
       onBack={navigation.goBack}
       onChosen={useChosen(navigation)}
+      onChange={choice => navigation.push('changePlan', { choice })}
     />
   );
 }
@@ -460,6 +465,7 @@ function ZeroRoute({ navigation }: PlanProps<'zero'>): React.JSX.Element {
     <ZeroBasedScreen
       onBack={navigation.goBack}
       onChosen={useChosen(navigation)}
+      onChange={choice => navigation.push('changePlan', { choice })}
     />
   );
 }
@@ -472,6 +478,20 @@ function PlanReadyRoute({
     <PlanReadyScreen
       chosen={route.params.chosen}
       onHome={() => navigation.reset({ index: 0, routes: [{ name: 'home' }] })}
+    />
+  );
+}
+
+/** After a change is saved, Home shows the plan as it now stands. */
+function ChangePlanRoute({
+  navigation,
+  route,
+}: PlanProps<'changePlan'>): React.JSX.Element {
+  return (
+    <ChangePlanScreen
+      choice={route.params.choice}
+      onBack={navigation.goBack}
+      onDone={() => navigation.reset({ index: 0, routes: [{ name: 'home' }] })}
     />
   );
 }
@@ -504,6 +524,7 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   return (
     <HomeScreen
       onSettings={() => navigation.navigate('settings')}
+      onChangePlan={() => navigation.push('rules')}
       setup={setup}
       onFinish={item =>
         navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')

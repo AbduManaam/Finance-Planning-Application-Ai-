@@ -11,6 +11,7 @@ import {
 } from '../../../ui';
 import { BucketList } from '../components/BucketList';
 import { ChooseRule, type ChosenPlan } from '../components/ChooseRule';
+import type { PlanChoice } from '../hooks/useChangePlan';
 import { GoalDates } from '../components/GoalDates';
 import { PeriodSummary } from '../components/PeriodSummary';
 import { ruleName, ruleText } from '../components/text';
@@ -20,6 +21,8 @@ export interface RuleDetailScreenProps {
   optionKey: string;
   onBack: () => void;
   onChosen: (chosen: ChosenPlan) => void;
+  /** Once a plan is saved: opens the change screen (FR-45). */
+  onChange?: (choice: PlanChoice) => void;
 }
 
 /** One rule in full: how it works, the split, periods, goal dates, good for / trade-off. */
@@ -27,6 +30,7 @@ export function RuleDetailScreen({
   optionKey,
   onBack,
   onChosen,
+  onChange,
 }: RuleDetailScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -53,6 +57,7 @@ export function RuleDetailScreen({
           spend={summary.spend}
           goals={summary.goals}
           onChosen={onChosen}
+          onChange={onChange}
         />
       }
     >

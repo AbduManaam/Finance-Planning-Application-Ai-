@@ -9,6 +9,7 @@ import {
   payDateOfMonth,
   payDayOf,
 } from '../../../domain/cycle';
+import { changesWithin, planAt, readSplit } from '../../../domain/planVersions';
 
 export type { Spend } from '../../../core/store';
 import {
@@ -41,6 +42,8 @@ export interface HomeState {
   daysLeft: number;
   goalDates: GoalDate[];
   goalsPerMonth: number;
+  /** Days in the whole pay month, from its pay date (a change right now). */
+  daysInCycle: number;
   /** This cycle's saved spends, newest first. */
   spends: Spend[];
   /** The plan month running now (FR-36). */
@@ -65,31 +68,6 @@ export interface HomeState {
   remove(id: number): Promise<void>;
 }
 
-type Saved =
-  | { kind: 'rule'; rule: Rule }
-  | { kind: 'zero'; amount: number; jobs: Allocation[] };
-
-/** The saved split, as written by the rule screens (shares or named jobs). */
-function readSaved(splitJson: string): Saved | null {
-  try {
-    const v = JSON.parse(splitJson) as {
-      id?: string;
-      amount?: number;
-      jobs?: Allocation[];
-    };
-    if (v.id === 'zero') {
-      return Array.isArray(v.jobs) && Number.isSafeInteger(v.amount)
-        ? { kind: 'zero', amount: v.amount as number, jobs: v.jobs }
-        : null;
-    }
-    return typeof v.id === 'string'
-      ? { kind: 'rule', rule: v as unknown as Rule }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Home after a plan is chosen: every amount comes from the engine. */
 export function useHome(): HomeState {
   const plan = usePlan();
@@ -104,6 +82,7 @@ export function useHome(): HomeState {
     spendLeft: 0,
     daily: 0,
     daysLeft: plan.days,
+    daysInCycle: plan.days,
     goalDates: [],
     goalsPerMonth: 0,
     spends: [],
@@ -113,7 +92,17 @@ export function useHome(): HomeState {
   });
   /** Bumped after a spend is saved or removed, to read the spends again. */
   const [version, setVersion] = useState(0);
-  const { math, store, today, goals, base, current, loading, incomes } = plan;
+  const {
+    math,
+    store,
+    today,
+    goals,
+    base,
+    current,
+    loading,
+    incomes,
+    history,
+  } = plan;
   const payDay = payDayOf(incomes);
 
   useEffect(() => {
@@ -123,15 +112,58 @@ export function useHome(): HomeState {
     let live = true;
     const fail = () =>
       live && setState(s => ({ ...s, loading: false, failed: true }));
-    const saved = current ? readSaved(current.splitJson) : null;
-    if (current === null || saved === null || base === null) {
+    if (current === null || base === null) {
       fail();
       return;
     }
     const day = isoDay(today);
     (async () => {
+      // The month running now; the first one starts when the plan does
+      // (part-way through a pay month, its amount shared by the days left).
+      let cycle: Cycle | null;
+      let spends: Spend[];
+      try {
+        cycle = await store.currentCycle();
+        if (cycle === null) {
+          const scheduled = latestPayDate(day, payDay);
+          // The first plan's start, not a later change's (FR-48 keeps the
+          // month that a change made right now falls in).
+          const first = history[0] ?? current;
+          const start =
+            first.effectiveFrom > scheduled ? first.effectiveFrom : scheduled;
+          const built = await math.cycle(
+            scheduled,
+            start <= day ? start : day,
+            payDay,
+          );
+          if (built === null) {
+            return fail();
+          }
+          const r = await store.startCycle({
+            ...built,
+            partial: built.start > built.scheduled,
+          });
+          cycle = 'started' in r ? r.started : r.alreadyStarted;
+        }
+        spends = await store.spends(cycle.start, day);
+      } catch {
+        return fail();
+      }
+      // The month's plan is the version in force when it began; changes made
+      // right now since then move money for the rest of it (FR-46, FR-48).
+      const anchor =
+        cycle.start > cycle.scheduled ? cycle.start : cycle.scheduled;
+      const monthBase = planAt(history, anchor) ?? current;
+      const changes = changesWithin(history, monthBase, anchor, day);
+      const inForce =
+        changes.length > 0 ? changes[changes.length - 1] : monthBase;
+      const baseSplit = readSplit(monthBase.splitJson);
+      const saved = readSplit(inForce.splitJson);
+      if (baseSplit === null || saved === null) {
+        return fail();
+      }
       let buckets: Allocation[];
-      let spendMonth: number;
+      let spendMonth = 0;
       let goalDates: GoalDate[] = [];
       let goalsPerMonth = 0;
       let rule: Rule;
@@ -154,35 +186,17 @@ export function useHome(): HomeState {
         buckets = saved.jobs;
         spendMonth = r.totals.spend;
       }
-      // The month running now; the first one starts when the plan does
-      // (part-way through a pay month, its amount shared by the days left).
-      let cycle: Cycle | null;
-      let spends: Spend[];
-      try {
-        cycle = await store.currentCycle();
-        if (cycle === null) {
-          const scheduled = latestPayDate(day, payDay);
-          const start =
-            current.effectiveFrom > scheduled
-              ? current.effectiveFrom
-              : scheduled;
-          const built = await math.cycle(
-            scheduled,
-            start <= day ? start : day,
-            payDay,
-          );
-          if (built === null) {
-            return fail();
-          }
-          const r = await store.startCycle({
-            ...built,
-            partial: built.start > built.scheduled,
-          });
-          cycle = 'started' in r ? r.started : r.alreadyStarted;
+      if (monthBase.id !== inForce.id) {
+        // Spend starts from the month's own plan (a share rule: a change
+        // right now needs one); each change since moved part of it.
+        const r =
+          baseSplit.kind === 'rule'
+            ? await math.summary(base.toPlan, baseSplit.rule, [], today)
+            : null;
+        if (r === null || !r.ok) {
+          return fail();
         }
-        spends = await store.spends(cycle.start, day);
-      } catch {
-        return fail();
+        spendMonth = r.value.totals.spend;
       }
       // A late salary keeps the old month running (FR-37). What is left is
       // spread over up to 5 more days rather than offered all at once today.
@@ -205,6 +219,18 @@ export function useHome(): HomeState {
         }
         spendMonth = share;
       }
+      if (changes.length > 0) {
+        const moved = await math.sum([
+          spendMonth,
+          ...changes
+            .map(c => readSplit(c.splitJson))
+            .map(v => (v?.kind === 'rule' && v.moves ? v.moves.spend : 0)),
+        ]);
+        if (moved === null) {
+          return fail();
+        }
+        spendMonth = moved;
+      }
       const status = await math.spendStatus(
         spendMonth,
         spends
@@ -225,6 +251,7 @@ export function useHome(): HomeState {
           spendLeft: status.spendLeft,
           daily: status.daily,
           daysLeft,
+          daysInCycle: daysFrom(cycle.scheduled, cycle.end) + 1,
           goalDates,
           goalsPerMonth,
           spends,
@@ -237,7 +264,18 @@ export function useHome(): HomeState {
     return () => {
       live = false;
     };
-  }, [loading, current, base, goals, math, store, today, payDay, version]);
+  }, [
+    loading,
+    current,
+    history,
+    base,
+    goals,
+    math,
+    store,
+    today,
+    payDay,
+    version,
+  ]);
 
   const check = useCallback(
     (price: number) =>

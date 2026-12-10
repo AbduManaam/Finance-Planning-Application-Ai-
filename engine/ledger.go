@@ -64,3 +64,23 @@ func FirstCycleBudget(amount Paise, daysLeft, daysInCycle int) (Paise, error) {
 	}
 	return FloorRupee(amount * Paise(daysLeft) / Paise(daysInCycle)), nil
 }
+
+// Sum adds amounts for the app, which never adds money itself (CLAUDE.md):
+// for example this month's goal money after a change now (FR-47). Signed
+// amounts are allowed; the result must stay within ±MaxAmount.
+func Sum(amounts []Paise) (Paise, error) {
+	if len(amounts) > MaxSpends {
+		return 0, ErrTooManySpends
+	}
+	var total Paise
+	for _, a := range amounts {
+		if !InRange(a) {
+			return 0, ErrOutOfRange
+		}
+		total += a
+	}
+	if !InRange(total) {
+		return 0, ErrOutOfRange
+	}
+	return total, nil
+}

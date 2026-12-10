@@ -59,12 +59,12 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-42 | The app shall alert when a bucket reaches 80% and 100% used | Must | M5 | | | ⬜ |
 | FR-43 | The app shall send salary-day, bill-due and weekly-summary alerts | Must | M5 | | | ⬜ |
 | FR-44 | The user shall choose which alerts to receive and set quiet hours | Must | M5 | | | ⬜ |
-| FR-45 | The user shall change the plan (rule, percentages, incomes, fixed costs, goals) from th… | Must | M7 | | | ⬜ |
-| FR-46 | The user shall choose when the change starts: right now, next month, or a picked month… | Must | M7 | | | ⬜ |
-| FR-47 | Before saving, the app shall show before → after: spend left, daily spend, extra saved,… | Must | M7 | | | ⬜ |
-| FR-48 | A change "right now" shall keep money already spent and apply the new rule only to the… | Must | M1, M7 | engine/replan.go | TestFixtureChangeNow10Dec, TestPropertyReplanConserves, FuzzReplan | 🟨 |
-| FR-49 | A future change shall show as Scheduled with Edit and Cancel until it starts | Must | M7 | | | ⬜ |
-| FR-50 | Every change shall create a new plan version; old versions are kept for history | Must | M7 | | | ⬜ |
+| FR-45 | The user shall change the plan (rule, percentages, incomes, fixed costs, goals) from th… | Must | M7 | mobile/src/features/plan/screens/ChangePlanScreen.tsx, components/ChooseRule.tsx | change.test.tsx: once a plan is saved, choosing a rule opens the change screen | 🟨 |
+| FR-46 | The user shall choose when the change starts: right now, next month, or a picked month… | Must | M7 | mobile/src/features/plan/hooks/useChangePlan.ts, hooks/usePlan.tsx | change.test.tsx: change from a month | ✅ |
+| FR-47 | Before saving, the app shall show before → after: spend left, daily spend, extra saved,… | Must | M7 | mobile/src/features/plan/hooks/useChangePlan.ts, screens/ChangePlanScreen.tsx | change.test.tsx: change now, change from a month | ✅ |
+| FR-48 | A change "right now" shall keep money already spent and apply the new rule only to the… | Must | M1, M7 | engine/replan.go, mobile/src/features/plan/hooks/useHome.ts | TestFixtureChangeNow10Dec, TestPropertyReplanConserves, FuzzReplan, change.test.tsx: change now | ✅ |
+| FR-49 | A future change shall show as Scheduled with Edit and Cancel until it starts | Must | M7 | mobile/src/domain/planVersions.ts, screens/HomeScreen.tsx, core-data PlanVersions.kt (cancel) | change.test.tsx: cancel; PlanRepositoryTest.cancellingAScheduledChangeIsNotADayChange | ✅ |
+| FR-50 | Every change shall create a new plan version; old versions are kept for history | Must | M7 | mobile/src/domain/planVersions.ts, screens/HomeScreen.tsx (history) | change.test.tsx; PlanRepositoryTest | ✅ |
 | FR-51 | At cycle end the app shall show a review: saved vs plan, top spending categories, goal-… | Must | M9 | | | ⬜ |
 | FR-52 | Unspent Spend shall roll to Save by default (or to next month's Spend if the user chooses) | Must | M1, M9 | engine/rollover.go | TestFixtureDecemberSplitAndRollover | 🟨 |
 | FR-53 | The user shall share a summary card with amounts hidden | Should | M9 | | | ⬜ |

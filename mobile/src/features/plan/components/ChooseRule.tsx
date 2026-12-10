@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStrings } from '../../../i18n';
 import { AppText, Button, Dialog } from '../../../ui';
+import type { PlanChoice } from '../hooks/useChangePlan';
 import {
   usePlan,
   type GoalDate,
@@ -16,7 +17,11 @@ export interface ChosenPlan {
   goals: GoalDate[];
 }
 
-/** "Choose this rule" with the confirm dialog: nothing is saved before Confirm. */
+/**
+ * "Choose this rule" with the confirm dialog: nothing is saved before Confirm.
+ * Once a plan is saved, the button opens the change screen instead (FR-45),
+ * where the before → after is shown first.
+ */
 export function ChooseRule({
   rule,
   name,
@@ -25,6 +30,7 @@ export function ChooseRule({
   goals = [],
   disabled = false,
   onChosen,
+  onChange,
 }: {
   rule: Rule;
   name: string;
@@ -33,6 +39,7 @@ export function ChooseRule({
   goals?: GoalDate[];
   disabled?: boolean;
   onChosen: (chosen: ChosenPlan) => void;
+  onChange?: (choice: PlanChoice) => void;
 }): React.JSX.Element {
   const s = useStrings();
   const plan = usePlan();
@@ -55,6 +62,17 @@ export function ChooseRule({
       onChosen({ name, spend, goals });
     }
   };
+
+  if (plan.current !== null && onChange) {
+    return (
+      <Button
+        testID="choose"
+        label={s.change.changeTo}
+        disabled={disabled || spend === null}
+        onPress={() => onChange({ rule, name, splitJson })}
+      />
+    );
+  }
 
   return (
     <>
