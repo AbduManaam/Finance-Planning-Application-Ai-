@@ -141,7 +141,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | NFR-10 | Security | Access token 15 min, refresh token rotated; admin 2FA, 30-min admin sessions | M0, M11 | ADR-0002 T-5, T-8 | 📄 |
 | NFR-11 | Privacy | Read on phone only; OTPs skipped; SMS text never uploaded | M0, M11 | ADR-0002 T-2 | 📄 |
 | NFR-12 | Privacy | Only bucket totals and goal dates, computed on the phone per request; never SMS text or merchant history | M0, M11 | ADR-0001 §2.6, ADR-0002 T-11 | 📄 |
-| NFR-13 | Privacy / legal | Consent screen, data export, account delete within 30 days | M0, M11 | ADR-0002 T-15 | 📄 |
+| NFR-13 | Privacy / legal | Consent screen, data export, account delete within 30 days | M0, M11 | ADR-0002 T-15; docs/legal/ (privacy policy, terms, promise checklist) | 📄 |
 | NFR-14 | Reliability | 99.5% monthly | M10, M11 |  | ⬜ |
 | NFR-15 | Reliability | Daily database backup; restore tested monthly; recovery within 4 h | M10, M11 |  | ⬜ |
 | NFR-16 | Reliability | SMS capture and alerts survive app close and phone restart on top 5 Indian phone brands | M10, M11 |  | ⬜ |

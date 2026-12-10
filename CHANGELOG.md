@@ -1,27 +1,9 @@
 # Changelog
 
-## Unreleased — React Native migration, phase 3: navigation and lock screen (FR-3, ADR-0007)
-
-- Move every screen onto React Navigation 7 (native stack, `react-native-screens`). The plan screens share one PlanProvider in a nested stack; Android back and transitions come from the navigator; the app still reopens where the user left off.
-- Add the lock screen (English and Malayalam): with App lock on, it covers the app at start and after a minute away, asks for the phone's unlock at once and again from its Unlock button. The app underneath stays mounted and is hidden from screen readers.
-
-## Unreleased — MVP screens, batch 3: Home and a demo APK (React Native)
-
-- Add Home after a plan is chosen (FR-41): safe to spend today, Spend left this month, the plan's buckets and goal dates. "Add a spend" shows the engine's afford verdict and the new daily amount before the spend is added (FR-54). Spends are kept for the session only until spend storage lands.
-- Reopening the app goes straight to Home once a plan is saved.
-- Add a `preview` build type and CI artifact `payplan-rn-preview-apk`: JavaScript bundled, R8, debug-signed, demo sign-in (code 123456) on. Release builds are unchanged.
-
 ## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
 
 - Add the `PayPlanLock` TurboModule: the phone's own unlock (fingerprint, face, PIN, pattern or password) and the process-wide lock state, which locks at start and after a minute in the background. The lock policy and its tests are ported unchanged from the Kotlin app.
 - Add `src/core/lock` and the `useAppLock` hook in `src/features/lock`: the app is gated only when the lock is on and an unlock is due; turning it on needs a phone screen lock and one successful unlock; turning it off is always allowed. The lock screen itself comes with the navigation work.
-
-## Unreleased — MVP screens, batch 2: choosing a plan (React Native)
-
-- Add two engine methods (additive, no contract bump): `plannableIncome` adds up several incomes (monthly at their amount, irregular at their minimum) and `ruleSummary` returns a rule's buckets, month/week/day amounts and goal dates in one call. Two new golden files.
-- Add the rule list with the recommended badge (FR-19, FR-21), a rule detail with the user's own amounts per month, week and day and goal-ready months (FR-20), a custom split that only opens Choose at 100% (FR-22), zero-based with named jobs until ₹0 is left (FR-23), a confirm dialog before saving, and a Plan ready screen.
-- Onboarding suggests an emergency fund of 3 × fixed costs on the goal step; the old "all set" screen is replaced by the rule list.
-- Every number on these screens comes from the engine; screen tests replay calls recorded from the real Go engine on the Arjun fixtures.
 
 ## Unreleased — MVP screens, batch 1: sign-in and onboarding (React Native)
 
