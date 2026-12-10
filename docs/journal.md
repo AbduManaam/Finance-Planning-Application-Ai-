@@ -734,3 +734,8 @@ Added `features/settings` (language and the App lock switch) and wired it from H
 ## 2026-12-10 — React Native migration, phase 4: onboarding gaps (Q-I, FR-12, FR-14–16, FR-79)
 
 The test-parity audit listed five behaviours the Kotlin app had and the React Native app lacked. Four are SRS Musts, so they were built without a scope question; only the Android per-app language stays open. The yearly set-aside amount comes from the engine's `toPlan` with the cost as the only income, so JavaScript does no money maths; the recorded-engine fixture gained that one real call. Goals reuse the store's `setGoalOrder` and the saved-above-target check; the fake store now enforces that check too. The "Finish setup" list is computed in `features/plan/hooks/useFinishSetup` from the profile and goals, and the finishing screens are separate root routes (`setupAge`, `setupOccupation`, `setupGoal`) so finishing returns to Home without touching the saved onboarding step.
+
+## 2026-12-10 — Custom split on sliders (FR-22)
+
+Founder tried the preview APK: the 5% plus and minus buttons jumped too far and hid the money until the total was 100%. The parts are now sliders in 1% steps (a small `ui/Slider` on PanResponder, no new native dependency, adjustable for screen readers). While the total is not 100%, each part's money and the amount over or under come from the engine's `split` with a two-bucket rule (the part, and the rest as Save), which floors to the rupee exactly as the full split does for that part; at 100% the full `ruleSummary` amounts are shown, so the Save part then includes the rounding remainder. Overflow past 200% shows the percentage only, because a split cannot exceed all the money.
+

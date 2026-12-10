@@ -182,6 +182,27 @@ export class PlanMath {
     return r.ok ? (r.result as { monthlyFixed: number }).monthlyFixed : null;
   }
 
+  /**
+   * One share of the money to plan, as the engine splits it (floored to the
+   * rupee). Previews a custom part while the parts do not total 100% yet
+   * (FR-22); `bp` is 0–10,000.
+   */
+  async share(toPlan: number, bp: number): Promise<number | null> {
+    const r = await this.engine.call('split', {
+      toPlan,
+      rule: {
+        id: 'custom',
+        buckets: [
+          { name: 'Part', kind: 'spend', bp },
+          { name: 'Rest', kind: 'save', bp: 10000 - bp },
+        ],
+      },
+    });
+    return r.ok
+      ? (r.result as { buckets: { amount: number }[] }).buckets[0].amount
+      : null;
+  }
+
   /** The rule suggested for this user (FR-21). Never locks the others. */
   async recommend(
     occupation: Occupation | null,

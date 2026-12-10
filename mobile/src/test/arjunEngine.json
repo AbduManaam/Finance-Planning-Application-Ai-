@@ -1001,5 +1001,391 @@
         "toPlan": 1100000
       }
     }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 1000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 9000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 270000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 2430000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 2430000,
+          "spend": 270000
+        }
+      }
+    }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 1500,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 8500,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 405000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 2295000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 2295000,
+          "spend": 405000
+        }
+      }
+    }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 2500,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 7500,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 675000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 2025000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 2025000,
+          "spend": 675000
+        }
+      }
+    }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 7000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 3000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 1890000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 810000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 810000,
+          "spend": 1890000
+        }
+      }
+    }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 100,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 9900,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 27000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 2673000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 2673000,
+          "spend": 27000
+        }
+      }
+    }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 5900,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 4100,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 1593000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 1107000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 1107000,
+          "spend": 1593000
+        }
+      }
+    }
+  },
+  {
+    "method": "ruleSummary",
+    "request": {
+      "daysInCycle": 30,
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "investCounts": true,
+      "rule": {
+        "buckets": [
+          {
+            "bp": 6000,
+            "kind": "spend",
+            "name": "Spend"
+          },
+          {
+            "bp": 1500,
+            "kind": "invest",
+            "name": "Invest"
+          },
+          {
+            "bp": 2500,
+            "kind": "save",
+            "name": "Save"
+          }
+        ],
+        "id": "custom"
+      },
+      "start": "2026-11",
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 1620000,
+            "kind": "spend",
+            "name": "Spend"
+          },
+          {
+            "amount": 405000,
+            "kind": "invest",
+            "name": "Invest"
+          },
+          {
+            "amount": 675000,
+            "kind": "save",
+            "name": "Save"
+          }
+        ],
+        "goals": [
+          {
+            "alreadyReached": false,
+            "name": "Emergency fund",
+            "reachable": true,
+            "readyBy": "2027-03"
+          },
+          {
+            "alreadyReached": false,
+            "name": "Manali trip",
+            "reachable": true,
+            "readyBy": "2027-07"
+          }
+        ],
+        "goalsPerMonth": 1080000,
+        "setAside": {
+          "day": 36000,
+          "month": 1080000,
+          "week": 252000
+        },
+        "spend": {
+          "day": 54000,
+          "month": 1620000,
+          "week": 378000
+        },
+        "totals": {
+          "invest": 405000,
+          "save": 675000,
+          "spend": 1620000
+        }
+      }
+    }
+  },
+  {
+    "method": "split",
+    "request": {
+      "rule": {
+        "buckets": [
+          {
+            "bp": 6000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "bp": 4000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "id": "custom"
+      },
+      "toPlan": 2700000
+    },
+    "response": {
+      "result": {
+        "buckets": [
+          {
+            "amount": 1620000,
+            "kind": "spend",
+            "name": "Part"
+          },
+          {
+            "amount": 1080000,
+            "kind": "save",
+            "name": "Rest"
+          }
+        ],
+        "totals": {
+          "invest": 0,
+          "save": 1080000,
+          "spend": 1620000
+        }
+      }
+    }
   }
 ]

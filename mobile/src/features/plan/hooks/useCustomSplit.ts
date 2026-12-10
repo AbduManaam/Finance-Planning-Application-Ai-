@@ -5,7 +5,8 @@ import { usePlan, type Rule, type RuleSummary } from './usePlan';
 export type Shares = [number, number, number];
 
 export const FULL = 10000;
-export const STEP = 500;
+/** One slider step: 1%. */
+export const STEP = 100;
 
 /** A Spend · Invest · Save rule with these shares. */
 export function customRule([spend, invest, save]: Shares): Rule {
@@ -19,20 +20,36 @@ export function customRule([spend, invest, save]: Shares): Rule {
   };
 }
 
-/** Moves one share by `delta` basis points, kept within 0–100%. */
-export function nudge(shares: Shares, index: number, delta: number): Shares {
+/** Sets one share to `bp`, kept within 0–100% and whole steps. */
+export function setShare(shares: Shares, index: number, bp: number): Shares {
   const next = [...shares] as Shares;
-  next[index] = Math.min(FULL, Math.max(0, next[index] + delta));
+  next[index] = Math.min(FULL, Math.max(0, Math.round(bp / STEP) * STEP));
   return next;
 }
 
-/** Editor state for Custom; the engine previews the split once it totals 100% (FR-22). */
+/** Amounts shown while editing, all from the engine. */
+export interface CustomAmounts {
+  /** Each part's money, in paise. */
+  parts: (number | null)[];
+  /** The money the total is over or under 100% by; null at 100%. */
+  off: number | null;
+}
+
+/**
+ * Editor state for Custom (FR-22). Each part shows its money as it moves; the
+ * full engine preview (periods, goal dates) runs once the total is 100%.
+ */
 export function useCustomSplit(initial: Shares = [7000, 1500, 1500]) {
   const plan = usePlan();
   const [shares, setShares] = useState<Shares>(initial);
   const [summary, setSummary] = useState<RuleSummary | null>(null);
+  const [amounts, setAmounts] = useState<CustomAmounts>({
+    parts: [null, null, null],
+    off: null,
+  });
   const total = shares[0] + shares[1] + shares[2];
   const rule = useMemo(() => customRule(shares), [shares]);
+  const toPlan = plan.base?.toPlan ?? null;
 
   useEffect(() => {
     let live = true;
@@ -52,13 +69,41 @@ export function useCustomSplit(initial: Shares = [7000, 1500, 1500]) {
     };
   }, [rule, total, plan.base, plan.math, plan.goals, plan.today]);
 
+  useEffect(() => {
+    let live = true;
+    if (toPlan === null) {
+      return;
+    }
+    const offBp = Math.abs(total - FULL);
+    Promise.all([
+      ...shares.map(bp => plan.math.share(toPlan, bp)),
+      // Past 200% the overflow is more than all the money; the % alone says it.
+      offBp > 0 && offBp <= FULL
+        ? plan.math.share(toPlan, offBp)
+        : Promise.resolve(null),
+    ]).then(r => {
+      if (live) {
+        setAmounts({ parts: r.slice(0, 3), off: r[3] });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [shares, total, toPlan, plan.math]);
+
   return {
     shares,
     total,
     rule,
     summary,
+    toPlan,
+    /** Each part's money: the exact split at 100%, else that share alone. */
+    parts: shares.map(
+      (_, i) => summary?.buckets[i]?.amount ?? amounts.parts[i] ?? null,
+    ),
+    off: total === FULL ? null : amounts.off,
     set: setShares,
-    nudge: (index: number, delta: number) =>
-      setShares(s => nudge(s, index, delta)),
+    setShare: (index: number, bp: number) =>
+      setShares(s => setShare(s, index, bp)),
   };
 }

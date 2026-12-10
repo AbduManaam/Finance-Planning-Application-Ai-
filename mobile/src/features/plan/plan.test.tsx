@@ -143,7 +143,17 @@ test('choosing a rule needs Confirm, then saves it from today', async () => {
   );
 });
 
-test('custom: the total must be 100% before Choose opens (FR-22)', async () => {
+async function slide(tree: Renderer, id: string, value: number) {
+  await act(async () => {
+    tree.root
+      .findAll(
+        n => n.props.testID === id && typeof n.props.onChange === 'function',
+      )[0]
+      .props.onChange(value);
+  });
+}
+
+test('custom: 1% sliders show each part’s money and what the total is off by (FR-22)', async () => {
   const { tree } = await render(
     <CustomSplitScreen onBack={jest.fn()} onChosen={jest.fn()} />,
   );
@@ -151,14 +161,35 @@ test('custom: the total must be 100% before Choose opens (FR-22)', async () => {
     tree.root.findAll(
       n => n.props.testID === 'choose' && n.props.accessibilityState,
     )[0].props.accessibilityState.disabled;
-  await press(tree, 'plus-save');
-  expect(text(tree)).toContain('Total 105%');
-  expect(text(tree)).toContain('Remove 5%');
+  expect(shown(tree, 'share-spend')).toBe('70% · ₹18,900');
+  expect(shown(tree, 'share-invest')).toBe('15% · ₹4,050');
+
+  await slide(tree, 'slider-save', 25);
+  expect(shown(tree, 'share-save')).toBe('25% · ₹6,750');
+  expect(text(tree)).toContain('Total 110%');
+  expect(shown(tree, 'total-off')).toBe('Over by 10% · ₹2,700');
+  expect(shown(tree, 'total-note')).toBe(
+    'That is ₹2,700 more than the ₹27,000 you have to plan. Lower a part.',
+  );
   expect(chooseDisabled()).toBe(true);
-  await press(tree, 'minus-spend');
-  expect(shown(tree, 'share-spend')).toBe('65%');
-  expect(text(tree)).toContain('Perfect');
-  expect(text(tree)).toContain('₹17,550');
+
+  await slide(tree, 'slider-spend', 59);
+  expect(shown(tree, 'total-off')).toBe('Add 1% · ₹270');
+  expect(shown(tree, 'total-note')).toBe('₹270 has no part yet. Raise a part.');
+
+  await act(async () => {
+    tree.root
+      .findAll(
+        n =>
+          n.props.testID === 'slider-spend' &&
+          typeof n.props.onAccessibilityAction === 'function',
+      )[0]
+      .props.onAccessibilityAction({
+        nativeEvent: { actionName: 'increment' },
+      });
+  });
+  expect(shown(tree, 'share-spend')).toBe('60% · ₹16,200');
+  expect(shown(tree, 'total-off')).toBe('Perfect');
   expect(chooseDisabled()).toBe(false);
 });
 

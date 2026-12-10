@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Custom split on sliders (FR-22)
+
+- Custom rule: each part (Spend, Invest, Save) is a slider in 1% steps, as in the design walkthrough, and shows its money as it moves ("50% · ₹13,500"). When the parts do not total 100%, the banner says by how much in % and ₹, and explains it ("That is ₹2,700 more than the ₹27,000 you have to plan"). Every amount comes from the engine's split.
+
 ## Unreleased — React Native migration, phase 4: onboarding gaps (Q-I, FR-12, FR-14–16, FR-79)
 
 - About you: an "Under 18" choice explains that PayPlan is for adults and blocks moving on; the step can be skipped with "Skip for now", as can Occupation.
