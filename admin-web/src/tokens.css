@@ -19,6 +19,9 @@
   --pp-color-on-success: #FFFFFF;
   --pp-color-warning: #8A5300;
   --pp-color-on-warning: #FFFFFF;
+  --pp-color-bucket-spend: #2E7D4F;
+  --pp-color-bucket-invest: #5B5BD6;
+  --pp-color-bucket-save: #A86F0C;
   --pp-space-xs: 4px;
   --pp-space-sm: 8px;
   --pp-space-md: 12px;
@@ -53,5 +56,8 @@
     --pp-color-on-success: #0B3A1C;
     --pp-color-warning: #F5C07A;
     --pp-color-on-warning: #3F2600;
+    --pp-color-bucket-spend: #7FCB9C;
+    --pp-color-bucket-invest: #A9A9F5;
+    --pp-color-bucket-save: #F0C068;
   }
 }

@@ -91,9 +91,44 @@ ${cssVars(tokens.color.dark, "color-").replace(/^/gm, "  ")}
 }
 `;
 
+const tsObject = (obj, quote = false) =>
+  Object.entries(obj).map(([n, v]) => `  ${n}: ${quote ? `'${v}'` : v},`).join("\n");
+const ts = `// ${HEADER}
+
+export const lightColors = {
+${tsObject(tokens.color.light, true)}
+};
+
+export type ColorName = keyof typeof lightColors;
+
+export const darkColors: Record<ColorName, string> = {
+${tsObject(tokens.color.dark, true)}
+};
+
+export const typography = {
+${Object.entries(tokens.typography).map(([n, t]) =>
+  `  ${n}: { fontSize: ${t.size}, lineHeight: ${t.lineHeight}, fontWeight: '${t.weight}' },`).join("\n")}
+} as const;
+
+export type TypeName = keyof typeof typography;
+
+export const spacing = {
+${tsObject(tokens.spacing)}
+} as const;
+
+export const radius = {
+${tsObject(tokens.radius)}
+} as const;
+
+export const sizes = {
+${tsObject(tokens.size)}
+} as const;
+`;
+
 const outputs = {
   "android/core-ui/src/main/kotlin/app/payplan/core/ui/theme/Tokens.kt": kotlin,
   "admin-web/src/tokens.css": css,
+  "mobile/src/ui/theme/tokens.ts": ts,
 };
 const check = process.argv.includes("--check");
 let stale = false;

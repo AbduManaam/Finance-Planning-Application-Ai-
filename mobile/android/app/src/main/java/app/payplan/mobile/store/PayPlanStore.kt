@@ -1,0 +1,193 @@
+package app.payplan.mobile.store
+
+import app.payplan.core.data.db.isStorageFailure
+import app.payplan.core.data.plan.InputProblem
+import app.payplan.core.data.plan.PlanChangeReason
+import app.payplan.core.data.plan.PlanChangeResult
+import app.payplan.core.data.plan.PlanInputsRepository
+import app.payplan.core.data.plan.PlanRepository
+import app.payplan.core.data.profile.AppLanguage
+import app.payplan.core.data.profile.OnboardingStep
+import app.payplan.core.data.profile.ProfileRepository
+import app.payplan.core.data.security.DatabaseKeyUnavailable
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+/**
+ * The encrypted database's single entry point for JavaScript (ADR-0007),
+ * shaped like the engine bridge (ADR-0004): one method name, a JSON request,
+ * and always a JSON envelope back:
+ *
+ *     {"result": …}                         on success
+ *     {"error": {"code": "…", "message": "…"}}  on failure
+ *
+ * Error codes: `key_unavailable` (the database key is lost: offer restore,
+ * never start empty; ADR-0005), `storage` (disk or SQLCipher failure, may be
+ * retried), `bad_request` and `unknown_method` (JavaScript bugs). Anything else
+ * is a programming error here and is thrown, so it crashes loudly.
+ *
+ * Nothing here works out money: values are stored and returned as given.
+ */
+class PayPlanStore(
+    private val profile: ProfileRepository,
+    private val inputs: PlanInputsRepository,
+    private val plans: PlanRepository,
+) {
+    suspend fun call(
+        method: String,
+        request: String,
+    ): String {
+        val handler = handlers[method] ?: return error("unknown_method", "unknown method \"$method\"")
+        return try {
+            val parsed = try {
+                JSONObject(request)
+            } catch (e: JSONException) {
+                throw BadRequest("request is not a JSON object")
+            }
+            JSONObject().put("result", handler(parsed) ?: JSONObject.NULL).toString()
+        } catch (e: BadRequest) {
+            error("bad_request", e.message.orEmpty())
+        } catch (e: DatabaseKeyUnavailable) {
+            error("key_unavailable", "the database key is not available")
+        } catch (e: Exception) {
+            // Storage failures are shown to the user; their messages can hold
+            // paths or SQL, so they are not passed on (never log money data).
+            if (e.isStorageFailure()) error("storage", "storage failure") else throw e
+        }
+    }
+
+    private val handlers: Map<String, suspend (JSONObject) -> Any?> =
+        mapOf(
+            // Profile
+            "profile.get" to h { _ -> profile.observe().first()?.toJson() },
+            "profile.setLanguage" to h { r ->
+                profile.setLanguage(key(r.requiredString("language"), "language", AppLanguage::fromTag))
+                null
+            },
+            "profile.setAppLock" to h { r ->
+                profile.setAppLock(r.requiredBoolean("enabled"))
+                null
+            },
+            "profile.setAboutYou" to h { r ->
+                profile.setAboutYou(ageBand(r.optionalString("ageBand")), occupation(r.optionalString("occupation")))
+                null
+            },
+            "profile.setOnboardingStep" to h { r ->
+                val step = r.requiredString("step")
+                profile.setOnboardingStep(key(step, "onboarding step") { k -> OnboardingStep.entries.firstOrNull { it.key == k } })
+                null
+            },
+            "profile.setNoFixedCosts" to h { r ->
+                profile.setNoFixedCosts(r.requiredBoolean("none"))
+                null
+            },
+            // Incomes, fixed costs and goals. Saving validates first and
+            // returns the problems instead of a half-saved row.
+            "inputs.incomes" to h { _ -> inputs.incomes().first().toJsonArray { it.toJson() } },
+            "inputs.saveIncome" to h { r ->
+                val income = r.requiredObject("income").toIncomeSource()
+                saved(income.validate()) { inputs.saveIncome(income) }
+            },
+            "inputs.deleteIncome" to h { r ->
+                inputs.deleteIncome(r.requiredLong("id"))
+                null
+            },
+            "inputs.setFixedCostPayer" to h { r ->
+                inputs.setFixedCostPayer(r.requiredLong("id"))
+                null
+            },
+            "inputs.fixedCosts" to h { _ -> inputs.fixedCosts().first().toJsonArray { it.toJson() } },
+            "inputs.saveFixedCost" to h { r ->
+                val cost = r.requiredObject("cost").toFixedCost()
+                saved(cost.validate()) { inputs.saveFixedCost(cost) }
+            },
+            "inputs.deleteFixedCost" to h { r ->
+                inputs.deleteFixedCost(r.requiredLong("id"))
+                null
+            },
+            "inputs.goals" to h { _ -> inputs.goals().first().toJsonArray { it.toJson() } },
+            "inputs.saveGoal" to h { r ->
+                val goal = r.requiredObject("goal").toGoal()
+                saved(goal.validate()) { inputs.saveGoal(goal) }
+            },
+            "inputs.saveGoalFirst" to h { r ->
+                val goal = r.requiredObject("goal").toGoal()
+                saved(goal.validate()) { inputs.saveGoalFirst(goal) }
+            },
+            "inputs.deleteGoal" to h { r ->
+                inputs.deleteGoal(r.requiredLong("id"))
+                null
+            },
+            "inputs.setGoalOrder" to h { r ->
+                inputs.setGoalOrder(r.requiredLongList("ids"))
+                null
+            },
+            // The plan: rule choices are append-only versions (FR-77).
+            "plan.id" to h { _ -> JSONObject().put("planId", plans.planId()) },
+            "plan.current" to h { r -> plans.currentVersion(r.requiredLong("planId")).first()?.toJson() },
+            "plan.history" to h { r -> plans.history(r.requiredLong("planId")).toJsonArray { it.toJson() } },
+            "plan.choose" to h { r ->
+                val reason = key(r.requiredString("reason"), "reason") { k -> PlanChangeReason.entries.firstOrNull { it.key == k } }
+                val result =
+                    plans.choose(
+                        planId = r.requiredLong("planId"),
+                        rule = r.requiredString("rule").also { if (it.isBlank()) throw BadRequest("rule is empty") },
+                        splitJson = r.requiredString("splitJson").also { if (it.isBlank()) throw BadRequest("splitJson is empty") },
+                        reason = reason,
+                        effectiveFrom = date(r.requiredString("effectiveFrom")),
+                    )
+                when (result) {
+                    is PlanChangeResult.Saved -> JSONObject().put("saved", result.version.toJson())
+                    is PlanChangeResult.AlreadyChangedToday ->
+                        JSONObject().put(
+                            "alreadyChangedToday",
+                            JSONObject()
+                                .put("lastChangedOn", result.lastChangedOn.toString())
+                                .put("nextAllowedOn", result.nextAllowedOn.toString()),
+                        )
+                }
+            },
+        )
+
+    /** Types a handler lambda as suspending (a bare lambda in `to` would not be). */
+    private fun h(block: suspend (JSONObject) -> Any?) = block
+
+    private suspend fun saved(
+        problems: List<InputProblem>,
+        save: suspend () -> Long,
+    ): JSONObject =
+        if (problems.isNotEmpty()) {
+            JSONObject().put("problems", JSONArray(problems.map { it.name }))
+        } else {
+            JSONObject().put("id", save())
+        }
+
+    private fun date(value: String): LocalDate =
+        try {
+            LocalDate.parse(value)
+        } catch (e: DateTimeParseException) {
+            throw BadRequest("effectiveFrom must be YYYY-MM-DD")
+        }
+
+    private fun error(
+        code: String,
+        message: String,
+    ): String = JSONObject().put("error", JSONObject().put("code", code).put("message", message)).toString()
+
+    companion object {
+        /** Tables whose changes JavaScript hears about, by area. Auth tables stay native. */
+        val AREAS: Map<String, String> =
+            mapOf(
+                "profile" to "profile",
+                "income_sources" to "inputs",
+                "fixed_costs" to "inputs",
+                "goals" to "inputs",
+                "plans" to "plan",
+                "plan_versions" to "plan",
+            )
+    }
+}
