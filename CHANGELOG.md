@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
+
+- Add the `PayPlanLock` TurboModule: the phone's own unlock (fingerprint, face, PIN, pattern or password) and the process-wide lock state, which locks at start and after a minute in the background. The lock policy and its tests are ported unchanged from the Kotlin app.
+- Add `src/core/lock` and the `useAppLock` hook in `src/features/lock`: the app is gated only when the lock is on and an unlock is due; turning it on needs a phone screen lock and one successful unlock; turning it off is always allowed. The lock screen itself comes with the navigation work.
+
 ## Unreleased — MVP screens, batch 1: sign-in and onboarding (React Native)
 
 - Add the shared design system for `mobile/`: `design/generate.mjs` now also emits `mobile/src/ui/theme/tokens.ts`; new bucket colours (Spend, Invest, Save) in `design/tokens.json`; `ui/components` (AppText, Button, Card, Chip, ChoiceRow, TextField, Sheet, Screen, AppMark) and string-only rupee formatting and parsing (`ui/format/money.ts`, no arithmetic on money).

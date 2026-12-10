@@ -1,6 +1,7 @@
 package app.payplan.mobile
 
 import android.app.Application
+import app.payplan.mobile.lock.AppLock
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -23,5 +24,6 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     loadReactNative(this)
+    AppLock.install()
   }
 }
