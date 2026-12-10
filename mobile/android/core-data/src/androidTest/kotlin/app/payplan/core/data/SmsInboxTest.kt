@@ -78,7 +78,7 @@ class SmsInboxTest {
 
     @Test
     fun nothingIsStoredWhileTrackingIsOff() =
-        runBlocking {
+        runBlocking<Unit> {
             inbox.setEnabled(false)
             assertEquals(CaptureOutcome.Disabled, inbox.capture(sms("a")))
             assertTrue(inbox.waiting().isEmpty())
@@ -86,7 +86,7 @@ class SmsInboxTest {
 
     @Test
     fun theSameSmsIsRecordedOnceEvenIfReceiverAndCatchUpBothSeeIt() =
-        runBlocking {
+        runBlocking<Unit> {
             record(sms("a"))
             assertEquals(CaptureOutcome.Duplicate, inbox.capture(sms("a")))
             assertEquals(1, inbox.pendingCount())
@@ -94,7 +94,7 @@ class SmsInboxTest {
 
     @Test
     fun aDebitWaitsAndTrackingItAddsAnSmsSpendOnTheLocalDay() =
-        runBlocking {
+        runBlocking<Unit> {
             val item = record(sms("a"))
             assertEquals(SmsStatus.Pending, item.status)
             val spendId = inbox.track(item.id, "Spend", BucketKind.Spend, null)
@@ -110,7 +110,7 @@ class SmsInboxTest {
 
     @Test
     fun undoingATrackedSpendRemovesItAndTheItemWaitsAgain() =
-        runBlocking {
+        runBlocking<Unit> {
             val item = record(sms("a"))
             inbox.track(item.id, "Spend", BucketKind.Spend, null)
             inbox.undo(item.id)
@@ -120,7 +120,7 @@ class SmsInboxTest {
 
     @Test
     fun deletingTheSpendOnHomeMarksItsSmsNotTracked() =
-        runBlocking {
+        runBlocking<Unit> {
             val item = record(sms("a"))
             val spendId = inbox.track(item.id, "Spend", BucketKind.Spend, null)
             inbox.spendDeleted(spendId)
@@ -130,7 +130,7 @@ class SmsInboxTest {
 
     @Test
     fun alwaysIgnoreMakesLaterSmsFromThatSenderIgnored() =
-        runBlocking {
+        runBlocking<Unit> {
             inbox.dontTrack(record(sms("a", who = "Rahul K")).id, always = true)
             assertEquals(SmsStatus.Ignored, record(sms("b", who = "RAHUL K ")).status)
             assertEquals(listOf("rahul k"), inbox.rules().map { it.match })
@@ -140,7 +140,7 @@ class SmsInboxTest {
 
     @Test
     fun aCreditNeverEntersThePlanWithoutAChoice() =
-        runBlocking {
+        runBlocking<Unit> {
             val credit = record(sms("a", direction = SmsDirection.Credit, paise = 800_000, who = "RAHUL K"))
             assertEquals(SmsStatus.Pending, credit.status)
             assertThrows(SmsAnswerRejected::class.java) {
@@ -157,7 +157,7 @@ class SmsInboxTest {
 
     @Test
     fun aFailedPaymentCancelsADebitTheUserHasNotAnswered() =
-        runBlocking {
+        runBlocking<Unit> {
             val debit = record(sms("a"))
             val failed = record(sms("b", kind = SmsKind.Failed, at = evening + hour))
             assertEquals(SmsStatus.Cancelled, failed.status)
@@ -168,7 +168,7 @@ class SmsInboxTest {
 
     @Test
     fun aReversalOfATrackedSpendWaitsAndRemovesTheSpendOnlyWhenApplied() =
-        runBlocking {
+        runBlocking<Unit> {
             val debit = record(sms("a"))
             inbox.track(debit.id, "Spend", BucketKind.Spend, null)
             val reversal = record(sms("b", direction = SmsDirection.Credit, kind = SmsKind.Reversal, who = null, at = evening + hour))
@@ -183,7 +183,7 @@ class SmsInboxTest {
 
     @Test
     fun aRefundFindsTheSpendFromTheSameShopAndAmount() =
-        runBlocking {
+        runBlocking<Unit> {
             val debit = record(sms("a", who = "AMAZON", paise = 349_900))
             inbox.track(debit.id, "Spend", BucketKind.Spend, null)
             val day = 24 * hour
@@ -196,7 +196,7 @@ class SmsInboxTest {
 
     @Test
     fun anUntrackedAccountIsIgnoredAndOwnAccountsAreKnown() =
-        runBlocking {
+        runBlocking<Unit> {
             record(sms("a", account = "1234"))
             record(sms("b", account = "5678"))
             assertEquals(setOf("1234", "5678"), inbox.ownAccounts())
@@ -207,7 +207,7 @@ class SmsInboxTest {
 
     @Test
     fun anUnreadableBankSmsIsCountedAsUnsorted() =
-        runBlocking {
+        runBlocking<Unit> {
             record(sms("a", direction = null, kind = null, paise = null, who = null, account = null))
             assertEquals(1, inbox.unsortedCount())
             assertTrue(inbox.waiting().isEmpty())
@@ -215,7 +215,7 @@ class SmsInboxTest {
 
     @Test
     fun settingsRememberNotNowAndTheCatchUpMarkOnlyMovesForward() =
-        runBlocking {
+        runBlocking<Unit> {
             inbox.setEnabled(false)
             inbox.askAfter(LocalDate.of(2026, 12, 17))
             assertEquals(LocalDate.of(2026, 12, 17), inbox.settings().askAfter)
