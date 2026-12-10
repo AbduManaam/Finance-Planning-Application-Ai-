@@ -4,7 +4,7 @@ import { Button, Screen, formatRupees } from '../../../ui';
 import { IncomeSheet } from '../components/IncomeSheet';
 import { ItemCard } from '../components/ItemCard';
 import { TOTAL_STEPS } from '../hooks/steps';
-import { useOnboarding } from '../hooks/useOnboarding';
+import { useOnboarding, type IncomeSource } from '../hooks/useOnboarding';
 import type { StepProps } from './AgeScreen';
 
 /** Step 3: every income, added one at a time in a bottom sheet. */
@@ -12,6 +12,11 @@ export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const s = useStrings();
   const o = useOnboarding();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<IncomeSource | null>(null);
+  const open = (income: IncomeSource | null) => {
+    setEditing(income);
+    setAdding(true);
+  };
   const hasIncome = o.incomes.length > 0;
 
   const next = async () => {
@@ -38,6 +43,7 @@ export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
       {o.incomes.map(i => (
         <ItemCard
           key={i.id}
+          testID={`income-${i.id}`}
           title={i.name}
           detail={
             i.frequency === 'monthly' && i.payDay !== null
@@ -45,6 +51,7 @@ export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
               : s.income.irregularAbout
           }
           amount={formatRupees(i.amountPaise)}
+          onEdit={() => open(i)}
           onRemove={() => o.deleteIncome(i.id)}
         />
       ))}
@@ -52,11 +59,12 @@ export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
         testID="add-income"
         variant="secondary"
         label={hasIncome ? s.income.addAnother : s.income.addFirst}
-        onPress={() => setAdding(true)}
+        onPress={() => open(null)}
       />
       <IncomeSheet
         visible={adding}
         another={hasIncome}
+        income={editing}
         onClose={() => setAdding(false)}
         onSave={o.saveIncome}
       />

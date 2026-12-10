@@ -8,6 +8,7 @@ import {
   Sheet,
   TextField,
   formatRupees,
+  paiseToInput,
   parseRupees,
   spacing,
 } from '../../../ui';
@@ -23,6 +24,8 @@ const REPEATS = [1, 2, 3, 6, 12];
 export interface FixedCostSheetProps {
   /** null when closed; a preset (or "own") when open. */
   preset: FixedCostPreset | 'own' | null;
+  /** The saved cost being changed; it opens filled in. */
+  cost?: FixedCost | null;
   onClose: () => void;
   onSave: (cost: FixedCost) => Promise<FormProblem[]>;
   /** The engine's monthly set-aside for a non-monthly cost (FR-12). */
@@ -36,6 +39,7 @@ export interface FixedCostSheetProps {
 /** Bottom sheet to add a fixed cost: name, amount, due day, how often it repeats. */
 export function FixedCostSheet({
   preset,
+  cost = null,
   onClose,
   onSave,
   monthlyOf,
@@ -69,14 +73,20 @@ export function FixedCostSheet({
   }, [amount, repeat, name, monthlyOf]);
 
   useEffect(() => {
-    if (preset !== null) {
+    if (preset !== null && cost !== null) {
+      setName(cost.name);
+      setAmount(paiseToInput(cost.amountPaise));
+      setDueDay(String(cost.dueDay));
+      setRepeat(cost.repeatMonths);
+      setProblems([]);
+    } else if (preset !== null) {
       setName(preset === 'own' ? '' : s.fixed.presets[preset]);
       setAmount('');
       setDueDay('');
       setRepeat(1);
       setProblems([]);
     }
-  }, [preset, s]);
+  }, [preset, cost, s]);
 
   const save = async () => {
     const amountPaise = parseRupees(amount);
@@ -87,14 +97,14 @@ export function FixedCostSheet({
     const day = Number.parseInt(dueDay, 10);
     setBusy(true);
     const found = await onSave({
-      id: 0,
+      id: cost?.id ?? 0,
       preset: preset === 'own' || preset === null ? null : preset,
       name: name.trim(),
       amountPaise,
       dueDay: Number.isNaN(day) ? 0 : day,
       repeatMonths: repeat,
-      paidFromIncomeId: null,
-      endsOnEpochDay: null,
+      paidFromIncomeId: cost?.paidFromIncomeId ?? null,
+      endsOnEpochDay: cost?.endsOnEpochDay ?? null,
     });
     setBusy(false);
     setProblems(found);
@@ -112,7 +122,7 @@ export function FixedCostSheet({
       footer={
         <Button
           testID="save-cost"
-          label={s.fixed.add}
+          label={cost ? s.common.save : s.fixed.add}
           busy={busy}
           onPress={save}
         />

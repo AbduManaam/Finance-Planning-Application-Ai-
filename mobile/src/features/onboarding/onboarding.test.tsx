@@ -71,6 +71,11 @@ async function type(tree: Renderer, id: string, text: string) {
   });
 }
 
+const valueOf = (tree: Renderer, id: string) =>
+  tree.root.findAll(
+    n => n.props.testID === id && typeof n.props.onChangeText === 'function',
+  )[0].props.value;
+
 const nextDisabled = (tree: Renderer) =>
   tree.root.findAll(
     n => n.props.testID === 'next' && n.props.accessibilityState !== undefined,
@@ -167,6 +172,53 @@ test('income: a store problem is shown in words', async () => {
   );
 });
 
+test('income: tapping a saved income opens it filled in, and saving changes it', async () => {
+  const { tree, fake } = await render(
+    <IncomeScreen onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  await press(tree, 'add-income');
+  await type(tree, 'income-amount', '45,000');
+  await type(tree, 'income-payday', '1');
+  await press(tree, 'save-income');
+  const id = fake.state.incomes[0].id;
+
+  await press(tree, `income-${id}-edit`);
+  expect(valueOf(tree, 'income-amount')).toBe('45000');
+  expect(valueOf(tree, 'income-payday')).toBe('1');
+  await type(tree, 'income-amount', '48000');
+  await press(tree, 'save-income');
+  expect(fake.state.incomes).toEqual([
+    expect.objectContaining({ id, amountPaise: 4800000, payDay: 1 }),
+  ]);
+});
+
+test('fixed costs: tapping a saved cost opens it filled in, and saving changes it', async () => {
+  const { tree, fake } = await render(
+    <FixedCostsScreen onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  await press(tree, 'preset-rent');
+  await type(tree, 'cost-amount', '50000');
+  await type(tree, 'cost-due', '1');
+  await press(tree, 'save-cost');
+  const id = fake.state.fixedCosts[0].id;
+
+  await press(tree, `cost-${id}-edit`);
+  expect(valueOf(tree, 'cost-amount')).toBe('50000');
+  expect(valueOf(tree, 'cost-due')).toBe('1');
+  await type(tree, 'cost-amount', '12000');
+  await type(tree, 'cost-due', '5');
+  await press(tree, 'save-cost');
+  expect(fake.state.fixedCosts).toEqual([
+    expect.objectContaining({
+      id,
+      preset: 'rent',
+      name: 'Rent',
+      amountPaise: 1200000,
+      dueDay: 5,
+    }),
+  ]);
+});
+
 test('fixed costs: a preset is added, or "none" lets the user go on', async () => {
   const { tree, fake } = await render(
     <FixedCostsScreen onNext={jest.fn()} onBack={jest.fn()} />,
@@ -252,6 +304,25 @@ test('goals: several are kept in priority order and can be moved (FR-14, FR-16)'
 
   await press(tree, 'goal-row-0-remove');
   expect(byPriority()).toEqual(['Manali trip']);
+});
+
+test('goals: tapping a saved goal opens it filled in; saving changes it and keeps its place', async () => {
+  const { tree, fake } = await render(
+    <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  await addGoal(tree, 'Manali trip', '40000', '5000');
+  await addGoal(tree, 'Phone', '20000');
+
+  await press(tree, 'goal-row-0-edit');
+  expect(valueOf(tree, 'goal-name')).toBe('Manali trip');
+  expect(valueOf(tree, 'goal-target')).toBe('40000');
+  expect(valueOf(tree, 'goal-saved')).toBe('5000');
+  await type(tree, 'goal-target', '45000');
+  await press(tree, 'save-goal');
+  expect(fake.state.goals).toHaveLength(2);
+  expect(fake.state.goals.find(g => g.name === 'Manali trip')).toEqual(
+    expect.objectContaining({ targetPaise: 4500000, priority: 1 }),
+  );
 });
 
 test('goals: Next waits while a goal form is open; saved above target is refused', async () => {

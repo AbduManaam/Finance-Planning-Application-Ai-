@@ -7,6 +7,7 @@ import {
   Chip,
   Sheet,
   TextField,
+  paiseToInput,
   parseRupees,
   spacing,
 } from '../../../ui';
@@ -31,6 +32,8 @@ const IRREGULAR_BY_DEFAULT: IncomeType[] = ['freelance', 'business'];
 export interface IncomeSheetProps {
   visible: boolean;
   another: boolean;
+  /** The saved income being changed; it opens filled in. */
+  income?: IncomeSource | null;
   onClose: () => void;
   onSave: (income: IncomeSource) => Promise<FormProblem[]>;
 }
@@ -39,6 +42,7 @@ export interface IncomeSheetProps {
 export function IncomeSheet({
   visible,
   another,
+  income = null,
   onClose,
   onSave,
 }: IncomeSheetProps): React.JSX.Element {
@@ -54,7 +58,16 @@ export function IncomeSheet({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (visible) {
+    if (visible && income !== null) {
+      setType(income.type);
+      setIrregular(income.frequency === 'irregular');
+      setAmount(paiseToInput(income.amountPaise));
+      setPayDay(income.payDay === null ? '' : String(income.payDay));
+      setMinimum(
+        income.minimumPaise === null ? '' : paiseToInput(income.minimumPaise),
+      );
+      setProblems([]);
+    } else if (visible) {
       setType(another ? 'freelance' : 'salary');
       setIrregular(another);
       setAmount('');
@@ -62,7 +75,7 @@ export function IncomeSheet({
       setMinimum('');
       setProblems([]);
     }
-  }, [visible, another]);
+  }, [visible, another, income]);
 
   const pickType = (t: IncomeType) => {
     setType(t);
@@ -83,14 +96,18 @@ export function IncomeSheet({
     const day = Number.parseInt(payDay, 10);
     setBusy(true);
     const found = await onSave({
-      id: 0,
+      id: income?.id ?? 0,
       type,
-      name: s.income.types[type],
+      // A changed type takes that type's name; an unchanged one keeps its own.
+      name:
+        income !== null && income.type === type
+          ? income.name
+          : s.income.types[type],
       amountPaise,
       frequency: irregular ? 'irregular' : 'monthly',
       payDay: irregular || Number.isNaN(day) ? null : day,
       minimumPaise,
-      paysFixedCosts: false,
+      paysFixedCosts: income?.paysFixedCosts ?? false,
     });
     setBusy(false);
     setProblems(found);
@@ -102,7 +119,13 @@ export function IncomeSheet({
   return (
     <Sheet
       visible={visible}
-      title={another ? s.income.sheetTitleAnother : s.income.sheetTitle}
+      title={
+        income !== null
+          ? income.name
+          : another
+          ? s.income.sheetTitleAnother
+          : s.income.sheetTitle
+      }
       onClose={onClose}
       footer={
         <Button

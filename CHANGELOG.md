@@ -5,6 +5,7 @@
 - Spends added on Home are now saved in the encrypted database (schema v6, new `spends` table) and stay after the app restarts. Each spend keeps its amount, the bucket it came from, an optional category (Food, Travel, Shopping, Bills, Health, Other) and an optional note.
 - Safe to spend today and Spend left are worked out by the engine from every saved spend (new `spendStatus` engine method; Arjun on 10 December: ₹6,550 spent of ₹20,250 over 22 days left → ₹13,700 left, ₹622 a day). A spend from Save or Invest is recorded but does not change today's amount.
 - A spend can be removed from the Recent list.
+- Incomes, fixed costs and goals can now be changed after they are added: tap the card in onboarding (or Finish setup) and it opens filled in. A goal keeps its place in the order.
 - CI now fails if the React Native app's Room schema changes without the exported schema being committed, as the Kotlin app's job already did.
 
 ## Unreleased — Real Google sign-in (FR-1)

@@ -158,6 +158,10 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       if (problems.length) {
         return { problems };
       }
+      if (r.income.id !== 0) {
+        incomes = incomes.map(i => (i.id === r.income.id ? r.income : i));
+        return { id: r.income.id };
+      }
       const id = nextId++;
       incomes = [...incomes, { ...r.income, id }];
       return { id };
@@ -175,6 +179,10 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'inputs.saveFixedCost': r => {
       if (r.cost.name === '') {
         return { problems: ['NameMissing'] };
+      }
+      if (r.cost.id !== 0) {
+        fixedCosts = fixedCosts.map(c => (c.id === r.cost.id ? r.cost : c));
+        return { id: r.cost.id };
       }
       const id = nextId++;
       fixedCosts = [...fixedCosts, { ...r.cost, id }];
@@ -224,6 +232,10 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'inputs.saveGoal': r => {
       if (r.goal.savedPaise > r.goal.targetPaise) {
         return { problems: ['SavedAboveTarget'] };
+      }
+      if (r.goal.id !== 0) {
+        goals = goals.map(g => (g.id === r.goal.id ? r.goal : g));
+        return { id: r.goal.id };
       }
       const id = nextId++;
       goals = [...goals, { ...r.goal, id }];

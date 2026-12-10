@@ -12,7 +12,11 @@ import {
 import { FixedCostSheet } from '../components/FixedCostSheet';
 import { ItemCard } from '../components/ItemCard';
 import { TOTAL_STEPS } from '../hooks/steps';
-import { useOnboarding, type FixedCostPreset } from '../hooks/useOnboarding';
+import {
+  useOnboarding,
+  type FixedCost,
+  type FixedCostPreset,
+} from '../hooks/useOnboarding';
 import type { StepProps } from './AgeScreen';
 
 const QUICK: FixedCostPreset[] = ['rent', 'emi', 'bills'];
@@ -25,6 +29,11 @@ export function FixedCostsScreen({
   const s = useStrings();
   const o = useOnboarding();
   const [sheet, setSheet] = useState<FixedCostPreset | 'own' | null>(null);
+  const [editing, setEditing] = useState<FixedCost | null>(null);
+  const open = (preset: FixedCostPreset | 'own', cost: FixedCost | null) => {
+    setEditing(cost);
+    setSheet(preset);
+  };
   const none = o.profile?.noFixedCosts ?? false;
   const used = new Set(o.fixedCosts.map(c => c.preset));
 
@@ -56,19 +65,20 @@ export function FixedCostsScreen({
             testID={`preset-${p}`}
             label={`+ ${s.fixed.presets[p]}`}
             selected={false}
-            onPress={() => setSheet(p)}
+            onPress={() => open(p, null)}
           />
         ))}
         <Chip
           testID="preset-own"
           label={s.fixed.addOwn}
           selected={false}
-          onPress={() => setSheet('own')}
+          onPress={() => open('own', null)}
         />
       </View>
       {o.fixedCosts.map(c => (
         <ItemCard
           key={c.id}
+          testID={`cost-${c.id}`}
           title={c.name}
           detail={
             c.repeatMonths === 1
@@ -78,6 +88,7 @@ export function FixedCostsScreen({
                 )}`
           }
           amount={formatRupees(c.amountPaise)}
+          onEdit={() => open(c.preset ?? 'own', c)}
           onRemove={() => o.deleteFixedCost(c.id)}
         />
       ))}
@@ -91,6 +102,7 @@ export function FixedCostsScreen({
       ) : null}
       <FixedCostSheet
         preset={sheet}
+        cost={editing}
         onClose={() => setSheet(null)}
         monthlyOf={o.monthlySetAside}
         onSave={async cost => {

@@ -11,6 +11,8 @@ export interface GoalRowProps {
   onUp?: () => void;
   onDown?: () => void;
   onRemove: () => void;
+  /** Tapping the goal opens it filled in, to change it. */
+  onEdit?: () => void;
   testID?: string;
 }
 
@@ -22,6 +24,7 @@ export function GoalRow({
   onUp,
   onDown,
   onRemove,
+  onEdit,
   testID,
 }: GoalRowProps): React.JSX.Element {
   const s = useStrings();
@@ -48,15 +51,24 @@ export function GoalRow({
   );
   return (
     <Card style={styles.row}>
-      <View style={styles.text}>
-        <AppText variant="titleMedium">{title}</AppText>
-        {detail ? (
-          <AppText variant="bodyMedium" color="onSurfaceVariant">
-            {detail}
-          </AppText>
-        ) : null}
-      </View>
-      <AppText variant="titleMedium">{amount}</AppText>
+      <Pressable
+        testID={testID ? `${testID}-edit` : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={`${s.common.edit} ${title}, ${amount}`}
+        disabled={!onEdit}
+        onPress={onEdit}
+        style={styles.main}
+      >
+        <View style={styles.text}>
+          <AppText variant="titleMedium">{title}</AppText>
+          {detail ? (
+            <AppText variant="bodyMedium" color="onSurfaceVariant">
+              {detail}
+            </AppText>
+          ) : null}
+        </View>
+        <AppText variant="titleMedium">{amount}</AppText>
+      </Pressable>
       {icon(s.goal.moveUp(title), '↑', onUp, 'up')}
       {icon(s.goal.moveDown(title), '↓', onDown, 'down')}
       {icon(`${s.common.remove} ${title}`, '×', onRemove, 'remove')}
@@ -66,6 +78,12 @@ export function GoalRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  main: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   text: { flex: 1, gap: 2 },
   icon: {
     minWidth: sizes.minTouchTarget - 16,
