@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Privacy policy and terms of use (NFR-13)
+
+- Rewrite `docs/legal/privacy-policy.md` and `docs/legal/terms-and-conditions.md` for the v1 launch build: account-free use, Google and phone OTP sign-in (MSG91), on-phone SMS reading, encrypted backup, Scan & Pay, bill storage, Google Play trial, packs and Plus, DPDP Act 2023 and Rules 2025 rights, grievance officer, retention periods. Both pages carry front matter so the website can publish them.
+- Add `docs/legal/README.md`: placeholders to fill, the product promises each page makes and their build status, the regulatory basis, and draft Play Data safety answers.
+
 ## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
 
 - Add the `PayPlanLock` TurboModule: the phone's own unlock (fingerprint, face, PIN, pattern or password) and the process-wide lock state, which locks at start and after a minute in the background. The lock policy and its tests are ported unchanged from the Kotlin app.
