@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — M8: Ask assistant, all 30 questions, Pro/Buddy and voice (FR-56, FR-59)
+
+- The assistant now answers all 30 questions in `docs/ask-question-templates.md`: a ₹X a day extra, a new EMI, paying into a goal, yesterday's spends, one category this month against last month, what was set aside, whether Invest is on track, fixed costs due so far and in total, saving more for goals, a goal by a chosen month (the engine goal-date check), the emergency fund, days to salary, last month, the under-the-limit streak, repeat payments, another rule, a different rent or EMI, a late salary, and "Am I over budget?". Every amount still comes from the engine; previews never change the plan.
+- Reply style: **Pro** (clear, calm) or **Buddy** (casual; Manglish in Malayalam), with the same numbers. The choice is saved in the profile (new store call `profile.setPersona`).
+- Voice: **Speak** listens once with the phone's on-device recogniser (Android 12+) and reads the reply aloud with the phone's own voice. Audio never leaves the phone; phones without an on-device recogniser say "Please type". New microphone permission, asked only when Speak is tapped.
+
 ## Unreleased — M8: Ask assistant, first ten questions (FR-54, FR-55, FR-57, FR-58, FR-60)
 
 - Home has an **Ask** button. The assistant answers on the phone, with no AI and no network: a router matches the question (English, plus common Malayalam and Manglish words) and the engine works out every number.

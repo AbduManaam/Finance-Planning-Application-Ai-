@@ -13,6 +13,7 @@ import app.payplan.core.data.plan.PlanInputsRepository
 import app.payplan.core.data.plan.PlanRepository
 import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
+import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.security.DatabaseKeyUnavailable
 import app.payplan.core.data.sms.SmsAnswerRejected
@@ -85,6 +86,12 @@ class PayPlanStore(
             },
             "profile.setAppLock" to h { r ->
                 profile.setAppLock(r.requiredBoolean("enabled"))
+                null
+            },
+            "profile.setPersona" to h { r ->
+                val persona = r.requiredString("persona")
+                if (persona !in Profile.PERSONAS) throw BadRequest("unknown persona")
+                profile.setPersona(persona)
                 null
             },
             "profile.setAboutYou" to h { r ->

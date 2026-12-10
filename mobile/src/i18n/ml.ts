@@ -435,6 +435,10 @@ export const ml: Strings = {
       'goal.remaining': (goal: string) => `${goal}-ന് ഇനി എത്ര വേണം?`,
       'bill.next_due': 'അടുത്ത ബിൽ എപ്പോഴാണ്?',
       'cycle.payday': 'ശമ്പളം എപ്പോൾ വരും?',
+      more: {
+        saved: 'ഈ മാസം എത്ര സേവ് ചെയ്തു?',
+        billsTotal: 'ഈ മാസം ബില്ലുകൾ എത്ര?',
+      },
       'goal.any': 'എന്റെ ലക്ഷ്യം',
     },
     verdict: { ok: 'ശരി', tight: 'ഞെരുക്കം', not_now: 'ഇപ്പോൾ വേണ്ട' },
@@ -501,9 +505,119 @@ export const ml: Strings = {
     refuse:
       'നിക്ഷേപം, നികുതി, വായ്പ, നിയമ കാര്യങ്ങളിൽ സഹായിക്കാനാവില്ല. രജിസ്റ്റർ ചെയ്ത ഉപദേഷ്ടാവിനോട് ചോദിക്കൂ. പ്ലാൻ മാസം എത്ര ഒഴിവാക്കുന്നു എന്ന് പറയാം.',
     unknown: 'അതിന് ഇപ്പോൾ ഉത്തരമില്ല. ഈ ചോദ്യങ്ങളിൽ ഒന്ന് ശ്രമിക്കൂ:',
-    notYet:
-      'ചോദ്യം മനസ്സിലായി, പക്ഷേ ഇതിന് ഉത്തരം ഉടൻ വരും. ഇവയിൽ ഒന്ന് ശ്രമിക്കൂ:',
     failed: 'തുകകൾ കണക്കാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    recurring: {
+      ok: (perDay: string, days: number, total: string) =>
+        `ശരി: ${days} ദിവസം ദിവസം ${perDay} എന്നാൽ ${total}, ഇത് ഒതുങ്ങും.`,
+      tight: (perDay: string, days: number, total: string) =>
+        `പറ്റും: ${days} ദിവസം ദിവസം ${perDay} എന്നാൽ ${total}, പക്ഷേ മാസം ഞെരുക്കമാകും.`,
+      not_now: (perDay: string, days: number, total: string) =>
+        `ഇപ്പോൾ വേണ്ട: ${days} ദിവസം ദിവസം ${perDay} എന്നാൽ ${total}, Spend-ൽ ബാക്കിയുള്ളതിനേക്കാൾ കൂടുതൽ.`,
+    },
+    newEmi: (amount: string, before: string, after: string) =>
+      `${amount} EMI വന്നാൽ മാസത്തെ Spend ${before}-ൽ നിന്ന് ${after} ആകും.`,
+    dailyChange: (before: string, after: string) =>
+      `ദിവസം ചെലവാക്കാവുന്നത്: ${before} → ${after}`,
+    dailyMonthChange: (before: string, after: string) =>
+      `മുഴുവൻ മാസത്തിൽ ദിവസം: ${before} → ${after}`,
+    streakNone: (limit: string) =>
+      `ഇന്നലെ ${limit} കടന്നു, അതുകൊണ്ട് ഇന്ന് മുതൽ വീണ്ടും തുടങ്ങാം.`,
+    spendMonthChange: (before: string, after: string) =>
+      `മാസത്തെ Spend: ${before} → ${after}`,
+    addCostLater:
+      'ഒന്നും സേവ് ചെയ്തിട്ടില്ല. തുടങ്ങുമ്പോൾ Home-ൽ നിന്ന് സ്ഥിരച്ചെലവായി ചേർക്കൂ.',
+    topUp: {
+      ok: (amount: string, goal: string) =>
+        `ശരി, ഇന്ന് ${goal}-ലേക്ക് ${amount} ഇടാം.`,
+      tight: (amount: string, goal: string) =>
+        `${goal}-ലേക്ക് ${amount} ഇടാം, പക്ഷേ മാസം ഞെരുക്കമാകും.`,
+      not_now: (amount: string, goal: string) =>
+        `ഇപ്പോൾ വേണ്ട: ${goal}-ന് ${amount} Spend-ൽ ബാക്കിയുള്ളതിനേക്കാൾ കൂടുതലാണ്.`,
+    },
+    yesterday: (total: string) => `ഇന്നലെ ${total} ചെലവായി.`,
+    yesterdayNone: 'ഇന്നലെ ഒന്നും ചെലവായില്ല.',
+    item: (amount: string, name: string) => `${amount} · ${name}`,
+    category: (amount: string, category: string) =>
+      `ഈ മാസം ${category}-ന് ${amount}.`,
+    categoryLast: (amount: string) => `കഴിഞ്ഞ മാസം: ${amount}.`,
+    saved: (total: string) => `ഈ മാസം ${total} മാറ്റിവച്ചു.`,
+    savedParts: (invest: string, save: string) =>
+      `Invest ${invest} + Save ${save}`,
+    savedTaken: (amount: string) => `അതിൽ നിന്ന് ${amount} ചെലവാക്കി.`,
+    noInvest: 'നിങ്ങളുടെ പ്ലാനിൽ Invest ബക്കറ്റില്ല.',
+    investOnTrack: (amount: string) =>
+      `ശരി, Invest ശരിയായ വഴിയിലാണ്: ${amount} മുഴുവൻ ഉണ്ട്.`,
+    investOff: (actual: string, target: string, percent: number) =>
+      `ഈ മാസം Invest-ൽ ${target}-ൽ ${actual} ഉണ്ട് (${percent}%).`,
+    fixedDue: (total: string) =>
+      `ഈ മാസം ഇതുവരെ ${total} സ്ഥിരച്ചെലവുകൾ അടയ്ക്കേണ്ടിയിരുന്നു.`,
+    fixedDueNone: 'ഈ മാസം ഇതുവരെ ഒരു സ്ഥിരച്ചെലവും വന്നിട്ടില്ല.',
+    fixedDueNote: 'അടയ്ക്കേണ്ടത് PayPlan കാണും, അടച്ചത് കാണില്ല.',
+    billsTotal: (total: string) => `സ്ഥിരച്ചെലവുകൾ മാസം ${total}.`,
+    billLine: (name: string, amount: string, day: number) =>
+      `${name} ${amount} · ${day}-ാം തീയതി`,
+    whatIfRate: (amount: string) => `മാസം ${amount} കൂടുതൽ സേവ് ചെയ്താൽ:`,
+    goalsSame: 'ലക്ഷ്യങ്ങളുടെ തീയതികൾ മാറില്ല.',
+    whatIfDate: {
+      on_track: (goal: string, month: string) =>
+        `ശരി, ${goal} ${month}-ഓടെ എത്തും.`,
+      needs: (goal: string, month: string, needed: string, now: string) =>
+        `${month}-ഓടെ ${goal} വേണമെങ്കിൽ മാസം ${needed} വേണം (ഇപ്പോൾ ${now}).`,
+      standard_rule: (rule: string) => `${rule} റൂൾ അവിടെ എത്തിക്കും.`,
+      custom_split: (split: string, daily: string) =>
+        `≈ ${split} കസ്റ്റം വിഭജനം അവിടെ എത്തിക്കും, ദിവസം ${daily}.`,
+      later_date: (month: string) =>
+        `സുരക്ഷിതമായ ഒരു പ്ലാനും ആ മാസം എത്തില്ല. ഇപ്പോഴത്തെ പ്ലാനിൽ ${month}-ഓടെ.`,
+    },
+    emergencyFull: (amount: string) => `എമർജൻസി ഫണ്ട് നിറഞ്ഞു: ${amount}.`,
+    emergency: (saved: string, target: string, percent: number) =>
+      `എമർജൻസി ഫണ്ട്: ${target}-ൽ ${saved} (${percent}%).`,
+    emergencyMonths: (months: number) =>
+      `അത് ${months} മാസത്തെ സ്ഥിരച്ചെലവുകൾക്ക് മതി.`,
+    daysLeft: (days: number, day: string) =>
+      days === 0
+        ? `ശമ്പളം ഇന്നാണ്, ${day}.`
+        : `${day}-ലെ ശമ്പളത്തിന് ഇനി ${days} ദിവസം.`,
+    lastMonth: (month: string, spent: string, plan: string, percent: number) =>
+      `${month}-ൽ ${plan}-ൽ ${spent} ചെലവായി (${percent}%).`,
+    lastMonthLeft: (amount: string) => `${amount} ബാക്കി വന്നു.`,
+    lastMonthOver: (amount: string) => `${amount} കൂടുതൽ ചെലവായി.`,
+    lastMonthTop: (category: string, amount: string) =>
+      `ഏറ്റവും കൂടുതൽ: ${category} ${amount}.`,
+    noLastMonth: 'ഇതുവരെ ഒരു മാസവും കഴിഞ്ഞിട്ടില്ല.',
+    streak: (days: number, limit: string) =>
+      `തുടർച്ചയായി ${days} ദിവസം ദിവസം ${limit}-ൽ താഴെ.`,
+    streakBest: (days: number) => `ഈ മാസത്തെ മികച്ചത്: ${days} ദിവസം.`,
+    subscriptions: 'ഇവ ആവർത്തിക്കുന്ന പേയ്മെന്റുകൾ പോലെ തോന്നുന്നു:',
+    noSubscriptions: 'ആവർത്തിക്കുന്ന പേയ്മെന്റുകൾ ഇതുവരെ കണ്ടില്ല.',
+    whatIfRule: (rule: string, before: string, after: string) =>
+      `${rule}-ൽ മാസത്തെ Spend ${before} → ${after} ആകും.`,
+    needsApply: 'Change plan-ൽ Apply തൊടുന്നതുവരെ ഒന്നും മാറില്ല.',
+    whatIfFixed: (name: string, to: string, from: string) =>
+      `${name} ${from}-ന് പകരം ${to} ആയാൽ:`,
+    editCostLater: 'Home-ൽ നിന്ന് മാറ്റുന്നതുവരെ ഒന്നും മാറില്ല.',
+    lateSalary: (days: number, late: string, now: string) =>
+      `ശമ്പളം ${days} ദിവസം വൈകിയാൽ ദിവസം ${now}-ന് പകരം ${late} ചെലവാക്കൂ.`,
+    lateSalaryGoals: 'ശമ്പളം വന്നാൽ ലക്ഷ്യങ്ങളുടെ തീയതികൾ മാറില്ല.',
+    overBy: (amount: string) => `അതെ: Spend ${amount} കൂടുതലായി.`,
+    overTight: (left: string, daily: string) =>
+      `കൂടിയിട്ടില്ല, പക്ഷേ ഞെരുക്കം: ${left} ബാക്കി, ദിവസം ${daily}.`,
+    overNo: (left: string, daily: string) =>
+      `ഇല്ല, പ്ലാനിനുള്ളിലാണ്: ${left} ബാക്കി, ദിവസം ${daily}.`,
+    overTaken: (amount: string, bucket: string) =>
+      `${bucket}-ൽ നിന്ന് ${amount} എടുത്തു.`,
+    zeroPlan:
+      'അതിന് ശതമാന പ്ലാൻ വേണം. നിങ്ങളുടേത് സീറോ-ബേസ്ഡ് ആണ്, Change plan ഉപയോഗിക്കൂ.',
+    fixedTooBig: 'സ്ഥിരച്ചെലവുകൾക്ക് ശേഷം വരുമാനത്തിന് അത് താങ്ങാനാവില്ല.',
+    noCost: 'ആ സ്ഥിരച്ചെലവ് പ്ലാനിൽ കണ്ടില്ല.',
+    unknownRule:
+      'ഈ റൂളുകളിൽ ഒന്ന് ശ്രമിക്കൂ: 50-30-20, 75-15-10, 80-20, 6 jars.',
+    style: 'മറുപടി രീതി',
+    styles: { pro: 'Pro', buddy: 'Buddy' },
+    voice: 'പറയൂ',
+    listening: 'കേൾക്കുന്നു…',
+    voiceFailed: 'ഈ ഫോണിൽ ശബ്ദം ലഭ്യമല്ല. ടൈപ്പ് ചെയ്യൂ.',
+    readAloud: 'ഉറക്കെ വായിക്കൂ',
     chips: {
       wait: 'കാത്തിരിക്കാം',
       buy: 'എന്നാലും വാങ്ങാം',
@@ -514,6 +628,32 @@ export const ml: Strings = {
     bought: (amount: string, left: string, daily: string) =>
       `${amount} Spend-ൽ ചേർത്തു. ${left} ബാക്കി, ദിവസം ${daily}.`,
     notSaved: 'ചെലവ് ചേർക്കാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+  },
+
+  askBuddy: {
+    afford: {
+      ok: (price: string) => `പൊളിക്ക്! ${price} ഒക്കെ.`,
+      tight: (price: string) =>
+        `${price} പറ്റും, പക്ഷേ പിന്നെ ഇച്ചിരി ടൈറ്റ് ആകും.`,
+      not_now: (price: string) =>
+        `ഒന്ന് നിൽക്ക്, ${price} ബാക്കിയുള്ളതിനേക്കാൾ കൂടുതലാ.`,
+    },
+    today: (daily: string) => `ഇന്ന് ${daily} അടിച്ചുപൊളിക്കാം!`,
+    week: (amount: string, days: number) =>
+      days === 7
+        ? `അടുത്ത 7 ദിവസത്തേക്ക് ${amount}. സെറ്റാ.`
+        : `അവസാന ${days} ദിവസത്തേക്ക് ${amount}. പതുക്കെ.`,
+    spendLeft: (amount: string) => `Spend-ൽ ഇനിയും ${amount} ഉണ്ട്.`,
+    goalDate: (goal: string, month: string) => `${goal}? ${month}-ഓടെ റെഡി!`,
+    payday: (day: string) => `ശമ്പളം ${day}-ന് വരും. പിടിച്ചുനിൽക്ക്!`,
+    refuse:
+      'നിക്ഷേപം, ടാക്സ്, ലോൺ ഒന്നും എന്റെ ഏരിയ അല്ല. രജിസ്റ്റർ ചെയ്ത അഡ്വൈസറോട് ചോദിക്ക്. പ്ലാൻ മാസം എത്ര ഫ്രീ ആക്കുന്നു എന്ന് ഞാൻ പറയാം!',
+    unknown: 'അത് മനസ്സിലായില്ല. ഇതിലൊന്ന് നോക്ക്:',
+    waited: 'നല്ല തീരുമാനം. ഒന്നും ചേർത്തില്ല.',
+    bought: (amount: string, left: string, daily: string) =>
+      `ശരി! ${amount} ചേർത്തു. ${left} ബാക്കി, ദിവസം ${daily}.`,
+    overNo: (left: string, daily: string) =>
+      `ഇല്ലെടാ, എല്ലാം ഓക്കെ: ${left} ബാക്കി, ദിവസം ${daily}.`,
   },
 
   monthEnd: {

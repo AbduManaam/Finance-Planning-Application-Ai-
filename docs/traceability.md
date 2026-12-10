@@ -70,10 +70,10 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-53 | The user shall share a summary card with amounts hidden | Should | M9 | mobile/src/features/plan/screens/MonthEndScreen.tsx (Share text, % only) | monthEnd.test.tsx (percent shown) | 🟨 |
 | FR-54 | The assistant shall answer "Can I afford ₹X?" with a verdict (OK / Not now / Tight), th… | Must | M8 | engine/afford.go, engine/fund.go, mobile domain/ask/answer.ts, AskScreen.tsx | TestFixturePhoneFund, TestFundPurchase*, ask.test.tsx "first ten questions" | ✅ |
 | FR-55 | All numbers in any answer shall come from the engine; the AI shall never calculate | Must | M8 | mobile domain/ask/answer.ts (every amount from PlanMath), router.ts (on the phone, no network) | ask.test.tsx (recorded engine output) | 🟨 |
-| FR-56 | The user shall choose Pro (clear, calm) or Buddy (casual, Manglish allowed) style | Must | M8 | | | ⬜ |
+| FR-56 | The user shall choose Pro (clear, calm) or Buddy (casual, Manglish allowed) style | Must | M8 | core-data ProfileRepository.setPersona, store `profile.setPersona`, mobile AskScreen.tsx (i18n `askBuddy`) | PayPlanStoreTest persona, ProfileRepositoryTest, ask.test.tsx "Buddy" | ✅ |
 | FR-57 | v1 shall answer fixed questions (afford check, today's spend, goal date, what-if) with… | Must | M8 | mobile domain/ask/answer.ts (every amount from PlanMath), router.ts (on the phone, no network) | ask.test.tsx (recorded engine output) | 🟨 |
 | FR-58 | Answers shall offer quick chips (e.g | Must | M8 | mobile domain/ask/chips.ts, AskScreen.tsx | ask.test.tsx "Buy anyway", "Show more" | ✅ |
-| FR-59 | The assistant shall accept voice input and speak replies using the phone's built-in speech | Must | M8 | | | ⬜ |
+| FR-59 | The assistant shall accept voice input and speak replies using the phone's built-in speech | Must | M8 | mobile speech/PayPlanSpeechModule.kt (on-device only), core/speech, useAsk listen/say | ask.test.tsx "spoken question", "without an on-device recogniser" | 🟨 |
 | FR-60 | The assistant shall refuse off-topic requests and any investment, tax or legal advice,… | Must | M8 | mobile domain/ask/router.ts (ADVICE) | questions.test.ts "refusals", ask.test.tsx "advice is refused" | ✅ |
 | FR-61 | On supported phones, free-form questions shall be answered by an on-device model | Later (v1.5) | Later | | | ⬜ |
 | FR-62 | Free-form questions on any phone shall use a cloud model through the backend, with stre… | Later (v2) | Later | | | ⬜ |

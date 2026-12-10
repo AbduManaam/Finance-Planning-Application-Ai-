@@ -3,7 +3,7 @@
  * advice refusals (FR-60), kept in one file so they stay matched.
  */
 import { nextBill } from './answer';
-import { amountIn, ANSWERED, route, type Intent } from './router';
+import { amountIn, route, type Intent } from './router';
 
 const GOALS = ['Emergency fund', 'Manali trip'];
 
@@ -55,18 +55,34 @@ const REFUSALS = [
   'സ്വർണം വാങ്ങണോ?',
 ];
 
-/** The first ten the founder asked for (M8 week 1). */
-const FIRST_TEN = [1, 2, 6, 7, 9, 11, 15, 16, 20, 22];
-
 describe('the 30 questions', () => {
   test.each(THIRTY)('%i. %s → %s', (_n, text, intent) => {
     expect(route(text, GOALS).intent).toBe(intent);
   });
 
-  test('the first ten are answered; the other twenty say "coming soon"', () => {
-    for (const [n, , intent] of THIRTY) {
-      expect([n, ANSWERED.has(intent)]).toEqual([n, FIRST_TEN.includes(n)]);
-    }
+  test('details are read from the question', () => {
+    expect(route('What’s my food spend this month?', GOALS).category).toBe(
+      'food',
+    );
+    expect(route('Can I move Manali to September?', GOALS)).toEqual({
+      intent: 'goal.what_if_date',
+      goal: 'Manali trip',
+      month: 9,
+    });
+    expect(route('What if I change my rule to 50-30-20?', GOALS).rule).toBe(
+      'r50',
+    );
+    expect(route('What about 6 jars rule?', GOALS).rule).toBe('jars');
+    expect(route('Can I lower my rent in the plan to ₹8,000?', GOALS)).toEqual({
+      intent: 'plan.what_if_fixed',
+      amount: 800000,
+      cost: 'rent',
+    });
+    expect(route('What if my salary is late by a week?', GOALS).days).toBe(7);
+    expect(route('What if my salary is 3 days late?', GOALS).days).toBe(3);
+    expect(route('What if I save ₹2,000 more per month?', GOALS).amount).toBe(
+      200000,
+    );
   });
 
   test('amounts and goals are read from the question', () => {
@@ -82,6 +98,7 @@ describe('the 30 questions', () => {
     // "50-30-20" is a rule, not ₹50.
     expect(route('What if I change my rule to 50-30-20?', GOALS)).toEqual({
       intent: 'plan.what_if_rule',
+      rule: 'r50',
     });
   });
 });

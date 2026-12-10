@@ -146,6 +146,9 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'profile.setLanguage': r => {
       ensureProfile().language = r.language;
     },
+    'profile.setPersona': r => {
+      ensureProfile().persona = r.persona;
+    },
     'profile.setAboutYou': r => {
       const p = ensureProfile();
       p.ageBand = r.ageBand;

@@ -84,6 +84,19 @@ class ProfileRepositoryTest {
         }
 
     @Test
+    fun personaIsSavedAndOnlyKnownStylesAreAccepted() =
+        runBlocking {
+            repository.setLanguage(AppLanguage.English)
+            repository.setPersona("buddy")
+            assertEquals("buddy", repository.observe().first()?.persona)
+            assertEquals(
+                IllegalArgumentException::class,
+                runCatching { repository.setPersona("pirate") }.exceptionOrNull()?.let { it::class },
+            )
+            assertEquals("buddy", repository.observe().first()?.persona)
+        }
+
+    @Test
     fun anUnshippedStoredLanguageFallsBackToEnglish() =
         runBlocking {
             db.profileDao().upsert(

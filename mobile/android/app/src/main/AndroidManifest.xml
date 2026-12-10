@@ -8,6 +8,19 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Ask by voice (FR-59), asked only when the user taps Speak. Recognition
+         runs on the phone's own on-device recogniser; audio is never sent. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ package visibility: the phone's speech services. -->
+    <queries>
+      <intent>
+        <action android:name="android.speech.RecognitionService" />
+      </intent>
+      <intent>
+        <action android:name="android.intent.action.TTS_SERVICE" />
+      </intent>
+    </queries>
 
     <!-- Money data must never go to Android cloud or device-to-device backup:
          PayPlan has its own end-to-end encrypted backup (ADR-0001). -->

@@ -7,8 +7,8 @@
 
 /**
  * Every intent of the founder's 30 questions (docs/ask-question-templates.md),
- * plus the advice refusal (FR-60) and unknown. The router knows all of them;
- * `ANSWERED` says which ones have answers yet.
+ * plus the advice refusal (FR-60) and unknown. answer.ts has one handler for
+ * each (a complete table, checked by the compiler).
  */
 export type Intent =
   | 'afford.today'
@@ -44,28 +44,22 @@ export type Intent =
   | 'refuse.advice'
   | 'unknown';
 
-/** The founder's first ten (build order), answered in this batch. */
-export const ANSWERED: ReadonlySet<Intent> = new Set<Intent>([
-  'afford.today',
-  'afford.one_off',
-  'limit.today',
-  'limit.week',
-  'review.month_to_date',
-  'bucket.left',
-  'goal.ready_date',
-  'goal.remaining',
-  'bill.next_due',
-  'cycle.payday',
-  'refuse.advice',
-  'unknown',
-]);
-
 export interface Question {
   intent: Intent;
   /** The amount asked about, in paise. */
   amount?: number;
   /** The goal named in the question, as the user saved it. */
   goal?: string;
+  /** A spending category named (food, travel, …): review.bucket_month. */
+  category?: string;
+  /** A calendar month named, 1–12 ("by September"): goal.what_if_date. */
+  month?: number;
+  /** A standard rule named ("50-30-20", "6 jars"): plan.what_if_rule. */
+  rule?: 'r50' | 'r75' | 'r80' | 'jars';
+  /** The fixed cost named ("rent", "EMI"): plan.what_if_fixed. */
+  cost?: string;
+  /** How late, in days ("by a week" = 7): plan.what_if_late_salary. */
+  days?: number;
 }
 
 /**
@@ -221,10 +215,88 @@ export function route(text: string, goalNames: readonly string[]): Question {
   if (rule === undefined) {
     return { intent: 'unknown' };
   }
-  // "50-30-20" names a rule, not an amount.
-  return amount !== null && rule[0] !== 'plan.what_if_rule'
-    ? { intent: rule[0], amount, ...named }
-    : { intent: rule[0], ...named };
+  const intent = rule[0];
+  const out: Question = { intent, ...named };
+  switch (intent) {
+    case 'plan.what_if_rule': {
+      // "50-30-20" names a rule, not an amount.
+      const r = ruleIn(q);
+      return r === null ? out : { ...out, rule: r };
+    }
+    case 'review.bucket_month': {
+      const c = CATEGORY.exec(q);
+      return c === null ? out : { ...out, category: categoryKey(c[0]) };
+    }
+    case 'goal.what_if_date': {
+      const m = MONTH_NAME.exec(q);
+      return m === null ? out : { ...out, month: MONTHS.indexOf(m[1]) + 1 };
+    }
+    case 'plan.what_if_fixed': {
+      const c = /\b(rent|emi|bills?|power|phone|wifi|internet)\b|വാടക/.exec(q);
+      return {
+        ...out,
+        ...(amount !== null ? { amount } : {}),
+        ...(c !== null ? { cost: c[0] } : {}),
+      };
+    }
+    case 'plan.what_if_late_salary':
+      return { ...out, days: lateDays(q) };
+    default:
+      return amount !== null ? { ...out, amount } : out;
+  }
+}
+
+const MONTHS = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'may',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
+];
+
+function ruleIn(q: string): Question['rule'] | null {
+  if (/\bjars?\b/.test(q)) {
+    return 'jars';
+  }
+  const m = /\b(\d{2})[-·/ ](\d{2})(?:[-·/ ](\d{2}))?\b/.exec(q);
+  switch (m === null ? '' : [m[1], m[2], m[3]].filter(Boolean).join('-')) {
+    case '50-30-20':
+      return 'r50';
+    case '75-15-10':
+      return 'r75';
+    case '80-20':
+      return 'r80';
+    default:
+      return null;
+  }
+}
+
+/** Category words as the spend sheet saves them (food, travel, …). */
+function categoryKey(word: string): string {
+  if (/eating out|groceries|ഭക്ഷണ/.test(word)) {
+    return 'food';
+  }
+  if (/fuel|petrol/.test(word)) {
+    return 'travel';
+  }
+  return word;
+}
+
+/** "by a week" → 7, "3 days" → 3, "2 weeks" → 14; a week when unsaid. */
+function lateDays(q: string): number {
+  const d = /\b(\d{1,2}) days?\b/.exec(q);
+  if (d !== null) {
+    return Number(d[1]);
+  }
+  const w = /\b(\d) weeks?\b/.exec(q);
+  return w !== null ? Number(w[1]) * 7 : 7;
 }
 
 const SCALE: Record<string, number> = {

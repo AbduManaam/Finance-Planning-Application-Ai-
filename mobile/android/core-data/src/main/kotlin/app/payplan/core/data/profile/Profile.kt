@@ -58,6 +58,9 @@ data class Profile(
         /** Assistant style (FR-56: pro or buddy) until the user picks one. */
         const val DEFAULT_PERSONA = "pro"
 
+        /** The assistant styles a user can pick (FR-56). */
+        val PERSONAS = setOf("pro", "buddy")
+
         /** ₹200 a day, the spend floor (D-5). */
         const val DEFAULT_DAILY_FLOOR_PAISE = 20_000L
     }

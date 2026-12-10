@@ -21,6 +21,9 @@ interface ProfileRepository {
     /** Turns the app lock (FR-3) on or off. Needs a profile: the language comes first. */
     suspend fun setAppLock(enabled: Boolean)
 
+    /** The assistant's reply style (FR-56): one of [Profile.PERSONAS]. */
+    suspend fun setPersona(persona: String)
+
     /** FR-6; nulls when the user skips (FR-79). */
     suspend fun setAboutYou(
         ageBand: AgeBand?,
@@ -62,6 +65,11 @@ class LocalProfileRepository(
     }
 
     override suspend fun setAppLock(enabled: Boolean) = update { it.copy(appLockEnabled = enabled) }
+
+    override suspend fun setPersona(persona: String) {
+        require(persona in Profile.PERSONAS) { "unknown persona" }
+        update { it.copy(persona = persona) }
+    }
 
     override suspend fun setAboutYou(
         ageBand: AgeBand?,

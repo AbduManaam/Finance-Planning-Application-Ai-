@@ -20,8 +20,12 @@ export type Occupation =
   | 'retired'
   | 'other';
 
+/** The assistant's reply style (FR-56). */
+export type Persona = 'pro' | 'buddy';
+
 export interface Profile {
   language: Language;
+  /** "pro" or "buddy" (FR-56); other stored values read as "pro". */
   persona: string;
   dailyFloorPaise: number;
   appLockEnabled: boolean;

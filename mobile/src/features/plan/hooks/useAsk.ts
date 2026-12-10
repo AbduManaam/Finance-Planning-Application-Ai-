@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FixedCost } from '../../../core/store';
+import { speech as phoneSpeech, type Speech } from '../../../core/speech';
+import type { FixedCost, Language, Persona, Spend } from '../../../core/store';
 import { answer, type Answer } from '../../../domain/ask/answer';
 import { chipsFor, STARTERS, type Chip } from '../../../domain/ask/chips';
 import { route, type Question } from '../../../domain/ask/router';
 import { isoDay } from '../../../domain/cycle';
+import type { Rule } from '../../../domain/plan';
 import { useHome } from './useHome';
+import { useMonthEnd } from './useMonthEnd';
 import { usePlan } from './usePlan';
 
-export type { Answer } from '../../../domain/ask/answer';
+export type { Answer, GoalShift } from '../../../domain/ask/answer';
 export type { Chip } from '../../../domain/ask/chips';
 export type { Question } from '../../../domain/ask/router';
+export type { Persona } from '../../../core/store';
+export type { Speech } from '../../../core/speech';
 
 export type AskMessage =
   | { id: number; from: 'user'; text: string }
@@ -35,8 +40,19 @@ export interface AskState {
   messages: AskMessage[];
   busy: boolean;
   starters: readonly Question[];
-  /** A typed question, routed on the phone (FR-57). */
-  ask(text: string): Promise<void>;
+  /** Voice (FR-59): only with the phone's on-device recogniser. */
+  canListen: boolean;
+  listening: boolean;
+  /** Listens once and asks what was heard; the reply is then read aloud. */
+  listen(language: Language): Promise<void>;
+  /** The id of a reply to read aloud (the question came by voice). */
+  speakReply: number | null;
+  say(text: string, language: Language): void;
+  /** Pro (clear, calm) or Buddy (casual): same numbers (FR-56). */
+  persona: Persona;
+  setPersona(persona: Persona): Promise<void>;
+  /** A typed question, routed on the phone (FR-57); the reply's id. */
+  ask(text: string): Promise<number | null>;
   /** A starter or a "Show more" question, already routed. */
   askQuestion(question: Question): Promise<void>;
   /** Wait / Buy anyway; Change plan is the screen's to open. */
@@ -44,68 +60,139 @@ export interface AskState {
 }
 
 /** The assistant: engine numbers in fixed templates, no AI (FR-55, FR-57). */
-export function useAsk(): AskState {
+export function useAsk(speech: Speech = phoneSpeech): AskState {
   const plan = usePlan();
   const home = useHome();
   const [messages, setMessages] = useState<AskMessage[]>([]);
   const [busy, setBusy] = useState(false);
-  const [fixedCosts, setFixedCosts] = useState<FixedCost[] | null>(null);
+  const month = useMonthEnd();
+  const [extra, setExtra] = useState<{
+    fixedCosts: FixedCost[];
+    standardRules: Rule[];
+    lastMonthSpends: Spend[];
+  } | null>(null);
+  const [persona, setPersonaState] = useState<Persona>('pro');
+  const [listening, setListening] = useState(false);
+  const [speakReply, setSpeakReply] = useState<number | null>(null);
+  const [canListen] = useState(() => speech.canListen());
   const nextId = useRef(1);
-  const { store } = plan;
+  const { store, math } = plan;
+  const runningMonth = home.cycle?.scheduled ?? null;
 
   useEffect(() => {
     let live = true;
-    store
-      .fixedCosts()
-      .then(c => live && setFixedCosts(c))
-      .catch(() => live && setFixedCosts([]));
+    (async () => {
+      try {
+        const [fixedCosts, standardRules, before, profile] = await Promise.all([
+          store.fixedCosts(),
+          math.standardRules(),
+          runningMonth === null
+            ? Promise.resolve(null)
+            : store.previousCycle(runningMonth),
+          store.profile(),
+        ]);
+        const lastMonthSpends =
+          before === null ? [] : await store.spends(before.start, before.end);
+        if (live) {
+          setPersonaState(profile?.persona === 'buddy' ? 'buddy' : 'pro');
+          setExtra({
+            fixedCosts,
+            standardRules: standardRules ?? [],
+            lastMonthSpends,
+          });
+        }
+      } catch {
+        if (live) {
+          setExtra({ fixedCosts: [], standardRules: [], lastMonthSpends: [] });
+        }
+      }
+    })();
     return () => {
       live = false;
     };
-  }, [store]);
+  }, [store, math, runningMonth]);
+
+  const setPersona = useCallback(
+    async (p: Persona) => {
+      setPersonaState(p);
+      try {
+        await store.setPersona(p);
+      } catch {
+        // The style still applies on this screen; it is saved next time.
+      }
+    },
+    [store],
+  );
 
   const push = useCallback((m: NewMessage) => {
     const id = nextId.current++;
     setMessages(list => [...list, { ...m, id } as AskMessage]);
+    return id;
   }, []);
 
-  const loading = home.loading || fixedCosts === null;
+  const loading = home.loading || month.loading || extra === null;
 
   const reply = useCallback(
     async (q: Question) => {
       setBusy(true);
       try {
-        const a: Answer = home.failed
-          ? { kind: 'failed' }
-          : await answer(q, {
-              math: plan.math,
-              today: isoDay(plan.today),
-              spendMonth: home.spendMonth,
-              spendLeft: home.spendLeft,
-              daily: home.daily,
-              daysLeft: home.daysLeft,
-              spends: home.spends,
-              goals: plan.goals,
-              goalDates: home.goalDates,
-              goalsPerMonth: home.goalsPerMonth,
-              nextPayDay: home.nextPayDay,
-              fixedCosts: fixedCosts ?? [],
-            });
-        push({ from: 'payplan', answer: a, chips: chipsFor(a, q) });
+        const ended = month.ended;
+        const a: Answer =
+          home.failed || plan.base === null
+            ? { kind: 'failed' }
+            : await answer(q, {
+                math: plan.math,
+                today: isoDay(plan.today),
+                now: plan.today,
+                spendMonth: home.spendMonth,
+                spendLeft: home.spendLeft,
+                daily: home.daily,
+                daysLeft: home.daysLeft,
+                spends: home.spends,
+                goals: plan.goals,
+                goalDates: home.goalDates,
+                goalsPerMonth: home.goalsPerMonth,
+                nextPayDay: home.nextPayDay,
+                fixedCosts: extra?.fixedCosts ?? [],
+                toPlan: plan.base.toPlan,
+                monthlyFixed: plan.base.monthlyFixed,
+                rule:
+                  home.rule === null || home.rule.id === 'zero'
+                    ? null
+                    : home.rule,
+                standardRules: extra?.standardRules ?? [],
+                daysInCycle: home.daysInCycle,
+                floor: plan.dailyFloor,
+                cycleStart: home.cycle?.start ?? null,
+                buckets: home.buckets,
+                lastMonth:
+                  ended === null
+                    ? null
+                    : {
+                        month: ended.cycle.scheduled,
+                        spendPlan: ended.spendPlan,
+                        spent: ended.spent,
+                        percent: ended.percentSpent,
+                        unspent: ended.unspent,
+                        top: ended.categories[0] ?? null,
+                      },
+                lastMonthSpends: extra?.lastMonthSpends ?? [],
+              });
+        return push({ from: 'payplan', answer: a, chips: chipsFor(a, q) });
       } finally {
         setBusy(false);
       }
     },
-    [home, plan.math, plan.today, plan.goals, fixedCosts, push],
+    [home, plan, month.ended, extra, push],
   );
 
   const ask = useCallback(
     async (text: string) => {
       if (text.trim() === '' || loading) {
-        return;
+        return null;
       }
       push({ from: 'user', text: text.trim() });
-      await reply(
+      return reply(
         route(
           text,
           plan.goals.map(g => g.name),
@@ -124,6 +211,32 @@ export function useAsk(): AskState {
       await reply(question);
     },
     [loading, push, reply],
+  );
+
+  const listen = useCallback(
+    async (language: Language) => {
+      if (!canListen || listening || loading) {
+        return;
+      }
+      speech.stopSpeaking();
+      setListening(true);
+      let heard: string | null = null;
+      try {
+        heard = await speech.listen(language);
+      } finally {
+        setListening(false);
+      }
+      if (heard !== null && heard.trim() !== '') {
+        const id = await ask(heard);
+        setSpeakReply(id ?? null);
+      }
+    },
+    [canListen, listening, loading, speech, ask],
+  );
+
+  const say = useCallback(
+    (text: string, language: Language) => speech.speak(text, language),
+    [speech],
   );
 
   const chip = useCallback(
@@ -165,6 +278,13 @@ export function useAsk(): AskState {
     messages,
     busy,
     starters: STARTERS,
+    canListen,
+    listening,
+    listen,
+    speakReply,
+    say,
+    persona,
+    setPersona,
     ask,
     askQuestion,
     chip,
