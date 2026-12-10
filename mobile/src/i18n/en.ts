@@ -397,6 +397,111 @@ export const en = {
     },
   },
 
+  ask: {
+    title: 'Ask PayPlan',
+    open: 'Ask',
+    intro:
+      'Ask about your plan. Every number comes from your own plan, worked out on this phone.',
+    placeholder: 'Type a question, like “Can I afford ₹1,200 today?”',
+    send: 'Ask',
+    you: 'You',
+    loading: 'Getting your plan ready…',
+    note: 'PayPlan never gives investment, tax or legal advice.',
+    starters: {
+      'limit.today': 'What can I spend today?',
+      'afford.today': (amount: string) => `Can I afford ${amount} today?`,
+      'afford.one_off': (amount: string) => `Can I afford a ${amount} phone?`,
+      'limit.week': 'What’s left this week?',
+      'review.month_to_date': 'How much have I spent this month?',
+      'bucket.left': 'How much is left in the Spend bucket?',
+      'goal.ready_date': (goal: string) => `When will ${goal} be ready?`,
+      'goal.remaining': (goal: string) =>
+        `How much more do I need for ${goal}?`,
+      'bill.next_due': 'When is the next bill due?',
+      'cycle.payday': 'When does my salary come?',
+      'goal.any': 'my goal',
+    },
+    verdict: { ok: 'OK', tight: 'Tight', not_now: 'Not now' },
+    afford: {
+      ok: (price: string) => `Yes, ${price} fits your plan.`,
+      tight: (price: string) =>
+        `You can, but ${price} makes the rest of the month tight.`,
+      not_now: (price: string) =>
+        `Not now: ${price} is more than your Spend left.`,
+      daily: (before: string, after: string) =>
+        `Safe to spend a day: ${before} → ${after}`,
+      week: (amount: string, days: number) =>
+        days === 7
+          ? `Safe for the next 7 days after it: ${amount}`
+          : `Safe for the last ${days} days after it: ${amount}`,
+      spendLeftAfter: (amount: string) => `Spend left after it: ${amount}`,
+      overBy: (amount: string) => `It is ${amount} more than Spend left.`,
+      fund: (perMonth: string, months: number) =>
+        `Save for it instead: ${perMonth} a month for ${months} months, from your goal money.`,
+      shift: (goal: string, before: string, after: string) =>
+        `${goal} moves from ${before} to ${after}.`,
+      noShift: 'Your goal dates stay the same.',
+    },
+    today: (daily: string) => `You can spend ${daily} today.`,
+    todayDetail: (days: number) =>
+      `That keeps your Spend even over the ${days} days left this month.`,
+    week: (amount: string, days: number) =>
+      days === 7
+        ? `${amount} is safe for the next 7 days.`
+        : `${amount} is left for the last ${days} days of this month.`,
+    monthToDate: (spent: string, plan: string) =>
+      `You’ve spent ${spent} of your ${plan} Spend this month.`,
+    monthToDatePercent: (percent: number) => `That’s ${percent}% of the plan.`,
+    spendLeft: (amount: string) => `${amount} is left in Spend.`,
+    spendLeftDays: (days: number) => `For ${days} more days this month.`,
+    goalDate: (goal: string, month: string) =>
+      `${goal} will be ready by ${month}.`,
+    goalReached: (goal: string) => `${goal} is already reached.`,
+    goalUnreachable: (goal: string) =>
+      `${goal} can’t be reached with what your plan sets aside now.`,
+    goalPerMonth: (amount: string) =>
+      `Your plan sends ${amount} a month to goals.`,
+    goalLeft: (amount: string, goal: string) =>
+      `You need ${amount} more for ${goal}.`,
+    goalLeftMonths: (months: number, month: string) =>
+      months === 1
+        ? `At today’s pace that’s about 1 month (${month}).`
+        : `At today’s pace that’s about ${months} months (${month}).`,
+    noGoal: 'You have no goals yet. Add one from Home.',
+    bill: (name: string, day: string) => `${name} is due on ${day}.`,
+    billAmount: (amount: string, days: number) =>
+      days === 0
+        ? `${amount}, due today.`
+        : days === 1
+        ? `${amount}, due tomorrow.`
+        : `${amount}, in ${days} days.`,
+    noBill: 'You have no fixed costs in your plan.',
+    payday: (day: string) => `Your next month starts with salary on ${day}.`,
+    paydayDays: (days: number) =>
+      days === 0
+        ? 'That’s today.'
+        : days === 1
+        ? 'That’s tomorrow.'
+        : `That’s ${days} days away.`,
+    refuse:
+      'I can’t help with investments, tax, loans or legal questions. Please ask a registered adviser. I can tell you how much your plan leaves free each month.',
+    unknown:
+      'I can’t answer that yet. Try one of these questions about your plan:',
+    notYet:
+      'I understood the question, but I can’t answer it yet. It’s coming soon. Try one of these:',
+    failed: 'The numbers could not be worked out. Please try again.',
+    chips: {
+      wait: 'Wait',
+      buy: 'Buy anyway',
+      more: 'Show more',
+      change: 'Change plan',
+    },
+    waited: 'Okay, nothing was added. Your plan stays as it is.',
+    bought: (amount: string, left: string, daily: string) =>
+      `Added ${amount} to Spend. ${left} left, ${daily} a day.`,
+    notSaved: 'The spend could not be added. Please try again.',
+  },
+
   monthEnd: {
     title: (month: string) => `Your ${month} review`,
     spentOfPlan: (spent: string, plan: string, percent: number) =>

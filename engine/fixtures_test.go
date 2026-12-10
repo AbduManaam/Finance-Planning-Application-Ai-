@@ -199,12 +199,15 @@ func TestFixturePhoneFund(t *testing.T) {
 	}
 
 	monthly := goalSavingsFor(t, Rule751510())
-	phone := Rupees(6_000)
-	d := simulate(t, nov26, []Segment{
+	fund, err := FundPurchase(Rupees(18_000), 3, monthly, dec26)
+	must(t, err)
+	eq(t, "phone fund per month", fund.PerMonth, Rupees(6_000))
+	if fund.Schedule[1].From != mar27 {
+		t.Fatalf("fund ends %v, want Mar 2027", fund.Schedule[1].From)
+	}
+	d := simulate(t, nov26, append([]Segment{
 		{From: nov26, Amount: Rupees(9_060)}, // November actual (walkthrough assumption 18)
-		{From: dec26, Amount: monthly - phone},
-		{From: mar27, Amount: monthly},
-	})
+	}, fund.Schedule...))
 	eqMonth(t, "Manali with phone fund", d[1].ReadyBy, YearMonth{2027, time.November})
 }
 

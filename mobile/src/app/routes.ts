@@ -33,6 +33,7 @@ export type PlanRoute =
   | { name: 'planReady'; chosen: ChosenPlan }
   | { name: 'changePlan'; choice: PlanChoice }
   | { name: 'monthEnd' }
+  | { name: 'ask' }
   | { name: 'home' };
 
 export type OnboardingStepName =
@@ -107,6 +108,7 @@ const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
   'planReady',
   'changePlan',
   'monthEnd',
+  'ask',
   'home',
 ]);
 

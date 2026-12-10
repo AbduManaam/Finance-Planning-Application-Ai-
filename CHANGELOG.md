@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — M8: Ask assistant, first ten questions (FR-54, FR-55, FR-57, FR-58, FR-60)
+
+- Home has an **Ask** button. The assistant answers on the phone, with no AI and no network: a router matches the question (English, plus common Malayalam and Manglish words) and the engine works out every number.
+- Answered now, from the founder's list in `docs/ask-question-templates.md`: can I afford ₹X today, can I afford a big one-off, what can I spend today, what's left this week, how much have I spent this month, how much is left in Spend, when will a goal be ready, how much more a goal needs, the next bill due, and when the salary comes. The other twenty questions are recognised and say "coming soon".
+- "Not now" answers offer to save for it instead: the price over 3 months from goal money, with each goal's new date (new engine method `fundPurchase`, rounded up to ₹10; ₹18,000 → ₹6,000 a month).
+- Every answer ends with quick chips: Wait, Buy anyway (adds the spend to the Spend bucket), Show more (asks the next question) and Change plan.
+- Investment, tax, loan and legal questions get a polite refusal.
+
 ## Unreleased — M8: month-end review (FR-51, FR-52, FR-53)
 
 - When a pay month ends, Home shows "Your November review is ready". The review shows Spend used against the plan (with a percent), what was left over or overspent, the top three spending categories, goal dates before and after, and one tip for next month.

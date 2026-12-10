@@ -3843,5 +3843,205 @@
         ]
       }
     }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 22,
+      "spends": [205000, 450000]
+    },
+    "response": {
+      "result": {
+        "daily": 62200,
+        "spendLeft": 1370000,
+        "spent": 655000
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 22,
+      "floor": 20000,
+      "price": 120000,
+      "spendLeft": 1370000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 56800,
+        "dailyBefore": 62200,
+        "spendLeftAfter": 1250000,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 22,
+      "floor": 20000,
+      "price": 1800000,
+      "spendLeft": 1370000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 0,
+        "dailyBefore": 62200,
+        "spendLeftAfter": -430000,
+        "verdict": "not_now"
+      }
+    }
+  },
+  {
+    "method": "periods",
+    "request": {
+      "amount": 1370000,
+      "days": 22
+    },
+    "response": {
+      "result": {
+        "day": 62200,
+        "month": 1370000,
+        "week": 435400
+      }
+    }
+  },
+  {
+    "method": "sum",
+    "request": {
+      "amounts": [205000, 450000]
+    },
+    "response": {
+      "result": {
+        "total": 655000
+      }
+    }
+  },
+  {
+    "method": "sum",
+    "request": {
+      "amounts": [4000000, 0]
+    },
+    "response": {
+      "result": {
+        "total": 4000000
+      }
+    }
+  },
+  {
+    "method": "fundPurchase",
+    "request": {
+      "goalsPerMonth": 675000,
+      "months": 3,
+      "price": 1800000,
+      "start": "2027-01"
+    },
+    "response": {
+      "result": {
+        "perMonth": 600000,
+        "schedule": [
+          {
+            "amount": 75000,
+            "from": "2027-01"
+          },
+          {
+            "amount": 675000,
+            "from": "2027-04"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "percentOf",
+    "request": {
+      "part": 655000,
+      "whole": 2025000
+    },
+    "response": {
+      "result": {
+        "percent": 32
+      }
+    }
+  },
+  {
+    "method": "periods",
+    "request": {
+      "amount": 1250000,
+      "days": 22
+    },
+    "response": {
+      "result": {
+        "day": 56800,
+        "month": 1250000,
+        "week": 397600
+      }
+    }
+  },
+  {
+    "method": "simulateGoals",
+    "request": {
+      "goals": [
+        {
+          "name": "Emergency fund",
+          "saved": 0,
+          "target": 5400000
+        },
+        {
+          "name": "Manali trip",
+          "saved": 0,
+          "target": 4000000
+        }
+      ],
+      "schedule": [
+        {
+          "amount": 675000,
+          "from": "2026-12"
+        },
+        {
+          "amount": 75000,
+          "from": "2027-01"
+        },
+        {
+          "amount": 675000,
+          "from": "2027-04"
+        }
+      ],
+      "start": "2026-12"
+    },
+    "response": {
+      "result": {
+        "goals": [
+          {
+            "alreadyReached": false,
+            "name": "Emergency fund",
+            "reachable": true,
+            "readyBy": "2027-10"
+          },
+          {
+            "alreadyReached": false,
+            "name": "Manali trip",
+            "reachable": true,
+            "readyBy": "2028-04"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 22,
+      "spends": [120000, 205000, 450000]
+    },
+    "response": {
+      "result": {
+        "daily": 56800,
+        "spendLeft": 1250000,
+        "spent": 775000
+      }
+    }
   }
 ]
