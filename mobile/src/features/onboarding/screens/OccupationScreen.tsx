@@ -1,6 +1,7 @@
 import React from 'react';
 import { useStrings } from '../../../i18n';
-import { AppText, Button, ChoiceRow, Screen } from '../../../ui';
+import { AppText, ChoiceRow, Screen } from '../../../ui';
+import { StepFooter } from '../components/StepFooter';
 import { TOTAL_STEPS } from '../hooks/steps';
 import { useOnboarding, type Occupation } from '../hooks/useOnboarding';
 import type { StepProps } from './AgeScreen';
@@ -15,17 +16,23 @@ const OCCUPATIONS: Occupation[] = [
   'other',
 ];
 
-/** Step 2: occupation (drives the recommended rule). */
+/** Step 2: occupation (drives the recommended rule). Optional (FR-79). */
 export function OccupationScreen({
   onNext,
   onBack,
-}: StepProps): React.JSX.Element {
+  finishing = false,
+}: StepProps & {
+  /** Opened from Home's "Finish setup": onboarding is already done. */
+  finishing?: boolean;
+}): React.JSX.Element {
   const s = useStrings();
   const o = useOnboarding();
   const selected = o.profile?.occupation ?? null;
 
   const next = async () => {
-    await o.setStep('income');
+    if (!finishing) {
+      await o.setStep('income');
+    }
     onNext();
   };
 
@@ -37,12 +44,7 @@ export function OccupationScreen({
       step={{ current: 2, total: TOTAL_STEPS }}
       onBack={onBack}
       footer={
-        <Button
-          testID="next"
-          label={s.common.next}
-          disabled={selected === null}
-          onPress={next}
-        />
+        <StepFooter canNext={selected !== null} onNext={next} onSkip={next} />
       }
     >
       {OCCUPATIONS.map(occ => (

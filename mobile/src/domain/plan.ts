@@ -159,6 +159,29 @@ export class PlanMath {
     return { ok: true, value: { income, ...r } };
   }
 
+  /**
+   * What one fixed cost sets aside each month (FR-12): amount ÷ months
+   * between payments, floored by the engine. The income passed is the cost's
+   * own amount, which always covers it, so the answer is never a shortfall.
+   */
+  async monthlySetAside(cost: {
+    name: string;
+    amountPaise: number;
+    repeatMonths: number;
+  }): Promise<number | null> {
+    const r = await this.engine.call('toPlan', {
+      income: cost.amountPaise,
+      costs: [
+        {
+          name: cost.name,
+          amount: cost.amountPaise,
+          repeatMonths: cost.repeatMonths,
+        },
+      ],
+    });
+    return r.ok ? (r.result as { monthlyFixed: number }).monthlyFixed : null;
+  }
+
   /** The rule suggested for this user (FR-21). Never locks the others. */
   async recommend(
     occupation: Occupation | null,

@@ -981,5 +981,25 @@
         "verdict": "not_now"
       }
     }
+  },
+  {
+    "method": "toPlan",
+    "request": {
+      "costs": [
+        {
+          "amount": 1200000,
+          "name": "Insurance",
+          "repeatMonths": 12
+        }
+      ],
+      "income": 1200000
+    },
+    "response": {
+      "result": {
+        "emergencyFund": 300000,
+        "monthlyFixed": 100000,
+        "toPlan": 1100000
+      }
+    }
   }
 ]

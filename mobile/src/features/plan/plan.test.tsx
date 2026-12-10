@@ -5,6 +5,7 @@ import { PlanMath } from '../../domain/plan';
 import recorded from '../../test/arjunEngine.json';
 import { recordedEngine } from '../../test/fakeEngine';
 import { ARJUN, fakeStoreTransport } from '../../test/fakeStore';
+import { useFinishSetup, type SetupItem } from './hooks/useFinishSetup';
 import { PlanProvider } from './hooks/usePlan';
 import { CustomSplitScreen } from './screens/CustomSplitScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -240,4 +241,56 @@ test('home: the Settings button shows only when Settings is wired', async () => 
   );
   await press(tree, 'open-settings');
   expect(onSettings).toHaveBeenCalled();
+});
+
+test('home: skipped steps show as a Finish setup list (FR-79)', async () => {
+  const none = await render(
+    <HomeScreen onFinish={jest.fn()} />,
+    arjunWithPlan(),
+  );
+  expect(
+    none.tree.root.findAll(n => n.props.testID === 'finish-setup'),
+  ).toHaveLength(0);
+  const onFinish = jest.fn();
+  const { tree } = await render(
+    <HomeScreen setup={['about_you', 'goals']} onFinish={onFinish} />,
+    arjunWithPlan(),
+  );
+  expect(
+    tree.root.findAll(n => n.props.testID === 'finish-setup').length,
+  ).toBeGreaterThan(0);
+  await press(tree, 'finish-goals');
+  expect(onFinish).toHaveBeenCalledWith('goals');
+});
+
+test('finish setup: lists skipped steps and follows the store (FR-79)', async () => {
+  const fake = fakeStoreTransport(
+    structuredClone({
+      ...ARJUN,
+      profile: { ...ARJUN.profile, ageBand: null, occupation: null },
+      goals: [],
+    }),
+  );
+  const store = new PayPlanStore(fake.transport);
+  let listener: (area: 'profile' | 'inputs') => void = () => {};
+  const onChanged = jest.fn((l: typeof listener) => {
+    listener = l;
+    return () => {};
+  });
+  let items: SetupItem[] = [];
+  function Probe(): null {
+    items = useFinishSetup(store, onChanged as never);
+    return null;
+  }
+  let tree: Renderer | undefined;
+  await act(async () => {
+    tree = ReactTestRenderer.create(<Probe />);
+  });
+  expect(items).toEqual(['about_you', 'goals']);
+  await act(async () => {
+    await store.setAboutYou('25_34', null);
+    listener('profile');
+  });
+  expect(items).toEqual(['goals']);
+  await act(async () => tree!.unmount());
 });

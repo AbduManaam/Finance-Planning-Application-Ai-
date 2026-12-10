@@ -1,9 +1,12 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { PayPlanStore } from '../../core/store/store';
-import { fakeStoreTransport } from '../../test/fakeStore';
+import { ARJUN, fakeStoreTransport } from '../../test/fakeStore';
+import { PlanMath } from '../../domain/plan';
+import { recordedEngine } from '../../test/fakeEngine';
 import { OnboardingProvider } from './hooks/useOnboarding';
 import { FixedCostsScreen } from './screens/FixedCostsScreen';
+import { GoalScreen } from './screens/GoalScreen';
 import { IncomeScreen } from './screens/IncomeScreen';
 import { AgeScreen } from './screens/AgeScreen';
 
@@ -30,12 +33,18 @@ type Renderer = ReactTestRenderer.ReactTestRenderer;
 // The first render of a screen loads React Native's modules, which is slow on a cold machine.
 jest.setTimeout(30000);
 
-async function render(ui: React.ReactElement, fake = fakeStoreTransport()) {
+async function render(
+  ui: React.ReactElement,
+  fake = fakeStoreTransport(),
+  math?: PlanMath,
+) {
   const store = new PayPlanStore(fake.transport);
   let tree: Renderer | undefined;
   await act(async () => {
     tree = ReactTestRenderer.create(
-      <OnboardingProvider store={store}>{ui}</OnboardingProvider>,
+      <OnboardingProvider store={store} math={math}>
+        {ui}
+      </OnboardingProvider>,
     );
   });
   return { tree: tree!, fake };
@@ -76,6 +85,42 @@ test('age: Next is enabled only after a choice, which is saved', async () => {
   await press(tree, 'age-25_34');
   expect(fake.state.profile?.ageBand).toBe('25_34');
   expect(nextDisabled(tree)).toBe(false);
+});
+
+const disabled = (tree: Renderer, id: string) =>
+  tree.root.findAll(
+    n => n.props.testID === id && n.props.accessibilityState !== undefined,
+  )[0].props.accessibilityState.disabled;
+
+test('age: under 18 is explained, saves nothing, and cannot go on (Q-I)', async () => {
+  const onNext = jest.fn();
+  const { tree, fake } = await render(
+    <AgeScreen onNext={onNext} onBack={jest.fn()} />,
+  );
+  await press(tree, 'age-under-18');
+  expect(
+    tree.root.findAll(n => n.props.testID === 'under-18-note').length,
+  ).toBeGreaterThan(0);
+  expect(nextDisabled(tree)).toBe(true);
+  expect(disabled(tree, 'skip')).toBe(true);
+  expect(fake.state.profile?.ageBand ?? null).toBeNull();
+
+  // Choosing a band clears it.
+  await press(tree, 'age-18_24');
+  expect(tree.root.findAll(n => n.props.testID === 'under-18-note')).toEqual(
+    [],
+  );
+  expect(nextDisabled(tree)).toBe(false);
+});
+
+test('age: skipping stores nothing and moves on (FR-79)', async () => {
+  const onNext = jest.fn();
+  const { tree, fake } = await render(
+    <AgeScreen onNext={onNext} onBack={jest.fn()} />,
+  );
+  await press(tree, 'skip');
+  expect(onNext).toHaveBeenCalledTimes(1);
+  expect(fake.state.profile?.ageBand ?? null).toBeNull();
 });
 
 test('income: a salary is saved in paise and listed', async () => {
@@ -145,4 +190,110 @@ test('fixed costs: a preset is added, or "none" lets the user go on', async () =
     }),
   ]);
   expect(fake.state.profile?.noFixedCosts).toBe(false);
+});
+
+test('fixed costs: a yearly cost shows its monthly set-aside from the engine (FR-12)', async () => {
+  const { tree, fake } = await render(
+    <FixedCostsScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    fakeStoreTransport(),
+    new PlanMath(recordedEngine()),
+  );
+  const line = () =>
+    tree.root
+      .findAll(n => n.props.testID === 'cost-monthly')
+      .map(n => JSON.stringify(n.props.children));
+  await press(tree, 'preset-own');
+  await type(tree, 'cost-name', 'Insurance');
+  await type(tree, 'cost-amount', '12000');
+  expect(line()).toEqual([]); // monthly: nothing to explain
+  await press(tree, 'repeat-12');
+  expect(line()[0]).toContain('₹1,000');
+  await press(tree, 'save-cost');
+  expect(fake.state.fixedCosts).toEqual([
+    expect.objectContaining({ amountPaise: 1200000, repeatMonths: 12 }),
+  ]);
+});
+
+const ids = (tree: Renderer, id: string) =>
+  tree.root.findAll(n => n.props.testID === id && n.props.onPress).length;
+
+async function addGoal(
+  tree: Renderer,
+  name: string,
+  target: string,
+  saved = '',
+) {
+  await press(tree, 'goal-own');
+  await type(tree, 'goal-name', name);
+  await type(tree, 'goal-target', target);
+  if (saved) {
+    await type(tree, 'goal-saved', saved);
+  }
+  await press(tree, 'save-goal');
+}
+
+test('goals: several are kept in priority order and can be moved (FR-14, FR-16)', async () => {
+  const { tree, fake } = await render(
+    <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  await addGoal(tree, 'Manali trip', '40000', '5000');
+  await addGoal(tree, 'Phone', '20000');
+  const byPriority = () =>
+    [...fake.state.goals]
+      .sort((a, b) => a.priority - b.priority)
+      .map(g => g.name);
+  expect(byPriority()).toEqual(['Manali trip', 'Phone']);
+  expect(fake.state.goals[0]).toEqual(
+    expect.objectContaining({ targetPaise: 4000000, savedPaise: 500000 }),
+  );
+
+  await press(tree, 'goal-row-1-up');
+  expect(byPriority()).toEqual(['Phone', 'Manali trip']);
+
+  await press(tree, 'goal-row-0-remove');
+  expect(byPriority()).toEqual(['Manali trip']);
+});
+
+test('goals: Next waits while a goal form is open; saved above target is refused', async () => {
+  const { tree, fake } = await render(
+    <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  expect(nextDisabled(tree)).toBe(false);
+  await press(tree, 'goal-own');
+  expect(nextDisabled(tree)).toBe(true);
+
+  await type(tree, 'goal-name', 'Bike');
+  await type(tree, 'goal-target', '10000');
+  await type(tree, 'goal-saved', '20000');
+  await press(tree, 'save-goal');
+  expect(fake.state.goals).toEqual([]);
+  expect(JSON.stringify(tree.toJSON())).toContain(
+    'Saved so far is more than the target.',
+  );
+
+  await press(tree, 'cancel-goal');
+  expect(nextDisabled(tree)).toBe(false);
+});
+
+test('goals: Arjun is offered a ₹54,000 emergency fund first, which can be removed and offered again (FR-15)', async () => {
+  const fake = fakeStoreTransport({ ...ARJUN, goals: [] });
+  const { tree } = await render(
+    <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    fake,
+    new PlanMath(recordedEngine()),
+  );
+  expect(JSON.stringify(tree.toJSON())).toContain('₹54,000');
+  await addGoal(tree, 'Manali trip', '40000');
+  await press(tree, 'add-fund');
+  expect(
+    [...fake.state.goals]
+      .sort((a, b) => a.priority - b.priority)
+      .map(g => g.preset),
+  ).toEqual(['emergency_fund', null]);
+  expect(ids(tree, 'add-fund')).toBe(0);
+
+  await press(tree, 'goal-row-0-remove');
+  expect(ids(tree, 'add-fund')).toBeGreaterThan(0);
+  await press(tree, 'fund-not-now');
+  expect(ids(tree, 'add-fund')).toBe(0);
 });

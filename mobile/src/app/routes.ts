@@ -18,6 +18,9 @@ export type Route =
   | { name: 'goal' }
   | { name: 'payer' }
   | { name: 'settings' }
+  | { name: 'setupAge' }
+  | { name: 'setupOccupation' }
+  | { name: 'setupGoal' }
   | PlanRoute;
 
 /** The plan screens, which share one PlanProvider. */

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 4: onboarding gaps (Q-I, FR-12, FR-14–16, FR-79)
+
+- About you: an "Under 18" choice explains that PayPlan is for adults and blocks moving on; the step can be skipped with "Skip for now", as can Occupation.
+- Fixed costs: a cost paid every few months shows "Sets aside ₹X a month", worked out by the engine (₹12,000 a year → ₹1,000 a month).
+- Goals: several goals, each with an amount already saved (never above the target), ordered with move up and down; the emergency fund suggestion comes back if it is removed.
+- Home shows a "Finish setup" card for skipped steps (about you, goals); finishing one returns to Home and the item disappears.
+
 ## Unreleased — React Native migration, phase 4: Settings (FR-3, FR-4)
 
 - Add Settings, opened from Home: language (English or Malayalam, applied at once) and the App lock switch. Turning the lock on needs a phone screen lock and one successful unlock; without a screen lock the switch explains and offers the phone's security settings; turning it off is always allowed.

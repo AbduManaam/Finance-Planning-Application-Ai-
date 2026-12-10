@@ -7,6 +7,7 @@ import {
   Chip,
   Sheet,
   TextField,
+  formatRupees,
   parseRupees,
   spacing,
 } from '../../../ui';
@@ -24,6 +25,12 @@ export interface FixedCostSheetProps {
   preset: FixedCostPreset | 'own' | null;
   onClose: () => void;
   onSave: (cost: FixedCost) => Promise<FormProblem[]>;
+  /** The engine's monthly set-aside for a non-monthly cost (FR-12). */
+  monthlyOf: (
+    name: string,
+    amountPaise: number,
+    repeatMonths: number,
+  ) => Promise<number | null>;
 }
 
 /** Bottom sheet to add a fixed cost: name, amount, due day, how often it repeats. */
@@ -31,6 +38,7 @@ export function FixedCostSheet({
   preset,
   onClose,
   onSave,
+  monthlyOf,
 }: FixedCostSheetProps): React.JSX.Element {
   const s = useStrings();
   const [name, setName] = useState('');
@@ -39,6 +47,26 @@ export function FixedCostSheet({
   const [repeat, setRepeat] = useState(1);
   const [problems, setProblems] = useState<FormProblem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [monthly, setMonthly] = useState<number | null>(null);
+
+  // A non-monthly cost shows what it sets aside each month, from the engine.
+  // A late answer for an older amount is dropped.
+  useEffect(() => {
+    const amountPaise = parseRupees(amount);
+    setMonthly(null);
+    if (repeat === 1 || amountPaise === null || amountPaise <= 0) {
+      return;
+    }
+    let live = true;
+    monthlyOf(name.trim() || '-', amountPaise, repeat).then(m => {
+      if (live) {
+        setMonthly(m);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [amount, repeat, name, monthlyOf]);
 
   useEffect(() => {
     if (preset !== null) {
@@ -133,9 +161,15 @@ export function FixedCostSheet({
             />
           ))}
         </View>
-        <AppText variant="labelMedium" color="onSurfaceVariant">
-          {s.fixed.notMonthlyHint}
-        </AppText>
+        {monthly !== null ? (
+          <AppText testID="cost-monthly" variant="bodyMedium" color="primary">
+            {s.fixed.setAside(formatRupees(monthly))}
+          </AppText>
+        ) : (
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {s.fixed.notMonthlyHint}
+          </AppText>
+        )}
       </View>
       <ProblemText problems={problems} />
     </Sheet>

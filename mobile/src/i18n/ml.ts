@@ -23,6 +23,7 @@ export const ml: Strings = {
     stepOf: (step: number, total: number) => `ഘട്ടം ${step} / ${total}`,
     rupee: '₹',
     somethingWrong: 'എന്തോ പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കൂ.',
+    skip: 'ഇപ്പോൾ വേണ്ട',
   },
 
   auth: {
@@ -89,6 +90,9 @@ export const ml: Strings = {
       '45_59': '45–59',
       '60_plus': '60+',
     },
+    under18: '18-ന് താഴെ',
+    under18Note:
+      'ഇപ്പോൾ PayPlan 18 വയസ്സും അതിനു മുകളിലുമുള്ളവർക്ക് മാത്രമാണ്.',
   },
 
   occupation: {
@@ -154,6 +158,7 @@ export const ml: Strings = {
       12: 'വർഷംതോറും',
     } as Record<number, string>,
     notMonthlyHint: 'മാസംതോറും അല്ലേ? എല്ലാ മാസവും കുറച്ച് മാറ്റിവെക്കാം.',
+    setAside: (amount: string) => `മാസം ${amount} മാറ്റിവയ്ക്കും`,
     add: 'സ്ഥിര ചെലവ് ചേർക്കൂ',
     presets: {
       rent: 'വാടക',
@@ -168,8 +173,13 @@ export const ml: Strings = {
 
   goal: {
     title: 'എന്തിനെങ്കിലും വേണ്ടി സേവ് ചെയ്യുന്നുണ്ടോ?',
-    subtitle: 'ഒന്ന് തിരഞ്ഞെടുക്കൂ, അല്ലെങ്കിൽ സ്വന്തമായി ചേർക്കൂ.',
+    subtitle: 'എത്ര വേണമെങ്കിലും ചേർക്കാം. മുകളിലുള്ളത് ആദ്യം നിറയും.',
     yourOwn: 'സ്വന്തം',
+    saved: 'ഇതുവരെ സേവ് ചെയ്തത് (ഐച്ഛികം)',
+    saveGoal: 'ലക്ഷ്യം ചേർക്കൂ',
+    moveUp: (name: string) => `${name} മുകളിലേക്ക്`,
+    moveDown: (name: string) => `${name} താഴേക്ക്`,
+    savedOf: (saved: string) => `${saved} സേവ് ചെയ്തു`,
     name: 'ലക്ഷ്യത്തിന്റെ പേര്',
     target: 'ലക്ഷ്യ തുക',
     targetDate: 'ലക്ഷ്യ തീയതി (ഐച്ഛികം)',
@@ -378,6 +388,11 @@ export const ml: Strings = {
     yourGoals: 'നിങ്ങളുടെ ലക്ഷ്യങ്ങൾ',
     settings: 'ക്രമീകരണങ്ങൾ',
     failed: 'നിങ്ങളുടെ പ്ലാൻ ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    finishSetup: 'സെറ്റപ്പ് പൂർത്തിയാക്കൂ',
+    setupItems: {
+      about_you: 'നിങ്ങളെക്കുറിച്ച് പറയൂ',
+      goals: 'ഒരു ലക്ഷ്യം ചേർക്കൂ',
+    },
   },
   dataUnavailable: {
     title: 'ഈ ഫോണിൽ നിങ്ങളുടെ ഡാറ്റ തുറക്കാൻ PayPlan-ന് കഴിയുന്നില്ല',
@@ -412,6 +427,7 @@ export const ml: Strings = {
     body: (amount: string) =>
       `നിങ്ങളുടെ മൂന്ന് മാസത്തെ സ്ഥിര ചെലവുകൾ ${amount} ആണ്. ജോലി നഷ്ടപ്പെടുകയോ ആശുപത്രി ബിൽ വരികയോ ചെയ്താൽ കടം വാങ്ങേണ്ടി വരാതിരിക്കാൻ ഇത് സഹായിക്കും.`,
     add: 'അടിയന്തര ഫണ്ട് ചേർക്കുക',
+    notNow: 'ഇപ്പോൾ വേണ്ട',
   },
 
   problems: {

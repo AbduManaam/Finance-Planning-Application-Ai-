@@ -35,6 +35,7 @@ import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
 import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
+import { useFinishSetup } from '../features/plan/hooks/useFinishSetup';
 import { PlanProvider } from '../features/plan/hooks/usePlan';
 import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
 import { HomeScreen } from '../features/plan/screens/HomeScreen';
@@ -168,6 +169,12 @@ function AppRoot(): React.JSX.Element {
                     <Root.Screen name="payer" component={PayerRoute} />
                     <Root.Screen name="plan" component={PlanRoutes} />
                     <Root.Screen name="settings" component={SettingsRoute} />
+                    <Root.Screen name="setupAge" component={SetupAgeRoute} />
+                    <Root.Screen
+                      name="setupOccupation"
+                      component={SetupOccupationRoute}
+                    />
+                    <Root.Screen name="setupGoal" component={SetupGoalRoute} />
                   </Root.Navigator>
                 </NavigationContainer>
               </LanguageSetter.Provider>
@@ -313,6 +320,45 @@ function SettingsRoute({
   return <SettingsScreen onLanguage={setLanguage} onBack={navigation.goBack} />;
 }
 
+/** Back to Home after finishing a skipped step (FR-79). */
+function backHome(navigation: NavigationProp<RootStackParamList>): void {
+  navigation.navigate('plan', { screen: 'home' });
+}
+
+function SetupAgeRoute({
+  navigation,
+}: RootProps<'setupAge'>): React.JSX.Element {
+  return (
+    <AgeScreen
+      onBack={navigation.goBack}
+      onNext={() => navigation.push('setupOccupation')}
+    />
+  );
+}
+
+function SetupOccupationRoute({
+  navigation,
+}: RootProps<'setupOccupation'>): React.JSX.Element {
+  return (
+    <OccupationScreen
+      finishing
+      onBack={navigation.goBack}
+      onNext={() => backHome(navigation)}
+    />
+  );
+}
+
+function SetupGoalRoute({
+  navigation,
+}: RootProps<'setupGoal'>): React.JSX.Element {
+  return (
+    <GoalScreen
+      onBack={navigation.goBack}
+      onNext={() => backHome(navigation)}
+    />
+  );
+}
+
 /** Onboarding is done: save that, then show the rules. */
 function useToRules(navigation: NavigationProp<RootStackParamList>) {
   const o = useOnboarding();
@@ -454,7 +500,16 @@ function DataUnavailable({
 }
 
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
-  return <HomeScreen onSettings={() => navigation.navigate('settings')} />;
+  const setup = useFinishSetup();
+  return (
+    <HomeScreen
+      onSettings={() => navigation.navigate('settings')}
+      setup={setup}
+      onFinish={item =>
+        navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')
+      }
+    />
+  );
 }
 
 function Message({ text }: { text: string }): React.JSX.Element {

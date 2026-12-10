@@ -41,10 +41,10 @@ Phase 4 is done when every Kotlin ViewModel test has a Jest equivalent (`docs/re
 
 | Kotlin test file | RN status |
 |---|---|
-| `AboutYouViewModelTest` (8) | Jest for saving an age (`onboarding.test`). Missing: under-18 block. Untested: skip, coming back shows saved answers, save error clears |
+| `AboutYouViewModelTest` (8) | Jest for saving an age, the under-18 block and skip (`onboarding.test`). Untested: coming back shows saved answers, save error clears |
 | `IncomeViewModelTest` (13) | Jest for a salary in paise and shown problems. Untested: irregular minimum, minimum above estimate, Next needs an income, payer choice, edit keeps payer flag, double tap saves one, removing the edited income. Dropped in v1: plan mode (per-income plan question hidden, FR-9) |
-| `FixedCostsViewModelTest` (20) | Jest for a preset and "none". Untested: Arjun ₹18,000, custom needs a name, due day outside the month, edit, double tap, remove while editing, failed save keeps input, engine refusal. Missing: yearly cost's monthly set-aside line |
-| `GoalsViewModelTest` (21) | Untested: emergency fund ₹54,000 first, none without fixed costs, preset name, failed fund save offers it again. Missing: several goals with move up/down (RN onboarding takes one goal), target month later than this month, saved ≤ target |
+| `FixedCostsViewModelTest` (20) | Jest for a preset and "none". Untested: Arjun ₹18,000, custom needs a name, due day outside the month, edit, double tap, remove while editing, failed save keeps input, engine refusal. Jest for the yearly cost's monthly set-aside line (₹12,000 a year → ₹1,000 a month, from the engine) |
+| `GoalsViewModelTest` (21) | Untested: emergency fund ₹54,000 first, none without fixed costs, preset name, failed fund save offers it again. Jest for several goals with move up/down, saved ≤ target, and the emergency fund offered again after removing it. Untested: target month later than this month |
 | `OnboardingFieldsTest` (1) | Untested |
 
 ## Plan and Home
@@ -53,11 +53,11 @@ Phase 4 is done when every Kotlin ViewModel test has a Jest equivalent (`docs/re
 |---|---|
 | `RulesViewModelTest` (12) | Jest for every rule's amounts, the recommended rule, saving with Confirm, and the once-a-day refusal (store level). Untested: no income message, shortfall message, engine refusal, failed save, one card open at a time |
 | `CustomRuleTest` (2) | Jest for the 100% total (`plan.test`). Untested: basis points and zero shares kept |
-| `HomeViewModelTest` (4) | Missing: the RN Home has no "finish setup" list of skipped steps |
+| `HomeViewModelTest` (4) | Jest for the "finish setup" list of skipped steps and its store updates (`plan.test`) |
 | `RupeesTest` (6) | Jest (`money.test`) |
 | `AppLockPolicyTest` (6) | Same JVM test, ported unchanged (`mobile/android/app`) |
 
 ## Next
 
 1. Write the **Untested** ones as Jest tests, one feature at a time, after each MVP screens batch merges (the screens are still moving).
-2. Decide with the founder which **Missing** items are v1: the Android per-app language, under-18 block, yearly set-aside line, several goals with ordering, and the Home setup list. OTP lockout, SMS auto-fill and the account row come with the real sign-in.
+2. Decide with the founder which **Missing** items are v1: the Android per-app language. (The under-18 block, yearly set-aside line, several goals with ordering and the Home setup list are SRS Musts and are now built.) OTP lockout, SMS auto-fill and the account row come with the real sign-in.
