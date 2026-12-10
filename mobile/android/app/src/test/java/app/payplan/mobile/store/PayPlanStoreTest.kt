@@ -1,5 +1,8 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.Cycle
+import app.payplan.core.data.ledger.CycleRepository
+import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
@@ -34,7 +37,8 @@ class PayPlanStoreTest {
     private val inputs = FakeInputs()
     private val plans = FakePlans()
     private val spends = FakeSpends()
-    private val store = PayPlanStore(profiles, inputs, plans, spends)
+    private val cycles = FakeCycles()
+    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles)
 
     private suspend fun call(
         method: String,
@@ -208,6 +212,19 @@ class PayPlanStoreTest {
             assertTrue(spends.rows.isEmpty())
         }
 
+    @Test
+    fun `a month is started once per pay date and read back`() =
+        runTest {
+            assertTrue(call("cycle.current").isNull("result"))
+            val dec = """{"scheduled":"2026-12-01","start":"2026-12-01","end":"2026-12-31","partial":false}"""
+            val started = call("cycle.start", dec).getJSONObject("result").getJSONObject("started")
+            assertEquals("2026-12-31", started.getString("end"))
+            assertTrue(call("cycle.start", dec).getJSONObject("result").has("alreadyStarted"))
+            assertEquals("2026-12-01", call("cycle.current").getJSONObject("result").getString("start"))
+            assertEquals("bad_request", errorCode(call("cycle.start", dec.replace("2026-12-31", "2026-11-30"))))
+            assertEquals("bad_request", errorCode(call("cycle.start", """{"scheduled":"1 Dec","start":"2026-12-01","end":"2026-12-31","partial":false}""")))
+        }
+
     private fun errorCode(envelope: JSONObject) = envelope.getJSONObject("error").getString("code")
 }
 
@@ -328,5 +345,17 @@ private class FakeSpends : SpendRepository {
 
     override suspend fun delete(id: Long) {
         rows.removeAll { it.id == id }
+    }
+}
+
+private class FakeCycles : CycleRepository {
+    var running: Cycle? = null
+
+    override suspend fun current(): Cycle? = running
+
+    override suspend fun start(cycle: Cycle): CycleStart {
+        val now = running
+        if (now != null && !now.scheduled.isBefore(cycle.scheduled)) return CycleStart.AlreadyStarted(now)
+        return CycleStart.Started(cycle.copy(id = 1).also { running = it })
     }
 }

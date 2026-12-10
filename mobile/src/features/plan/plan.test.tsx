@@ -211,6 +211,8 @@ function arjunWithPlan() {
   const r75 = rules.find(r => r.id === 'r75')!;
   return {
     ...ARJUN,
+    // Paid on the 15th, so the plan chosen on 15 Nov starts a full month.
+    incomes: ARJUN.incomes.map(i => ({ ...i, payDay: 15 })),
     plans: [
       {
         rule: 'r75',
@@ -308,6 +310,84 @@ test('home: a spend from Save is recorded but leaves today’s amount alone (FR-
         /^spend-\d+$/.test(n.props.testID),
     ),
   ).toHaveLength(1);
+});
+
+test('home: a plan chosen part-way through the pay month shares Spend by the days left (FR-36)', async () => {
+  // Pay day 1, plan chosen on 15 Nov: 16 of November's 30 days are left.
+  const { tree, fake } = await render(<HomeScreen />, {
+    ...arjunWithPlan(),
+    incomes: ARJUN.incomes,
+  });
+  expect(shown(tree, 'home-left')).toBe('₹10,800 left of ₹10,800 to spend');
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+  expect(text(tree)).toContain('16 days left');
+  expect(
+    JSON.parse(await fake.transport.call('cycle.current', '{}')).result,
+  ).toEqual(
+    expect.objectContaining({
+      scheduled: '2026-11-01',
+      start: '2026-11-15',
+      end: '2026-11-30',
+      partial: true,
+    }),
+  );
+});
+
+test('home: a late salary keeps the old month running until it is confirmed (FR-37)', async () => {
+  const { tree, fake } = await render(<HomeScreen />, {
+    ...arjunWithPlan(),
+    cycles: [
+      {
+        id: 1,
+        scheduled: '2026-10-15',
+        start: '2026-10-15',
+        end: '2026-11-14',
+        partial: false,
+      },
+    ],
+  });
+  expect(text(tree)).toContain('Salary not seen yet');
+  // What is left is spread over up to 5 more days, never all on one day.
+  expect(shown(tree, 'home-daily')).toBe('₹4,050');
+  await press(tree, 'start-month');
+  const now = JSON.parse(
+    await fake.transport.call('cycle.current', '{}'),
+  ).result;
+  expect(now).toEqual(
+    expect.objectContaining({
+      scheduled: '2026-11-15',
+      start: '2026-11-15',
+      end: '2026-12-14',
+      partial: false,
+    }),
+  );
+  expect(tree.root.findAll(n => n.props.testID === 'salary-card')).toHaveLength(
+    0,
+  );
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+});
+
+test('home: up to 5 days before pay day the salary can start the month early (FR-38)', async () => {
+  const { tree, fake } = await render(<HomeScreen />, {
+    ...arjunWithPlan(),
+    cycles: [
+      {
+        id: 1,
+        scheduled: '2026-10-19',
+        start: '2026-10-19',
+        end: '2026-11-18',
+        partial: false,
+      },
+    ],
+    incomes: ARJUN.incomes.map(i => ({ ...i, payDay: 19 })),
+  });
+  expect(text(tree)).toContain('due on 19 November');
+  await press(tree, 'start-month');
+  const all = fake.state.cycles;
+  expect(all.map(c => [c.start, c.end])).toEqual([
+    ['2026-10-19', '2026-11-14'],
+    ['2026-11-15', '2026-12-18'],
+  ]);
 });
 
 test('home: the Settings button shows only when Settings is wired', async () => {

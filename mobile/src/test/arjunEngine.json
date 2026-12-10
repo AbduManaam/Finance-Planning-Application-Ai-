@@ -1434,5 +1434,169 @@
         "spent": 50000
       }
     }
+  },
+  {
+    "method": "cycle",
+    "request": {
+      "payDay": 1,
+      "scheduled": "2026-11-01",
+      "start": "2026-11-15"
+    },
+    "response": {
+      "result": {
+        "cycle": {
+          "end": "2026-11-30",
+          "previousEnd": "2026-11-14",
+          "scheduled": "2026-11-01",
+          "start": "2026-11-15"
+        },
+        "days": 16
+      }
+    }
+  },
+  {
+    "method": "firstCycleBudget",
+    "request": {
+      "amount": 2025000,
+      "daysInCycle": 30,
+      "daysLeft": 16
+    },
+    "response": {
+      "result": {
+        "budget": 1080000
+      }
+    }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 1080000,
+      "daysLeft": 16,
+      "spends": []
+    },
+    "response": {
+      "result": {
+        "daily": 67500,
+        "spendLeft": 1080000,
+        "spent": 0
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 16,
+      "floor": 20000,
+      "price": 100000,
+      "spendLeft": 1080000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 61200,
+        "dailyBefore": 67500,
+        "spendLeftAfter": 980000,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 16,
+      "floor": 20000,
+      "price": 2500000,
+      "spendLeft": 1080000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 0,
+        "dailyBefore": 67500,
+        "spendLeftAfter": -1420000,
+        "verdict": "not_now"
+      }
+    }
+  },
+  {
+    "method": "cycle",
+    "request": {
+      "payDay": 15,
+      "scheduled": "2026-11-15",
+      "start": "2026-11-15"
+    },
+    "response": {
+      "result": {
+        "cycle": {
+          "end": "2026-12-14",
+          "previousEnd": "2026-11-14",
+          "scheduled": "2026-11-15",
+          "start": "2026-11-15"
+        },
+        "days": 30
+      }
+    }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 4,
+      "spends": []
+    },
+    "response": {
+      "result": {
+        "daily": 506200,
+        "spendLeft": 2025000,
+        "spent": 0
+      }
+    }
+  },
+  {
+    "method": "cycle",
+    "request": {
+      "payDay": 19,
+      "scheduled": "2026-11-19",
+      "start": "2026-11-15"
+    },
+    "response": {
+      "result": {
+        "cycle": {
+          "end": "2026-12-18",
+          "previousEnd": "2026-11-14",
+          "scheduled": "2026-11-19",
+          "start": "2026-11-15"
+        },
+        "days": 34
+      }
+    }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 5,
+      "spends": []
+    },
+    "response": {
+      "result": {
+        "daily": 405000,
+        "spendLeft": 2025000,
+        "spent": 0
+      }
+    }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 34,
+      "spends": []
+    },
+    "response": {
+      "result": {
+        "daily": 59500,
+        "spendLeft": 2025000,
+        "spent": 0
+      }
+    }
   }
 ]

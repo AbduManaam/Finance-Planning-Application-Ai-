@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Spend } from '../../../core/store';
+import type { Cycle, Spend } from '../../../core/store';
+import {
+  EARLY_SALARY_DAYS,
+  addDays,
+  daysFrom,
+  isoDay,
+  latestPayDate,
+  payDateOfMonth,
+  payDayOf,
+} from '../../../domain/cycle';
 
 export type { Spend } from '../../../core/store';
 import {
-  isoDate,
   usePlan,
   type Afford,
   type Allocation,
@@ -35,6 +43,18 @@ export interface HomeState {
   goalsPerMonth: number;
   /** This cycle's saved spends, newest first. */
   spends: Spend[];
+  /** The plan month running now (FR-36). */
+  cycle: Cycle | null;
+  /** The next pay date: the day after this month's last day. */
+  nextPayDay: string | null;
+  /**
+   * The salary question on Home: `early` up to 5 days before the pay date
+   * (FR-38), `late` after this month's last day while no salary was
+   * confirmed (FR-37: the old month keeps running), otherwise `none`.
+   */
+  salary: 'none' | 'early' | 'late';
+  /** Starts the next month from today, once the salary is in (FR-37). */
+  startMonth(): Promise<boolean>;
   /** What a spend would do, before it is added. */
   check(price: number): Promise<Afford | null>;
   /**
@@ -70,29 +90,11 @@ function readSaved(splitJson: string): Saved | null {
   }
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Days left in the plan's first cycle: it starts on the day the plan was
- * chosen and runs for that month's length, until pay-day cycles land (M5).
- */
-export function daysLeftInCycle(
-  effectiveFrom: string,
-  days: number,
-  today: Date,
-): number {
-  const [y, m, d] = effectiveFrom.split('-').map(Number);
-  const start = new Date(y, m - 1, d);
-  const now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const elapsed = Math.round((now.getTime() - start.getTime()) / DAY_MS);
-  return Math.max(1, days - Math.max(0, elapsed));
-}
-
 /** Home after a plan is chosen: every amount comes from the engine. */
 export function useHome(): HomeState {
   const plan = usePlan();
   const [state, setState] = useState<
-    Omit<HomeState, 'check' | 'add' | 'remove'>
+    Omit<HomeState, 'check' | 'add' | 'remove' | 'startMonth'>
   >({
     loading: true,
     failed: false,
@@ -105,10 +107,14 @@ export function useHome(): HomeState {
     goalDates: [],
     goalsPerMonth: 0,
     spends: [],
+    cycle: null,
+    nextPayDay: null,
+    salary: 'none',
   });
   /** Bumped after a spend is saved or removed, to read the spends again. */
   const [version, setVersion] = useState(0);
-  const { math, store, today, days, goals, base, current, loading } = plan;
+  const { math, store, today, goals, base, current, loading, incomes } = plan;
+  const payDay = payDayOf(incomes);
 
   useEffect(() => {
     if (loading) {
@@ -122,7 +128,7 @@ export function useHome(): HomeState {
       fail();
       return;
     }
-    const daysLeft = daysLeftInCycle(current.effectiveFrom, days, today);
+    const day = isoDay(today);
     (async () => {
       let buckets: Allocation[];
       let spendMonth: number;
@@ -148,11 +154,56 @@ export function useHome(): HomeState {
         buckets = saved.jobs;
         spendMonth = r.totals.spend;
       }
+      // The month running now; the first one starts when the plan does
+      // (part-way through a pay month, its amount shared by the days left).
+      let cycle: Cycle | null;
       let spends: Spend[];
       try {
-        spends = await store.spends(current.effectiveFrom, isoDate(today));
+        cycle = await store.currentCycle();
+        if (cycle === null) {
+          const scheduled = latestPayDate(day, payDay);
+          const start =
+            current.effectiveFrom > scheduled
+              ? current.effectiveFrom
+              : scheduled;
+          const built = await math.cycle(
+            scheduled,
+            start <= day ? start : day,
+            payDay,
+          );
+          if (built === null) {
+            return fail();
+          }
+          const r = await store.startCycle({
+            ...built,
+            partial: built.start > built.scheduled,
+          });
+          cycle = 'started' in r ? r.started : r.alreadyStarted;
+        }
+        spends = await store.spends(cycle.start, day);
       } catch {
         return fail();
+      }
+      // A late salary keeps the old month running (FR-37). What is left is
+      // spread over up to 5 more days rather than offered all at once today.
+      const late = day > cycle.end;
+      const daysLeft = late ? EARLY_SALARY_DAYS : daysFrom(day, cycle.end) + 1;
+      const nextPayDay = addDays(cycle.end, 1);
+      const salary = late
+        ? 'late'
+        : daysFrom(day, nextPayDay) <= EARLY_SALARY_DAYS
+        ? 'early'
+        : 'none';
+      if (cycle.partial) {
+        const share = await math.firstCycleBudget(
+          spendMonth,
+          daysFrom(cycle.start, cycle.end) + 1,
+          daysFrom(cycle.scheduled, cycle.end) + 1,
+        );
+        if (share === null) {
+          return fail();
+        }
+        spendMonth = share;
       }
       const status = await math.spendStatus(
         spendMonth,
@@ -177,13 +228,16 @@ export function useHome(): HomeState {
           goalDates,
           goalsPerMonth,
           spends,
+          cycle,
+          nextPayDay,
+          salary,
         });
       }
     })();
     return () => {
       live = false;
     };
-  }, [loading, current, base, goals, math, store, today, days, version]);
+  }, [loading, current, base, goals, math, store, today, payDay, version]);
 
   const check = useCallback(
     (price: number) =>
@@ -201,7 +255,7 @@ export function useHome(): HomeState {
           bucketKind: spend.bucket.kind,
           category: spend.category,
           note: spend.note,
-          spentOn: isoDate(today),
+          spentOn: isoDay(today),
           source: 'manual',
         });
         if ('problems' in saved) {
@@ -227,5 +281,27 @@ export function useHome(): HomeState {
     [store],
   );
 
-  return { ...state, check, add, remove };
+  const startMonth = useCallback(async () => {
+    if (state.nextPayDay === null) {
+      return false;
+    }
+    const day = isoDay(today);
+    const built = await math.cycle(
+      payDateOfMonth(state.nextPayDay, payDay),
+      day,
+      payDay,
+    );
+    if (built === null) {
+      return false;
+    }
+    try {
+      await store.startCycle({ ...built, partial: false });
+    } catch {
+      return false;
+    }
+    setVersion(v => v + 1);
+    return true;
+  }, [math, store, today, payDay, state.nextPayDay]);
+
+  return { ...state, check, add, remove, startMonth };
 }

@@ -161,4 +161,19 @@ export type SpendProblem =
 
 export type SpendSaveResult = { id: number } | { problems: SpendProblem[] };
 
+/** A plan month as the engine built it (FR-36). Dates are "YYYY-MM-DD". */
+export interface Cycle {
+  id: number;
+  /** The pay date this month belongs to. */
+  scheduled: string;
+  /** When the salary was confirmed. */
+  start: string;
+  /** The day before the next pay day (both days included). */
+  end: string;
+  /** The first month, joined part-way: amounts are shared by the days left. */
+  partial: boolean;
+}
+
+export type CycleStartResult = { started: Cycle } | { alreadyStarted: Cycle };
+
 export type StoreArea = 'profile' | 'inputs' | 'plan' | 'ledger';

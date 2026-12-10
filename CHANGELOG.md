@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — M5: pay-day months (FR-36, FR-37, FR-38)
+
+- Home now runs on the real pay month: from the salary to the day before the next pay day (the salary that pays the fixed costs sets the day; irregular income only follows the calendar month). Months are saved in the encrypted database (schema v7, `cycles`).
+- A plan chosen part-way through a pay month gets that month's Spend shared by the days left, so the daily amount matches a full month (founder decision 2026-12-10; engine `firstCycleBudget`: Arjun on 15 Nov with pay day 1 → ₹10,800 for 16 days, ₹675 a day).
+- A new month starts only when the user confirms the salary: up to 5 days early ("Has it come already?") or late ("Salary not seen yet"; the old month keeps running and what is left is spread over up to 5 more days, never offered all on one day). An early start closes the old month the day before.
+
 ## Unreleased — M5: spends are saved (FR-25)
 
 - Spends added on Home are now saved in the encrypted database (schema v6, new `spends` table) and stay after the app restarts. Each spend keeps its amount, the bucket it came from, an optional category (Food, Travel, Shopping, Bills, Health, Other) and an optional note.

@@ -232,7 +232,32 @@ class MigrationTest {
     }
 
     @Test
-    fun v1ToV6RunsEveryMigration() {
+    fun v6ToV7KeepsSpendsAndAddsAnEmptyCyclesTable() {
+        helper.createDatabase(dbName, 6).apply {
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, " +
+                    "spentOnEpochDay, source, createdAtEpochMs) " +
+                    "VALUES (1, 20050, 'Spend', 'spend', 'food', 'Lunch', 20432, 'manual', 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 7, true, MIGRATION_4_5)
+
+        db.query("SELECT amountPaise, note FROM spends WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(20050L, c.getLong(0))
+            assertEquals("Lunch", c.getString(1))
+        }
+        db.query("SELECT COUNT(*) FROM cycles").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV7RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
@@ -240,7 +265,7 @@ class MigrationTest {
             )
             close()
         }
-        helper.runMigrationsAndValidate(dbName, 6, true, MIGRATION_4_5).close()
+        helper.runMigrationsAndValidate(dbName, 7, true, MIGRATION_4_5).close()
     }
 
     @Test

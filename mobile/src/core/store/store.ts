@@ -2,6 +2,8 @@ import { decodeEnvelope, Json } from '../engine/engine';
 import type {
   AgeBand,
   ChooseResult,
+  Cycle,
+  CycleStartResult,
   FixedCost,
   Goal,
   IncomeSource,
@@ -96,6 +98,15 @@ export class PayPlanStore {
   addSpend = (spend: Spend): Promise<SpendSaveResult> =>
     this.run('ledger.addSpend', { spend: spend as unknown as Json });
   deleteSpend = (id: number) => this.run<null>('ledger.deleteSpend', { id });
+
+  // Plan months (FR-36–FR-38): dates as the engine built them.
+  currentCycle = (): Promise<Cycle | null> => this.run('cycle.current');
+  startCycle = (cycle: {
+    scheduled: string;
+    start: string;
+    end: string;
+    partial: boolean;
+  }): Promise<CycleStartResult> => this.run('cycle.start', cycle);
 
   private async run<T>(method: string, request: Json = {}): Promise<T> {
     let raw: string;

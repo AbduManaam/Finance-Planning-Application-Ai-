@@ -1,6 +1,9 @@
 package app.payplan.mobile.store
 
 import app.payplan.core.data.db.isStorageFailure
+import app.payplan.core.data.ledger.Cycle
+import app.payplan.core.data.ledger.CycleRepository
+import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
@@ -37,6 +40,7 @@ class PayPlanStore(
     private val inputs: PlanInputsRepository,
     private val plans: PlanRepository,
     private val spends: SpendRepository,
+    private val cycles: CycleRepository,
 ) {
     suspend fun call(
         method: String,
@@ -164,6 +168,22 @@ class PayPlanStore(
                 spends.delete(r.requiredLong("id"))
                 null
             },
+            // Plan months (FR-36–FR-38): dates as the engine built them.
+            "cycle.current" to h { _ -> cycles.current()?.toJson() },
+            "cycle.start" to h { r ->
+                val cycle =
+                    Cycle(
+                        scheduled = date(r.requiredString("scheduled")),
+                        start = date(r.requiredString("start")),
+                        end = date(r.requiredString("end")),
+                        partial = r.requiredBoolean("partial"),
+                    )
+                if (cycle.end.isBefore(cycle.start)) throw BadRequest("end is before start")
+                when (val result = cycles.start(cycle)) {
+                    is CycleStart.Started -> JSONObject().put("started", result.cycle.toJson())
+                    is CycleStart.AlreadyStarted -> JSONObject().put("alreadyStarted", result.cycle.toJson())
+                }
+            },
         )
 
     /** Types a handler lambda as suspending (a bare lambda in `to` would not be). */
@@ -202,6 +222,7 @@ class PayPlanStore(
                 "plans" to "plan",
                 "plan_versions" to "plan",
                 "spends" to "ledger",
+                "cycles" to "ledger",
             )
     }
 }

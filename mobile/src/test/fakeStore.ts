@@ -7,6 +7,7 @@ import type {
   FixedCost,
   Goal,
   IncomeSource,
+  Cycle,
   Profile,
   Spend,
 } from '../core/store/types';
@@ -18,6 +19,7 @@ interface Seed {
   goals: Goal[];
   plans?: SavedPlan[];
   spends?: Spend[];
+  cycles?: Cycle[];
 }
 
 interface SavedPlan {
@@ -113,6 +115,12 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let goals: Goal[] = seed.goals ?? [];
   let plans: SavedPlan[] = seed.plans ?? [];
   let spends: Spend[] = seed.spends ?? [];
+  let cycles: Cycle[] = seed.cycles ?? [];
+  const latestCycle = () =>
+    cycles.reduce<Cycle | null>(
+      (a, c) => (a === null || c.scheduled > a.scheduled ? c : a),
+      null,
+    );
   let nextId = 100;
 
   const ensureProfile = (): Profile => {
@@ -244,6 +252,21 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'inputs.deleteGoal': r => {
       goals = goals.filter(g => g.id !== r.id);
     },
+    'cycle.current': () => latestCycle(),
+    'cycle.start': r => {
+      const running = latestCycle();
+      if (running !== null && running.scheduled >= r.scheduled) {
+        return { alreadyStarted: running };
+      }
+      if (running !== null && running.end >= r.start) {
+        const [y, m, d] = r.start.split('-').map(Number);
+        const before = new Date(Date.UTC(y, m - 1, d - 1));
+        running.end = before.toISOString().slice(0, 10);
+      }
+      const cycle = { ...r, id: nextId++ };
+      cycles = [...cycles, cycle];
+      return { started: cycle };
+    },
     'ledger.spends': r =>
       spends
         .filter(sp => sp.spentOn >= r.from && sp.spentOn <= r.to)
@@ -287,7 +310,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   return {
     transport,
     get state() {
-      return { profile, incomes, fixedCosts, goals, plans };
+      return { profile, incomes, fixedCosts, goals, plans, spends, cycles };
     },
   };
 }

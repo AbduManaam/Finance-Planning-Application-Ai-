@@ -1,6 +1,7 @@
 package app.payplan.mobile.store
 
 import app.payplan.core.data.ledger.BucketKind
+import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.plan.AgeBand
@@ -165,6 +166,14 @@ internal fun PlanVersion.toJson(): JSONObject =
         .put("effectiveFrom", effectiveFrom.toString())
         .put("reason", reason.key)
         .put("createdAtEpochMs", createdAt.toEpochMilli())
+
+internal fun Cycle.toJson(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("scheduled", scheduled.toString())
+        .put("start", start.toString())
+        .put("end", end.toString())
+        .put("partial", partial)
 
 internal fun Spend.toJson(): JSONObject =
     JSONObject()

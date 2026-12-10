@@ -3,6 +3,7 @@ package app.payplan.mobile.store
 import androidx.room.InvalidationTracker
 import app.payplan.core.data.db.DatabaseHolder
 import app.payplan.core.data.db.PayPlanDatabase
+import app.payplan.core.data.ledger.LocalCycleRepository
 import app.payplan.core.data.ledger.LocalSpendRepository
 import app.payplan.core.data.plan.LocalPlanInputsRepository
 import app.payplan.core.data.plan.LocalPlanRepository
@@ -34,6 +35,7 @@ class PayPlanStoreModule(
             inputs = LocalPlanInputsRepository(database),
             plans = LocalPlanRepository(database, Clock.systemDefaultZone()),
             spends = LocalSpendRepository(database, Clock.systemDefaultZone()),
+            cycles = LocalCycleRepository(database, Clock.systemDefaultZone()),
         )
 
     @Volatile private var watching = false

@@ -311,6 +311,41 @@ export class PlanMath {
     return r.ok ? (r.result as unknown as SpendStatus) : null;
   }
 
+  /**
+   * The plan month for a pay date (FR-36): from the day the salary was
+   * confirmed to the day before the next pay day. Null when the engine
+   * refuses the dates (more than 5 days early, or after the month ends).
+   */
+  async cycle(
+    scheduled: string,
+    start: string,
+    payDay: number,
+  ): Promise<{ scheduled: string; start: string; end: string } | null> {
+    const r = await this.engine.call('cycle', { scheduled, start, payDay });
+    if (!r.ok) {
+      return null;
+    }
+    const c = (r.result as { cycle: Record<string, string> }).cycle;
+    return { scheduled: c.scheduled, start: c.start, end: c.end };
+  }
+
+  /**
+   * A month's amount shared by the days left, for a first month the user
+   * joined part-way through: the daily amount matches a full month.
+   */
+  async firstCycleBudget(
+    amount: number,
+    daysLeft: number,
+    daysInCycle: number,
+  ): Promise<number | null> {
+    const r = await this.engine.call('firstCycleBudget', {
+      amount,
+      daysLeft,
+      daysInCycle,
+    });
+    return r.ok ? (r.result as { budget: number }).budget : null;
+  }
+
   /** What a spend does to Spend left and to today's safe amount (FR-54). */
   async afford(
     price: number,

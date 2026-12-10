@@ -262,6 +262,21 @@ var handlers = map[string]handler{
 		}
 		return engine.Status(in.Budget, in.Spends, in.DaysLeft)
 	},
+	"firstCycleBudget": func(req string) (any, error) {
+		in, err := decode[struct {
+			Amount      engine.Paise `json:"amount"`
+			DaysLeft    int          `json:"daysLeft"`
+			DaysInCycle int          `json:"daysInCycle"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		b, err := engine.FirstCycleBudget(in.Amount, in.DaysLeft, in.DaysInCycle)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]engine.Paise{"budget": b}, nil
+	},
 	"replan": func(req string) (any, error) {
 		in, err := decode[engine.ReplanInput](req)
 		if err != nil {
