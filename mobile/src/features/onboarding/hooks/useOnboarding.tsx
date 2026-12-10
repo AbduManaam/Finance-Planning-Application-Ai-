@@ -62,11 +62,20 @@ export interface Onboarding extends OnboardingData {
   deleteFixedCost(id: number): Promise<void>;
   setNoFixedCosts(none: boolean): Promise<void>;
   saveGoal(goal: Goal): Promise<InputProblem[]>;
+  deleteGoal(id: number): Promise<void>;
+  /** Saves the goals' priority: the first id is filled first (FR-16). */
+  setGoalOrder(ids: number[]): Promise<void>;
   /** 3 × monthly fixed costs from the engine, or null when it can't be worked out yet. */
   emergencyFund: number | null;
   /** Saves the emergency fund as the first goal. */
   addEmergencyFund(name: string): Promise<InputProblem[]>;
   setFixedCostPayer(incomeId: number): Promise<void>;
+  /** The engine's monthly set-aside for one cost (FR-12), or null if it can't say. */
+  monthlySetAside(
+    name: string,
+    amountPaise: number,
+    repeatMonths: number,
+  ): Promise<number | null>;
 }
 
 const Context = createContext<Onboarding | null>(null);
@@ -167,6 +176,10 @@ export function OnboardingProvider({
       setNoFixedCosts: n =>
         guarded(() => store.setNoFixedCosts(n), null).then(() => {}),
       saveGoal: g => guarded(() => store.saveGoal(g).then(problems), []),
+      deleteGoal: id =>
+        guarded(() => store.deleteGoal(id), null).then(() => {}),
+      setGoalOrder: ids =>
+        guarded(() => store.setGoalOrder(ids), null).then(() => {}),
       emergencyFund,
       addEmergencyFund: name =>
         emergencyFund === null
@@ -188,8 +201,10 @@ export function OnboardingProvider({
             ),
       setFixedCostPayer: id =>
         guarded(() => store.setFixedCostPayer(id), null).then(() => {}),
+      monthlySetAside: (name, amountPaise, repeatMonths) =>
+        planMath.monthlySetAside({ name, amountPaise, repeatMonths }),
     }),
-    [data, loading, failed, guarded, store, emergencyFund],
+    [data, loading, failed, guarded, store, emergencyFund, planMath],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

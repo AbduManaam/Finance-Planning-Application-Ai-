@@ -219,9 +219,21 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       };
     },
     'inputs.saveGoal': r => {
+      if (r.goal.savedPaise > r.goal.targetPaise) {
+        return { problems: ['SavedAboveTarget'] };
+      }
       const id = nextId++;
       goals = [...goals, { ...r.goal, id }];
       return { id };
+    },
+    'inputs.deleteGoal': r => {
+      goals = goals.filter(g => g.id !== r.id);
+    },
+    'inputs.setGoalOrder': r => {
+      goals = (r.ids as number[]).map((id, i) => ({
+        ...goals.find(g => g.id === id)!,
+        priority: i + 1,
+      }));
     },
   };
 

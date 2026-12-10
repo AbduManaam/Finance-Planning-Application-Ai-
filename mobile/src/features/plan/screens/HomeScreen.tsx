@@ -18,15 +18,21 @@ import { BucketList } from '../components/BucketList';
 import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
 import { ruleName } from '../components/text';
+import type { SetupItem } from '../hooks/useFinishSetup';
 import { useHome } from '../hooks/useHome';
 import { usePlan, type Afford } from '../hooks/usePlan';
 
 /** Home after a plan is chosen (FR-41 safe to spend, FR-54 afford check). */
 export function HomeScreen({
   onSettings,
+  setup = [],
+  onFinish,
 }: {
   /** Shows a Settings button at the top when given. */
   onSettings?: () => void;
+  /** Skipped onboarding steps to finish (FR-79). */
+  setup?: SetupItem[];
+  onFinish?: (item: SetupItem) => void;
 } = {}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -70,6 +76,22 @@ export function HomeScreen({
           onPress={onSettings}
           style={styles.settings}
         />
+      ) : null}
+      {onFinish && setup.length > 0 ? (
+        <Card testID="finish-setup" style={styles.setup}>
+          <AppText variant="titleMedium" accessibilityRole="header">
+            {s.home.finishSetup}
+          </AppText>
+          {setup.map(item => (
+            <Button
+              key={item}
+              testID={`finish-${item}`}
+              variant="secondary"
+              label={s.home.setupItems[item]}
+              onPress={() => onFinish(item)}
+            />
+          ))}
+        </Card>
       ) : null}
       <View style={[styles.hero, { backgroundColor: colors.primary }]}>
         <AppText variant="labelMedium" color="onPrimary">
@@ -242,6 +264,7 @@ function SpendSheet({
 }
 
 const styles = StyleSheet.create({
+  setup: { gap: spacing.sm },
   hero: {
     borderRadius: radius.lg,
     padding: spacing.xl,

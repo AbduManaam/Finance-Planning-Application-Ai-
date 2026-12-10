@@ -10,3 +10,4 @@ export { TextField, type TextFieldProps } from './TextField';
 export { BucketDot, type BucketKind } from './BucketDot';
 export { Dialog, type DialogProps } from './Dialog';
 export { Segmented, type SegmentedProps } from './Segmented';
+export { Slider, type SliderProps } from './Slider';

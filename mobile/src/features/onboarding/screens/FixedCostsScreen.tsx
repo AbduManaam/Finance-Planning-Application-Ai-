@@ -92,6 +92,7 @@ export function FixedCostsScreen({
       <FixedCostSheet
         preset={sheet}
         onClose={() => setSheet(null)}
+        monthlyOf={o.monthlySetAside}
         onSave={async cost => {
           const problems = await o.saveFixedCost(cost);
           if (problems.length === 0 && none) {

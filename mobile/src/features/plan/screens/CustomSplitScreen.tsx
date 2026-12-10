@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useStrings } from '../../../i18n';
 import {
   AppText,
@@ -7,6 +7,7 @@ import {
   Card,
   Chip,
   Screen,
+  Slider,
   formatRupees,
   radius,
   spacing,
@@ -36,7 +37,7 @@ const PRESETS: { shares: Shares; tight: boolean }[] = [
   { shares: [6000, 2000, 2000], tight: false },
 ];
 
-/** Your own Spend · Invest · Save, in 5% steps, previewed by the engine (FR-22). */
+/** Your own Spend · Invest · Save on 1% sliders, each part's money from the engine (FR-22). */
 export function CustomSplitScreen({
   onBack,
   onChosen,
@@ -49,7 +50,14 @@ export function CustomSplitScreen({
   const plan = usePlan();
   const custom = useCustomSplit();
   const ok = custom.total === FULL;
+  const over = custom.total > FULL;
   const off = percentOf(Math.abs(custom.total - FULL));
+  const offAmount = custom.off === null ? null : formatRupees(custom.off);
+  const bucketColor: Record<BucketKind, string> = {
+    spend: colors.bucketSpend,
+    invest: colors.bucketInvest,
+    save: colors.bucketSave,
+  };
 
   return (
     <Screen
@@ -70,37 +78,30 @@ export function CustomSplitScreen({
       }
     >
       {PARTS.map((p, i) => {
-        const amount = custom.summary?.buckets[i]?.amount;
+        const amount = custom.parts[i];
         const label = s.plan.buckets[p.name] ?? p.name;
+        const pct = percentOf(custom.shares[i]);
+        const shown =
+          amount === null ? `${pct}%` : `${pct}% · ${formatRupees(amount)}`;
         return (
           <Card key={p.name} style={styles.part}>
-            <BucketDot kind={p.kind} />
-            <View style={styles.grow}>
-              <AppText variant="titleMedium">{label}</AppText>
-              <AppText variant="bodyMedium" color="onSurfaceVariant">
-                {amount === undefined
-                  ? ' '
-                  : `${formatRupees(amount)} ${s.plan.perMonth}`}
+            <View style={styles.row}>
+              <BucketDot kind={p.kind} />
+              <AppText variant="titleMedium" style={styles.grow}>
+                {label}
+              </AppText>
+              <AppText testID={`share-${p.kind}`} variant="labelLarge">
+                {shown}
               </AppText>
             </View>
-            <Step
-              testID={`minus-${p.kind}`}
-              label="−"
-              a11y={s.plan.decrease(label)}
-              onPress={() => custom.nudge(i, -STEP)}
-            />
-            <AppText
-              testID={`share-${p.kind}`}
-              variant="titleMedium"
-              style={styles.pct}
-            >
-              {percentOf(custom.shares[i])}%
-            </AppText>
-            <Step
-              testID={`plus-${p.kind}`}
-              label="+"
-              a11y={s.plan.increase(label)}
-              onPress={() => custom.nudge(i, STEP)}
+            <Slider
+              testID={`slider-${p.kind}`}
+              value={pct}
+              max={100}
+              color={bucketColor[p.kind]}
+              accessibilityLabel={label}
+              accessibilityText={shown}
+              onChange={v => custom.setShare(i, v * STEP)}
             />
           </Card>
         );
@@ -116,22 +117,33 @@ export function CustomSplitScreen({
           },
         ]}
       >
-        <AppText
-          variant="titleMedium"
-          color={ok ? 'onPrimaryContainer' : 'error'}
-        >
-          {s.plan.total(percentOf(custom.total))}
-        </AppText>
-        <AppText
-          variant="labelLarge"
-          color={ok ? 'onPrimaryContainer' : 'error'}
-        >
-          {ok
-            ? s.plan.perfect
-            : custom.total > FULL
-            ? s.plan.over(off)
-            : s.plan.under(off)}
-        </AppText>
+        <View style={styles.row}>
+          <AppText
+            variant="titleMedium"
+            color={ok ? 'onPrimaryContainer' : 'error'}
+            style={styles.grow}
+          >
+            {s.plan.total(percentOf(custom.total))}
+          </AppText>
+          <AppText
+            testID="total-off"
+            variant="labelLarge"
+            color={ok ? 'onPrimaryContainer' : 'error'}
+          >
+            {ok
+              ? s.plan.perfect
+              : `${over ? s.plan.over(off) : s.plan.under(off)}${
+                  offAmount ? ` · ${offAmount}` : ''
+                }`}
+          </AppText>
+        </View>
+        {!ok && offAmount && custom.toPlan !== null ? (
+          <AppText testID="total-note" variant="bodyMedium" color="error">
+            {over
+              ? s.plan.overNote(offAmount, formatRupees(custom.toPlan))
+              : s.plan.underNote(offAmount)}
+          </AppText>
+        ) : null}
       </View>
       <AppText variant="labelMedium" color="onSurfaceVariant">
         {s.plan.quickPresets}
@@ -167,49 +179,10 @@ export function CustomSplitScreen({
   );
 }
 
-function Step({
-  testID,
-  label,
-  a11y,
-  onPress,
-}: {
-  testID: string;
-  label: string;
-  a11y: string;
-  onPress: () => void;
-}): React.JSX.Element {
-  const colors = useColors();
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      onPress={onPress}
-      hitSlop={8}
-      style={[styles.step, { borderColor: colors.surfaceVariant }]}
-    >
-      <AppText variant="titleMedium">{label}</AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  part: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  part: { gap: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1 },
-  pct: { minWidth: 48, textAlign: 'center' },
-  step: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  total: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
+  total: { borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

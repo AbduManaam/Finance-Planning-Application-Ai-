@@ -14,7 +14,7 @@ import {
   spacing,
   useColors,
 } from '../../../ui';
-import { ItemCard } from '../components/ItemCard';
+import { GoalRow } from '../components/GoalRow';
 import { MonthSheet } from '../components/MonthSheet';
 import { ProblemText } from '../components/ProblemText';
 import { TOTAL_STEPS, firstGoalMonth, splitYearMonth } from '../hooks/steps';
@@ -28,7 +28,11 @@ import type { StepProps } from './AgeScreen';
 type PickablePreset = Exclude<GoalPreset, 'emergency_fund'>;
 const PRESETS: PickablePreset[] = ['trip', 'bike', 'phone'];
 
-/** Step 5: one goal with an optional target month. More can be added later. */
+/**
+ * Step 5: goals (FR-14 to FR-16). Any number, in priority order: the top one
+ * is filled first. The emergency fund is offered first (FR-15) and can be
+ * removed like any goal. Optional (FR-79).
+ */
 export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -37,17 +41,27 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const [preset, setPreset] = useState<PickablePreset | 'own' | null>(null);
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
+  const [saved, setSaved] = useState('');
   const [month, setMonth] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [problems, setProblems] = useState<FormProblem[]>([]);
   const [busy, setBusy] = useState(false);
-  const userGoals = o.goals.filter(g => g.preset !== 'emergency_fund');
-  const fund = o.goals.find(g => g.preset === 'emergency_fund');
+  const [fundDismissed, setFundDismissed] = useState(false);
+  const goals = [...o.goals].sort((a, b) => a.priority - b.priority);
+  const hasFund = goals.some(g => g.preset === 'emergency_fund');
   const editing = preset !== null;
 
   const pick = (p: PickablePreset | 'own') => {
     setPreset(p);
     setName(p === 'own' ? '' : s.goal.presets[p]);
+    setTarget('');
+    setSaved('');
+    setMonth(null);
+    setProblems([]);
+  };
+
+  const close = () => {
+    setPreset(null);
     setProblems([]);
   };
 
@@ -56,15 +70,13 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
     return `${s.goal.monthsLong[m - 1]} ${year}`;
   };
 
-  const finish = onNext;
-
-  const next = async () => {
-    if (!editing) {
-      await finish();
-      return;
+  const save = async () => {
+    if (busy || preset === null) {
+      return; // a second tap while saving adds nothing
     }
     const targetPaise = parseRupees(target);
-    if (targetPaise === null) {
+    const savedPaise = saved.trim() === '' ? 0 : parseRupees(saved);
+    if (targetPaise === null || savedPaise === null) {
       setProblems(['AmountInvalid']);
       return;
     }
@@ -72,18 +84,33 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
     const found = await o.saveGoal({
       id: 0,
       preset: preset === 'own' ? null : preset,
-      name: name.trim(),
+      // A preset goal left without a name keeps the preset's name.
+      name: name.trim() || (preset === 'own' ? '' : s.goal.presets[preset]),
       targetPaise,
-      savedPaise: 0,
+      savedPaise,
       targetYearMonth: month,
-      priority: o.goals.length + 1,
+      priority: goals.length + 1,
     });
     setBusy(false);
     setProblems(found);
     if (found.length === 0) {
-      await finish();
+      close();
     }
   };
+
+  const move = (index: number, by: -1 | 1) => {
+    const ids = goals.map(g => g.id);
+    [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
+    return o.setGoalOrder(ids);
+  };
+
+  const detail = (g: (typeof goals)[number]) =>
+    [
+      g.targetYearMonth ? monthLabel(g.targetYearMonth) : '',
+      g.savedPaise > 0 ? s.goal.savedOf(formatRupees(g.savedPaise)) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   return (
     <Screen
@@ -91,33 +118,27 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
       title={s.goal.title}
       subtitle={s.goal.subtitle}
       step={{ current: 5, total: TOTAL_STEPS }}
-      onBack={onBack}
+      onBack={editing ? undefined : onBack}
       footer={
         <>
           <Button
             testID="next"
             label={s.common.next}
-            busy={busy}
-            onPress={next}
+            disabled={editing}
+            onPress={onNext}
           />
-          {editing ? null : (
+          {editing || goals.length > 0 ? null : (
             <Button
               testID="skip-goal"
               variant="text"
               label={s.goal.skip}
-              onPress={finish}
+              onPress={onNext}
             />
           )}
         </>
       }
     >
-      {fund ? (
-        <ItemCard
-          title={fund.name}
-          detail=""
-          amount={formatRupees(fund.targetPaise)}
-        />
-      ) : o.emergencyFund !== null ? (
+      {!hasFund && !fundDismissed && o.emergencyFund !== null ? (
         <View
           style={[
             styles.note,
@@ -135,16 +156,39 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
             testID="add-fund"
             variant="secondary"
             label={s.emergency.add}
-            onPress={() => o.addEmergencyFund(s.emergency.name)}
+            busy={busy}
+            onPress={async () => {
+              if (busy) {
+                return;
+              }
+              setBusy(true);
+              await o.addEmergencyFund(s.emergency.name);
+              setBusy(false);
+            }}
+          />
+          <Button
+            testID="fund-not-now"
+            variant="text"
+            label={s.emergency.notNow}
+            onPress={() => setFundDismissed(true)}
           />
         </View>
       ) : null}
-      {userGoals.map(g => (
-        <ItemCard
+      {goals.map((g, i) => (
+        <GoalRow
           key={g.id}
+          testID={`goal-row-${i}`}
           title={g.name}
-          detail={g.targetYearMonth ? monthLabel(g.targetYearMonth) : ''}
+          detail={detail(g)}
           amount={formatRupees(g.targetPaise)}
+          onUp={i > 0 ? () => move(i, -1) : undefined}
+          onDown={i < goals.length - 1 ? () => move(i, 1) : undefined}
+          onRemove={() => {
+            if (g.preset === 'emergency_fund') {
+              setFundDismissed(false);
+            }
+            return o.deleteGoal(g.id);
+          }}
         />
       ))}
       <View style={styles.chips}>
@@ -178,6 +222,14 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
             prefix={s.common.rupee}
             value={target}
             onChangeText={setTarget}
+            keyboardType="decimal-pad"
+          />
+          <TextField
+            testID="goal-saved"
+            label={s.goal.saved}
+            prefix={s.common.rupee}
+            value={saved}
+            onChangeText={setSaved}
             keyboardType="decimal-pad"
           />
           <AppText variant="labelMedium" color="onSurfaceVariant">
@@ -218,6 +270,20 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
             </View>
           ) : null}
           <ProblemText problems={problems} />
+          <View style={styles.formButtons}>
+            <Button
+              testID="save-goal"
+              label={s.goal.saveGoal}
+              busy={busy}
+              onPress={save}
+            />
+            <Button
+              testID="cancel-goal"
+              variant="text"
+              label={s.common.cancel}
+              onPress={close}
+            />
+          </View>
         </>
       ) : null}
       <MonthSheet
@@ -247,4 +313,5 @@ const styles = StyleSheet.create({
   },
   note: { borderRadius: radius.md, padding: spacing.md },
   fund: { gap: spacing.sm },
+  formButtons: { gap: spacing.xs },
 });

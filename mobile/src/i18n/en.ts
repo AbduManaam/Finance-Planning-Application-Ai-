@@ -21,6 +21,7 @@ export const en = {
     stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
     rupee: '₹',
     somethingWrong: 'Something went wrong. Please try again.',
+    skip: 'Skip for now',
   },
 
   auth: {
@@ -84,6 +85,8 @@ export const en = {
       '45_59': '45–59',
       '60_plus': '60+',
     },
+    under18: 'Under 18',
+    under18Note: 'PayPlan is for people aged 18 and over for now.',
   },
 
   occupation: {
@@ -149,6 +152,7 @@ export const en = {
       12: 'Yearly',
     } as Record<number, string>,
     notMonthlyHint: 'Not monthly? We set a little aside every month.',
+    setAside: (amount: string) => `Sets aside ${amount} a month`,
     add: 'Add fixed cost',
     presets: {
       rent: 'Rent',
@@ -163,8 +167,13 @@ export const en = {
 
   goal: {
     title: 'Saving for something?',
-    subtitle: 'Pick one, or add your own. You can add more later.',
+    subtitle: 'Add as many as you like. The top one is filled first.',
     yourOwn: 'Your own',
+    saved: 'Saved so far (optional)',
+    saveGoal: 'Add goal',
+    moveUp: (name: string) => `Move ${name} up`,
+    moveDown: (name: string) => `Move ${name} down`,
+    savedOf: (saved: string) => `${saved} saved`,
     name: 'Goal name',
     target: 'Target amount',
     targetDate: 'Target date (optional)',
@@ -256,15 +265,16 @@ export const en = {
     noIncome: 'Add an income first, so there is something to plan.',
     engineFailed: 'The plan could not be worked out. Please try again.',
     customTitle: 'Set your own split',
-    customSubtitle: 'Change each part. The total must be 100%.',
+    customSubtitle: 'Drag each part. The total must be 100%.',
     total: (percent: number) => `Total ${percent}%`,
     perfect: 'Perfect',
-    over: (percent: number) => `Remove ${percent}%`,
+    over: (percent: number) => `Over by ${percent}%`,
     under: (percent: number) => `Add ${percent}%`,
+    overNote: (amount: string, toPlan: string) =>
+      `That is ${amount} more than the ${toPlan} you have to plan. Lower a part.`,
+    underNote: (amount: string) => `${amount} has no part yet. Raise a part.`,
     quickPresets: 'Quick presets',
     tightBudget: 'Tight budget',
-    increase: (name: string) => `More ${name}`,
-    decrease: (name: string) => `Less ${name}`,
     zeroTitle: 'Give every rupee a job',
     leftToPlan: 'Left to plan',
     everyRupeeHasJob: 'Every rupee has a job',
@@ -363,6 +373,11 @@ export const en = {
     yourGoals: 'Your goals',
     settings: 'Settings',
     failed: 'Your plan could not be loaded. Please try again.',
+    finishSetup: 'Finish setup',
+    setupItems: {
+      about_you: 'Tell us about you',
+      goals: 'Add a goal',
+    },
   },
   dataUnavailable: {
     title: "PayPlan can't open your data on this phone",
@@ -397,6 +412,7 @@ export const en = {
     body: (amount: string) =>
       `Three months of your fixed costs is ${amount}. It keeps a lost job or a hospital bill from becoming a loan.`,
     add: 'Add emergency fund',
+    notNow: 'Not now',
   },
 
   problems: {
