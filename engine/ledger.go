@@ -50,3 +50,17 @@ func Status(budget Paise, spends []Paise, daysLeft int) (SpendStatus, error) {
 	}
 	return SpendStatus{Spent: spent, SpendLeft: left, Daily: daily}, nil
 }
+
+// FirstCycleBudget is the share of a month's amount for a first cycle the
+// user joined part-way through: amount × daysLeft ÷ daysInCycle, floored to
+// the rupee, so the daily amount matches a full month (founder decision
+// 2026-12-10, M5). daysLeft equal to daysInCycle gives the full amount.
+func FirstCycleBudget(amount Paise, daysLeft, daysInCycle int) (Paise, error) {
+	if err := checkAmount(amount); err != nil {
+		return 0, err
+	}
+	if daysInCycle < 1 || daysLeft < 1 || daysLeft > daysInCycle || daysInCycle > 31 {
+		return 0, ErrNoDaysLeft
+	}
+	return FloorRupee(amount * Paise(daysLeft) / Paise(daysInCycle)), nil
+}

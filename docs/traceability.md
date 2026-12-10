@@ -50,9 +50,9 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-34 | The same spend from SMS and voice within ±2 hours and the same amount shall merge | Should | M6 | | | ⬜ |
 | FR-35 | ATM withdrawals shall move to a cash wallet, not count as spent; credit card spends cou… | Should | M6 | | | ⬜ |
 | FR-78 | SMS received after a restart, before the first unlock, captured after unlock (catch-up) | Must | M6 | | | ⬜ |
-| FR-36 | The cycle shall run from the user's pay day to the day before the next pay day | Must | M1, M7 | engine/cycle.go | TestSRSAcceptance/FR-36, TestPayDay31AndShortMonths | 🟨 |
-| FR-37 | A new cycle shall start only when the salary is seen (SMS) or confirmed by the user; if… | Must | M1, M7 | engine/cycle.go | TestEarlyAndLateSalary | 🟨 |
-| FR-38 | A salary-like credit up to 5 days early shall prompt "Is this your salary? Start the ne… | Should | M1, M7 | engine/cycle.go | TestEarlyAndLateSalary | 🟨 |
+| FR-36 | The cycle shall run from the user's pay day to the day before the next pay day | Must | M1, M5 | engine/cycle.go; mobile `cycles` (v7), Home month | TestSRSAcceptance/FR-36, TestPayDay31AndShortMonths, CycleRepositoryTest, plan.test | 🟨 app done; SMS salary in M6 |
+| FR-37 | A new cycle shall start only when the salary is seen (SMS) or confirmed by the user; if… | Must | M1, M5 | engine/cycle.go; Home salary card | TestEarlyAndLateSalary, plan.test | 🟨 manual confirm; SMS in M6 |
+| FR-38 | A salary-like credit up to 5 days early shall prompt "Is this your salary? Start the ne… | Should | M1, M5 | engine/cycle.go; Home salary card | TestEarlyAndLateSalary, plan.test | 🟨 manual confirm; SMS in M6 |
 | FR-39 | If salary is lower or higher than expected, the app shall re-split on the real amount (… | Should | M1, M7 | engine/split.go | TestSRSAcceptance/FR-39 | 🟨 |
 | FR-40 | If income is less than fixed costs, the app shall warn and offer to cut a cost or use s… | Must | M1, M7 | engine/fixed.go | TestSRSAcceptance/FR-40 | 🟨 |
 | FR-41 | Home shall show safe to spend today, each bucket's left/used, goals with ready-by dates… | Must | M5 | mobile features/plan HomeScreen.tsx, useHome.ts; engine/daily.go | plan.test.tsx "home: safe to spend today" | 🟨 Safe to spend, buckets and goal dates; spends kept for the session until spend storage lands |

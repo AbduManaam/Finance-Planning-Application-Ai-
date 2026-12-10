@@ -55,6 +55,7 @@ export function HomeScreen({
   const home = useHome();
   const [adding, setAdding] = useState(false);
   const [last, setLast] = useState<Afford | null>(null);
+  const [startFailed, setStartFailed] = useState(false);
 
   if (plan.error) {
     return (
@@ -76,6 +77,10 @@ export function HomeScreen({
     );
   }
   const month = s.goal.monthsLong[plan.today.getMonth()];
+  const dayLabel = (day: string) => {
+    const [, m, d] = day.split('-').map(Number);
+    return `${d} ${s.goal.monthsLong[m - 1]}`;
+  };
 
   return (
     <Screen
@@ -106,6 +111,26 @@ export function HomeScreen({
               onPress={() => onFinish(item)}
             />
           ))}
+        </Card>
+      ) : null}
+      {home.salary !== 'none' && home.nextPayDay ? (
+        <Card testID="salary-card" style={styles.setup}>
+          <AppText variant="bodyLarge">
+            {home.salary === 'late'
+              ? s.home.salaryLate(dayLabel(home.nextPayDay))
+              : s.home.salaryEarly(dayLabel(home.nextPayDay))}
+          </AppText>
+          <Button
+            testID="start-month"
+            variant="secondary"
+            label={s.home.startMonth}
+            onPress={async () => setStartFailed(!(await home.startMonth()))}
+          />
+          {startFailed ? (
+            <AppText variant="bodyMedium" color="error">
+              {s.home.startFailed}
+            </AppText>
+          ) : null}
         </Card>
       ) : null}
       <View style={[styles.hero, { backgroundColor: colors.primary }]}>

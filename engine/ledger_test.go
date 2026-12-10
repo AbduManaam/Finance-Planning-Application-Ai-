@@ -69,3 +69,37 @@ func TestStatusSumOfMaxSpendsDoesNotOverflow(t *testing.T) {
 		t.Fatalf("got %v, want ErrOutOfRange", err)
 	}
 }
+
+// Arjun chooses 75·15·10 on 15 November with pay day 1: 16 of 30 days left.
+func TestFirstCycleBudgetKeepsTheDailyAmount(t *testing.T) {
+	got, err := FirstCycleBudget(Rupees(20250), 16, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != Rupees(10800) {
+		t.Fatalf("got %d, want ₹10,800", got)
+	}
+	daily, _ := DailySafe(got, 16)
+	if daily != Rupees(675) {
+		t.Fatalf("daily %d, want ₹675", daily)
+	}
+	full, _ := FirstCycleBudget(Rupees(20250), 30, 30)
+	if full != Rupees(20250) {
+		t.Fatalf("full month %d", full)
+	}
+	odd, _ := FirstCycleBudget(Rupees(20250)+33, 7, 31) // ₹4,572.65… → ₹4,572
+	if odd != Rupees(4572) {
+		t.Fatalf("odd %d", odd)
+	}
+}
+
+func TestFirstCycleBudgetRejectsBadDays(t *testing.T) {
+	for _, c := range [][2]int{{0, 30}, {31, 30}, {1, 0}, {1, 32}} {
+		if _, err := FirstCycleBudget(100, c[0], c[1]); !errors.Is(err, ErrNoDaysLeft) {
+			t.Errorf("%v: got %v", c, err)
+		}
+	}
+	if _, err := FirstCycleBudget(-1, 1, 30); !errors.Is(err, ErrNegativeAmount) {
+		t.Errorf("negative: got %v", err)
+	}
+}

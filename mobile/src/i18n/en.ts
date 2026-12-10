@@ -374,6 +374,12 @@ export const en = {
       other: 'Other',
     },
     notSaved: 'This spend could not be saved. Please try again.',
+    salaryEarly: (date: string) =>
+      `Your next salary is due on ${date}. Has it come already?`,
+    salaryLate: (date: string) =>
+      `Salary not seen yet (due ${date}). This month keeps running until it comes.`,
+    startMonth: 'Salary has come: start the new month',
+    startFailed: 'The new month could not be started. Please try again.',
     remove: 'Remove',
     removeLabel: (what: string, amount: string) => `Remove ${what}, ${amount}`,
     verdict: {

@@ -1,0 +1,13 @@
+{
+  "method": "firstCycleBudget",
+  "request": {
+    "amount": 2025000,
+    "daysLeft": 16,
+    "daysInCycle": 30
+  },
+  "response": {
+    "result": {
+      "budget": 1080000
+    }
+  }
+}

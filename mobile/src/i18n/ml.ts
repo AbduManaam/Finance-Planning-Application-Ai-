@@ -390,6 +390,12 @@ export const ml: Strings = {
       other: 'മറ്റുള്ളവ',
     },
     notSaved: 'ഈ ചെലവ് സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    salaryEarly: (date: string) =>
+      `അടുത്ത ശമ്പളം ${date}-ന് ആണ്. അത് ഇതിനകം വന്നോ?`,
+    salaryLate: (date: string) =>
+      `ശമ്പളം ഇതുവരെ കണ്ടില്ല (${date}-ന് വരേണ്ടത്). അത് വരുന്നതുവരെ ഈ മാസം തുടരും.`,
+    startMonth: 'ശമ്പളം വന്നു: പുതിയ മാസം തുടങ്ങൂ',
+    startFailed: 'പുതിയ മാസം തുടങ്ങാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
     remove: 'നീക്കം ചെയ്യൂ',
     removeLabel: (what: string, amount: string) =>
       `${what}, ${amount} നീക്കം ചെയ്യൂ`,
