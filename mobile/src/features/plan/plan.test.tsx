@@ -428,6 +428,64 @@ test('home: skipped steps show as a Finish setup list (FR-79)', async () => {
   expect(onFinish).toHaveBeenCalledWith('goals');
 });
 
+test('home: bank SMS to sort, or the offer to set tracking up (FR-27)', async () => {
+  const sms = { onOpen: jest.fn(), onSetUp: jest.fn() };
+  const ids = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    ['sms-to-sort', 'sms-offer'].filter(
+      id => tree.root.findAll(n => n.props.testID === id).length > 0,
+    );
+  const quiet = await render(
+    <HomeScreen sms={{ ...sms, pending: 0, offerSetup: false }} />,
+    arjunWithPlan(),
+  );
+  expect(ids(quiet.tree)).toEqual([]);
+  const offer = await render(
+    <HomeScreen sms={{ ...sms, pending: 0, offerSetup: true }} />,
+    arjunWithPlan(),
+  );
+  expect(ids(offer.tree)).toEqual(['sms-offer']);
+  await press(offer.tree, 'sms-set-up');
+  expect(sms.onSetUp).toHaveBeenCalled();
+  const waiting = await render(
+    <HomeScreen sms={{ ...sms, pending: 2, offerSetup: true }} />,
+    arjunWithPlan(),
+  );
+  expect(ids(waiting.tree)).toEqual(['sms-to-sort']);
+  await press(waiting.tree, 'open-sms');
+  expect(sms.onOpen).toHaveBeenCalled();
+});
+
+test('home: spends are read again when Home comes back into view', async () => {
+  const { tree, fake } = await render(
+    <HomeScreen refresh={0} />,
+    arjunWithPlan(),
+  );
+  const before = shown(tree, 'home-left');
+  fake.state.spends.push({
+    id: 501,
+    amountPaise: 50000,
+    bucketName: 'Spend',
+    bucketKind: 'spend',
+    category: null,
+    note: null,
+    spentOn: '2026-11-15',
+    source: 'sms',
+  });
+  await act(async () => {
+    tree.update(
+      <PlanProvider
+        store={(tree.root.findByType(PlanProvider).props as any).store}
+        math={(tree.root.findByType(PlanProvider).props as any).math}
+        today={(tree.root.findByType(PlanProvider).props as any).today}
+      >
+        <HomeScreen refresh={1} />
+      </PlanProvider>,
+    );
+  });
+  expect(before).toBe('₹20,250 left of ₹20,250 to spend');
+  expect(shown(tree, 'home-left')).toBe('₹19,750 left of ₹20,250 to spend');
+});
+
 test('finish setup: lists skipped steps and follows the store (FR-79)', async () => {
   const fake = fakeStoreTransport(
     structuredClone({

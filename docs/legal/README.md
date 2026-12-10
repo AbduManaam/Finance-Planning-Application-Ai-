@@ -30,7 +30,7 @@ The text promises the behaviour below. Each must be true in the shipped build, o
 | Encrypted on-phone database, Keystore key, excluded from system backup | ADR-0005 | Built |
 | App lock uses the phone's unlock | FR-3 | Native module built; screen pending |
 | Google and phone OTP sign-in, hashed identifiers only | FR-1, ADR-0002 | Backend on `feat/FR-1-google-otp-auth`, not merged |
-| SMS read on phone only, known senders, OTP/promo skipped, only 5 fields kept | FR-27–FR-31, FR-78, NFR-11 | Not built |
+| SMS read on phone only, known senders, OTP/promo skipped, only 5 fields kept | FR-27–FR-31, FR-78, NFR-11 | Built (M6, PR 64) |
 | End-to-end encrypted backup, server cannot read | ADR-0001 §3 | Not built. Confirm the restore-key design keeps the server unable to decrypt |
 | Export CSV/PDF and account delete in Settings, deletion within 30 days | FR-5, NFR-13 | Not built |
 | Web account-deletion page | Play User Data policy | Not built (website) |

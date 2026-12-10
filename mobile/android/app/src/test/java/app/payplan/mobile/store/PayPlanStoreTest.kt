@@ -1,5 +1,6 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
@@ -22,6 +23,17 @@ import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.security.DatabaseKeyUnavailable
+import app.payplan.core.data.sms.CaptureOutcome
+import app.payplan.core.data.sms.CapturedSms
+import app.payplan.core.data.sms.SmsAccount
+import app.payplan.core.data.sms.SmsAnswerRejected
+import app.payplan.core.data.sms.SmsDirection
+import app.payplan.core.data.sms.SmsInbox
+import app.payplan.core.data.sms.SmsKind
+import app.payplan.core.data.sms.SmsRule
+import app.payplan.core.data.sms.SmsSettings
+import app.payplan.core.data.sms.SmsStatus
+import app.payplan.core.data.sms.SmsTxn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -33,6 +45,7 @@ import org.junit.Test
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 class PayPlanStoreTest {
     private val profiles = FakeProfiles()
@@ -40,7 +53,8 @@ class PayPlanStoreTest {
     private val plans = FakePlans()
     private val spends = FakeSpends()
     private val cycles = FakeCycles()
-    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles)
+    private val sms = FakeSms()
+    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles, sms, ZoneId.of("Asia/Kolkata"))
 
     private suspend fun call(
         method: String,
@@ -246,7 +260,141 @@ class PayPlanStoreTest {
             assertTrue(call("cycle.previous").isNull("result"))
         }
 
+    @Test
+    fun `sms items carry only the allowed fields and their day in local time`() =
+        runTest {
+            // 2026-12-09T20:00Z is 10 Dec in India.
+            sms.items += txn(1, sentAt = Instant.parse("2026-12-09T20:00:00Z").toEpochMilli())
+            val item = call("sms.waiting").getJSONArray("result").getJSONObject(0)
+            assertEquals("2026-12-10", item.getString("sentOn"))
+            assertEquals(45_000L, item.getLong("amountPaise"))
+            assertEquals("debit", item.getString("direction"))
+            assertEquals(
+                setOf(
+                    "id", "direction", "kind", "amountPaise", "counterparty", "accountLast4", "sentOn", "sentAtEpochMs",
+                    "status", "spend", "incomeSourceId",
+                ),
+                item.keys().asSequence().toSet(),
+            )
+        }
+
+    @Test
+    fun `tracking an sms needs a known bucket kind and reports a changed item`() =
+        runTest {
+            sms.items += txn(1)
+            val ok = call("sms.track", """{"id":1,"bucketName":"Spend","bucketKind":"spend","category":null}""")
+            assertEquals(7L, ok.getJSONObject("result").getLong("spendId"))
+            assertEquals("bad_request", errorCode(call("sms.track", """{"id":1,"bucketName":"Spend","bucketKind":"fun"}""")))
+            assertEquals("bad_request", errorCode(call("sms.track", """{"id":1,"bucketName":" ","bucketKind":"spend"}""")))
+            assertEquals("rejected", errorCode(call("sms.track", """{"id":1,"bucketName":"Spend","bucketKind":"spend"}""")))
+        }
+
+    @Test
+    fun `deleting a spend tells the sms inbox first`() =
+        runTest {
+            call("ledger.deleteSpend", """{"id":7}""")
+            assertEquals(listOf(7L), sms.deletedSpends)
+        }
+
+    @Test
+    fun `sms settings report counts and the ask-after day`() =
+        runTest {
+            call("sms.setEnabled", """{"enabled":true}""")
+            call("sms.askAfter", """{"day":"2026-12-17"}""")
+            sms.items += txn(1)
+            val r = call("sms.settings").getJSONObject("result")
+            assertTrue(r.getBoolean("enabled"))
+            assertEquals("2026-12-17", r.getString("askAfter"))
+            assertEquals(1, r.getInt("pending"))
+            assertEquals("bad_request", errorCode(call("sms.askAfter", """{"day":"17/12/2026"}""")))
+        }
+
+    private fun txn(
+        id: Long,
+        sentAt: Long = 0,
+    ) = SmsTxn(id, SmsDirection.Debit, SmsKind.Normal, 45_000, "ZUDIO", "1234", sentAt, SmsStatus.Pending, null, null, null)
+
     private fun errorCode(envelope: JSONObject) = envelope.getJSONObject("error").getString("code")
+}
+
+private class FakeSms : SmsInbox {
+    val items = mutableListOf<SmsTxn>()
+    val deletedSpends = mutableListOf<Long>()
+    private var settings = SmsSettings(enabled = false, askAfter = null, readUpToEpochMs = 0)
+
+    override suspend fun settings() = settings
+
+    override suspend fun setEnabled(enabled: Boolean) {
+        settings = settings.copy(enabled = enabled, askAfter = null)
+    }
+
+    override suspend fun askAfter(day: LocalDate) {
+        settings = settings.copy(askAfter = day)
+    }
+
+    override suspend fun markReadUpTo(epochMs: Long) {
+        settings = settings.copy(readUpToEpochMs = epochMs)
+    }
+
+    override suspend fun ownAccounts(): Set<String> = emptySet()
+
+    override suspend fun capture(sms: CapturedSms): CaptureOutcome = CaptureOutcome.Disabled
+
+    override suspend fun waiting() = items.filter { it.status == SmsStatus.Pending }
+
+    override suspend fun answered() = items.filter { it.status != SmsStatus.Pending }
+
+    override suspend fun pendingCount() = waiting().size
+
+    override suspend fun unsortedCount() = 0
+
+    override suspend fun track(
+        id: Long,
+        bucketName: String,
+        bucketKind: BucketKind,
+        category: String?,
+    ): Long {
+        val i = items.indexOfFirst { it.id == id && it.status == SmsStatus.Pending }
+        if (i < 0) throw SmsAnswerRejected("already answered")
+        items[i] = items[i].copy(status = SmsStatus.Tracked, spendId = 7)
+        return 7
+    }
+
+    override suspend fun dontTrack(
+        id: Long,
+        always: Boolean,
+    ) = Unit
+
+    override suspend fun markIncome(
+        id: Long,
+        incomeSourceId: Long,
+    ) = Unit
+
+    override suspend fun notInPlan(
+        id: Long,
+        always: Boolean,
+    ) = Unit
+
+    override suspend fun later(id: Long) = Unit
+
+    override suspend fun applyMatch(id: Long) = Unit
+
+    override suspend fun undo(id: Long) = Unit
+
+    override suspend fun spendDeleted(spendId: Long) {
+        deletedSpends += spendId
+    }
+
+    override suspend fun accounts(): List<SmsAccount> = emptyList()
+
+    override suspend fun setAccountTracked(
+        last4: String,
+        tracked: Boolean,
+    ) = Unit
+
+    override suspend fun rules(): List<SmsRule> = emptyList()
+
+    override suspend fun deleteRule(id: Long) = Unit
 }
 
 private class FakeProfiles : ProfileRepository {

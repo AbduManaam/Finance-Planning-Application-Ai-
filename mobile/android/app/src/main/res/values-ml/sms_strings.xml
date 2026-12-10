@@ -1,0 +1,18 @@
+<resources>
+    <string name="sms_channel_name">ബാങ്ക് SMS ചെലവുകൾ</string>
+    <string name="sms_channel_description">ബാങ്ക് SMS-ലെ ചെലവ് ഏത് ബക്കറ്റിൽ നിന്നാണെന്ന് ചോദിക്കുന്നു</string>
+    <string name="sms_debit_title_at">%2$s-ൽ %1$s</string>
+    <string name="sms_debit_title">%1$s ചെലവായി</string>
+    <string name="sms_debit_text">ഇത് ഏത് ബക്കറ്റിൽ നിന്നാണ്?</string>
+    <string name="sms_credit_title_from">%2$s-ൽ നിന്ന് %1$s ലഭിച്ചു</string>
+    <string name="sms_credit_title">%1$s ലഭിച്ചു</string>
+    <string name="sms_credit_text">ഇത് എന്താണ്? നിങ്ങൾ തിരഞ്ഞെടുക്കുന്നതുവരെ ഒന്നും മാറില്ല.</string>
+    <string name="sms_refund_title">%1$s റീഫണ്ട്</string>
+    <string name="sms_refund_text">ഇത് വന്ന ബക്കറ്റിലേക്ക് തിരികെ ചേർക്കണോ?</string>
+    <string name="sms_reversal_title">%1$s പേയ്മെന്റ് തിരികെ വന്നു</string>
+    <string name="sms_reversal_text">ഇതിനായി ചേർത്ത ചെലവ് നീക്കണോ?</string>
+    <string name="sms_action_dont_track">ട്രാക്ക് ചെയ്യേണ്ട</string>
+    <string name="sms_summary_title">തരംതിരിക്കാൻ %1$d ബാങ്ക് SMS</string>
+    <string name="sms_summary_text">പ്ലാനിൽ ചേർക്കാൻ ടാപ്പ് ചെയ്യുക</string>
+    <string name="sms_public_title">PayPlan: തരംതിരിക്കാൻ ഒരു ബാങ്ക് SMS</string>
+</resources>

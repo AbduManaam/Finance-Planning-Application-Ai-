@@ -40,16 +40,16 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-77 | The rule or its percentages may change at most once a day, from when onboarding commits the plan (Q-N)… | Should | M4, M7 | android/core-data PlanRepository.kt, android/app ui/plan/RulesViewModel.kt | PlanRepositoryTest.aSecondChangeOnTheSameDayIsBlocked, PlanRepositoryTest.theNextDayTheRuleCanChangeAgain, RulesViewModelTest.everyChoiceMadeDuringOnboardingIsFree, RulesViewModelTest.theFirstChangeAfterOnboardingHasTheWholeDay, RulesScreenTest | 🟨 |
 | FR-25 | The user shall add a spend manually (amount, bucket, category, note) | Must | M5 | engine `Status`, core-data `spends` (v6), `ledger.*` store methods, Home Add spend | engine/ledger_test.go, golden spend_status_10_dec, PayPlanStoreTest, SpendRepositoryTest, MigrationTest v5→v6, plan.test.tsx | 🟡 manual only; cycles from pay day follow |
 | FR-26 | The user shall add a spend by voice ("Spent 200 on tea"); the app shall show the parsed… | Must | M5 | | | ⬜ |
-| FR-27 | With the user's permission, the app shall read new bank and UPI SMS on the phone and cr… | Must | M6 | | | ⬜ |
-| FR-28 | The SMS reader shall accept only known bank/UPI sender IDs and shall skip OTP and promo… | Must | M6 | | | ⬜ |
-| FR-29 | Only amount, merchant/person, date, account last 4 digits and an SMS hash shall be stor… | Must | M6 | | | ⬜ |
-| FR-30 | A credit SMS shall never enter the plan without the user's choice: an income source, "N… | Must | M6 | | | ⬜ |
-| FR-31 | A debit shall offer "Don't track"; transfers between the user's own accounts shall be i… | Must | M6 | | | ⬜ |
+| FR-27 | With the user's permission, the app shall read new bank and UPI SMS on the phone and cr… | Must | M6 | mobile/android/sms-parser (SmsParser, SmsRules), app sms/ (SmsReceiver, SmsCatchUp, SmsNotifier), features/sms, Settings → Bank SMS tracking | SmsCorpusTest, SmsInboxTest, sms.test.tsx | ✅ |
+| FR-28 | The SMS reader shall accept only known bank/UPI sender IDs and shall skip OTP and promo… | Must | M6 | mobile/android/sms-parser (SmsParser, SmsRules) (DLT sender list, OTP and promo filters) | SmsCorpusTest, SmsCaptureTest | ✅ |
+| FR-29 | Only amount, merchant/person, date, account last 4 digits and an SMS hash shall be stor… | Must | M6 | mobile/android/sms-parser (SmsParser, SmsRules) result types, core-data `sms_*` tables (v9), LocalSmsInbox | SmsParserTest (no SMS text in results), PayPlanStoreTest (item fields) | ✅ |
+| FR-30 | A credit SMS shall never enter the plan without the user's choice: an income source, "N… | Must | M6 | core-data `sms_*` tables (v9), LocalSmsInbox (markIncome, notInPlan, later), SmsReviewScreen | SmsInboxTest, sms.test.tsx | ✅ |
+| FR-31 | A debit shall offer "Don't track"; transfers between the user's own accounts shall be i… | Must | M6 | mobile/android/sms-parser (SmsParser, SmsRules) (own transfer, refund, reversal, failed), core-data `sms_*` tables (v9), LocalSmsInbox (applyMatch, rules, accounts) | SmsCorpusTest, SmsInboxTest, sms.test.tsx | ✅ |
 | FR-32 | The user shall set "Always ignore" for a sender or person and choose which bank account… | Must | M6 | | | ⬜ |
 | FR-33 | Unsorted items shall wait in a list with a weekly reminder | Should | M6 | | | ⬜ |
 | FR-34 | The same spend from SMS and voice within ±2 hours and the same amount shall merge | Should | M6 | | | ⬜ |
 | FR-35 | ATM withdrawals shall move to a cash wallet, not count as spent; credit card spends cou… | Should | M6 | | | ⬜ |
-| FR-78 | SMS received after a restart, before the first unlock, captured after unlock (catch-up) | Must | M6 | | | ⬜ |
+| FR-78 | SMS received after a restart, before the first unlock, captured after unlock (catch-up) | Must | M6 | SmsCatchUp (inbox since the last mark), SmsBootReceiver, receivers not direct-boot aware, unique `smsHash` | SmsInboxTest (duplicate), SmsParserTest (hash) | 🟨 device reboot test still manual |
 | FR-36 | The cycle shall run from the user's pay day to the day before the next pay day | Must | M1, M5 | engine/cycle.go; mobile `cycles` (v7), Home month | TestSRSAcceptance/FR-36, TestPayDay31AndShortMonths, CycleRepositoryTest, plan.test | 🟨 app done; SMS salary in M6 |
 | FR-37 | A new cycle shall start only when the salary is seen (SMS) or confirmed by the user; if… | Must | M1, M5 | engine/cycle.go; Home salary card | TestEarlyAndLateSalary, plan.test | 🟨 manual confirm; SMS in M6 |
 | FR-38 | A salary-like credit up to 5 days early shall prompt "Is this your salary? Start the ne… | Should | M1, M5 | engine/cycle.go; Home salary card | TestEarlyAndLateSalary, plan.test | 🟨 manual confirm; SMS in M6 |
@@ -95,9 +95,9 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-80 | The income types offered shall include money from abroad, named in English and Malayalam | Must | M5 | | | ⬜ |
 | FR-81 | Money from abroad shall be planned as irregular income by default | Must | M5 | | | ⬜ |
 | FR-82 | A household with a local salary and money from abroad may plan each separately | Must | M5 | | | ⬜ |
-| FR-83 | A credit SMS matching an income source shall notify within a minute with a plan action | Must | M6 | | | ⬜ |
+| FR-83 | A credit SMS matching an income source shall notify within a minute with a plan action | Must | M6 | SmsNotifier credit notification; SmsReviewScreen salary → start the month | sms.test.tsx | 🟨 notification within a minute verified on a phone only |
 | FR-84 | The pay-day notification fires from the SMS, not the date; a quieter reminder at 20:00 | Must | M6 | | | ⬜ |
-| FR-85 | The pay-day notification runs on the phone; no server push | Must | M6 | | | ⬜ |
+| FR-85 | The pay-day notification runs on the phone; no server push | Must | M6 | SmsNotifier (local notifications only) |  | ✅ |
 | FR-86 | Three plans (Free, Plan pack, PayPlan Plus); Settings shows the active plan and expiry | Must | M12 | | | ⬜ |
 | FR-87 | Every new install gets PayPlan Plus free for 30 days, with no card | Must | M12 | | | ⬜ |
 | FR-88 | The trial includes every Plus feature and every pack, except cloud AI | Must | M12 | | | ⬜ |
@@ -134,7 +134,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | NFR-3 | Performance | Under 1 s; cloud AI first words under 3 s | M11 |  | ⬜ |
 | NFR-4 | Size | Under 30 MB (on-device AI model downloaded only on request) | M11 |  | ⬜ |
 | NFR-5 | Accuracy | 100% match on all engine fixtures; integer paise only | M1, M11 | engine/fixtures_test.go (every CLAUDE.md fixture); forbidigo bans floats in engine | ✅ |
-| NFR-6 | Accuracy | ≥ 98% correct for supported banks; unknown formats go to Unsorted | M11 |  | ⬜ |
+| NFR-6 | Accuracy | ≥ 98% correct for supported banks; unknown formats go to Unsorted | M11 | sms-parser corpus (55 synthetic messages, 18 banks), unknown formats → `unsorted` | 🟨 synthetic corpus 100%; real-SMS corpus still to collect |
 | NFR-7 | Offline | Home, entries, plan, templates all work offline; sync when online | M11 |  | ⬜ |
 | NFR-8 | Security | Encrypted database; keys in Android Keystore | M0, M2, M11 | ADR-0005; android/core-data (EncryptedDatabaseTest, DatabaseKeyProviderTest) | 🟨 |
 | NFR-9 | Security | TLS 1.3 (API 26–28: TLS 1.2 with strong AEAD ciphers only); server database encrypted; backups end-to-end encrypted; phone numbers stored as HMAC-SHA256 with a server-held key | M0, M11 | ADR-0001 §3 (TLS), ADR-0002 T-6 | 📄 |

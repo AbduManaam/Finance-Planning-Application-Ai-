@@ -1,0 +1,19 @@
+<resources>
+    <!-- Bank SMS notifications (FR-27, FR-30, FR-83). %1$s is an amount like ₹450, %2$s a shop or person. -->
+    <string name="sms_channel_name">Bank SMS spends</string>
+    <string name="sms_channel_description">Asks which bucket a spend from your bank SMS belongs to</string>
+    <string name="sms_debit_title_at">%1$s at %2$s</string>
+    <string name="sms_debit_title">%1$s spent</string>
+    <string name="sms_debit_text">Which bucket is this from?</string>
+    <string name="sms_credit_title_from">%1$s received from %2$s</string>
+    <string name="sms_credit_title">%1$s received</string>
+    <string name="sms_credit_text">What is it? Nothing changes until you choose.</string>
+    <string name="sms_refund_title">%1$s refund</string>
+    <string name="sms_refund_text">Put it back in the bucket it came from?</string>
+    <string name="sms_reversal_title">%1$s payment reversed</string>
+    <string name="sms_reversal_text">Remove the spend you added for it?</string>
+    <string name="sms_action_dont_track">Don\'t track</string>
+    <string name="sms_summary_title">%1$d bank SMS to sort</string>
+    <string name="sms_summary_text">Tap to add them to your plan</string>
+    <string name="sms_public_title">PayPlan: a bank SMS to sort</string>
+</resources>

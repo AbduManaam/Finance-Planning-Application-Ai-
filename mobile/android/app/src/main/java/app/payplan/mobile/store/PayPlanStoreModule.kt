@@ -8,6 +8,7 @@ import app.payplan.core.data.ledger.LocalSpendRepository
 import app.payplan.core.data.plan.LocalPlanInputsRepository
 import app.payplan.core.data.plan.LocalPlanRepository
 import app.payplan.core.data.profile.LocalProfileRepository
+import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.mobile.specs.NativePayPlanStoreSpec
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -17,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.ZoneId
 
 /**
  * TurboModule over [PayPlanStore]. Native code owns the one database
@@ -36,6 +38,8 @@ class PayPlanStoreModule(
             plans = LocalPlanRepository(database, Clock.systemDefaultZone()),
             spends = LocalSpendRepository(database, Clock.systemDefaultZone()),
             cycles = LocalCycleRepository(database, Clock.systemDefaultZone()),
+            sms = LocalSmsInbox(database, Clock.systemDefaultZone()),
+            zone = ZoneId.systemDefault(),
         )
 
     @Volatile private var watching = false

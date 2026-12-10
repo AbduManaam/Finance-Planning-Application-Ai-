@@ -74,6 +74,7 @@ interface ProfileDao {
  * v6: `spends` (FR-25, M5).
  * v7: `cycles` (FR-36–FR-38, M5).
  * v8: `month_reviews` (FR-51, FR-52, M8).
+ * v9: `sms_transactions`, `sms_rules`, `sms_accounts`, `sms_settings` (FR-27–FR-31, M6).
  */
 @Database(
     entities = [
@@ -88,8 +89,12 @@ interface ProfileDao {
         SpendEntity::class,
         CycleEntity::class,
         MonthReviewEntity::class,
+        SmsTransactionEntity::class,
+        SmsRuleEntity::class,
+        SmsAccountEntity::class,
+        SmsSettingsEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -98,6 +103,7 @@ interface ProfileDao {
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {
@@ -122,6 +128,14 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun cycleDao(): CycleDao
 
     abstract fun monthReviewDao(): MonthReviewDao
+
+    abstract fun smsTransactionDao(): SmsTransactionDao
+
+    abstract fun smsRuleDao(): SmsRuleDao
+
+    abstract fun smsAccountDao(): SmsAccountDao
+
+    abstract fun smsSettingsDao(): SmsSettingsDao
 
     companion object {
         const val FILE_NAME = "payplan.db"

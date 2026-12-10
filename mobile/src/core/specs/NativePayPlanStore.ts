@@ -8,7 +8,7 @@ import { TurboModuleRegistry } from 'react-native';
 export interface Spec extends TurboModule {
   /** Runs one store method with a JSON request; resolves to the JSON envelope. */
   call(method: string, request: string): Promise<string>;
-  /** Fires with an area ("profile", "inputs" or "plan") whenever its data changes. */
+  /** Fires with an area ("profile", "inputs", "plan", "ledger" or "sms") whenever its data changes. */
   readonly onChanged: CodegenTypes.EventEmitter<string>;
 }
 

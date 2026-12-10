@@ -43,6 +43,15 @@ type Category = (typeof CATEGORIES)[number];
 const isCategory = (v: string | null): v is Category =>
   CATEGORIES.includes(v as Category);
 
+/** Bank SMS on Home: what waits to be sorted, or the offer to turn it on. */
+export interface HomeSms {
+  pending: number;
+  /** Tracking is off and the user has not said "Not now" lately. */
+  offerSetup: boolean;
+  onOpen: () => void;
+  onSetUp: () => void;
+}
+
 /** Home after a plan is chosen (FR-41 safe to spend, FR-54 afford check). */
 export function HomeScreen({
   onSettings,
@@ -50,6 +59,8 @@ export function HomeScreen({
   onReview,
   setup = [],
   onFinish,
+  sms,
+  refresh = 0,
 }: {
   /** Shows a Settings button at the top when given. */
   onSettings?: () => void;
@@ -60,6 +71,10 @@ export function HomeScreen({
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
+  /** Bank SMS tracking (FR-27): items to sort, or the offer to set it up. */
+  sms?: HomeSms;
+  /** Changes when Home comes back into view: spends are read again. */
+  refresh?: number;
 } = {}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -70,6 +85,12 @@ export function HomeScreen({
   const [startFailed, setStartFailed] = useState(false);
   const [cancelNote, setCancelNote] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const { reload } = home;
+  useEffect(() => {
+    if (refresh > 0) {
+      reload();
+    }
+  }, [refresh, reload]);
 
   if (plan.error) {
     return (
@@ -164,6 +185,30 @@ export function HomeScreen({
               {s.home.startFailed}
             </AppText>
           ) : null}
+        </Card>
+      ) : null}
+      {sms && sms.pending > 0 ? (
+        <Card testID="sms-to-sort" style={styles.setup}>
+          <AppText variant="titleMedium">{s.sms.toSort(sms.pending)}</AppText>
+          <Button
+            testID="open-sms"
+            variant="secondary"
+            label={s.sms.sortNow}
+            onPress={sms.onOpen}
+          />
+        </Card>
+      ) : sms?.offerSetup ? (
+        <Card testID="sms-offer" style={styles.setup}>
+          <AppText variant="titleMedium">{s.sms.setupTitle}</AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.sms.homeCardBody}
+          </AppText>
+          <Button
+            testID="sms-set-up"
+            variant="secondary"
+            label={s.sms.setUp}
+            onPress={sms.onSetUp}
+          />
         </Card>
       ) : null}
       <View style={[styles.hero, { backgroundColor: colors.primary }]}>
