@@ -338,6 +338,31 @@ export const en = {
     kinds: { spend: 'Spending', invest: 'Investing', save: 'Saving' },
   },
 
+  home: {
+    hello: 'Hello',
+    safeToday: 'Safe to spend today',
+    spendLeft: (left: string, total: string) =>
+      `${left} left of ${total} to spend`,
+    daysLeft: (days: number) => `${days} days left`,
+    addSpend: 'Add a spend',
+    addSpendHint: 'Paid in cash or anywhere else? Add it here.',
+    amount: 'Amount',
+    whatFor: 'What for (optional)',
+    defaultLabel: 'Spend',
+    add: 'Add spend',
+    verdict: {
+      ok: 'Fits your plan.',
+      tight: 'Tight: today’s safe amount drops below your comfort level.',
+      not_now: 'More than what’s left to spend this month.',
+    },
+    dailyChange: (before: string, after: string) =>
+      `Safe to spend today: ${before} → ${after}`,
+    recent: 'Recent spends',
+    noSpends: 'No spends yet. Add one to see how your day changes.',
+    yourPlan: 'Your plan',
+    yourGoals: 'Your goals',
+    failed: 'Your plan could not be loaded. Please try again.',
+  },
   emergency: {
     name: 'Emergency fund',
     title: 'Start with an emergency fund?',

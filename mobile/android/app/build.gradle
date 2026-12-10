@@ -95,6 +95,15 @@ android {
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
+        preview {
+            // A demo APK that installs without a PC: JavaScript bundled and R8 as in
+            // release, signed with the build machine's debug key. CI builds it with the
+            // demo sign-in switched on (src/core/auth/previewBuild.ts); never for the store.
+            initWith release
+            applicationIdSuffix ".preview"
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ["release"]
+        }
     }
 }
 
