@@ -42,6 +42,7 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const [problems, setProblems] = useState<FormProblem[]>([]);
   const [busy, setBusy] = useState(false);
   const userGoals = o.goals.filter(g => g.preset !== 'emergency_fund');
+  const fund = o.goals.find(g => g.preset === 'emergency_fund');
   const editing = preset !== null;
 
   const pick = (p: PickablePreset | 'own') => {
@@ -75,7 +76,7 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
       targetPaise,
       savedPaise: 0,
       targetYearMonth: month,
-      priority: userGoals.length + 1,
+      priority: o.goals.length + 1,
     });
     setBusy(false);
     setProblems(found);
@@ -110,6 +111,34 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
         </>
       }
     >
+      {fund ? (
+        <ItemCard
+          title={fund.name}
+          detail=""
+          amount={formatRupees(fund.targetPaise)}
+        />
+      ) : o.emergencyFund !== null ? (
+        <View
+          style={[
+            styles.note,
+            styles.fund,
+            { backgroundColor: colors.primaryContainer },
+          ]}
+        >
+          <AppText variant="titleMedium" color="onPrimaryContainer">
+            {s.emergency.title}
+          </AppText>
+          <AppText variant="bodyMedium" color="onPrimaryContainer">
+            {s.emergency.body(formatRupees(o.emergencyFund))}
+          </AppText>
+          <Button
+            testID="add-fund"
+            variant="secondary"
+            label={s.emergency.add}
+            onPress={() => o.addEmergencyFund(s.emergency.name)}
+          />
+        </View>
+      ) : null}
       {userGoals.map(g => (
         <ItemCard
           key={g.id}
@@ -217,4 +246,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   note: { borderRadius: radius.md, padding: spacing.md },
+  fund: { gap: spacing.sm },
 });

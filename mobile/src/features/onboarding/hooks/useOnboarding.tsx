@@ -21,6 +21,7 @@ import {
   type Profile,
   type SaveResult,
 } from '../../../core/store';
+import { PlanMath } from '../../../domain/plan';
 
 export type {
   AgeBand,
@@ -61,6 +62,10 @@ export interface Onboarding extends OnboardingData {
   deleteFixedCost(id: number): Promise<void>;
   setNoFixedCosts(none: boolean): Promise<void>;
   saveGoal(goal: Goal): Promise<InputProblem[]>;
+  /** 3 × monthly fixed costs from the engine, or null when it can't be worked out yet. */
+  emergencyFund: number | null;
+  /** Saves the emergency fund as the first goal. */
+  addEmergencyFund(name: string): Promise<InputProblem[]>;
   setFixedCostPayer(incomeId: number): Promise<void>;
 }
 
@@ -77,10 +82,14 @@ const EMPTY: OnboardingData = {
 export function OnboardingProvider({
   children,
   store = appStore,
+  math = new PlanMath(),
 }: {
   children: React.ReactNode;
   store?: PayPlanStore;
+  math?: PlanMath;
 }): React.JSX.Element {
+  const [planMath] = useState(math);
+  const [emergencyFund, setEmergencyFund] = useState<number | null>(null);
   const [data, setData] = useState<OnboardingData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -93,7 +102,10 @@ export function OnboardingProvider({
       store.goals(),
     ]);
     setData({ profile, incomes, fixedCosts, goals });
-  }, [store]);
+    const base =
+      fixedCosts.length > 0 ? await planMath.base(incomes, fixedCosts) : null;
+    setEmergencyFund(base && base.ok ? base.value.emergencyFund : null);
+  }, [store, planMath]);
 
   /** Runs a store write, then reloads; a StoreError marks the flow as failed. */
   const guarded = useCallback(
@@ -155,10 +167,29 @@ export function OnboardingProvider({
       setNoFixedCosts: n =>
         guarded(() => store.setNoFixedCosts(n), null).then(() => {}),
       saveGoal: g => guarded(() => store.saveGoal(g).then(problems), []),
+      emergencyFund,
+      addEmergencyFund: name =>
+        emergencyFund === null
+          ? Promise.resolve<InputProblem[]>(['AmountNotPositive'])
+          : guarded(
+              () =>
+                store
+                  .saveGoalFirst({
+                    id: 0,
+                    preset: 'emergency_fund',
+                    name,
+                    targetPaise: emergencyFund,
+                    savedPaise: 0,
+                    targetYearMonth: null,
+                    priority: 1,
+                  })
+                  .then(problems),
+              [],
+            ),
       setFixedCostPayer: id =>
         guarded(() => store.setFixedCostPayer(id), null).then(() => {}),
     }),
-    [data, loading, failed, guarded, store],
+    [data, loading, failed, guarded, store, emergencyFund],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

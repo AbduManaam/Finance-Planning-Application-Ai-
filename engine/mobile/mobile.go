@@ -119,6 +119,26 @@ var handlers = map[string]handler{
 		}
 		return map[string]engine.RuleID{"rule": engine.Recommend(in.Occupation, in.Irregular)}, nil
 	},
+	"plannableIncome": func(req string) (any, error) {
+		in, err := decode[struct {
+			Incomes []engine.Income `json:"incomes"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		total, err := engine.PlannableIncome(in.Incomes)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]engine.Paise{"income": total}, nil
+	},
+	"ruleSummary": func(req string) (any, error) {
+		in, err := decode[engine.RuleSummaryInput](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.SummarizeRule(in)
+	},
 	"toPlan": func(req string) (any, error) {
 		in, err := decode[struct {
 			Income engine.Paise       `json:"income"`
