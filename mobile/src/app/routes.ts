@@ -1,7 +1,12 @@
+import type {
+  NavigatorScreenParams,
+  PartialState,
+  NavigationState,
+} from '@react-navigation/native';
 import type { OtpRequest } from '../features/auth/hooks/useSignIn';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 
-/** Every screen the app can show. React Navigation replaces this stack later. */
+/** Every screen the app can show, with its parameters. */
 export type Route =
   | { name: 'signIn' }
   | { name: 'otp'; phone: string; request: OtpRequest }
@@ -68,4 +73,72 @@ export function resumeStack(
     case 'done':
       return hasPlan ? [{ name: 'home' }] : [{ name: 'rules' }];
   }
+}
+
+/** The plan screens' own stack, inside the root stack's `plan` screen. */
+export type PlanStackParamList = {
+  [R in PlanRoute as R['name']]: Omit<R, 'name'> extends Record<string, never>
+    ? undefined
+    : Omit<R, 'name'>;
+};
+
+/** The root stack: onboarding screens, then the plan screens as one entry. */
+export type RootStackParamList = {
+  [R in Exclude<Route, PlanRoute> as R['name']]: Omit<R, 'name'> extends Record<
+    string,
+    never
+  >
+    ? undefined
+    : Omit<R, 'name'>;
+} & { plan: NavigatorScreenParams<PlanStackParamList> | undefined };
+
+const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
+  'rules',
+  'ruleDetail',
+  'custom',
+  'zero',
+  'planReady',
+  'home',
+]);
+
+function isPlanRoute(route: Route): route is PlanRoute {
+  return PLAN_ROUTES.has(route.name);
+}
+
+function entry(route: Route): { name: string; params?: object } {
+  const { name, ...params } = route;
+  return Object.keys(params).length > 0 ? { name, params } : { name };
+}
+
+/**
+ * React Navigation's starting state for a saved stack. Consecutive plan
+ * screens become one `plan` entry holding their own stack, so they share one
+ * PlanProvider.
+ */
+export function navigationState(
+  stack: Route[],
+): PartialState<NavigationState<RootStackParamList>> {
+  const routes: { name: string; params?: object; state?: object }[] = [];
+  for (const route of stack) {
+    if (!isPlanRoute(route)) {
+      routes.push(entry(route));
+      continue;
+    }
+    const last = routes[routes.length - 1];
+    if (last?.name === 'plan' && last.state) {
+      (last.state as { routes: object[] }).routes.push(entry(route));
+    } else {
+      routes.push({ name: 'plan', state: { routes: [entry(route)] } });
+    }
+  }
+  for (const r of routes) {
+    if (r.state) {
+      const inner = r.state as { routes: object[]; index?: number };
+      inner.index = inner.routes.length - 1;
+    }
+  }
+  return {
+    index: routes.length - 1,
+    routes,
+  } as PartialState<NavigationState<RootStackParamList>>;
 }

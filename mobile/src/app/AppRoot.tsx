@@ -1,10 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import {
+  NavigationContainer,
+  type CompositeScreenProps,
+  type NavigationProp,
+} from '@react-navigation/native';
+import {
+  createNativeStackNavigator,
+  type NativeStackScreenProps,
+} from '@react-navigation/native-stack';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
-import { store, StoreError } from '../core/store';
+import { onStoreChanged, store, StoreError } from '../core/store';
 import { OtpScreen } from '../features/auth/screens/OtpScreen';
 import { SignInScreen } from '../features/auth/screens/SignInScreen';
+import { useAppLock } from '../features/lock';
+import { LockScreen } from '../features/lock/screens/LockScreen';
 import {
   OnboardingProvider,
   needsPayerStep,
@@ -17,6 +34,7 @@ import { IncomeScreen } from '../features/onboarding/screens/IncomeScreen';
 import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
 import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
+import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 import { PlanProvider } from '../features/plan/hooks/usePlan';
 import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
 import { HomeScreen } from '../features/plan/screens/HomeScreen';
@@ -24,13 +42,37 @@ import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
 import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
-import { I18nProvider, en, type Language } from '../i18n';
+import { I18nProvider, en, useStrings, type Language } from '../i18n';
 import { AppText, useColors } from '../ui';
-import type { ChosenPlan } from '../features/plan/components/ChooseRule';
-import { resumeStack, type PlanRoute, type Route } from './routes';
+import {
+  navigationState,
+  resumeStack,
+  type PlanStackParamList,
+  type Route,
+  type RootStackParamList,
+} from './routes';
 
 /** Pause on the OTP "Verified" tick before moving on. */
 const VERIFIED_PAUSE_MS = 600;
+
+const Root = createNativeStackNavigator<RootStackParamList>();
+const Plan = createNativeStackNavigator<PlanStackParamList>();
+
+type RootProps<N extends keyof RootStackParamList> = NativeStackScreenProps<
+  RootStackParamList,
+  N
+>;
+type PlanProps<N extends keyof PlanStackParamList> = CompositeScreenProps<
+  NativeStackScreenProps<PlanStackParamList, N>,
+  NativeStackScreenProps<RootStackParamList>
+>;
+
+/** What the app shell knows before the first screen: saved stack, language, lock. */
+interface Boot {
+  stack: Route[];
+  language: Language;
+  appLockEnabled: boolean;
+}
 
 function AppRoot(): React.JSX.Element {
   const engineOk = useMemo(() => {
@@ -44,29 +86,52 @@ function AppRoot(): React.JSX.Element {
       throw e;
     }
   }, []);
+  const [boot, setBoot] = useState<Boot | null>(null);
   const [language, setLanguage] = useState<Language>('en');
-  const [stack, setStack] = useState<Route[] | null>(null);
+  const [appLockEnabled, setAppLockEnabled] = useState(false);
 
   useEffect(() => {
     store
       .profile()
       .then(async profile => {
-        if (profile) {
-          setLanguage(profile.language);
-        }
         const step = profile ? profile.onboardingStep : null;
         const hasPlan =
           step === 'done' &&
           (await store.currentPlan(await store.planId())) !== null;
-        setStack(resumeStack(step, hasPlan));
+        const next: Boot = {
+          stack: resumeStack(step, hasPlan),
+          language: profile?.language ?? 'en',
+          appLockEnabled: profile?.appLockEnabled ?? false,
+        };
+        setLanguage(next.language);
+        setAppLockEnabled(next.appLockEnabled);
+        setBoot(next);
       })
       .catch(e => {
         if (!(e instanceof StoreError)) {
           throw e;
         }
-        setStack([{ name: 'signIn' }]);
+        setBoot({
+          stack: [{ name: 'signIn' }],
+          language: 'en',
+          appLockEnabled: false,
+        });
       });
   }, []);
+
+  // The lock setting can change from Settings; follow it.
+  useEffect(
+    () =>
+      onStoreChanged(area => {
+        if (area === 'profile') {
+          store
+            .profile()
+            .then(p => setAppLockEnabled(p?.appLockEnabled ?? false))
+            .catch(() => {});
+        }
+      }),
+    [],
+  );
 
   return (
     <SafeAreaProvider>
@@ -75,157 +140,280 @@ function AppRoot(): React.JSX.Element {
       <I18nProvider language={language}>
         {!engineOk ? (
           <Message text={en.engineFailed} />
-        ) : stack === null ? (
+        ) : boot === null ? (
           <Message text="" />
         ) : (
-          <OnboardingProvider>
-            <Navigator
-              stack={stack}
-              setStack={setStack}
-              onLanguage={setLanguage}
-            />
-          </OnboardingProvider>
+          <Locked enabled={appLockEnabled}>
+            <OnboardingProvider>
+              <LanguageSetter.Provider value={setLanguage}>
+                <NavigationContainer initialState={navigationState(boot.stack)}>
+                  <Root.Navigator screenOptions={{ headerShown: false }}>
+                    <Root.Screen name="signIn" component={SignInRoute} />
+                    <Root.Screen name="otp" component={OtpRoute} />
+                    <Root.Screen name="language" component={LanguageRoute} />
+                    <Root.Screen name="age" component={AgeRoute} />
+                    <Root.Screen
+                      name="occupation"
+                      component={OccupationRoute}
+                    />
+                    <Root.Screen name="income" component={IncomeRoute} />
+                    <Root.Screen name="fixed" component={FixedRoute} />
+                    <Root.Screen name="goal" component={GoalRoute} />
+                    <Root.Screen name="payer" component={PayerRoute} />
+                    <Root.Screen name="plan" component={PlanRoutes} />
+                  </Root.Navigator>
+                </NavigationContainer>
+              </LanguageSetter.Provider>
+            </OnboardingProvider>
+          </Locked>
         )}
       </I18nProvider>
     </SafeAreaProvider>
   );
 }
 
-function Navigator({
-  stack,
-  setStack,
-  onLanguage,
+/**
+ * Keeps the app mounted (so nothing typed is lost) but hidden from sight and
+ * from screen readers while an unlock is due (FR-3).
+ */
+function Locked({
+  enabled,
+  children,
 }: {
-  stack: Route[];
-  setStack: React.Dispatch<React.SetStateAction<Route[] | null>>;
-  onLanguage: (l: Language) => void;
+  enabled: boolean;
+  children: React.ReactNode;
 }): React.JSX.Element {
-  const o = useOnboarding();
-  const push = useCallback(
-    (r: Route) => setStack(s => [...(s ?? []), r]),
-    [setStack],
-  );
-  const replace = useCallback((r: Route) => setStack([r]), [setStack]);
-  const back = useCallback(
-    () => setStack(s => (s && s.length > 1 ? s.slice(0, -1) : s)),
-    [setStack],
-  );
-
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length > 1) {
-        back();
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [stack.length, back]);
-
-  const route = stack[stack.length - 1];
-  const toLanguage = () => replace({ name: 'language' });
-  const toRules = () => {
-    o.setStep('done');
-    push({ name: 'rules' });
-  };
-
-  switch (route.name) {
-    case 'signIn':
-      return (
-        <SignInScreen
-          onSignedIn={toLanguage}
-          onSkip={toLanguage}
-          onCodeSent={(phone, request) => push({ name: 'otp', phone, request })}
-        />
-      );
-    case 'otp':
-      return (
-        <OtpScreen
-          phone={route.phone}
-          request={route.request}
-          onVerified={() => setTimeout(toLanguage, VERIFIED_PAUSE_MS)}
-          onChangeNumber={back}
-        />
-      );
-    case 'language':
-      return (
-        <LanguageScreen
-          onLanguage={onLanguage}
-          onDone={() => push({ name: 'age' })}
-        />
-      );
-    case 'age':
-      return (
-        <AgeScreen onBack={back} onNext={() => push({ name: 'occupation' })} />
-      );
-    case 'occupation':
-      return (
-        <OccupationScreen
-          onBack={back}
-          onNext={() => push({ name: 'income' })}
-        />
-      );
-    case 'income':
-      return (
-        <IncomeScreen onBack={back} onNext={() => push({ name: 'fixed' })} />
-      );
-    case 'fixed':
-      return (
-        <FixedCostsScreen onBack={back} onNext={() => push({ name: 'goal' })} />
-      );
-    case 'goal':
-      return (
-        <GoalScreen
-          onBack={back}
-          onNext={() =>
-            needsPayerStep(o.incomes, o.fixedCosts)
-              ? push({ name: 'payer' })
-              : toRules()
-          }
-        />
-      );
-    case 'payer':
-      return <PayerScreen onBack={back} onNext={toRules} />;
-    case 'rules':
-    case 'ruleDetail':
-    case 'custom':
-    case 'zero':
-    case 'planReady':
-    case 'home':
-      // One provider for all plan screens: it stays mounted between them.
-      return <PlanProvider>{planScreen(route)}</PlanProvider>;
-  }
-
-  function planScreen(r: PlanRoute): React.JSX.Element {
-    const chosen = (c: ChosenPlan) => replace({ name: 'planReady', chosen: c });
-    switch (r.name) {
-      case 'rules':
-        return (
-          <RuleListScreen
-            onOpen={key => push({ name: 'ruleDetail', key })}
-            onCustom={() => push({ name: 'custom' })}
-            onZero={() => push({ name: 'zero' })}
-          />
-        );
-      case 'ruleDetail':
-        return (
-          <RuleDetailScreen optionKey={r.key} onBack={back} onChosen={chosen} />
-        );
-      case 'custom':
-        return <CustomSplitScreen onBack={back} onChosen={chosen} />;
-      case 'zero':
-        return <ZeroBasedScreen onBack={back} onChosen={chosen} />;
-      case 'planReady':
-        return (
-          <PlanReadyScreen
-            chosen={r.chosen}
-            onHome={() => replace({ name: 'home' })}
-          />
-        );
-      case 'home':
-        return <HomeScreen />;
+  const s = useStrings();
+  const { gated, unlock } = useAppLock(enabled);
+  const asking = useRef(false);
+  const ask = useCallback(() => {
+    if (asking.current) {
+      return;
     }
-  }
+    asking.current = true;
+    unlock(s.lock.promptTitle).finally(() => {
+      asking.current = false;
+    });
+  }, [unlock, s.lock.promptTitle]);
+
+  return (
+    <View style={styles.fill}>
+      <View
+        style={styles.fill}
+        importantForAccessibility={gated ? 'no-hide-descendants' : 'auto'}
+      >
+        {children}
+      </View>
+      {gated ? (
+        <View style={StyleSheet.absoluteFill}>
+          <LockScreen onUnlock={ask} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const LanguageSetter = React.createContext<(l: Language) => void>(() => {});
+
+/** Starts over at the language screen: nothing to go back to. */
+function resetTo(
+  navigation: NavigationProp<RootStackParamList>,
+  name: 'language',
+): void {
+  navigation.reset({ index: 0, routes: [{ name }] });
+}
+
+function SignInRoute({ navigation }: RootProps<'signIn'>): React.JSX.Element {
+  const toLanguage = () => resetTo(navigation, 'language');
+  return (
+    <SignInScreen
+      onSignedIn={toLanguage}
+      onSkip={toLanguage}
+      onCodeSent={(phone, request) =>
+        navigation.push('otp', { phone, request })
+      }
+    />
+  );
+}
+
+function OtpRoute({ navigation, route }: RootProps<'otp'>): React.JSX.Element {
+  return (
+    <OtpScreen
+      phone={route.params.phone}
+      request={route.params.request}
+      onVerified={() =>
+        setTimeout(() => resetTo(navigation, 'language'), VERIFIED_PAUSE_MS)
+      }
+      onChangeNumber={navigation.goBack}
+    />
+  );
+}
+
+function LanguageRoute({
+  navigation,
+}: RootProps<'language'>): React.JSX.Element {
+  const setLanguage = React.useContext(LanguageSetter);
+  return (
+    <LanguageScreen
+      onLanguage={setLanguage}
+      onDone={() => navigation.push('age')}
+    />
+  );
+}
+
+function AgeRoute({ navigation }: RootProps<'age'>): React.JSX.Element {
+  return (
+    <AgeScreen
+      onBack={navigation.goBack}
+      onNext={() => navigation.push('occupation')}
+    />
+  );
+}
+
+function OccupationRoute({
+  navigation,
+}: RootProps<'occupation'>): React.JSX.Element {
+  return (
+    <OccupationScreen
+      onBack={navigation.goBack}
+      onNext={() => navigation.push('income')}
+    />
+  );
+}
+
+function IncomeRoute({ navigation }: RootProps<'income'>): React.JSX.Element {
+  return (
+    <IncomeScreen
+      onBack={navigation.goBack}
+      onNext={() => navigation.push('fixed')}
+    />
+  );
+}
+
+function FixedRoute({ navigation }: RootProps<'fixed'>): React.JSX.Element {
+  return (
+    <FixedCostsScreen
+      onBack={navigation.goBack}
+      onNext={() => navigation.push('goal')}
+    />
+  );
+}
+
+/** Onboarding is done: save that, then show the rules. */
+function useToRules(navigation: NavigationProp<RootStackParamList>) {
+  const o = useOnboarding();
+  return () => {
+    o.setStep('done');
+    navigation.navigate('plan', { screen: 'rules' });
+  };
+}
+
+function GoalRoute({ navigation }: RootProps<'goal'>): React.JSX.Element {
+  const o = useOnboarding();
+  const toRules = useToRules(navigation);
+  return (
+    <GoalScreen
+      onBack={navigation.goBack}
+      onNext={() =>
+        needsPayerStep(o.incomes, o.fixedCosts)
+          ? navigation.push('payer')
+          : toRules()
+      }
+    />
+  );
+}
+
+function PayerRoute({ navigation }: RootProps<'payer'>): React.JSX.Element {
+  const toRules = useToRules(navigation);
+  return <PayerScreen onBack={navigation.goBack} onNext={toRules} />;
+}
+
+/** The plan screens share one PlanProvider: it stays mounted between them. */
+function PlanRoutes(): React.JSX.Element {
+  return (
+    <PlanProvider>
+      <Plan.Navigator screenOptions={{ headerShown: false }}>
+        <Plan.Screen name="rules" component={RulesRoute} />
+        <Plan.Screen name="ruleDetail" component={RuleDetailRoute} />
+        <Plan.Screen name="custom" component={CustomRoute} />
+        <Plan.Screen name="zero" component={ZeroRoute} />
+        <Plan.Screen name="planReady" component={PlanReadyRoute} />
+        <Plan.Screen name="home" component={HomeScreen} />
+      </Plan.Navigator>
+    </PlanProvider>
+  );
+}
+
+/** A chosen plan replaces everything before it: back does not undo it. */
+function useChosen(
+  navigation: PlanProps<keyof PlanStackParamList>['navigation'],
+) {
+  return (chosen: ChosenPlan) =>
+    navigation.getParent()?.reset({
+      index: 0,
+      routes: [
+        {
+          name: 'plan',
+          state: {
+            index: 0,
+            routes: [{ name: 'planReady', params: { chosen } }],
+          },
+        },
+      ],
+    });
+}
+
+function RulesRoute({ navigation }: PlanProps<'rules'>): React.JSX.Element {
+  return (
+    <RuleListScreen
+      onOpen={key => navigation.push('ruleDetail', { key })}
+      onCustom={() => navigation.push('custom')}
+      onZero={() => navigation.push('zero')}
+    />
+  );
+}
+
+function RuleDetailRoute({
+  navigation,
+  route,
+}: PlanProps<'ruleDetail'>): React.JSX.Element {
+  return (
+    <RuleDetailScreen
+      optionKey={route.params.key}
+      onBack={navigation.goBack}
+      onChosen={useChosen(navigation)}
+    />
+  );
+}
+
+function CustomRoute({ navigation }: PlanProps<'custom'>): React.JSX.Element {
+  return (
+    <CustomSplitScreen
+      onBack={navigation.goBack}
+      onChosen={useChosen(navigation)}
+    />
+  );
+}
+
+function ZeroRoute({ navigation }: PlanProps<'zero'>): React.JSX.Element {
+  return (
+    <ZeroBasedScreen
+      onBack={navigation.goBack}
+      onChosen={useChosen(navigation)}
+    />
+  );
+}
+
+function PlanReadyRoute({
+  navigation,
+  route,
+}: PlanProps<'planReady'>): React.JSX.Element {
+  return (
+    <PlanReadyScreen
+      chosen={route.params.chosen}
+      onHome={() => navigation.reset({ index: 0, routes: [{ name: 'home' }] })}
+    />
+  );
 }
 
 function Message({ text }: { text: string }): React.JSX.Element {
@@ -240,6 +428,7 @@ function Message({ text }: { text: string }): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',

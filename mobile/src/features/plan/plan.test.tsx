@@ -227,3 +227,17 @@ test('home: a spend shows its effect first, then lowers today’s amount (FR-54)
   expect(shown(tree, 'home-left')).toBe('₹19,750 left of ₹20,250 to spend');
   expect(text(tree)).toContain('Lunch');
 });
+
+test('home: the Settings button shows only when Settings is wired', async () => {
+  const without = await render(<HomeScreen />, arjunWithPlan());
+  expect(
+    without.tree.root.findAll(n => n.props.testID === 'open-settings'),
+  ).toHaveLength(0);
+  const onSettings = jest.fn();
+  const { tree } = await render(
+    <HomeScreen onSettings={onSettings} />,
+    arjunWithPlan(),
+  );
+  await press(tree, 'open-settings');
+  expect(onSettings).toHaveBeenCalled();
+});
