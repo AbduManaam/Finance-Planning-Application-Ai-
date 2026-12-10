@@ -22,3 +22,6 @@ coverage.*
 node_modules/
 *.log
 _to_delete/
+
+# Local reference media (not committed)
+_ref/
