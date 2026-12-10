@@ -17,6 +17,7 @@ export type Route =
   | { name: 'fixed' }
   | { name: 'goal' }
   | { name: 'payer' }
+  | { name: 'settings' }
   | PlanRoute;
 
 /** The plan screens, which share one PlanProvider. */

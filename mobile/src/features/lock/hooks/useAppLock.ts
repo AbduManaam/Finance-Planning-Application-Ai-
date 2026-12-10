@@ -4,7 +4,7 @@ import { store } from '../../../core/store';
 import {
   createAppLockController,
   type LockSettingStore,
-} from './appLockController';
+} from '../../../domain/lock';
 
 /**
  * Lock state for the app shell (FR-3). `gated` is true while the lock screen

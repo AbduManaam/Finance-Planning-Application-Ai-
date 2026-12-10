@@ -364,6 +364,27 @@ export const en = {
     settings: 'Settings',
     failed: 'Your plan could not be loaded. Please try again.',
   },
+  dataUnavailable: {
+    title: "PayPlan can't open your data on this phone",
+    body: 'Your data is locked on this phone and could not be opened just now. Nothing was sent anywhere, and nothing was deleted.',
+    retry: 'Try again',
+  },
+
+  settings: {
+    title: 'Settings',
+    open: 'Settings',
+    language: 'Language',
+    appLock: 'App lock',
+    appLockBody:
+      'Ask for your fingerprint, face or phone PIN when PayPlan opens.',
+    noScreenLock: 'Set a screen lock on your phone first.',
+    needsScreenLockBody:
+      "App lock uses your phone's own fingerprint, face or PIN. Set a screen lock in your phone's settings, then come back and turn on App lock.",
+    openSecuritySettings: 'Open settings',
+    notNow: 'Not now',
+    confirmTitle: "Confirm it's you",
+  },
+
   lock: {
     title: 'PayPlan is locked',
     unlock: 'Unlock',

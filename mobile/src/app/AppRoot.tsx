@@ -42,8 +42,9 @@ import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
 import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
+import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { I18nProvider, en, useStrings, type Language } from '../i18n';
-import { AppText, useColors } from '../ui';
+import { AppText, Button, Screen, useColors } from '../ui';
 import {
   navigationState,
   resumeStack,
@@ -74,6 +75,19 @@ interface Boot {
   appLockEnabled: boolean;
 }
 
+/** Reads what the first screen needs; throws StoreError if the data can't be opened. */
+async function loadBoot(): Promise<Boot> {
+  const profile = await store.profile();
+  const step = profile ? profile.onboardingStep : null;
+  const hasPlan =
+    step === 'done' && (await store.currentPlan(await store.planId())) !== null;
+  return {
+    stack: resumeStack(step, hasPlan),
+    language: profile?.language ?? 'en',
+    appLockEnabled: profile?.appLockEnabled ?? false,
+  };
+}
+
 function AppRoot(): React.JSX.Element {
   const engineOk = useMemo(() => {
     try {
@@ -86,23 +100,14 @@ function AppRoot(): React.JSX.Element {
       throw e;
     }
   }, []);
-  const [boot, setBoot] = useState<Boot | null>(null);
+  const [boot, setBoot] = useState<Boot | 'loading' | 'unavailable'>('loading');
   const [language, setLanguage] = useState<Language>('en');
   const [appLockEnabled, setAppLockEnabled] = useState(false);
 
-  useEffect(() => {
-    store
-      .profile()
-      .then(async profile => {
-        const step = profile ? profile.onboardingStep : null;
-        const hasPlan =
-          step === 'done' &&
-          (await store.currentPlan(await store.planId())) !== null;
-        const next: Boot = {
-          stack: resumeStack(step, hasPlan),
-          language: profile?.language ?? 'en',
-          appLockEnabled: profile?.appLockEnabled ?? false,
-        };
+  const load = useCallback(() => {
+    setBoot('loading');
+    loadBoot()
+      .then(next => {
         setLanguage(next.language);
         setAppLockEnabled(next.appLockEnabled);
         setBoot(next);
@@ -111,13 +116,12 @@ function AppRoot(): React.JSX.Element {
         if (!(e instanceof StoreError)) {
           throw e;
         }
-        setBoot({
-          stack: [{ name: 'signIn' }],
-          language: 'en',
-          appLockEnabled: false,
-        });
+        // Never start an empty app over data that is there but locked
+        // (ADR-0005): say so, and let a passing failure be retried.
+        setBoot('unavailable');
       });
   }, []);
+  useEffect(load, [load]);
 
   // The lock setting can change from Settings; follow it.
   useEffect(
@@ -140,8 +144,10 @@ function AppRoot(): React.JSX.Element {
       <I18nProvider language={language}>
         {!engineOk ? (
           <Message text={en.engineFailed} />
-        ) : boot === null ? (
+        ) : boot === 'loading' ? (
           <Message text="" />
+        ) : boot === 'unavailable' ? (
+          <DataUnavailable onRetry={load} />
         ) : (
           <Locked enabled={appLockEnabled}>
             <OnboardingProvider>
@@ -161,6 +167,7 @@ function AppRoot(): React.JSX.Element {
                     <Root.Screen name="goal" component={GoalRoute} />
                     <Root.Screen name="payer" component={PayerRoute} />
                     <Root.Screen name="plan" component={PlanRoutes} />
+                    <Root.Screen name="settings" component={SettingsRoute} />
                   </Root.Navigator>
                 </NavigationContainer>
               </LanguageSetter.Provider>
@@ -299,6 +306,13 @@ function FixedRoute({ navigation }: RootProps<'fixed'>): React.JSX.Element {
   );
 }
 
+function SettingsRoute({
+  navigation,
+}: RootProps<'settings'>): React.JSX.Element {
+  const setLanguage = React.useContext(LanguageSetter);
+  return <SettingsScreen onLanguage={setLanguage} onBack={navigation.goBack} />;
+}
+
 /** Onboarding is done: save that, then show the rules. */
 function useToRules(navigation: NavigationProp<RootStackParamList>) {
   const o = useOnboarding();
@@ -338,7 +352,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="custom" component={CustomRoute} />
         <Plan.Screen name="zero" component={ZeroRoute} />
         <Plan.Screen name="planReady" component={PlanReadyRoute} />
-        <Plan.Screen name="home" component={HomeScreen} />
+        <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
   );
@@ -414,6 +428,33 @@ function PlanReadyRoute({
       onHome={() => navigation.reset({ index: 0, routes: [{ name: 'home' }] })}
     />
   );
+}
+
+function DataUnavailable({
+  onRetry,
+}: {
+  onRetry: () => void;
+}): React.JSX.Element {
+  const s = useStrings();
+  return (
+    <Screen
+      testID="data-unavailable"
+      title={s.dataUnavailable.title}
+      footer={
+        <Button
+          testID="retry"
+          label={s.dataUnavailable.retry}
+          onPress={onRetry}
+        />
+      }
+    >
+      <AppText variant="bodyLarge">{s.dataUnavailable.body}</AppText>
+    </Screen>
+  );
+}
+
+function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
+  return <HomeScreen onSettings={() => navigation.navigate('settings')} />;
 }
 
 function Message({ text }: { text: string }): React.JSX.Element {
