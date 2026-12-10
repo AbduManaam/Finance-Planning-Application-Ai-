@@ -1,0 +1,19 @@
+{
+  "name": "payplan-website",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Official PayPlan website: landing page, privacy policy, terms and account deletion. Static HTML, no tracking.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:release": "node build.mjs --strict",
+    "preview": "node build.mjs && node preview.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "marked": "18.4.1"
+  }
+}
