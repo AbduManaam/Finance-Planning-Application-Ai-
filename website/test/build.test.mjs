@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -128,11 +128,15 @@ test('every page is self-contained: CSP, no inline script or style, no third-par
   }
 });
 
-test('release build refuses while details are missing', async () => {
+test('release build refuses while details are missing, and passes once they are filled', async () => {
   const script = fileURLToPath(new URL('../build.mjs', import.meta.url));
-  // The repository's own config still has placeholders until the founder fills it.
-  const config = JSON.parse(await readFile(new URL('../site.config.json', import.meta.url), 'utf8'));
-  if (Object.values(config).some((v) => v === null)) {
-    await assert.rejects(run(process.execPath, [script, '--strict'], { env: { ...process.env } }), /Release build refused/);
-  }
+  const dir = await mkdtemp(join(tmpdir(), 'payplan-cli-'));
+  const strict = async (config) => {
+    const configPath = join(dir, 'config.json');
+    await writeFile(configPath, JSON.stringify(config));
+    return run(process.execPath, [script, '--strict', `--config=${configPath}`, `--legal=${fixtures}`, `--out=${join(dir, 'dist')}`]);
+  };
+  await assert.rejects(strict(EMPTY), /Release build refused/);
+  const { stdout } = await strict(FULL);
+  assert.match(stdout, /Built /);
 });
