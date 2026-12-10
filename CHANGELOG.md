@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — MVP screens: light theme and Google account chooser (React Native)
+
+- The app is light only, matching the design walkthrough, even when the phone is in dark mode. Light tokens moved closer to the walkthrough: background #F5F1EB, white cards, primary #1E6A4E, primary container #E1F1E5 (contrast checks pass).
+- Demo and debug builds: "Continue with Google" opens Android's own account chooser listing the phone's Google accounts (new `PayPlanAccounts` TurboModule, no permission needed). It is not a real sign-in; release builds still report sign-in as unavailable.
+
 ## Unreleased — Privacy policy and terms of use (NFR-13)
 
 - Rewrite `docs/legal/privacy-policy.md` and `docs/legal/terms-and-conditions.md` for the v1 launch build: account-free use, Google and phone OTP sign-in (MSG91), on-phone SMS reading, encrypted backup, Scan & Pay, bill storage, Google Play trial, packs and Plus, DPDP Act 2023 and Rules 2025 rights, grievance officer, retention periods. Both pages carry front matter so the website can publish them.

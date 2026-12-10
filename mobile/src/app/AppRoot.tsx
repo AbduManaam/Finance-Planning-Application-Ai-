@@ -1,11 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  BackHandler,
-  StatusBar,
-  StyleSheet,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
 import { store, StoreError } from '../core/store';
@@ -74,12 +68,10 @@ function AppRoot(): React.JSX.Element {
       });
   }, []);
 
-  const scheme = useColorScheme();
   return (
     <SafeAreaProvider>
-      <StatusBar
-        barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'}
-      />
+      {/* The app is light only (ui/theme), so the status bar icons stay dark. */}
+      <StatusBar barStyle="dark-content" />
       <I18nProvider language={language}>
         {!engineOk ? (
           <Message text={en.engineFailed} />

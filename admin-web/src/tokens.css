@@ -1,14 +1,14 @@
 /* GENERATED from design/tokens.json by design/generate.mjs. Do not edit. */
 :root {
-  --pp-color-primary: #1F5C45;
+  --pp-color-primary: #1E6A4E;
   --pp-color-on-primary: #FFFFFF;
-  --pp-color-primary-container: #CDEBDC;
+  --pp-color-primary-container: #E1F1E5;
   --pp-color-on-primary-container: #0A2B1F;
   --pp-color-secondary: #55624F;
   --pp-color-on-secondary: #FFFFFF;
-  --pp-color-background: #FBF7EF;
+  --pp-color-background: #F5F1EB;
   --pp-color-on-background: #1C1B17;
-  --pp-color-surface: #FFFDF8;
+  --pp-color-surface: #FFFFFF;
   --pp-color-on-surface: #1C1B17;
   --pp-color-surface-variant: #ECE6DA;
   --pp-color-on-surface-variant: #4A473F;

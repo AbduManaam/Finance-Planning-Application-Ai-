@@ -1,6 +1,4 @@
-import { useColorScheme } from 'react-native';
 import {
-  darkColors,
   lightColors,
   radius,
   sizes,
@@ -14,9 +12,12 @@ export { radius, sizes, spacing, typography } from './tokens';
 
 export type Colors = Record<ColorName, string>;
 
-/** Light or dark colours, following the phone's setting. */
+/**
+ * The app's colours. Light only, as in the design walkthrough, even when the
+ * phone is in dark mode; the dark set in tokens.ts waits for a design pass.
+ */
 export function useColors(): Colors {
-  return useColorScheme() === 'dark' ? darkColors : lightColors;
+  return lightColors;
 }
 
 export const theme = { radius, sizes, spacing, typography };
