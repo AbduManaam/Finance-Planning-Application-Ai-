@@ -17,3 +17,11 @@
 *.test
 *.out
 coverage.*
+
+# Node / React Native
+node_modules/
+*.log
+_to_delete/
+
+# Local reference media (not committed)
+_ref/

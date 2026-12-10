@@ -1,9 +1,9 @@
 # PayPlan monorepo tasks. Android: cd android && ./gradlew check (needs the Android SDK).
-.PHONY: check engine-test backend-test lint vuln web tokens tokens-check up down engine-aar
+.PHONY: check engine-test backend-test lint vuln web mobile tokens tokens-check up down engine-aar
 
 GOLANGCI := golangci-lint run --config ../.golangci.yml ./...
 
-check: tokens-check engine-test backend-test lint web
+check: tokens-check engine-test backend-test lint web mobile
 
 engine-test:
 	cd engine && go vet ./... && go test -race ./...
@@ -22,6 +22,9 @@ vuln:
 
 web:
 	cd admin-web && npm ci && npm run typecheck && npm run lint && npm test && npm run build
+
+mobile:  # React Native app (JS checks; Android build needs the SDK and `make engine-aar`)
+	cd mobile && npm ci && npm run typecheck && npm run lint && npm run format:check && npm test
 
 engine-aar:  # needs ANDROID_NDK_HOME; installs into android/.engine-repo
 	cd engine && go install tool && gomobile init
