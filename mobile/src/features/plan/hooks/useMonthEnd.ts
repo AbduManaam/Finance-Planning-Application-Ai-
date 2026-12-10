@@ -224,7 +224,7 @@ export function useMonthEnd(): MonthEndState {
       if (r === null || !live) {
         return;
       }
-      let goalsAfter = review.goalsBefore;
+      let dates = review.goalsBefore;
       if (goal !== null && r.toSave > 0) {
         const saved = await math.sum([goal.savedPaise, r.toSave]);
         const month = monthOf(today);
@@ -239,12 +239,12 @@ export function useMonthEnd(): MonthEndState {
                 ),
               );
         if (after !== null) {
-          goalsAfter = after;
+          dates = after;
         }
       }
       if (live) {
         setRollover(r);
-        setGoalsAfter(goalsAfter);
+        setGoalsAfter(dates);
       }
     })();
     return () => {

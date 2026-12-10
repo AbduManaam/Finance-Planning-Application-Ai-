@@ -74,7 +74,7 @@ class PayPlanStoreTest {
         }
 
     @Test
-    fun `persona is pro until buddy is picked; unknown styles are refused`() =
+    fun `persona is pro until buddy is picked, unknown styles are refused`() =
         runTest {
             call("profile.setLanguage", """{"language":"en"}""")
             assertEquals("pro", call("profile.get").getJSONObject("result").getString("persona"))
@@ -84,7 +84,7 @@ class PayPlanStoreTest {
         }
 
     @Test
-    fun `font is the phone's own until another is picked; unknown fonts are refused`() =
+    fun `font is the phone's own until another is picked, unknown fonts are refused`() =
         runTest {
             call("profile.setLanguage", """{"language":"en"}""")
             assertEquals("system", call("profile.get").getJSONObject("result").getString("font"))
