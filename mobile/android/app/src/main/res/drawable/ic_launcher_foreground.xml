@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PayPlan mark: the plan as a pie with the Save slice lifted out. 108dp adaptive-icon canvas, kept inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1E6A4E"
+        android:pathData="M52.3,56.55 L77.38,60.97 A25.5,25.5 0 1,1 52.3,31.05 Z" />
+    <path
+        android:fillColor="#C98A1B"
+        android:pathData="M56.55,52.3 L56.55,26.8 A25.5,25.5 0 0,1 82.05,52.3 Z" />
+</vector>
