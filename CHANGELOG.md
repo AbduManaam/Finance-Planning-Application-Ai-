@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — React Native migration, phase 3: navigation and lock screen (FR-3, ADR-0007)
+
+- Move every screen onto React Navigation 7 (native stack, `react-native-screens`). The plan screens share one PlanProvider in a nested stack; Android back and transitions come from the navigator; the app still reopens where the user left off.
+- Add the lock screen (English and Malayalam): with App lock on, it covers the app at start and after a minute away, asks for the phone's unlock at once and again from its Unlock button. The app underneath stays mounted and is hidden from screen readers.
+
 ## Unreleased — MVP screens, batch 3: Home and a demo APK (React Native)
 
 - Add Home after a plan is chosen (FR-41): safe to spend today, Spend left this month, the plan's buckets and goal dates. "Add a spend" shows the engine's afford verdict and the new daily amount before the spend is added (FR-54). Spends are kept for the session only until spend storage lands.
