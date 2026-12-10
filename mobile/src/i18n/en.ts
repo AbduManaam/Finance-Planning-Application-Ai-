@@ -363,6 +363,12 @@ export const en = {
     yourGoals: 'Your goals',
     failed: 'Your plan could not be loaded. Please try again.',
   },
+  lock: {
+    title: 'PayPlan is locked',
+    unlock: 'Unlock',
+    promptTitle: 'Unlock PayPlan',
+  },
+
   emergency: {
     name: 'Emergency fund',
     title: 'Start with an emergency fund?',
