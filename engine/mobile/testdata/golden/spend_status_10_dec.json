@@ -1,0 +1,19 @@
+{
+  "method": "spendStatus",
+  "request": {
+    "budget": 2025000,
+    "spends": [
+      400000,
+      200000,
+      55000
+    ],
+    "daysLeft": 22
+  },
+  "response": {
+    "result": {
+      "spent": 655000,
+      "spendLeft": 1370000,
+      "daily": 62200
+    }
+  }
+}

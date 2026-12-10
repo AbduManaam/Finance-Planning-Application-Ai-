@@ -1387,5 +1387,52 @@
         }
       }
     }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 30,
+      "spends": []
+    },
+    "response": {
+      "result": {
+        "daily": 67500,
+        "spendLeft": 2025000,
+        "spent": 0
+      }
+    }
+  },
+  {
+    "method": "afford",
+    "request": {
+      "daysLeft": 30,
+      "floor": 20000,
+      "price": 100000,
+      "spendLeft": 2025000
+    },
+    "response": {
+      "result": {
+        "dailyAfter": 64100,
+        "dailyBefore": 67500,
+        "spendLeftAfter": 1925000,
+        "verdict": "ok"
+      }
+    }
+  },
+  {
+    "method": "spendStatus",
+    "request": {
+      "budget": 2025000,
+      "daysLeft": 30,
+      "spends": [50000]
+    },
+    "response": {
+      "result": {
+        "daily": 65800,
+        "spendLeft": 1975000,
+        "spent": 50000
+      }
+    }
   }
 ]

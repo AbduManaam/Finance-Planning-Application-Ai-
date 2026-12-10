@@ -134,4 +134,31 @@ export type ChooseResult =
   | { saved: PlanVersion }
   | { alreadyChangedToday: { lastChangedOn: string; nextAllowedOn: string } };
 
-export type StoreArea = 'profile' | 'inputs' | 'plan';
+/** A plan bucket kind (docs/srs.md §4.5). */
+export type BucketKind = 'spend' | 'invest' | 'save';
+
+/** A spend the user added (FR-25). Money is integer paise. */
+export interface Spend {
+  /** 0 for a new spend. */
+  id: number;
+  amountPaise: number;
+  /** The bucket as the plan named it when the spend was saved. */
+  bucketName: string;
+  bucketKind: BucketKind;
+  category: string | null;
+  note: string | null;
+  /** "YYYY-MM-DD". */
+  spentOn: string;
+  source: 'manual';
+}
+
+/** Validation problems for a spend (SpendProblem in core-data). */
+export type SpendProblem =
+  | 'AmountNotPositive'
+  | 'AmountTooLarge'
+  | 'BucketMissing'
+  | 'TextTooLong';
+
+export type SpendSaveResult = { id: number } | { problems: SpendProblem[] };
+
+export type StoreArea = 'profile' | 'inputs' | 'plan' | 'ledger';

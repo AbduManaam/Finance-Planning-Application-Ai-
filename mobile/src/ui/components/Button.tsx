@@ -22,6 +22,8 @@ export interface ButtonProps {
   leading?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** What a screen reader says when the label alone is not enough (an icon). */
+  accessibilityLabel?: string;
 }
 
 /** Full-width pill button. Primary is the dark "ink" button from the design. */
@@ -34,6 +36,7 @@ export function Button({
   leading,
   style,
   testID,
+  accessibilityLabel,
 }: ButtonProps): React.JSX.Element {
   const colors = useColors();
   const inactive = disabled || busy;
@@ -54,6 +57,7 @@ export function Button({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       onPress={onPress}

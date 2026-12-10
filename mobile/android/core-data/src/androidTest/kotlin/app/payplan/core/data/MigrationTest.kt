@@ -212,6 +212,38 @@ class MigrationTest {
     }
 
     @Test
+    fun v5ToV6KeepsEveryRecordAndAddsAnEmptySpendsTable() {
+        helper.createDatabase(dbName, 4).apply {
+            seedV4Data()
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 5, true, MIGRATION_4_5).close()
+
+        val db = helper.runMigrationsAndValidate(dbName, 6, true, MIGRATION_4_5)
+
+        db.assertPlanSurvived()
+        db.assertMoneySurvived()
+        db.assertSettingsSurvived()
+        db.query("SELECT COUNT(*) FROM spends").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV6RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 6, true, MIGRATION_4_5).close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

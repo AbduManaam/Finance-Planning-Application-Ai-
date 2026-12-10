@@ -71,6 +71,7 @@ interface ProfileDao {
  * v3: onboarding (M3): `income_sources`, `fixed_costs`, `goals`, and profile columns.
  * v4: the plan (M4): `plans` and the append-only `plan_versions`.
  * v5: `plans.mode` and the index that keeps the combined plan single (Q-O).
+ * v6: `spends` (FR-25, M5).
  */
 @Database(
     entities = [
@@ -82,13 +83,15 @@ interface ProfileDao {
         GoalEntity::class,
         PlanEntity::class,
         PlanVersionEntity::class,
+        SpendEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {
@@ -107,6 +110,8 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun planDao(): PlanDao
 
     abstract fun planVersionDao(): PlanVersionDao
+
+    abstract fun spendDao(): SpendDao
 
     companion object {
         const val FILE_NAME = "payplan.db"

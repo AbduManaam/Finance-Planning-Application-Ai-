@@ -8,6 +8,7 @@ import {
   Screen,
   TextField,
   formatRupees,
+  paiseToInput,
   parseRupees,
   radius,
   sizes,
@@ -21,6 +22,7 @@ import { TOTAL_STEPS, firstGoalMonth, splitYearMonth } from '../hooks/steps';
 import {
   useOnboarding,
   type FormProblem,
+  type Goal,
   type GoalPreset,
 } from '../hooks/useOnboarding';
 import type { StepProps } from './AgeScreen';
@@ -39,6 +41,8 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const o = useOnboarding();
   const earliest = useMemo(() => firstGoalMonth(new Date()), []);
   const [preset, setPreset] = useState<PickablePreset | 'own' | null>(null);
+  /** The saved goal being changed, or null when adding a new one. */
+  const [changing, setChanging] = useState<Goal | null>(null);
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
   const [saved, setSaved] = useState('');
@@ -52,6 +56,7 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const editing = preset !== null;
 
   const pick = (p: PickablePreset | 'own') => {
+    setChanging(null);
     setPreset(p);
     setName(p === 'own' ? '' : s.goal.presets[p]);
     setTarget('');
@@ -60,7 +65,21 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
     setProblems([]);
   };
 
+  /** Opens a saved goal filled in. The emergency fund keeps its preset. */
+  const edit = (g: Goal) => {
+    setChanging(g);
+    setPreset(
+      g.preset === null || g.preset === 'emergency_fund' ? 'own' : g.preset,
+    );
+    setName(g.name);
+    setTarget(paiseToInput(g.targetPaise));
+    setSaved(g.savedPaise > 0 ? paiseToInput(g.savedPaise) : '');
+    setMonth(g.targetYearMonth);
+    setProblems([]);
+  };
+
   const close = () => {
+    setChanging(null);
     setPreset(null);
     setProblems([]);
   };
@@ -82,14 +101,19 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
     }
     setBusy(true);
     const found = await o.saveGoal({
-      id: 0,
-      preset: preset === 'own' ? null : preset,
+      id: changing?.id ?? 0,
+      preset:
+        changing?.preset === 'emergency_fund'
+          ? 'emergency_fund'
+          : preset === 'own'
+          ? null
+          : preset,
       // A preset goal left without a name keeps the preset's name.
       name: name.trim() || (preset === 'own' ? '' : s.goal.presets[preset]),
       targetPaise,
       savedPaise,
       targetYearMonth: month,
-      priority: goals.length + 1,
+      priority: changing?.priority ?? goals.length + 1,
     });
     setBusy(false);
     setProblems(found);
@@ -183,6 +207,7 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
           amount={formatRupees(g.targetPaise)}
           onUp={i > 0 ? () => move(i, -1) : undefined}
           onDown={i < goals.length - 1 ? () => move(i, 1) : undefined}
+          onEdit={() => edit(g)}
           onRemove={() => {
             if (g.preset === 'emergency_fund') {
               setFundDismissed(false);
@@ -197,14 +222,14 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
             key={p}
             testID={`goal-${p}`}
             label={s.goal.presets[p]}
-            selected={preset === p}
+            selected={changing === null && preset === p}
             onPress={() => pick(p)}
           />
         ))}
         <Chip
           testID="goal-own"
           label={s.goal.yourOwn}
-          selected={preset === 'own'}
+          selected={changing === null && preset === 'own'}
           onPress={() => pick('own')}
         />
       </View>

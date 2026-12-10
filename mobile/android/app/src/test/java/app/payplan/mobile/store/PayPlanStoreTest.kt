@@ -1,5 +1,7 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.Spend
+import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.Goal
@@ -31,7 +33,8 @@ class PayPlanStoreTest {
     private val profiles = FakeProfiles()
     private val inputs = FakeInputs()
     private val plans = FakePlans()
-    private val store = PayPlanStore(profiles, inputs, plans)
+    private val spends = FakeSpends()
+    private val store = PayPlanStore(profiles, inputs, plans, spends)
 
     private suspend fun call(
         method: String,
@@ -172,6 +175,39 @@ class PayPlanStoreTest {
         assertThrows(IllegalStateException::class.java) { kotlinx.coroutines.runBlocking { store.call("profile.get", "{}") } }
     }
 
+    @Test
+    fun `a spend is saved exactly and listed by date`() =
+        runTest {
+            val spend =
+                """{"spend":{"amountPaise":20050,"bucketName":"Spend","bucketKind":"spend",""" +
+                    """"category":"Food","note":null,"spentOn":"2026-12-10","source":"manual"}}"""
+            assertEquals(1L, call("ledger.addSpend", spend).getJSONObject("result").getLong("id"))
+            val list = call("ledger.spends", """{"from":"2026-12-01","to":"2026-12-31"}""").getJSONArray("result")
+            assertEquals(1, list.length())
+            assertEquals(20050L, list.getJSONObject(0).getLong("amountPaise"))
+            assertTrue(list.getJSONObject(0).isNull("note"))
+            assertEquals(0, call("ledger.spends", """{"from":"2027-01-01","to":"2027-01-31"}""").getJSONArray("result").length())
+            call("ledger.deleteSpend", """{"id":1}""")
+            assertTrue(spends.rows.isEmpty())
+        }
+
+    @Test
+    fun `a bad spend returns problems or bad_request and saves nothing`() =
+        runTest {
+            val zero =
+                """{"spend":{"amountPaise":0,"bucketName":" ","bucketKind":"spend",""" +
+                    """"category":null,"note":null,"spentOn":"2026-12-10","source":"manual"}}"""
+            val problems = call("ledger.addSpend", zero).getJSONObject("result").getJSONArray("problems")
+            assertEquals(listOf("AmountNotPositive", "BucketMissing"), (0 until problems.length()).map(problems::getString))
+            val fraction = zero.replace("\"amountPaise\":0", "\"amountPaise\":1.5")
+            assertEquals("bad_request", errorCode(call("ledger.addSpend", fraction)))
+            val kind = zero.replace("\"spend\",\"category", "\"fun\",\"category")
+            assertEquals("bad_request", errorCode(call("ledger.addSpend", kind)))
+            val day = zero.replace("2026-12-10", "10/12/2026")
+            assertEquals("bad_request", errorCode(call("ledger.addSpend", day)))
+            assertTrue(spends.rows.isEmpty())
+        }
+
     private fun errorCode(envelope: JSONObject) = envelope.getJSONObject("error").getString("code")
 }
 
@@ -273,5 +309,24 @@ private class FakePlans : PlanRepository {
         val v = PlanVersion(versions.size + 1L, planId, rule, splitJson, effectiveFrom, reason, Instant.EPOCH)
         versions += v
         return PlanChangeResult.Saved(v)
+    }
+}
+
+private class FakeSpends : SpendRepository {
+    val rows = mutableListOf<Spend>()
+
+    override suspend fun add(spend: Spend): Long {
+        val id = rows.size + 1L
+        rows += spend.copy(id = id)
+        return id
+    }
+
+    override suspend fun between(
+        from: LocalDate,
+        to: LocalDate,
+    ): List<Spend> = rows.filter { it.spentOn in from..to }.sortedByDescending { it.spentOn }
+
+    override suspend fun delete(id: Long) {
+        rows.removeAll { it.id == id }
     }
 }
