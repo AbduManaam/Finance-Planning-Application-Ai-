@@ -15,5 +15,5 @@ test('a returning user resumes at the saved step with a back stack', () => {
     'income',
     'fixed',
   ]);
-  expect(names('done')).toEqual(['onboardingDone']);
+  expect(names('done')).toEqual(['rules']);
 });
