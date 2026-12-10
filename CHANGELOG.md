@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — MVP screens, batch 3: Home and a demo APK (React Native)
+
+- Add Home after a plan is chosen (FR-41): safe to spend today, Spend left this month, the plan's buckets and goal dates. "Add a spend" shows the engine's afford verdict and the new daily amount before the spend is added (FR-54). Spends are kept for the session only until spend storage lands.
+- Reopening the app goes straight to Home once a plan is saved.
+- Add a `preview` build type and CI artifact `payplan-rn-preview-apk`: JavaScript bundled, R8, debug-signed, demo sign-in (code 123456) on. Release builds are unchanged.
+
 ## Unreleased — React Native migration, phase 3: app lock (FR-3, ADR-0007)
 
 - Add the `PayPlanLock` TurboModule: the phone's own unlock (fingerprint, face, PIN, pattern or password) and the process-wide lock state, which locks at start and after a minute in the background. The lock policy and its tests are ported unchanged from the Kotlin app.

@@ -14,13 +14,12 @@ import type { ChosenPlan } from '../components/ChooseRule';
 import { monthLabel } from '../components/text';
 import { usePlan } from '../hooks/usePlan';
 
-/** "Your plan is ready": today's safe-to-spend and the goal dates (Home comes next). */
+/** "Your plan is ready": today's safe-to-spend and the goal dates, then Home. */
 export function PlanReadyScreen({
   chosen,
   onHome,
 }: {
   chosen: ChosenPlan;
-  /** Wired when Home lands (next batch). */
   onHome?: () => void;
 }): React.JSX.Element {
   const s = useStrings();

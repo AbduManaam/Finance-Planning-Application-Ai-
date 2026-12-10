@@ -150,6 +150,18 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Preview APK (demo sign-in on, JavaScript bundled, debug-signed)
+        run: |
+          sed -i 's/^export const PREVIEW_BUILD = false;$/export const PREVIEW_BUILD = true;/' src/core/auth/previewBuild.ts
+          grep -qx 'export const PREVIEW_BUILD = true;' src/core/auth/previewBuild.ts
+          cd android && ./gradlew --stacktrace assemblePreview
+      - name: Upload the preview APK (install on a phone for demos)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: payplan-rn-preview-apk
+          path: mobile/android/app/build/outputs/apk/preview/*.apk
+          if-no-files-found: error
+          retention-days: 30
 
   mobile-device:
     name: Mobile device tests (emulator)

@@ -2,10 +2,12 @@ import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { PayPlanStore } from '../../core/store/store';
 import { PlanMath } from '../../domain/plan';
+import recorded from '../../test/arjunEngine.json';
 import { recordedEngine } from '../../test/fakeEngine';
 import { ARJUN, fakeStoreTransport } from '../../test/fakeStore';
 import { PlanProvider } from './hooks/usePlan';
 import { CustomSplitScreen } from './screens/CustomSplitScreen';
+import { HomeScreen } from './screens/HomeScreen';
 import { RuleDetailScreen } from './screens/RuleDetailScreen';
 import { RuleListScreen } from './screens/RuleListScreen';
 import { ZeroBasedScreen } from './screens/ZeroBasedScreen';
@@ -30,8 +32,8 @@ jest.setTimeout(30000);
 
 const NOV_15 = new Date(2026, 10, 15);
 
-async function render(ui: React.ReactElement) {
-  const fake = fakeStoreTransport(structuredClone(ARJUN));
+async function render(ui: React.ReactElement, seed = ARJUN) {
+  const fake = fakeStoreTransport(structuredClone(seed));
   let tree: Renderer | undefined;
   await act(async () => {
     tree = ReactTestRenderer.create(
@@ -168,4 +170,60 @@ test('zero-based: starts with everything left to plan (FR-23)', async () => {
     n => n.props.testID === 'choose' && n.props.accessibilityState,
   )[0];
   expect(choose.props.accessibilityState.disabled).toBe(true);
+});
+
+/** Arjun after choosing 75·15·10 on 15 Nov, stored as the rule screens store it. */
+function arjunWithPlan() {
+  const rules = recorded.find(c => c.method === 'standardRules')!.response
+    .result as unknown as { id: string }[];
+  const r75 = rules.find(r => r.id === 'r75')!;
+  return {
+    ...ARJUN,
+    plans: [
+      {
+        rule: 'r75',
+        splitJson: JSON.stringify(r75),
+        reason: 'onboarding',
+        effectiveFrom: '2026-11-15',
+      },
+    ],
+  };
+}
+
+async function type(tree: Renderer, id: string, value: string) {
+  await act(async () => {
+    tree.root
+      .findAll(
+        n =>
+          n.props.testID === id && typeof n.props.onChangeText === 'function',
+      )[0]
+      .props.onChangeText(value);
+  });
+}
+
+test('home: safe to spend today, the plan and goal dates (FR-41)', async () => {
+  const { tree } = await render(<HomeScreen />, arjunWithPlan());
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+  expect(shown(tree, 'home-left')).toBe('₹20,250 left of ₹20,250 to spend');
+  const json = text(tree);
+  expect(json).toContain('75·15·10');
+  expect(json).toContain('Manali');
+  expect(json).toContain('Dec 2027');
+});
+
+test('home: a spend shows its effect first, then lowers today’s amount (FR-54)', async () => {
+  const { tree } = await render(<HomeScreen />, arjunWithPlan());
+  await press(tree, 'add-spend');
+  await type(tree, 'spend-amount-input', '25000');
+  expect(shown(tree, 'spend-verdict')).toBe(
+    'More than what’s left to spend this month.',
+  );
+  await type(tree, 'spend-amount-input', '500');
+  expect(shown(tree, 'spend-verdict')).toBe('Fits your plan.');
+  expect(text(tree)).toContain('₹675 → ₹658');
+  await type(tree, 'spend-label', 'Lunch');
+  await press(tree, 'save-spend');
+  expect(shown(tree, 'home-daily')).toBe('₹658');
+  expect(shown(tree, 'home-left')).toBe('₹19,750 left of ₹20,250 to spend');
+  expect(text(tree)).toContain('Lunch');
 });

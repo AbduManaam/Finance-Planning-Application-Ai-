@@ -17,3 +17,7 @@ test('a returning user resumes at the saved step with a back stack', () => {
   ]);
   expect(names('done')).toEqual(['rules']);
 });
+
+test('a user with a saved plan opens on Home', () => {
+  expect(resumeStack('done', true)).toEqual([{ name: 'home' }]);
+});
