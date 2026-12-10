@@ -1,0 +1,24 @@
+{
+  "method": "fundPurchase",
+  "request": {
+    "price": 1800000,
+    "months": 3,
+    "goalsPerMonth": 875000,
+    "start": "2026-12"
+  },
+  "response": {
+    "result": {
+      "perMonth": 600000,
+      "schedule": [
+        {
+          "from": "2026-12",
+          "amount": 275000
+        },
+        {
+          "from": "2027-03",
+          "amount": 875000
+        }
+      ]
+    }
+  }
+}

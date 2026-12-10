@@ -42,6 +42,7 @@ import { PlanProvider } from '../features/plan/hooks/usePlan';
 import { ChangePlanScreen } from '../features/plan/screens/ChangePlanScreen';
 import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
 import { HomeScreen } from '../features/plan/screens/HomeScreen';
+import { AskScreen } from '../features/plan/screens/AskScreen';
 import { MonthEndScreen } from '../features/plan/screens/MonthEndScreen';
 import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
 import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
@@ -479,6 +480,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="changePlan" component={ChangePlanRoute} />
         <Plan.Screen name="monthEnd" component={MonthEndRoute} />
         <Plan.Screen name="smsReview" component={SmsReviewRoute} />
+        <Plan.Screen name="ask" component={AskRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
@@ -586,6 +588,15 @@ function MonthEndRoute({
   );
 }
 
+function AskRoute({ navigation }: PlanProps<'ask'>): React.JSX.Element {
+  return (
+    <AskScreen
+      onBack={navigation.goBack}
+      onChangePlan={() => navigation.push('rules')}
+    />
+  );
+}
+
 function DataUnavailable({
   onRetry,
 }: {
@@ -647,6 +658,7 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
       onSettings={() => navigation.navigate('settings')}
       onChangePlan={() => navigation.push('rules')}
       onReview={() => navigation.push('monthEnd')}
+      onAsk={() => navigation.push('ask')}
       setup={setup}
       onFinish={item =>
         navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')

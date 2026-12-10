@@ -57,6 +57,7 @@ export function HomeScreen({
   onSettings,
   onChangePlan,
   onReview,
+  onAsk,
   setup = [],
   onFinish,
   sms,
@@ -68,6 +69,8 @@ export function HomeScreen({
   onChangePlan?: () => void;
   /** Opens the month-end review (FR-51). */
   onReview?: () => void;
+  /** Opens the assistant (FR-54–FR-60). */
+  onAsk?: () => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -250,6 +253,14 @@ export function HomeScreen({
         label={`+ ${s.home.addSpend}`}
         onPress={() => setAdding(true)}
       />
+      {onAsk ? (
+        <Button
+          testID="open-ask"
+          variant="secondary"
+          label={s.ask.open}
+          onPress={onAsk}
+        />
+      ) : null}
       <AppText variant="titleMedium">{s.home.recent}</AppText>
       {home.spends.length === 0 ? (
         <AppText variant="bodyMedium" color="onSurfaceVariant">

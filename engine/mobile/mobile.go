@@ -88,6 +88,8 @@ func classify(err error) errorBody {
 		return errorBody{Code: "zero_spend", Message: err.Error()}
 	case errors.Is(err, engine.ErrTooManySpends):
 		return errorBody{Code: "too_many_spends", Message: err.Error()}
+	case errors.Is(err, engine.ErrFundTooBig):
+		return errorBody{Code: "fund_too_big", Message: err.Error()}
 	case errors.Is(err, engine.ErrNoDaysLeft):
 		return errorBody{Code: "no_days_left", Message: err.Error()}
 	default:
@@ -345,6 +347,18 @@ var handlers = map[string]handler{
 			return nil, err
 		}
 		return engine.CheckGoalDate(in)
+	},
+	"fundPurchase": func(req string) (any, error) {
+		in, err := decode[struct {
+			Price         engine.Paise     `json:"price"`
+			Months        int              `json:"months"`
+			GoalsPerMonth engine.Paise     `json:"goalsPerMonth"`
+			Start         engine.YearMonth `json:"start"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.FundPurchase(in.Price, in.Months, in.GoalsPerMonth, in.Start)
 	},
 	"afford": func(req string) (any, error) {
 		in, err := decode[struct {

@@ -414,6 +414,108 @@ export const ml: Strings = {
     },
   },
 
+  ask: {
+    title: 'PayPlan-നോട് ചോദിക്കൂ',
+    open: 'ചോദിക്കൂ',
+    intro:
+      'നിങ്ങളുടെ പ്ലാനിനെക്കുറിച്ച് ചോദിക്കൂ. എല്ലാ തുകയും ഈ ഫോണിൽ നിങ്ങളുടെ പ്ലാനിൽ നിന്ന് കണക്കാക്കുന്നതാണ്.',
+    placeholder: 'ചോദ്യം ടൈപ്പ് ചെയ്യൂ, ഉദാ. “Can I afford ₹1,200 today?”',
+    send: 'ചോദിക്കൂ',
+    you: 'നിങ്ങൾ',
+    loading: 'പ്ലാൻ തയ്യാറാക്കുന്നു…',
+    note: 'PayPlan നിക്ഷേപ, നികുതി, നിയമ ഉപദേശങ്ങൾ നൽകില്ല.',
+    starters: {
+      'limit.today': 'ഇന്ന് എത്ര ചെലവാക്കാം?',
+      'afford.today': (amount: string) => `ഇന്ന് ${amount} ചെലവാക്കാമോ?`,
+      'afford.one_off': (amount: string) => `${amount}-ന്റെ ഫോൺ വാങ്ങാമോ?`,
+      'limit.week': 'ഈ ആഴ്ച എത്ര ബാക്കിയുണ്ട്?',
+      'review.month_to_date': 'ഈ മാസം എത്ര ചെലവായി?',
+      'bucket.left': 'Spend-ൽ എത്ര ബാക്കിയുണ്ട്?',
+      'goal.ready_date': (goal: string) => `${goal} എപ്പോൾ തയ്യാറാകും?`,
+      'goal.remaining': (goal: string) => `${goal}-ന് ഇനി എത്ര വേണം?`,
+      'bill.next_due': 'അടുത്ത ബിൽ എപ്പോഴാണ്?',
+      'cycle.payday': 'ശമ്പളം എപ്പോൾ വരും?',
+      'goal.any': 'എന്റെ ലക്ഷ്യം',
+    },
+    verdict: { ok: 'ശരി', tight: 'ഞെരുക്കം', not_now: 'ഇപ്പോൾ വേണ്ട' },
+    afford: {
+      ok: (price: string) => `ശരി, ${price} നിങ്ങളുടെ പ്ലാനിൽ ഒതുങ്ങും.`,
+      tight: (price: string) =>
+        `വാങ്ങാം, പക്ഷേ ${price} മാസത്തിന്റെ ബാക്കി ദിവസങ്ങൾ ഞെരുക്കമാക്കും.`,
+      not_now: (price: string) =>
+        `ഇപ്പോൾ വേണ്ട: ${price} Spend-ൽ ബാക്കിയുള്ളതിനേക്കാൾ കൂടുതലാണ്.`,
+      daily: (before: string, after: string) =>
+        `ദിവസം ചെലവാക്കാവുന്നത്: ${before} → ${after}`,
+      week: (amount: string, days: number) =>
+        days === 7
+          ? `ശേഷം അടുത്ത 7 ദിവസത്തേക്ക്: ${amount}`
+          : `ശേഷം അവസാന ${days} ദിവസത്തേക്ക്: ${amount}`,
+      spendLeftAfter: (amount: string) => `ശേഷം Spend-ൽ ബാക്കി: ${amount}`,
+      overBy: (amount: string) =>
+        `Spend-ൽ ബാക്കിയുള്ളതിനേക്കാൾ ${amount} കൂടുതൽ.`,
+      fund: (perMonth: string, months: number) =>
+        `പകരം ഇതിനായി സേവ് ചെയ്യാം: ${months} മാസം, മാസം ${perMonth}, ലക്ഷ്യങ്ങളുടെ പണത്തിൽ നിന്ന്.`,
+      shift: (goal: string, before: string, after: string) =>
+        `${goal} ${before}-ൽ നിന്ന് ${after}-ലേക്ക് മാറും.`,
+      noShift: 'ലക്ഷ്യങ്ങളുടെ തീയതികൾ മാറില്ല.',
+    },
+    today: (daily: string) => `ഇന്ന് ${daily} ചെലവാക്കാം.`,
+    todayDetail: (days: number) =>
+      `ഈ മാസം ബാക്കിയുള്ള ${days} ദിവസത്തേക്ക് Spend തുല്യമായി നിൽക്കും.`,
+    week: (amount: string, days: number) =>
+      days === 7
+        ? `അടുത്ത 7 ദിവസത്തേക്ക് ${amount} സുരക്ഷിതമാണ്.`
+        : `ഈ മാസത്തെ അവസാന ${days} ദിവസത്തേക്ക് ${amount} ബാക്കി.`,
+    monthToDate: (spent: string, plan: string) =>
+      `ഈ മാസം ${plan} Spend-ൽ ${spent} ചെലവായി.`,
+    monthToDatePercent: (percent: number) => `പ്ലാനിന്റെ ${percent}%.`,
+    spendLeft: (amount: string) => `Spend-ൽ ${amount} ബാക്കിയുണ്ട്.`,
+    spendLeftDays: (days: number) => `ഈ മാസം ഇനി ${days} ദിവസം.`,
+    goalDate: (goal: string, month: string) =>
+      `${goal} ${month}-ഓടെ തയ്യാറാകും.`,
+    goalReached: (goal: string) => `${goal} ഇതിനകം എത്തി.`,
+    goalUnreachable: (goal: string) =>
+      `ഇപ്പോൾ പ്ലാൻ മാറ്റിവയ്ക്കുന്ന തുകകൊണ്ട് ${goal} എത്താനാവില്ല.`,
+    goalPerMonth: (amount: string) =>
+      `നിങ്ങളുടെ പ്ലാൻ മാസം ${amount} ലക്ഷ്യങ്ങളിലേക്ക് അയയ്ക്കുന്നു.`,
+    goalLeft: (amount: string, goal: string) =>
+      `${goal}-ന് ഇനി ${amount} വേണം.`,
+    goalLeftMonths: (months: number, month: string) =>
+      `ഇപ്പോഴത്തെ രീതിയിൽ ഏകദേശം ${months} മാസം (${month}).`,
+    noGoal: 'ഇതുവരെ ലക്ഷ്യങ്ങളില്ല. Home-ൽ നിന്ന് ചേർക്കൂ.',
+    bill: (name: string, day: string) => `${name} അടയ്ക്കേണ്ടത് ${day}-ന്.`,
+    billAmount: (amount: string, days: number) =>
+      days === 0
+        ? `${amount}, ഇന്ന്.`
+        : days === 1
+        ? `${amount}, നാളെ.`
+        : `${amount}, ${days} ദിവസത്തിനുള്ളിൽ.`,
+    noBill: 'പ്ലാനിൽ സ്ഥിരച്ചെലവുകളില്ല.',
+    payday: (day: string) => `അടുത്ത മാസം ${day}-ന് ശമ്പളത്തോടെ തുടങ്ങും.`,
+    paydayDays: (days: number) =>
+      days === 0
+        ? 'അത് ഇന്നാണ്.'
+        : days === 1
+        ? 'അത് നാളെയാണ്.'
+        : `ഇനി ${days} ദിവസം.`,
+    refuse:
+      'നിക്ഷേപം, നികുതി, വായ്പ, നിയമ കാര്യങ്ങളിൽ സഹായിക്കാനാവില്ല. രജിസ്റ്റർ ചെയ്ത ഉപദേഷ്ടാവിനോട് ചോദിക്കൂ. പ്ലാൻ മാസം എത്ര ഒഴിവാക്കുന്നു എന്ന് പറയാം.',
+    unknown: 'അതിന് ഇപ്പോൾ ഉത്തരമില്ല. ഈ ചോദ്യങ്ങളിൽ ഒന്ന് ശ്രമിക്കൂ:',
+    notYet:
+      'ചോദ്യം മനസ്സിലായി, പക്ഷേ ഇതിന് ഉത്തരം ഉടൻ വരും. ഇവയിൽ ഒന്ന് ശ്രമിക്കൂ:',
+    failed: 'തുകകൾ കണക്കാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    chips: {
+      wait: 'കാത്തിരിക്കാം',
+      buy: 'എന്നാലും വാങ്ങാം',
+      more: 'കൂടുതൽ',
+      change: 'പ്ലാൻ മാറ്റൂ',
+    },
+    waited: 'ശരി, ഒന്നും ചേർത്തില്ല. പ്ലാൻ അതുപോലെ തുടരും.',
+    bought: (amount: string, left: string, daily: string) =>
+      `${amount} Spend-ൽ ചേർത്തു. ${left} ബാക്കി, ദിവസം ${daily}.`,
+    notSaved: 'ചെലവ് ചേർക്കാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+  },
+
   monthEnd: {
     title: (month: string) => `നിങ്ങളുടെ ${month} അവലോകനം`,
     spentOfPlan: (spent: string, plan: string, percent: number) =>

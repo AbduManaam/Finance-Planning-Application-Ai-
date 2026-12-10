@@ -103,6 +103,13 @@ export interface SpendStatus {
   daily: number;
 }
 
+/** A purchase saved for over a few months (FR-54). */
+export interface Fund {
+  perMonth: number;
+  /** Money for goals per month while the fund runs, then after it. */
+  schedule: { from: string; amount: number }[];
+}
+
 /** The afford check's answer (FR-54). */
 export type Verdict = 'ok' | 'tight' | 'not_now';
 
@@ -441,6 +448,25 @@ export class PlanMath {
       })),
     });
     return r.ok ? (r.result as unknown as { goals: GoalDate[] }).goals : null;
+  }
+
+  /**
+   * Saving for one purchase over a few months out of what goals get (the
+   * FR-54 "Not now" option): null when goals get too little for it.
+   */
+  async fundPurchase(
+    price: number,
+    months: number,
+    goalsPerMonth: number,
+    start: string,
+  ): Promise<Fund | null> {
+    const r = await this.engine.call('fundPurchase', {
+      price,
+      months,
+      goalsPerMonth,
+      start,
+    });
+    return r.ok ? (r.result as unknown as Fund) : null;
   }
 
   /** What a spend does to Spend left and to today's safe amount (FR-54). */
