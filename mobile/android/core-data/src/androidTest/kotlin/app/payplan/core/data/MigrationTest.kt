@@ -257,7 +257,30 @@ class MigrationTest {
     }
 
     @Test
-    fun v1ToV7RunsEveryMigration() {
+    fun v7ToV8KeepsCyclesAndAddsAnEmptyReviewsTable() {
+        helper.createDatabase(dbName, 7).apply {
+            execSQL(
+                "INSERT INTO cycles (id, scheduledEpochDay, startEpochDay, endEpochDay, partial, createdAtEpochMs) " +
+                    "VALUES (1, 20423, 20423, 20452, 0, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 8, true, MIGRATION_4_5)
+
+        db.query("SELECT endEpochDay FROM cycles WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(20452L, c.getLong(0))
+        }
+        db.query("SELECT COUNT(*) FROM month_reviews").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV8RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
@@ -265,7 +288,7 @@ class MigrationTest {
             )
             close()
         }
-        helper.runMigrationsAndValidate(dbName, 7, true, MIGRATION_4_5).close()
+        helper.runMigrationsAndValidate(dbName, 8, true, MIGRATION_4_5).close()
     }
 
     @Test

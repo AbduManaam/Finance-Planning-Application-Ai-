@@ -8,6 +8,8 @@ import type {
   Goal,
   IncomeSource,
   Language,
+  MonthCloseResult,
+  MonthReview,
   Occupation,
   OnboardingStep,
   PlanChangeReason,
@@ -107,6 +109,21 @@ export class PayPlanStore {
     end: string;
     partial: boolean;
   }): Promise<CycleStartResult> => this.run('cycle.start', cycle);
+  /** The month before the running one, or before the month paid on `before`. */
+  previousCycle = (before?: string): Promise<Cycle | null> =>
+    this.run('cycle.previous', before ? { before } : {});
+
+  // Month end (FR-51, FR-52): closed once; amounts come from the engine.
+  monthReview = (cycleId: number): Promise<MonthReview | null> =>
+    this.run('review.get', { cycleId });
+  closeMonth = (
+    review: MonthReview,
+    goalSavedAfter: number | null,
+  ): Promise<MonthCloseResult> =>
+    this.run('review.close', {
+      review: review as unknown as Json,
+      goalSavedAfter,
+    });
 
   private async run<T>(method: string, request: Json = {}): Promise<T> {
     let raw: string;

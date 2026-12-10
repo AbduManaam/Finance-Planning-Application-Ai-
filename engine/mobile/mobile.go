@@ -277,6 +277,33 @@ var handlers = map[string]handler{
 		}
 		return map[string]engine.Paise{"budget": b}, nil
 	},
+	"byCategory": func(req string) (any, error) {
+		in, err := decode[struct {
+			Items []engine.Tagged `json:"items"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		t, err := engine.ByCategory(in.Items)
+		if err != nil {
+			return nil, err
+		}
+		return map[string][]engine.CategoryTotal{"totals": t}, nil
+	},
+	"percentOf": func(req string) (any, error) {
+		in, err := decode[struct {
+			Part  engine.Paise `json:"part"`
+			Whole engine.Paise `json:"whole"`
+		}](req)
+		if err != nil {
+			return nil, err
+		}
+		p, err := engine.PercentOf(in.Part, in.Whole)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]int{"percent": p}, nil
+	},
 	"sum": func(req string) (any, error) {
 		in, err := decode[struct {
 			Amounts []engine.Paise `json:"amounts"`

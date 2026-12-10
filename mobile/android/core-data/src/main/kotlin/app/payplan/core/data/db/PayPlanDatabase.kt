@@ -73,6 +73,7 @@ interface ProfileDao {
  * v5: `plans.mode` and the index that keeps the combined plan single (Q-O).
  * v6: `spends` (FR-25, M5).
  * v7: `cycles` (FR-36–FR-38, M5).
+ * v8: `month_reviews` (FR-51, FR-52, M8).
  */
 @Database(
     entities = [
@@ -86,8 +87,9 @@ interface ProfileDao {
         PlanVersionEntity::class,
         SpendEntity::class,
         CycleEntity::class,
+        MonthReviewEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -95,6 +97,7 @@ interface ProfileDao {
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {
@@ -117,6 +120,8 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun spendDao(): SpendDao
 
     abstract fun cycleDao(): CycleDao
+
+    abstract fun monthReviewDao(): MonthReviewDao
 
     companion object {
         const val FILE_NAME = "payplan.db"

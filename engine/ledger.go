@@ -1,6 +1,9 @@
 package engine
 
-import "errors"
+import (
+	"errors"
+	"sort"
+)
 
 // SpendStatus is where the Spend bucket stands after the cycle's spends
 // (FR-25, FR-52): what was spent, what is left and safe to spend today.
@@ -83,4 +86,66 @@ func Sum(amounts []Paise) (Paise, error) {
 		return 0, ErrOutOfRange
 	}
 	return total, nil
+}
+
+// Tagged is an amount with a label, such as a spend's category.
+type Tagged struct {
+	Key    string `json:"key"`
+	Amount Paise  `json:"amount"`
+}
+
+// CategoryTotal is what was spent under one label in a month (FR-51).
+type CategoryTotal struct {
+	Key   string `json:"key"`
+	Total Paise  `json:"total"`
+}
+
+// ByCategory adds up spends per label for the month-end review (FR-51):
+// biggest first, ties in label order, so the output never depends on map
+// order. Each amount must be more than zero.
+func ByCategory(items []Tagged) ([]CategoryTotal, error) {
+	if len(items) > MaxSpends {
+		return nil, ErrTooManySpends
+	}
+	index := make(map[string]int, len(items))
+	out := []CategoryTotal{}
+	for _, it := range items {
+		if err := checkAmount(it.Amount); err != nil {
+			return nil, err
+		}
+		if it.Amount == 0 {
+			return nil, ErrZeroSpend
+		}
+		i, ok := index[it.Key]
+		if !ok {
+			i = len(out)
+			index[it.Key] = i
+			out = append(out, CategoryTotal{Key: it.Key})
+		}
+		out[i].Total += it.Amount
+	}
+	sort.SliceStable(out, func(a, b int) bool {
+		if out[a].Total != out[b].Total {
+			return out[a].Total > out[b].Total
+		}
+		return out[a].Key < out[b].Key
+	})
+	return out, nil
+}
+
+// PercentOf is part as a whole percent of whole, rounded down: the share
+// card shows percentages only, never rupees (FR-53). A whole of zero or
+// less gives 0.
+func PercentOf(part, whole Paise) (int, error) {
+	if !InRange(part) || !InRange(whole) {
+		return 0, ErrOutOfRange
+	}
+	if whole <= 0 {
+		return 0, nil
+	}
+	p := part * 100 / whole
+	if part < 0 && (part*100)%whole != 0 {
+		p--
+	}
+	return int(p), nil
 }

@@ -2,6 +2,8 @@ package app.payplan.mobile.store
 
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
+import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.RolloverTo
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.plan.AgeBand
@@ -174,6 +176,26 @@ internal fun Cycle.toJson(): JSONObject =
         .put("start", start.toString())
         .put("end", end.toString())
         .put("partial", partial)
+
+internal fun MonthReview.toJson(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("cycleId", cycleId)
+        .put("unspentPaise", unspentPaise)
+        .put("rolloverTo", rolloverTo.key)
+        .put("toSavePaise", toSavePaise)
+        .put("toNextSpendPaise", toNextSpendPaise)
+        .put("goalId", goalId ?: JSONObject.NULL)
+
+internal fun JSONObject.toMonthReview(): MonthReview =
+    MonthReview(
+        cycleId = requiredLong("cycleId"),
+        unspentPaise = requiredLong("unspentPaise"),
+        rolloverTo = key(requiredString("rolloverTo"), "rollover target", RolloverTo::fromKey),
+        toSavePaise = requiredLong("toSavePaise"),
+        toNextSpendPaise = requiredLong("toNextSpendPaise"),
+        goalId = optionalLong("goalId"),
+    )
 
 internal fun Spend.toJson(): JSONObject =
     JSONObject()

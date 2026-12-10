@@ -1,0 +1,41 @@
+{
+  "method": "byCategory",
+  "request": {
+    "items": [
+      {
+        "amount": 120000,
+        "key": "food"
+      },
+      {
+        "amount": 80000,
+        "key": "travel"
+      },
+      {
+        "amount": 45000,
+        "key": "food"
+      },
+      {
+        "amount": 80000,
+        "key": "bills"
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "totals": [
+        {
+          "key": "food",
+          "total": 165000
+        },
+        {
+          "key": "bills",
+          "total": 80000
+        },
+        {
+          "key": "travel",
+          "total": 80000
+        }
+      ]
+    }
+  }
+}

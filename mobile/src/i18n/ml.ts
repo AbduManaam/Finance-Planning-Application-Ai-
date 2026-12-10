@@ -414,6 +414,45 @@ export const ml: Strings = {
     },
   },
 
+  monthEnd: {
+    title: (month: string) => `നിങ്ങളുടെ ${month} അവലോകനം`,
+    spentOfPlan: (spent: string, plan: string, percent: number) =>
+      `${plan}-ൽ ${spent} ചെലവാക്കി (${percent}%)`,
+    leftOver: (amount: string) => `${amount} ബാക്കി`,
+    overBy: (amount: string) => `ചെലവ് പ്ലാനിനേക്കാൾ ${amount} കൂടുതൽ`,
+    toGoals: (amount: string) =>
+      `നിങ്ങളുടെ പ്ലാൻ മാസം ${amount} ലക്ഷ്യങ്ങളിലേക്ക് അയയ്ക്കുന്നു.`,
+    whereItWent: 'പണം പോയ വഴി',
+    noSpends: 'ഈ മാസം ചെലവുകളൊന്നും ചേർത്തില്ല.',
+    other: 'മറ്റുള്ളവ',
+    goalDates: 'ലക്ഷ്യ തീയതികൾ',
+    tipTitle: 'അടുത്ത മാസത്തേക്ക് ഒരു ആശയം',
+    tips: {
+      over: 'പ്ലാനിനേക്കാൾ കൂടുതൽ ചെലവായി. ഏറ്റവും വലിയ വിഭാഗം ശ്രദ്ധിക്കൂ, അല്ലെങ്കിൽ കൂടുതൽ ചെലവുള്ള പ്ലാൻ നോക്കൂ.',
+      under:
+        'പ്ലാനിനേക്കാൾ വളരെ കുറച്ചേ ചെലവായുള്ളൂ. പ്ലാൻ മാറ്റി ലക്ഷ്യങ്ങളിലേക്ക് കൂടുതൽ അയയ്ക്കാം.',
+      onTrack: 'കൃത്യം പ്ലാൻ പോലെ. ഇതുപോലെ തുടരൂ.',
+    },
+    rolloverTitle: 'ബാക്കി പണം എവിടേക്ക്?',
+    toSave: 'Save (നിർദ്ദേശിക്കുന്നത്)',
+    toNextSpend: 'അടുത്ത മാസത്തെ ചെലവിലേക്ക്',
+    toGoal: (amount: string, goal: string) =>
+      `${amount} ${goal}-ലേക്ക് ചേർക്കും.`,
+    toSaveOnly: (amount: string) => `${amount} Save-ലേക്ക് പോകും.`,
+    toNext: (amount: string) => `അടുത്ത മാസത്തെ ചെലവ് ${amount} കൂടും.`,
+    nothingToRoll: 'ഒന്നും ബാക്കിയില്ല, അതിനാൽ ഒന്നും മാറ്റാനില്ല.',
+    close: 'മാസം അവസാനിപ്പിക്കൂ',
+    share: 'ഷെയർ ചെയ്യൂ (തുകകളില്ലാതെ)',
+    shareText: (month: string, percent: number) =>
+      `PayPlan-നൊപ്പം എന്റെ ${month}: ചെലവ് പ്ലാനിന്റെ ${percent}% ചെലവാക്കി.`,
+    alreadyClosed: 'ഈ മാസം ഇതിനകം അവസാനിപ്പിച്ചു.',
+    none: 'ഒരു മാസവും ഇതുവരെ തീർന്നിട്ടില്ല.',
+    failed: 'അവലോകനം കണക്കാക്കാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.',
+    notSaved: 'മാസം അവസാനിപ്പിക്കാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.',
+    reviewReady: (month: string) => `നിങ്ങളുടെ ${month} അവലോകനം തയ്യാർ`,
+    openReview: 'അവലോകനം കാണൂ',
+  },
+
   home: {
     hello: 'നമസ്കാരം',
     safeToday: 'ഇന്ന് സുരക്ഷിതമായി ചെലവാക്കാം',
