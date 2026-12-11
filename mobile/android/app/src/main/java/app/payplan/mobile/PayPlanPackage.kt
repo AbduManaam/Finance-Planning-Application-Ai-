@@ -4,11 +4,13 @@ import app.payplan.mobile.alerts.PayPlanAlertsModule
 import app.payplan.mobile.engine.PayPlanEngineModule
 import app.payplan.mobile.google.PayPlanGoogleSignInModule
 import app.payplan.mobile.lock.PayPlanLockModule
+import app.payplan.mobile.scanpay.PayPlanScanPayModule
 import app.payplan.mobile.share.PayPlanShareModule
 import app.payplan.mobile.specs.NativePayPlanAlertsSpec
 import app.payplan.mobile.specs.NativePayPlanEngineSpec
 import app.payplan.mobile.specs.NativePayPlanGoogleSignInSpec
 import app.payplan.mobile.specs.NativePayPlanLockSpec
+import app.payplan.mobile.specs.NativePayPlanScanPaySpec
 import app.payplan.mobile.specs.NativePayPlanShareSpec
 import app.payplan.mobile.specs.NativePayPlanSmsSpec
 import app.payplan.mobile.specs.NativePayPlanSpeechSpec
@@ -22,7 +24,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 
-/** Registers the app's own TurboModules: the money engine, the encrypted store, the app lock, Google sign-in, bank SMS tracking, the assistant's voice, sharing a month and money alerts. */
+/** Registers the app's own TurboModules: the money engine, the encrypted store, the app lock, Google sign-in, bank SMS tracking, the assistant's voice, sharing a month, Scan & Pay and money alerts. */
 class PayPlanPackage : BaseReactPackage() {
     override fun getModule(
         name: String,
@@ -37,6 +39,7 @@ class PayPlanPackage : BaseReactPackage() {
             NativePayPlanSpeechSpec.NAME -> PayPlanSpeechModule(reactContext)
             NativePayPlanShareSpec.NAME -> PayPlanShareModule(reactContext)
             NativePayPlanAlertsSpec.NAME -> PayPlanAlertsModule(reactContext)
+            NativePayPlanScanPaySpec.NAME -> PayPlanScanPayModule(reactContext)
             else -> null
         }
 
@@ -51,6 +54,7 @@ class PayPlanPackage : BaseReactPackage() {
                 NativePayPlanSpeechSpec.NAME to PayPlanSpeechModule::class.java.name,
                 NativePayPlanShareSpec.NAME to PayPlanShareModule::class.java.name,
                 NativePayPlanAlertsSpec.NAME to PayPlanAlertsModule::class.java.name,
+                NativePayPlanScanPaySpec.NAME to PayPlanScanPayModule::class.java.name,
             ).mapValues { (name, className) ->
                 ReactModuleInfo(
                     name = name,

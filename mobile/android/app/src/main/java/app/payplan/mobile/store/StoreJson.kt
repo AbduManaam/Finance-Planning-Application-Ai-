@@ -17,6 +17,7 @@ import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.plan.PlanVersion
 import app.payplan.core.data.profile.Profile
+import app.payplan.core.data.scanpay.ScanPayment
 import app.payplan.core.data.sms.SmsTxn
 import org.json.JSONArray
 import org.json.JSONObject
@@ -228,6 +229,20 @@ internal fun JSONObject.toSpend(): Spend =
             },
         source = key(requiredString("source"), "source", SpendSource::fromKey),
     )
+
+/** A Scan & Pay hand-off (FR-68–FR-70). Never the QR text or the payee's UPI ID. */
+internal fun ScanPayment.toJson(zone: ZoneId): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("payeeName", payeeName ?: JSONObject.NULL)
+        .put("amountPaise", amountPaise)
+        .put("bucketName", bucketName)
+        .put("bucketKind", bucketKind.key)
+        .put("category", category ?: JSONObject.NULL)
+        .put("status", status.key)
+        .put("spendId", spendId ?: JSONObject.NULL)
+        .put("handedOffOn", Instant.ofEpochMilli(handedOffAtEpochMs).atZone(zone).toLocalDate().toString())
+        .put("handedOffAtEpochMs", handedOffAtEpochMs)
 
 /** An SMS item for the review list. Never the SMS text (FR-29). */
 internal fun SmsTxn.toJson(zone: ZoneId): JSONObject =

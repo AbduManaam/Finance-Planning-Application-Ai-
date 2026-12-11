@@ -16,6 +16,8 @@ import type {
   PlanChangeReason,
   PlanVersion,
   Profile,
+  ScanPayment,
+  ScanStart,
   SaveResult,
   Spend,
   SmsAccount,
@@ -171,6 +173,14 @@ export class PayPlanStore {
     this.run<null>('sms.setAccountTracked', { last4, tracked });
   smsRules = (): Promise<SmsRule[]> => this.run('sms.rules');
   deleteSmsRule = (id: number) => this.run<null>('sms.deleteRule', { id });
+
+  // Scan & Pay (FR-68–FR-70): records the hand-off; only the user's "I
+  // paid" adds the spend. A `rejected` StoreError means it was answered already.
+  scanStart = (start: ScanStart): Promise<SpendSaveResult> =>
+    this.run('scan.start', start as unknown as Json);
+  scanConfirm = (id: number, paid: boolean): Promise<ScanPayment> =>
+    this.run('scan.confirm', { id, paid });
+  scanPayments = (): Promise<ScanPayment[]> => this.run('scan.recent');
 
   private async run<T>(method: string, request: Json = {}): Promise<T> {
     let raw: string;

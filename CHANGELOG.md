@@ -9,6 +9,14 @@
 - **Settings → Alerts** (FR-44): turn each alert on or off and set quiet hours (10 PM to 7 AM by default, in half-hour steps). A turned-off alert is removed from the phone's schedule at once. Android's notification prompt is shown once when the first plan is ready; the screen says when notifications are off and opens the phone's settings.
 - Everything runs on the phone (FR-85): a new `PayPlanAlerts` module keeps the schedule in an app-private file encrypted with its own Android Keystore key, sets inexact alarms (no exact-alarm permission), sets them again after a restart or an update, and shows alerts missed in the last 6 hours. Every amount in an alert comes from the engine.
 
+## Unreleased — M14: Scan & Pay (FR-68, FR-69, FR-70)
+
+- Home has a **Scan & Pay** button (Plus; every install is in its 30-day trial until billing arrives, and Free would see an upgrade prompt). Scan a shop's UPI QR, check the amount, pick the bucket, and see the budget check before paying: Fresh Mart ₹540 takes Spend left from ₹2,400 to ₹1,860, with today's safe amount before and after, all from the engine.
+- **Pay with UPI app** opens the user's own UPI app (GPay, PhonePe, Paytm or a bank app) through the standard UPI intent. PayPlan never sees the PIN and never moves money. A QR with a fixed amount is passed on unchanged.
+- Back in PayPlan the user says whether it went through. Only "Yes, I paid" adds the spend. When the bank SMS arrives it confirms the payment by itself (Waiting for bank SMS → Confirmed by SMS), without asking which bucket again. Unanswered payments wait in the Scan & Pay list.
+- The QR is read by Google's code scanner in Play services, so PayPlan asks for no camera permission. Only the amount, payee name, bucket and status are kept (schema v11, `scan_payments`); never the QR text or the UPI ID. ADR-0010.
+- Go toolchain 1.27.4 → 1.27.5 (engine, backend, backend image): OSV-Scanner flagged new standard-library advisories (GO-2026-7037, -7038, -7039, -7049, -7051, -7052).
+
 ## Unreleased — fonts, clearer bank SMS, month card and monthly report (FR-53, M9)
 
 - A font step after the language, and the same choice in Settings: the phone's own font, **Inter**, **Plus Jakarta Sans** or **Source Serif** (all SIL Open Font License, bundled in `res/font`; licences in `assets/licenses/fonts`). Malayalam letters keep the phone's Malayalam font. Saved in the profile (schema v10, `profile.font`; new store call `profile.setFont`).

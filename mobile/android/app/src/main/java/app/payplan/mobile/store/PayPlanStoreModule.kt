@@ -8,6 +8,7 @@ import app.payplan.core.data.ledger.LocalSpendRepository
 import app.payplan.core.data.plan.LocalPlanInputsRepository
 import app.payplan.core.data.plan.LocalPlanRepository
 import app.payplan.core.data.profile.LocalProfileRepository
+import app.payplan.core.data.scanpay.LocalScanPayments
 import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.mobile.specs.NativePayPlanStoreSpec
 import com.facebook.react.bridge.Promise
@@ -39,6 +40,7 @@ class PayPlanStoreModule(
             spends = LocalSpendRepository(database, Clock.systemDefaultZone()),
             cycles = LocalCycleRepository(database, Clock.systemDefaultZone()),
             sms = LocalSmsInbox(database, Clock.systemDefaultZone()),
+            scans = LocalScanPayments(database, Clock.systemDefaultZone()),
             zone = ZoneId.systemDefault(),
         )
 
