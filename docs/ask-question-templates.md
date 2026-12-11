@@ -4,7 +4,7 @@ Source: founder message, 2026-12-10 (kept as written). Every number comes from t
 
 Code: router `mobile/src/domain/ask/router.ts` (all 30 intents), answers `mobile/src/domain/ask/answer.ts`, chips `chips.ts`, screen `features/plan/screens/AskScreen.tsx`. Tests: `domain/ask/questions.test.ts` holds the 30 questions and the refusal cases together; `features/plan/ask.test.tsx` checks the first ten against Arjun's 10 December fixture.
 
-**Status (batch 1):** the first ten (1, 2, 6, 7, 9, 11, 15, 16, 20, 22) are answered. The router already recognises the other twenty; they answer "coming soon" with the starter questions until their handlers land. Pro/Buddy style (FR-56) and voice (FR-59) come with the next batch.
+**Status:** all 30 are answered. Batch 1 (PR 65) did the first ten (1, 2, 6, 7, 9, 11, 15, 16, 20, 22). Batch 2 did the other twenty, Pro/Buddy styles (FR-56) and voice (FR-59). Notes: 14 shows fixed costs *due* so far, since PayPlan cannot see payments; 26 matches the same shop or person and amount last month and this month, and becomes a Plus feature when billing lands (M11); 18 uses the engine goal-date check (FR-17), so "by September" means ready before September starts (Q-E).
 
 ## A. Affordability: "Can I afford…"
 | # | Question | Intent | Engine returns |

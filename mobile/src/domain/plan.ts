@@ -103,6 +103,18 @@ export interface SpendStatus {
   daily: number;
 }
 
+/** The goal-date check's answer (FR-17, FR-18). */
+export interface GoalCheck {
+  outcome: 'on_track' | 'standard_rule' | 'custom_split' | 'later_date';
+  monthsLeft: number;
+  neededPerMonth: number;
+  currentPerMonth: number;
+  rule?: Rule;
+  approxPercent?: number[];
+  dailySpend?: number;
+  readyByNow: GoalDate;
+}
+
 /** A purchase saved for over a few months (FR-54). */
 export interface Fund {
   perMonth: number;
@@ -448,6 +460,41 @@ export class PlanMath {
       })),
     });
     return r.ok ? (r.result as unknown as { goals: GoalDate[] }).goals : null;
+  }
+
+  /**
+   * Can a goal be ready before a month (FR-17, FR-18)? The engine says what
+   * it needs a month and the first fix that works.
+   */
+  async checkGoalDate(input: {
+    start: string;
+    target: string;
+    goalIndex: number;
+    goals: Goal[];
+    toPlan: number;
+    current: Rule;
+    candidates: Rule[];
+    daysInCycle: number;
+    floor: number;
+  }): Promise<GoalCheck | null> {
+    const r = await this.engine.call('checkGoalDate', {
+      start: input.start,
+      target: input.target,
+      goalIndex: input.goalIndex,
+      goals: input.goals.map(g => ({
+        name: g.name,
+        target: g.targetPaise,
+        saved: g.savedPaise,
+      })),
+      toPlan: input.toPlan,
+      current: input.current as unknown as Json,
+      extraMonthly: 0,
+      investCounts: INVEST_COUNTS,
+      daysInCycle: input.daysInCycle,
+      floor: input.floor,
+      candidates: input.candidates as unknown as Json,
+    });
+    return r.ok ? (r.result as unknown as GoalCheck) : null;
   }
 
   /**

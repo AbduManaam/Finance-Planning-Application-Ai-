@@ -28,6 +28,8 @@ const mockDb = {
   catchUps: 0,
   /** Answered elsewhere (the notification) before the screen's answer lands. */
   answerElsewhere: false,
+  /** The current plan month's first day; null before the first month. */
+  cycleStart: null as string | null,
 };
 
 function mockHandle(method: string, r: any): unknown {
@@ -129,6 +131,16 @@ function mockHandle(method: string, r: any): unknown {
         a.last4 === r.last4 ? { ...a, tracked: r.tracked } : a,
       );
       return null;
+    case 'cycle.current':
+      return db.cycleStart === null
+        ? null
+        : {
+            id: 1,
+            scheduled: db.cycleStart,
+            start: db.cycleStart,
+            end: '2026-12-31',
+            partial: false,
+          };
     case 'sms.rules':
       return db.rules;
     case 'sms.deleteRule':
@@ -246,6 +258,7 @@ beforeEach(() => {
     unsorted: 0,
     catchUps: 0,
     answerElsewhere: false,
+    cycleStart: null,
   });
 });
 
@@ -268,7 +281,8 @@ describe('bank SMS review (UC-2, FR-27–FR-31)', () => {
       }),
     ]);
     expect(has(tree, 'sms-item-1')).toBe(false);
-    expect(text(tree)).toContain('Added to Spend');
+    expect(text(tree)).toContain('Added to Spend · 10 December');
+    expect(text(tree)).toContain('Added to Spend · 10 December · A/c ··1234');
 
     // Undo takes the spend out again and the item waits once more.
     await press(tree, 'sms-undo-1');
@@ -276,15 +290,53 @@ describe('bank SMS review (UC-2, FR-27–FR-31)', () => {
     expect(has(tree, 'sms-item-1')).toBe(true);
   });
 
-  test('Don’t track leaves the plan alone; “Always for” remembers the sender', async () => {
+  test('Don’t track leaves the plan alone; “Never track” also remembers the sender', async () => {
     mockDb.items = [item({}), item({ id: 2, counterparty: 'RAHUL K' })];
     const tree = await render(review());
+    expect(text(tree)).toContain('Never track RAHUL K');
     await press(tree, 'sms-item-1-dont-track');
-    await press(tree, 'sms-item-2-always');
-    await press(tree, 'sms-item-2-dont-track');
+    await press(tree, 'sms-item-2-never');
     expect(mockDb.spends).toEqual([]);
     expect(mockDb.items.map(i => i.status)).toEqual(['ignored', 'ignored']);
     expect(mockDb.rules).toEqual([{ id: 1, match: 'rahul k' }]);
+  });
+
+  test('an SMS from before the plan month says where it went; older ones can be skipped together', async () => {
+    mockDb.cycleStart = '2026-12-01';
+    mockDb.items = [
+      item({ id: 1, sentOn: '2026-11-26', counterparty: 'SEVEN D OR' }),
+      item({ id: 2, sentOn: '2026-11-23', counterparty: 'SACHIN P' }),
+      item({ id: 3, sentOn: '2026-11-19', counterparty: 'AJFAN K' }),
+      item({ id: 4, sentOn: '2026-12-05' }),
+    ];
+    const tree = await render(review());
+    expect(text(tree)).toContain(
+      '3 SMS are from before your plan started on 1 December.',
+    );
+
+    await press(tree, 'sms-item-1-bucket-Spend');
+    expect(text(tree)).toContain(
+      "Added to Spend · 26 November It counts in November, so this month's numbers don't change.",
+    );
+    expect(text(tree)).toContain(
+      '2 SMS are from before your plan started on 1 December.',
+    );
+
+    // Nothing is skipped until the user taps; then only the older ones.
+    await press(tree, 'sms-skip-older');
+    expect(mockDb.items.map(i => i.status)).toEqual([
+      'tracked',
+      'ignored',
+      'ignored',
+      'pending',
+    ]);
+    expect(mockDb.rules).toEqual([]);
+    expect(has(tree, 'sms-older')).toBe(false);
+
+    // A spend in this month says nothing about another month.
+    await press(tree, 'sms-item-4-bucket-Spend');
+    expect(text(tree)).toContain('Added to Spend · 5 December');
+    expect(text(tree)).not.toContain('It counts in');
   });
 
   test('a credit waits for the user: income, not part of my plan, or later (FR-30)', async () => {

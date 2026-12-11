@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { radius, sizes, spacing, useColors } from '../theme';
+import { radius, sizes, spacing, useColors, type FontChoice } from '../theme';
 import { AppText } from './AppText';
 
 export interface ChoiceRowProps {
@@ -11,6 +11,8 @@ export interface ChoiceRowProps {
   selected: boolean;
   onPress: () => void;
   testID?: string;
+  /** Draws the label in this font, for a font preview. */
+  labelFont?: FontChoice;
 }
 
 /** One option in a single-choice list, shown as a card with a radio dot. */
@@ -21,6 +23,7 @@ export function ChoiceRow({
   selected,
   onPress,
   testID,
+  labelFont,
 }: ChoiceRowProps): React.JSX.Element {
   const colors = useColors();
   return (
@@ -41,6 +44,7 @@ export function ChoiceRow({
         <AppText
           variant="titleMedium"
           color={selected ? 'onPrimaryContainer' : 'onSurface'}
+          font={labelFont}
         >
           {label}
         </AppText>

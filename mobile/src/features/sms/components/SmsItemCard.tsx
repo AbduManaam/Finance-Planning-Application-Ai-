@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { BucketKind } from '../../../core/store';
 import { useStrings } from '../../../i18n';
@@ -25,11 +25,25 @@ export interface SmsIncome {
   salary: boolean;
 }
 
+/** "10 December" for "2026-12-10". */
+export function useDayLabel(): (date: string) => string {
+  const s = useStrings();
+  return date => {
+    const [, m, d] = date.split('-').map(Number);
+    return `${d} ${s.goal.monthsLong[m - 1]}`;
+  };
+}
+
+/** "December" for "2026-12-10". */
+export function useMonthLabel(): (date: string) => string {
+  const s = useStrings();
+  return date => s.goal.monthsLong[Number(date.split('-')[1]) - 1];
+}
+
 /** "10 December · A/c ··1234" */
 export function useItemLine(item: SmsItem): string {
   const s = useStrings();
-  const [, m, d] = item.sentOn.split('-').map(Number);
-  const day = `${d} ${s.goal.monthsLong[m - 1]}`;
+  const day = useDayLabel()(item.sentOn);
   return item.accountLast4
     ? `${day} · ${s.sms.account(item.accountLast4)}`
     : day;
@@ -76,7 +90,6 @@ export function SmsItemCard({
   const s = useStrings();
   const title = useItemTitle(item);
   const line = useItemLine(item);
-  const [always, setAlways] = useState(false);
   const id = `sms-item-${item.id}`;
   const undoes = item.kind !== 'normal' && item.spend !== null;
   const isCredit = item.direction === 'credit' && !undoes;
@@ -144,7 +157,7 @@ export function SmsItemCard({
             variant="secondary"
             label={s.sms.notInPlan}
             disabled={busy}
-            onPress={() => onAnswer({ kind: 'notInPlan', always })}
+            onPress={() => onAnswer({ kind: 'notInPlan', always: false })}
           />
           {item.status === 'pending' ? (
             <Button
@@ -155,7 +168,15 @@ export function SmsItemCard({
               onPress={() => onAnswer({ kind: 'later' })}
             />
           ) : null}
-          <AlwaysChip item={item} always={always} setAlways={setAlways} />
+          {item.counterparty ? (
+            <Button
+              testID={`${id}-never`}
+              variant="text"
+              label={s.sms.neverCount(item.counterparty)}
+              disabled={busy}
+              onPress={() => onAnswer({ kind: 'notInPlan', always: true })}
+            />
+          ) : null}
         </View>
       ) : (
         <View style={styles.actions}>
@@ -185,36 +206,20 @@ export function SmsItemCard({
             variant="text"
             label={s.sms.dontTrack}
             disabled={busy}
-            onPress={() => onAnswer({ kind: 'dontTrack', always })}
+            onPress={() => onAnswer({ kind: 'dontTrack', always: false })}
           />
-          <AlwaysChip item={item} always={always} setAlways={setAlways} />
+          {item.counterparty ? (
+            <Button
+              testID={`${id}-never`}
+              variant="text"
+              label={s.sms.neverTrack(item.counterparty)}
+              disabled={busy}
+              onPress={() => onAnswer({ kind: 'dontTrack', always: true })}
+            />
+          ) : null}
         </View>
       )}
     </Card>
-  );
-}
-
-/** "Always for ZUDIO": remember Don't track / Not part of my plan for this sender (app-spec §5A). */
-function AlwaysChip({
-  item,
-  always,
-  setAlways,
-}: {
-  item: SmsItem;
-  always: boolean;
-  setAlways: (v: boolean) => void;
-}): React.JSX.Element | null {
-  const s = useStrings();
-  if (!item.counterparty) {
-    return null;
-  }
-  return (
-    <Chip
-      testID={`sms-item-${item.id}-always`}
-      label={s.sms.alwaysFor(item.counterparty)}
-      selected={always}
-      onPress={() => setAlways(!always)}
-    />
   );
 }
 

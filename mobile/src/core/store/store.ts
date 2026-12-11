@@ -24,6 +24,8 @@ import type {
   SmsSettings,
   SpendSaveResult,
   StoreArea,
+  Persona,
+  Font,
 } from './types';
 
 /** The store's native entry point; the TurboModule in the app, a fake in tests. */
@@ -56,6 +58,11 @@ export class PayPlanStore {
     this.run<null>('profile.setLanguage', { language });
   setAppLock = (enabled: boolean) =>
     this.run<null>('profile.setAppLock', { enabled });
+  /** The assistant's reply style (FR-56). */
+  setPersona = (persona: Persona) =>
+    this.run<null>('profile.setPersona', { persona });
+  /** The text font. */
+  setFont = (font: Font) => this.run<null>('profile.setFont', { font });
   setAboutYou = (ageBand: AgeBand | null, occupation: Occupation | null) =>
     this.run<null>('profile.setAboutYou', { ageBand, occupation });
   setOnboardingStep = (step: OnboardingStep) =>

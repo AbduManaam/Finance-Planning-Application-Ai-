@@ -5,16 +5,21 @@ import {
   AppText,
   ChoiceRow,
   Dialog,
+  FontChoices,
   Screen,
+  asFont,
   sizes,
   spacing,
   useColors,
+  type FontChoice,
 } from '../../../ui';
 import { useSettings } from '../hooks/useSettings';
 
 export interface SettingsScreenProps {
   /** Updates the app's strings right away. */
   onLanguage: (language: Language) => void;
+  /** Redraws the app in the font right away. */
+  onFont?: (font: FontChoice) => void;
   onBack: () => void;
   /** Opens Bank SMS tracking (FR-27). */
   onSms?: () => void;
@@ -23,12 +28,13 @@ export interface SettingsScreenProps {
 /** Settings: language (FR-4), the app lock (FR-3) and bank SMS tracking (FR-27). */
 export function SettingsScreen({
   onLanguage,
+  onFont,
   onBack,
   onSms,
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
-  const settings = useSettings(onLanguage);
+  const settings = useSettings(onLanguage, undefined, onFont);
 
   return (
     <Screen testID="settings" title={s.settings.title} onBack={onBack}>
@@ -48,6 +54,21 @@ export function SettingsScreen({
         detail={s.language.ml}
         selected={settings.language === 'ml'}
         onPress={() => settings.chooseLanguage('ml')}
+      />
+
+      <AppText
+        variant="titleMedium"
+        accessibilityRole="header"
+        style={styles.section}
+      >
+        {s.settings.font}
+      </AppText>
+      <FontChoices
+        testID="settings-font"
+        value={asFont(settings.font)}
+        names={s.font.names}
+        details={s.font.details}
+        onChoose={settings.chooseFont}
       />
 
       {/*
@@ -133,4 +154,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1, gap: spacing.xs },
+  section: { marginTop: spacing.lg },
 });

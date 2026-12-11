@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — fonts, clearer bank SMS, month card and monthly report (FR-53, M9)
+
+- A font step after the language, and the same choice in Settings: the phone's own font, **Inter**, **Plus Jakarta Sans** or **Source Serif** (all SIL Open Font License, bundled in `res/font`; licences in `assets/licenses/fonts`). Malayalam letters keep the phone's Malayalam font. Saved in the profile (schema v10, `profile.font`; new store call `profile.setFont`).
+- Bank SMS: the "Always for …" switch is gone. **Don't track** answers one SMS; **Never track ZUDIO** (or **Never count money from …** for a credit) also remembers the sender. After a tap, the list says where the spend went and on which day ("Added to Spend · 26 November"), and adds that it counts in November when the SMS is from before this plan month.
+- The first inbox read now starts at the current plan month instead of 35 days back. SMS already waiting from before it are grouped: "3 SMS are from before your plan started on 1 December" with **Don't track them**, at the user's tap only.
+- Month-end review: **Share a card** draws a picture with the percent of Spend used and each goal's month, never a rupee amount (FR-53). **Monthly report (PDF)** writes the review's numbers (summary, where it went, goal dates, tip) as an A4 PDF. Both go through Android's share sheet from the app's cache (new `PayPlanShare` module, FileProvider limited to `cache/share`).
+
+## Unreleased — M8: Ask assistant, all 30 questions, Pro/Buddy and voice (FR-56, FR-59)
+
+- The assistant now answers all 30 questions in `docs/ask-question-templates.md`: a ₹X a day extra, a new EMI, paying into a goal, yesterday's spends, one category this month against last month, what was set aside, whether Invest is on track, fixed costs due so far and in total, saving more for goals, a goal by a chosen month (the engine goal-date check), the emergency fund, days to salary, last month, the under-the-limit streak, repeat payments, another rule, a different rent or EMI, a late salary, and "Am I over budget?". Every amount still comes from the engine; previews never change the plan.
+- Reply style: **Pro** (clear, calm) or **Buddy** (casual; Manglish in Malayalam), with the same numbers. The choice is saved in the profile (new store call `profile.setPersona`).
+- Voice: **Speak** listens once with the phone's on-device recogniser (Android 12+) and reads the reply aloud with the phone's own voice. Audio never leaves the phone; phones without an on-device recogniser say "Please type". New microphone permission, asked only when Speak is tapped.
+
 ## Unreleased — M8: Ask assistant, first ten questions (FR-54, FR-55, FR-57, FR-58, FR-60)
 
 - Home has an **Ask** button. The assistant answers on the phone, with no AI and no network: a router matches the question (English, plus common Malayalam and Manglish words) and the engine works out every number.

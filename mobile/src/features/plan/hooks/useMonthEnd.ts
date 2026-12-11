@@ -47,6 +47,8 @@ export interface MonthEndState {
   /** This month was already closed: the saved review. */
   closed: MonthReview | null;
   review: MonthEndReview | null;
+  /** The month that ended, worked out even once it is closed (Ask reads it). */
+  ended: MonthEndReview | null;
   rolloverTo: RolloverTo;
   setRolloverTo(to: RolloverTo): void;
   /** The engine's split of what was left, for the chosen target. */
@@ -104,10 +106,9 @@ export function useMonthEnd(): MonthEndState {
         if (cycle === null) {
           return done({ none: true });
         }
+        // A closed month still has its review worked out: Ask reads it
+        // ("How was last month?"); the screen shows "already closed".
         const closed = await store.monthReview(cycle.id);
-        if (closed !== null) {
-          return done({ closed });
-        }
         const before = await store.previousCycle(cycle.scheduled);
         const carried = before ? await store.monthReview(before.id) : null;
         const spends = (await store.spends(cycle.start, cycle.end)).filter(
@@ -186,6 +187,7 @@ export function useMonthEnd(): MonthEndState {
             ? 'under'
             : 'onTrack';
         done({
+          closed,
           review: {
             cycle,
             spendPlan,
@@ -209,7 +211,7 @@ export function useMonthEnd(): MonthEndState {
   }, [loading, base, current, history, goals, math, store, today]);
 
   // The rollover and goal dates follow the user's choice (FR-52).
-  const review = state.review;
+  const review = state.closed === null ? state.review : null;
   useEffect(() => {
     if (review === null) {
       return;
@@ -222,7 +224,7 @@ export function useMonthEnd(): MonthEndState {
       if (r === null || !live) {
         return;
       }
-      let goalsAfter = review.goalsBefore;
+      let dates = review.goalsBefore;
       if (goal !== null && r.toSave > 0) {
         const saved = await math.sum([goal.savedPaise, r.toSave]);
         const month = monthOf(today);
@@ -237,12 +239,12 @@ export function useMonthEnd(): MonthEndState {
                 ),
               );
         if (after !== null) {
-          goalsAfter = after;
+          dates = after;
         }
       }
       if (live) {
         setRollover(r);
-        setGoalsAfter(goalsAfter);
+        setGoalsAfter(dates);
       }
     })();
     return () => {
@@ -282,6 +284,7 @@ export function useMonthEnd(): MonthEndState {
 
   return {
     ...state,
+    ended: state.review,
     review:
       review === null
         ? null

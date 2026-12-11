@@ -79,6 +79,25 @@ export const en = {
     mlNative: 'മലയാളം',
   },
 
+  font: {
+    title: 'Pick a font',
+    subtitle: 'You can change it any time in Settings.',
+    sample: '₹675 a day to spend',
+    next: 'Next',
+    names: {
+      system: "Your phone's font",
+      inter: 'Inter',
+      jakarta: 'Plus Jakarta Sans',
+      serif: 'Source Serif',
+    },
+    details: {
+      system: 'The font your phone uses everywhere',
+      inter: 'Clean and professional',
+      jakarta: 'Professional, a little rounder',
+      serif: 'Classic, like a book',
+    },
+  },
+
   age: {
     title: 'How old are you?',
     subtitle: 'This helps us suggest a plan that fits.',
@@ -419,6 +438,10 @@ export const en = {
         `How much more do I need for ${goal}?`,
       'bill.next_due': 'When is the next bill due?',
       'cycle.payday': 'When does my salary come?',
+      more: {
+        saved: 'How much have I saved this month?',
+        billsTotal: 'How much in bills this month?',
+      },
       'goal.any': 'my goal',
     },
     verdict: { ok: 'OK', tight: 'Tight', not_now: 'Not now' },
@@ -487,9 +510,125 @@ export const en = {
       'I can’t help with investments, tax, loans or legal questions. Please ask a registered adviser. I can tell you how much your plan leaves free each month.',
     unknown:
       'I can’t answer that yet. Try one of these questions about your plan:',
-    notYet:
-      'I understood the question, but I can’t answer it yet. It’s coming soon. Try one of these:',
     failed: 'The numbers could not be worked out. Please try again.',
+    recurring: {
+      ok: (perDay: string, days: number, total: string) =>
+        `Yes: ${perDay} a day for ${days} days is ${total}, and it fits.`,
+      tight: (perDay: string, days: number, total: string) =>
+        `You can: ${perDay} a day for ${days} days is ${total}, but the month gets tight.`,
+      not_now: (perDay: string, days: number, total: string) =>
+        `Not now: ${perDay} a day for ${days} days is ${total}, more than Spend left.`,
+    },
+    newEmi: (amount: string, before: string, after: string) =>
+      `With a ${amount} EMI, Spend a month goes from ${before} to ${after}.`,
+    dailyChange: (before: string, after: string) =>
+      `Safe to spend a day: ${before} → ${after}`,
+    dailyMonthChange: (before: string, after: string) =>
+      `A day over a full month: ${before} → ${after}`,
+    streakNone: (limit: string) =>
+      `Yesterday went over ${limit}, so your streak starts again today.`,
+    spendMonthChange: (before: string, after: string) =>
+      `Spend a month: ${before} → ${after}`,
+    addCostLater:
+      'Nothing is saved. Add it as a fixed cost from Home when it starts.',
+    topUp: {
+      ok: (amount: string, goal: string) =>
+        `Yes, putting ${amount} into ${goal} today is fine.`,
+      tight: (amount: string, goal: string) =>
+        `You can put ${amount} into ${goal}, but the month gets tight.`,
+      not_now: (amount: string, goal: string) =>
+        `Not now: ${amount} for ${goal} is more than your Spend left.`,
+    },
+    yesterday: (total: string) => `You spent ${total} yesterday.`,
+    yesterdayNone: 'You spent nothing yesterday.',
+    item: (amount: string, name: string) => `${amount} · ${name}`,
+    category: (amount: string, category: string) =>
+      `${amount} on ${category} this month.`,
+    categoryLast: (amount: string) => `Last month: ${amount}.`,
+    saved: (total: string) => `${total} set aside this month.`,
+    savedParts: (invest: string, save: string) =>
+      `Invest ${invest} + Save ${save}`,
+    savedTaken: (amount: string) => `${amount} was spent from them.`,
+    noInvest: 'Your plan has no Invest bucket.',
+    investOnTrack: (amount: string) =>
+      `Yes, Invest is on track: all ${amount} is still there.`,
+    investOff: (actual: string, target: string, percent: number) =>
+      `Invest has ${actual} of its ${target} this month (${percent}%).`,
+    fixedDue: (total: string) =>
+      `${total} of fixed costs were due so far this month.`,
+    fixedDueNone: 'No fixed cost was due yet this month.',
+    fixedDueNote: 'PayPlan sees what is due, not what you paid.',
+    billsTotal: (total: string) => `Your fixed costs are ${total} a month.`,
+    billLine: (name: string, amount: string, day: number) =>
+      `${name} ${amount} · on day ${day}`,
+    whatIfRate: (amount: string) => `Saving ${amount} more a month:`,
+    goalsSame: 'Your goal dates stay the same.',
+    whatIfDate: {
+      on_track: (goal: string, month: string) =>
+        `Yes, ${goal} is on track for ${month}.`,
+      needs: (goal: string, month: string, needed: string, now: string) =>
+        `To have ${goal} by ${month} you need ${needed} a month (now ${now}).`,
+      standard_rule: (rule: string) => `The ${rule} rule gets you there.`,
+      custom_split: (split: string, daily: string) =>
+        `A custom split of ≈ ${split} gets you there, ${daily} a day.`,
+      later_date: (month: string) =>
+        `No safe plan reaches that month. On your plan it is ready by ${month}.`,
+    },
+    emergencyFull: (amount: string) =>
+      `Your emergency fund is full: ${amount}.`,
+    emergency: (saved: string, target: string, percent: number) =>
+      `Emergency fund: ${saved} of ${target} (${percent}%).`,
+    emergencyMonths: (months: number) =>
+      months === 1
+        ? 'That covers 1 month of fixed costs.'
+        : `That covers ${months} months of fixed costs.`,
+    daysLeft: (days: number, day: string) =>
+      days === 0
+        ? `Your salary is due today, ${day}.`
+        : days === 1
+        ? `1 day until your salary on ${day}.`
+        : `${days} days until your salary on ${day}.`,
+    lastMonth: (month: string, spent: string, plan: string, percent: number) =>
+      `In ${month} you spent ${spent} of ${plan} (${percent}%).`,
+    lastMonthLeft: (amount: string) => `${amount} was left over.`,
+    lastMonthOver: (amount: string) => `You went ${amount} over.`,
+    lastMonthTop: (category: string, amount: string) =>
+      `Biggest: ${category} ${amount}.`,
+    noLastMonth: 'No month has ended yet.',
+    streak: (days: number, limit: string) =>
+      days === 1
+        ? `1 day in a row under ${limit} a day.`
+        : `${days} days in a row under ${limit} a day.`,
+    streakBest: (days: number) => `Best this month: ${days} days.`,
+    subscriptions: 'These look like repeat payments:',
+    noSubscriptions: 'No repeat payments found yet.',
+    whatIfRule: (rule: string, before: string, after: string) =>
+      `On ${rule}, Spend a month would be ${before} → ${after}.`,
+    needsApply: 'Nothing changes until you tap Apply in Change plan.',
+    whatIfFixed: (name: string, to: string, from: string) =>
+      `With ${name} at ${to} instead of ${from}:`,
+    editCostLater: 'Nothing changes until you edit it from Home.',
+    lateSalary: (days: number, late: string, now: string) =>
+      `If your salary is ${days} days late, spend ${late} a day instead of ${now}.`,
+    lateSalaryGoals: 'Your goal dates stay the same once it comes.',
+    overBy: (amount: string) => `Yes: Spend is ${amount} over.`,
+    overTight: (left: string, daily: string) =>
+      `Not over, but tight: ${left} left, ${daily} a day.`,
+    overNo: (left: string, daily: string) =>
+      `No, you are within plan: ${left} left, ${daily} a day.`,
+    overTaken: (amount: string, bucket: string) =>
+      `${amount} was taken from ${bucket}.`,
+    zeroPlan:
+      'That needs a percentage plan. Yours is zero-based, so use Change plan.',
+    fixedTooBig: 'That is more than your income can cover after fixed costs.',
+    noCost: 'I could not find that fixed cost in your plan.',
+    unknownRule: 'Try one of the rules: 50-30-20, 75-15-10, 80-20 or 6 jars.',
+    style: 'Reply style',
+    styles: { pro: 'Pro', buddy: 'Buddy' },
+    voice: 'Speak',
+    listening: 'Listening…',
+    voiceFailed: 'Voice is not available on this phone. Please type.',
+    readAloud: 'Read aloud',
     chips: {
       wait: 'Wait',
       buy: 'Buy anyway',
@@ -500,6 +639,36 @@ export const en = {
     bought: (amount: string, left: string, daily: string) =>
       `Added ${amount} to Spend. ${left} left, ${daily} a day.`,
     notSaved: 'The spend could not be added. Please try again.',
+  },
+
+  /**
+   * Buddy style (FR-56): casual wording for the most common answers, same
+   * numbers. Anything not here uses the Pro wording in `ask`.
+   */
+  askBuddy: {
+    afford: {
+      ok: (price: string) => `Go for it! ${price} fits fine.`,
+      tight: (price: string) =>
+        `Hmm, ${price} is doable, but things get tight after.`,
+      not_now: (price: string) =>
+        `Hold on, ${price} is more than you have left to spend.`,
+    },
+    today: (daily: string) => `You’ve got ${daily} for today. Enjoy!`,
+    week: (amount: string, days: number) =>
+      days === 7
+        ? `${amount} for the next 7 days. You’re good.`
+        : `${amount} for the last ${days} days. Easy does it.`,
+    spendLeft: (amount: string) => `${amount} still in your Spend bucket.`,
+    goalDate: (goal: string, month: string) => `${goal}? Ready by ${month}!`,
+    payday: (day: string) => `Salary lands on ${day}. Hang in there!`,
+    refuse:
+      'Ah, investments, tax and loans aren’t my thing. A registered adviser is your best bet. I can tell you what your plan leaves free each month, though!',
+    unknown: 'Didn’t catch that one. Try one of these:',
+    waited: 'Smart move. Nothing added.',
+    bought: (amount: string, left: string, daily: string) =>
+      `Done! ${amount} added. ${left} left, ${daily} a day.`,
+    overNo: (left: string, daily: string) =>
+      `Nope, all good: ${left} left, ${daily} a day.`,
   },
 
   monthEnd: {
@@ -529,7 +698,27 @@ export const en = {
     toNext: (amount: string) => `Next month’s Spend grows by ${amount}.`,
     nothingToRoll: 'Nothing is left over, so nothing rolls over.',
     close: 'Close the month',
-    share: 'Share (no amounts)',
+    share: 'Share a card (no amounts)',
+    shareReport: 'Monthly report (PDF)',
+    shareVia: 'Share with',
+    shareFailed: 'That could not be shared. Please try again.',
+    cardTitle: (month: string) => `My ${month} with PayPlan`,
+    cardLine: 'of my spending plan used',
+    cardGoal: (goal: string, when: string) => `${goal}: ${when}`,
+    cardFooter: 'PayPlan · plan your salary',
+    report: {
+      title: (month: string) => `PayPlan report · ${month}`,
+      dates: (from: string, to: string) => `${from} to ${to}`,
+      summary: 'Summary',
+      spendPlan: 'Spend plan',
+      spent: 'Spent',
+      left: 'Left over',
+      over: 'Over the plan by',
+      percent: 'Spend plan used',
+      toGoals: 'To goals each month',
+      footer:
+        'Made on your phone by PayPlan. It shows your amounts: share it only with people you trust.',
+    },
     shareText: (month: string, percent: number) =>
       `My ${month} with PayPlan: I spent ${percent}% of my spending plan.`,
     alreadyClosed: 'This month is already closed.',
@@ -599,6 +788,7 @@ export const en = {
     title: 'Settings',
     open: 'Settings',
     language: 'Language',
+    font: 'Font',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',
@@ -644,7 +834,17 @@ export const en = {
     account: (last4: string) => `A/c ··${last4}`,
     whichBucket: 'Which bucket is this from?',
     dontTrack: 'Don’t track',
-    alwaysFor: (who: string) => `Always for ${who}`,
+    neverTrack: (who: string) => `Never track ${who}`,
+    neverCount: (who: string) => `Never count money from ${who}`,
+    addedTo: (bucket: string, day: string) => `Added to ${bucket} · ${day}`,
+    countsIn: (month: string) =>
+      `It counts in ${month}, so this month's numbers don't change.`,
+    olderTitle: (n: number, month: string) =>
+      n === 1
+        ? `1 SMS is from before your plan started on ${month}.`
+        : `${n} SMS are from before your plan started on ${month}.`,
+    olderBody: 'They can’t change this month’s plan.',
+    skipOlder: 'Don’t track them',
     whatIsIt: 'What is it? Nothing changes until you choose.',
     incomeFrom: (name: string) => `Income: ${name}`,
     notInPlan: 'Not part of my plan',

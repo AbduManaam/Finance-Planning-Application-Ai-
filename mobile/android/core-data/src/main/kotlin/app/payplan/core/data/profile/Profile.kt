@@ -53,10 +53,21 @@ data class Profile(
      * preference survives until then.
      */
     val planPerSource: Boolean = false,
+    /** The text font, one of [FONTS]; "system" uses the phone's own font. */
+    val font: String = DEFAULT_FONT,
 ) {
     companion object {
         /** Assistant style (FR-56: pro or buddy) until the user picks one. */
         const val DEFAULT_PERSONA = "pro"
+
+        /** The assistant styles a user can pick (FR-56). */
+        val PERSONAS = setOf("pro", "buddy")
+
+        /** The phone's own font, until the user picks another. */
+        const val DEFAULT_FONT = "system"
+
+        /** Fonts the app ships, besides the phone's own (all SIL Open Font License). */
+        val FONTS = setOf("system", "inter", "jakarta", "serif")
 
         /** ₹200 a day, the spend floor (D-5). */
         const val DEFAULT_DAILY_FLOOR_PAISE = 20_000L

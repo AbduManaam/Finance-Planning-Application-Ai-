@@ -21,6 +21,12 @@ interface ProfileRepository {
     /** Turns the app lock (FR-3) on or off. Needs a profile: the language comes first. */
     suspend fun setAppLock(enabled: Boolean)
 
+    /** The assistant's reply style (FR-56): one of [Profile.PERSONAS]. */
+    suspend fun setPersona(persona: String)
+
+    /** The text font: one of [Profile.FONTS]. */
+    suspend fun setFont(font: String)
+
     /** FR-6; nulls when the user skips (FR-79). */
     suspend fun setAboutYou(
         ageBand: AgeBand?,
@@ -63,6 +69,16 @@ class LocalProfileRepository(
 
     override suspend fun setAppLock(enabled: Boolean) = update { it.copy(appLockEnabled = enabled) }
 
+    override suspend fun setPersona(persona: String) {
+        require(persona in Profile.PERSONAS) { "unknown persona" }
+        update { it.copy(persona = persona) }
+    }
+
+    override suspend fun setFont(font: String) {
+        require(font in Profile.FONTS) { "unknown font" }
+        update { it.copy(font = font) }
+    }
+
     override suspend fun setAboutYou(
         ageBand: AgeBand?,
         occupation: Occupation?,
@@ -97,4 +113,6 @@ private fun ProfileEntity.toProfile() =
         onboardingStep = OnboardingStep.fromKey(onboardingStep),
         noFixedCosts = noFixedCosts,
         planPerSource = planPerSource,
+        // A font the app no longer ships falls back to the phone's own.
+        font = font.takeIf { it in Profile.FONTS } ?: Profile.DEFAULT_FONT,
     )

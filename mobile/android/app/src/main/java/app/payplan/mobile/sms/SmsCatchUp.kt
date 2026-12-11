@@ -10,11 +10,12 @@ import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.core.data.sms.SmsTxn
 import app.payplan.sms.Sms
 import java.time.Clock
+import java.time.LocalDate
 
 /**
  * Reads bank SMS from the inbox that the receiver missed: after a restart
- * (FR-78), while the app was updated, or from the current month when the user
- * first turns tracking on. Duplicates are dropped by SMS hash.
+ * (FR-78), while the app was updated, or from the start of the current plan
+ * month when the user first turns tracking on. Duplicates are dropped by SMS hash.
  */
 class SmsCatchUp(
     private val context: Context,
@@ -24,16 +25,22 @@ class SmsCatchUp(
     suspend fun run(): List<SmsTxn> {
         if (context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return emptyList()
         val holder = DatabaseHolder(context)
-        val inbox =
+        val db =
             try {
                 holder.get()
-                LocalSmsInbox({ holder.get() }, clock)
             } catch (e: DatabaseKeyUnavailable) {
                 return emptyList()
             }
+        val inbox = LocalSmsInbox({ holder.get() }, clock)
         val settings = inbox.settings()
         if (!settings.enabled) return emptyList()
-        val since = maxOf(settings.readUpToEpochMs, clock.millis() - FIRST_READ_MS)
+        // An SMS from before the current plan month can't change it, so the
+        // first read starts at that month (about a month back before the first).
+        val monthStart =
+            db.cycleDao().latest()?.let {
+                LocalDate.ofEpochDay(it.startEpochDay).atStartOfDay(clock.zone).toInstant().toEpochMilli()
+            }
+        val since = maxOf(settings.readUpToEpochMs, monthStart ?: (clock.millis() - FIRST_READ_MS))
         val (messages, newest) = read(since)
         val pending = SmsCapture(inbox).capture(messages)
         if (newest > since) inbox.markReadUpTo(newest)
