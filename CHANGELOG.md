@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — add a spend by voice (FR-26)
+
+- Home has **Add by voice** on phones with an on-device recogniser (Android 12+). Say "Spent 200 on tea" or "ചായയ്ക്ക് 30 രൂപ": the Add spend sheet opens with the amount, what it was for, a category, and the bucket ("from savings" picks Save). Nothing is saved until **Add** is tapped; the sheet says "Check what we heard, then tap Add." Nothing heard shows a short "try again or type" line. Audio stays on the phone (same `PayPlanSpeech` module as Ask).
+
 ## Unreleased — fonts, clearer bank SMS, month card and monthly report (FR-53, M9)
 
 - A font step after the language, and the same choice in Settings: the phone's own font, **Inter**, **Plus Jakarta Sans** or **Source Serif** (all SIL Open Font License, bundled in `res/font`; licences in `assets/licenses/fonts`). Malayalam letters keep the phone's Malayalam font. Saved in the profile (schema v10, `profile.font`; new store call `profile.setFont`).

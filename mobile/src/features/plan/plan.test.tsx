@@ -316,6 +316,80 @@ test('home: a spend from Save is recorded but leaves today’s amount alone (FR-
   ).toHaveLength(1);
 });
 
+/** The phone's speech, faked: hears `heard`. */
+const fakeSpeech = (heard: string | null) => ({
+  canListen: () => true,
+  listen: jest.fn(async () => heard),
+  stopListening: jest.fn(),
+  speak: jest.fn(),
+  stopSpeaking: jest.fn(),
+});
+
+test('home: Add by voice fills the sheet and saves only on Add (FR-26)', async () => {
+  const speech = fakeSpeech('Spent 500 on tea');
+  const { tree, fake } = await render(
+    <HomeScreen speech={speech} />,
+    arjunWithPlan(),
+  );
+  await press(tree, 'add-by-voice');
+  expect(speech.listen).toHaveBeenCalledWith('en');
+  const field = (id: string) =>
+    tree.root.find(n => n.props.testID === id && n.props.value !== undefined)
+      .props.value;
+  expect(field('spend-amount-input')).toBe('500');
+  expect(field('spend-label')).toBe('tea');
+  expect(text(tree)).toContain('Check what we heard, then tap Add.');
+  const spends = async () =>
+    JSON.parse(
+      await fake.transport.call(
+        'ledger.spends',
+        JSON.stringify({ from: '2026-11-01', to: '2026-11-30' }),
+      ),
+    ).result;
+  expect(await spends()).toEqual([]);
+  await press(tree, 'save-spend');
+  expect(await spends()).toEqual([
+    expect.objectContaining({
+      amountPaise: 50000,
+      category: 'food',
+      note: 'tea',
+      bucketKind: 'spend',
+    }),
+  ]);
+  expect(shown(tree, 'home-daily')).toBe('₹658');
+});
+
+test('home: voice from Save picks the Save bucket; nothing heard says so (FR-26)', async () => {
+  const save = await render(
+    <HomeScreen speech={fakeSpeech('spent 1000 on a shirt from savings')} />,
+    arjunWithPlan(),
+  );
+  await press(save.tree, 'add-by-voice');
+  await press(save.tree, 'save-spend');
+  expect(shown(save.tree, 'home-daily')).toBe('₹675');
+
+  const none = await render(
+    <HomeScreen speech={fakeSpeech(null)} />,
+    arjunWithPlan(),
+  );
+  await press(none.tree, 'add-by-voice');
+  expect(shown(none.tree, 'voice-missed')).toBe(
+    'Didn’t catch that. Try again, or add it by typing.',
+  );
+  expect(
+    none.tree.root.findAll(
+      n => n.props.testID === 'save-spend' && n.props.visible,
+    ),
+  ).toHaveLength(0);
+});
+
+test('home: no Add by voice where the phone cannot listen (FR-26)', async () => {
+  const { tree } = await render(<HomeScreen />, arjunWithPlan());
+  expect(
+    tree.root.findAll(n => n.props.testID === 'add-by-voice'),
+  ).toHaveLength(0);
+});
+
 test('home: a plan chosen part-way through the pay month shares Spend by the days left (FR-36)', async () => {
   // Pay day 1, plan chosen on 15 Nov: 16 of November's 30 days are left.
   const { tree, fake } = await render(<HomeScreen />, {
