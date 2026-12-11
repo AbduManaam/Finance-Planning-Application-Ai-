@@ -3,6 +3,7 @@
 ## Unreleased — add a spend by voice (FR-26)
 
 - Home has **Add by voice** on phones with an on-device recogniser (Android 12+). Say "Spent 200 on tea" or "ചായയ്ക്ക് 30 രൂപ": the Add spend sheet opens with the amount, what it was for, a category, and the bucket ("from savings" picks Save). Nothing is saved until **Add** is tapped; the sheet says "Check what we heard, then tap Add." Nothing heard shows a short "try again or type" line. Audio stays on the phone (same `PayPlanSpeech` module as Ask).
+- Go toolchain 1.27.4 → 1.27.5 (engine, backend, backend image): OSV-Scanner flagged six new standard-library advisories (GO-2026-7037, -7038, -7039, -7049, -7051, -7052) fixed in 1.27.5.
 
 ## Unreleased — fonts, clearer bank SMS, month card and monthly report (FR-53, M9)
 
