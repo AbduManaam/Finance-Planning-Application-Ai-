@@ -15,6 +15,9 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
+import app.payplan.core.data.scanpay.ScanAnswerRejected
+import app.payplan.core.data.scanpay.ScanPayments
+import app.payplan.core.data.scanpay.ScanStart
 import app.payplan.core.data.security.DatabaseKeyUnavailable
 import app.payplan.core.data.sms.SmsAnswerRejected
 import app.payplan.core.data.sms.SmsInbox
@@ -34,7 +37,7 @@ import java.time.format.DateTimeParseException
  *     {"result": …}                         on success
  *     {"error": {"code": "…", "message": "…"}}  on failure
  *
- * Error codes: `rejected` (an SMS answer for an item that changed meanwhile),
+ * Error codes: `rejected` (an SMS or Scan & Pay answer for an item that changed meanwhile),
  * `key_unavailable` (the database key is lost: offer restore,
  * never start empty; ADR-0005), `storage` (disk or SQLCipher failure, may be
  * retried), `bad_request` and `unknown_method` (JavaScript bugs). Anything else
@@ -49,6 +52,7 @@ class PayPlanStore(
     private val spends: SpendRepository,
     private val cycles: CycleRepository,
     private val sms: SmsInbox,
+    private val scans: ScanPayments,
     private val zone: ZoneId,
 ) {
     suspend fun call(
@@ -66,6 +70,8 @@ class PayPlanStore(
         } catch (e: BadRequest) {
             error("bad_request", e.message.orEmpty())
         } catch (e: SmsAnswerRejected) {
+            error("rejected", e.message.orEmpty())
+        } catch (e: ScanAnswerRejected) {
             error("rejected", e.message.orEmpty())
         } catch (e: DatabaseKeyUnavailable) {
             error("key_unavailable", "the database key is not available")
@@ -189,7 +195,7 @@ class PayPlanStore(
             },
             "ledger.deleteSpend" to h { r ->
                 val id = r.requiredLong("id")
-                // A spend from an SMS no longer counts as tracked (FR-31).
+                // A spend from an SMS no longer counts as tracked (FR-31), nor its Scan & Pay payment.
                 sms.spendDeleted(id)
                 spends.delete(id)
                 null
@@ -283,6 +289,21 @@ class PayPlanStore(
                 sms.setAccountTracked(r.requiredString("last4"), r.requiredBoolean("tracked"))
                 null
             },
+            // Scan & Pay (FR-68–FR-70): PayPlan never pays; this only records
+            // the hand-off and, on the user's "I paid", adds the spend.
+            "scan.start" to h { r ->
+                val start =
+                    ScanStart(
+                        payeeName = r.optionalString("payeeName"),
+                        amountPaise = r.requiredLong("amountPaise"),
+                        bucketName = r.requiredString("bucketName"),
+                        bucketKind = key(r.requiredString("bucketKind"), "bucket kind", BucketKind::fromKey),
+                        category = r.optionalString("category"),
+                    )
+                saved(start.validate()) { scans.start(start) }
+            },
+            "scan.confirm" to h { r -> scans.confirm(r.requiredLong("id"), r.requiredBoolean("paid")).toJson(zone) },
+            "scan.recent" to h { _ -> scans.recent().toJsonArray { it.toJson(zone) } },
             "sms.rules" to h { _ -> sms.rules().toJsonArray { JSONObject().put("id", it.id).put("match", it.match) } },
             "sms.deleteRule" to h { r ->
                 sms.deleteRule(r.requiredLong("id"))
@@ -332,6 +353,7 @@ class PayPlanStore(
                 "sms_rules" to "sms",
                 "sms_accounts" to "sms",
                 "sms_settings" to "sms",
+                "scan_payments" to "ledger",
             )
     }
 }

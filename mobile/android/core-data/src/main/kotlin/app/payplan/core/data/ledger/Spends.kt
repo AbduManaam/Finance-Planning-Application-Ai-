@@ -19,12 +19,13 @@ enum class BucketKind(
     }
 }
 
-/** How a spend was captured: typed (FR-25) or from a bank SMS (FR-27). */
+/** How a spend was captured: typed (FR-25), from a bank SMS (FR-27) or by Scan & Pay (FR-68). */
 enum class SpendSource(
     val key: String,
 ) {
     Manual("manual"),
     Sms("sms"),
+    Scan("scan"),
     ;
 
     companion object {

@@ -3,7 +3,14 @@
 ## Unreleased — add a spend by voice (FR-26)
 
 - Home has **Add by voice** on phones with an on-device recogniser (Android 12+). Say "Spent 200 on tea" or "ചായയ്ക്ക് 30 രൂപ": the Add spend sheet opens with the amount, what it was for, a category, and the bucket ("from savings" picks Save). Nothing is saved until **Add** is tapped; the sheet says "Check what we heard, then tap Add." Nothing heard shows a short "try again or type" line. Audio stays on the phone (same `PayPlanSpeech` module as Ask).
-- Go toolchain 1.27.4 → 1.27.5 (engine, backend, backend image): OSV-Scanner flagged six new standard-library advisories (GO-2026-7037, -7038, -7039, -7049, -7051, -7052) fixed in 1.27.5.
+
+## Unreleased — M14: Scan & Pay (FR-68, FR-69, FR-70)
+
+- Home has a **Scan & Pay** button (Plus; every install is in its 30-day trial until billing arrives, and Free would see an upgrade prompt). Scan a shop's UPI QR, check the amount, pick the bucket, and see the budget check before paying: Fresh Mart ₹540 takes Spend left from ₹2,400 to ₹1,860, with today's safe amount before and after, all from the engine.
+- **Pay with UPI app** opens the user's own UPI app (GPay, PhonePe, Paytm or a bank app) through the standard UPI intent. PayPlan never sees the PIN and never moves money. A QR with a fixed amount is passed on unchanged.
+- Back in PayPlan the user says whether it went through. Only "Yes, I paid" adds the spend. When the bank SMS arrives it confirms the payment by itself (Waiting for bank SMS → Confirmed by SMS), without asking which bucket again. Unanswered payments wait in the Scan & Pay list.
+- The QR is read by Google's code scanner in Play services, so PayPlan asks for no camera permission. Only the amount, payee name, bucket and status are kept (schema v11, `scan_payments`); never the QR text or the UPI ID. ADR-0010.
+- Go toolchain 1.27.4 → 1.27.5 (engine, backend, backend image): OSV-Scanner flagged new standard-library advisories (GO-2026-7037, -7038, -7039, -7049, -7051, -7052).
 
 ## Unreleased — fonts, clearer bank SMS, month card and monthly report (FR-53, M9)
 

@@ -82,9 +82,9 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-65 | Tapping the bubble shall listen to a question, check the plan and reply on screen and b… | Later (v2) | Later | engine/afford.go (verdict) | TestSRSAcceptance/FR-65 | 🟨 |
 | FR-66 | After an OK answer, the user may add the spend to a bucket in one tap; it is matched la… | Later (v2) | Later | | | ⬜ |
 | FR-67 | The bubble can be hidden by dragging to × and turned off in Settings | Later (v2) | Later | | | ⬜ |
-| FR-68 | The user may scan a UPI QR, type the amount, pick a bucket and see a budget check befor… | Must | M14 | | | ⬜ |
-| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; t… | Must | M14 | | | ⬜ |
-| FR-70 | The payment shall be confirmed by matching the bank SMS | Must | M14 | | | ⬜ |
+| FR-68 | The user may scan a UPI QR, type the amount, pick a bucket and see a budget check befor… | Must | M14 | mobile domain/scanpay/upi.ts, domain/entitlement.ts, core/entitlement (trial stub until M12), features/scanpay, app scanpay/PayPlanScanPayModule (Google code scanner) | upi.test.ts, scanpay.test.tsx "Fresh Mart ₹540", "Free shows the upgrade prompt" | ✅ |
+| FR-69 | "Pay with UPI app" shall open the user's own UPI app through the standard UPI intent; t… | Must | M14 | app scanpay/PayPlanScanPayModule, UpiHandOff; domain/scanpay/upi.ts upiPayLink | UpiHandOffTest, scanpay.test.tsx | 🟨 built and tested; the acceptance check on real phones with GPay, PhonePe and Paytm is still to do |
+| FR-70 | The payment shall be confirmed by matching the bank SMS | Must | M14 | core-data scanpay/ScanPayments, SmsInbox.capture, `scan_payments` (Room v11) | ScanPaymentsTest, MigrationTest v10→v11, PayPlanStoreTest, scanpay.test.tsx | ✅ |
 | FR-71 | The user may photograph a bill or receipt; the app reads amount and shop on the phone a… | Later (v2) | Later | | | ⬜ |
 | FR-72 | Admins shall never see any user's money data (amounts, merchants, buckets, goals) | Must | M10 | | | ⬜ |
 | FR-73 | Admins shall see totals (signups, active users, retention, rule popularity from privacy… | Must | M10 | | | ⬜ |

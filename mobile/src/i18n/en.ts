@@ -889,6 +889,66 @@ export const en = {
     removeRule: (who: string) => `Stop ignoring ${who}`,
     privacy: 'SMS text never leaves your phone.',
   },
+  scanPay: {
+    open: 'Scan & Pay',
+    title: 'Scan & Pay',
+    intro:
+      'Scan a shop’s UPI QR, see what it does to your plan, then pay in your own UPI app.',
+    safety:
+      'PayPlan never sees your UPI PIN and never moves money. You pay in your UPI app.',
+    scan: 'Scan a UPI QR',
+    problems: {
+      not_upi: 'This QR is not a UPI payment code. Try the shop’s UPI QR.',
+      no_scanner:
+        'The QR scanner is not ready on this phone yet. Check that Google Play services is up to date, then try again.',
+      no_upi_app:
+        'No UPI app was found on this phone. Install GPay, PhonePe, Paytm or your bank’s app to pay.',
+      amount: 'Enter an amount in rupees, like 540.',
+      not_saved: 'This payment could not be saved. Please try again.',
+    },
+    payTo: (name: string) => `Pay ${name}`,
+    unnamed: 'UPI payment',
+    amount: 'Amount',
+    amountFixed: 'The QR sets this amount.',
+    fromBucket: 'From which bucket?',
+    spendChange: (before: string, after: string) =>
+      `Spend left: ${before} → ${after}`,
+    notFromSpend: (bucket: string) =>
+      `Paid from ${bucket}: today’s safe-to-spend stays the same.`,
+    pay: (amount: string) => `Pay ${amount} with UPI app`,
+    payNoAmount: 'Pay with UPI app',
+    chooser: 'Pay with',
+    opening: 'Finish the payment in your UPI app, then come back here.',
+    didYouPay: (amount: string, name: string) =>
+      `Did your ${amount} payment to ${name} go through?`,
+    appSaid: {
+      success: 'Your UPI app says it went through.',
+      failure: 'Your UPI app says it failed.',
+      submitted: 'Your UPI app says it is still processing.',
+      unknown: 'Your UPI app did not say.',
+      no_app: 'Your UPI app did not open.',
+    },
+    yesPaid: 'Yes, I paid',
+    notPaid: 'No, it didn’t go through',
+    added: (amount: string, bucket: string) => `${amount} added to ${bucket}.`,
+    waitingSms: 'It will be confirmed when your bank SMS arrives.',
+    smsOff:
+      'Turn on bank SMS tracking in Settings to have payments confirmed automatically.',
+    matched: 'Confirmed by your bank SMS.',
+    done: 'Done',
+    scanAnother: 'Scan another',
+    recent: 'Recent payments',
+    noRecent: 'Payments you make with Scan & Pay show here.',
+    status: {
+      opened: 'Did you pay?',
+      pending: 'Waiting for bank SMS',
+      matched: 'Confirmed by SMS',
+      cancelled: 'Not paid',
+    },
+    upgradeTitle: 'Scan & Pay is part of PayPlan Plus',
+    upgradeBody:
+      'Scan a QR, check it against your plan, then pay in your own UPI app. Your free plan keeps everything else.',
+  },
   lock: {
     title: 'PayPlan is locked',
     unlock: 'Unlock',
