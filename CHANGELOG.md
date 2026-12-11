@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — add a spend by voice (FR-26)
+
+- Home has **Add by voice** on phones with an on-device recogniser (Android 12+). Say "Spent 200 on tea" or "ചായയ്ക്ക് 30 രൂപ": the Add spend sheet opens with the amount, what it was for, a category, and the bucket ("from savings" picks Save). Nothing is saved until **Add** is tapped; the sheet says "Check what we heard, then tap Add." Nothing heard shows a short "try again or type" line. Audio stays on the phone (same `PayPlanSpeech` module as Ask).
+
 ## Unreleased — money alerts and quiet hours (FR-42, FR-43, FR-44, FR-84)
 
 - **Spend 80% and 100% used** (FR-42): one alert each a month, the moment a spend takes Spend past the line, with what is left and today's amount. If it happens in quiet hours it waits until they end.

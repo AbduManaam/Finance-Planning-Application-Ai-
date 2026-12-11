@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useStrings } from '../../../i18n';
+import { useLanguage, useStrings } from '../../../i18n';
 import {
   AppText,
   Button,
@@ -26,6 +26,11 @@ import {
   type NewSpend,
   type Spend,
 } from '../hooks/useHome';
+import {
+  useVoiceSpend,
+  type Speech,
+  type SpokenSpend,
+} from '../hooks/useVoiceSpend';
 import {
   usePlan,
   versionRule,
@@ -68,6 +73,7 @@ export function HomeScreen({
   onFinish,
   sms,
   refresh = 0,
+  speech,
   onState,
 }: {
   /** Shows a Settings button at the top when given. */
@@ -87,14 +93,22 @@ export function HomeScreen({
   sms?: HomeSms;
   /** Changes when Home comes back into view: spends are read again. */
   refresh?: number;
+  /** The phone's speech for Add by voice (FR-26); a fake in tests. */
+  speech?: Speech;
   /** Told each time Home's figures change (money alerts, FR-42). */
   onState?: (home: HomeState) => void;
 } = {}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
+  const language = useLanguage();
   const plan = usePlan();
   const home = useHome();
+  const voice = useVoiceSpend(speech);
   const [adding, setAdding] = useState(false);
+  // What was heard; a new one opens a fresh, filled-in sheet (FR-26).
+  const [heard, setHeard] = useState<{ n: number; spend: SpokenSpend } | null>(
+    null,
+  );
   const [last, setLast] = useState<Afford | null>(null);
   const [startFailed, setStartFailed] = useState(false);
   const [cancelNote, setCancelNote] = useState<string | null>(null);
@@ -265,8 +279,35 @@ export function HomeScreen({
       <Button
         testID="add-spend"
         label={`+ ${s.home.addSpend}`}
-        onPress={() => setAdding(true)}
+        onPress={() => {
+          setHeard(null);
+          setAdding(true);
+        }}
       />
+      {voice.canListen ? (
+        <Button
+          testID="add-by-voice"
+          variant="secondary"
+          label={voice.listening ? s.home.listening : s.home.addByVoice}
+          disabled={voice.listening}
+          onPress={async () => {
+            const spend = await voice.listen(language);
+            if (spend !== null) {
+              setHeard(h => ({ n: (h?.n ?? 0) + 1, spend }));
+              setAdding(true);
+            }
+          }}
+        />
+      ) : null}
+      {voice.missed ? (
+        <AppText
+          testID="voice-missed"
+          variant="bodyMedium"
+          color="onSurfaceVariant"
+        >
+          {s.home.voiceMissed}
+        </AppText>
+      ) : null}
       {onAsk ? (
         <Button
           testID="open-ask"
@@ -390,6 +431,8 @@ export function HomeScreen({
         </>
       ) : null}
       <SpendSheet
+        key={heard?.n ?? 0}
+        prefill={heard?.spend ?? null}
         visible={adding}
         buckets={home.buckets}
         onClose={() => setAdding(false)}
@@ -450,14 +493,25 @@ function choices(buckets: Allocation[]): Allocation[] {
   return buckets.filter(b => !seen.has(b.name) && seen.add(b.name));
 }
 
+/** Paise as the amount box shows them, by digits only: 20000 → "200", 125050 → "1250.50". */
+function amountText(paise: number): string {
+  const digits = String(paise);
+  const rupees = digits.slice(0, -2) || '0';
+  const rest = digits.slice(-2).padStart(2, '0');
+  return rest === '00' ? rupees : `${rupees}.${rest}`;
+}
+
 function SpendSheet({
   visible,
+  prefill,
   buckets,
   onClose,
   check,
   onAdd,
 }: {
   visible: boolean;
+  /** What was heard by voice: fills the sheet; nothing is saved until Add. */
+  prefill: SpokenSpend | null;
   buckets: Allocation[];
   onClose: () => void;
   check: (price: number) => Promise<Afford | null>;
@@ -466,10 +520,18 @@ function SpendSheet({
   const s = useStrings();
   const options = choices(buckets);
   const firstSpend = options.find(b => b.kind === 'spend') ?? options[0];
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [bucketName, setBucketName] = useState<string | null>(null);
-  const [category, setCategory] = useState<Category | null>(null);
+  const [amount, setAmount] = useState(() =>
+    prefill?.amountPaise != null ? amountText(prefill.amountPaise) : '',
+  );
+  const [note, setNote] = useState(prefill?.note ?? '');
+  const [bucketName, setBucketName] = useState<string | null>(
+    () =>
+      (prefill?.bucket && options.find(b => b.kind === prefill.bucket)?.name) ||
+      null,
+  );
+  const [category, setCategory] = useState<Category | null>(
+    prefill?.category ?? null,
+  );
   const [preview, setPreview] = useState<Afford | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -520,7 +582,7 @@ function SpendSheet({
     <Sheet
       visible={visible}
       title={s.home.addSpend}
-      subtitle={s.home.addSpendHint}
+      subtitle={prefill ? s.home.voiceCheck : s.home.addSpendHint}
       onClose={onClose}
       footer={<Button testID="save-spend" label={s.home.add} onPress={add} />}
     >
