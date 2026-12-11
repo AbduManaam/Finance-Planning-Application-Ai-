@@ -56,9 +56,9 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-39 | If salary is lower or higher than expected, the app shall re-split on the real amount (… | Should | M1, M7 | engine/split.go | TestSRSAcceptance/FR-39 | 🟨 |
 | FR-40 | If income is less than fixed costs, the app shall warn and offer to cut a cost or use s… | Must | M1, M7 | engine/fixed.go | TestSRSAcceptance/FR-40 | 🟨 |
 | FR-41 | Home shall show safe to spend today, each bucket's left/used, goals with ready-by dates… | Must | M5 | mobile features/plan HomeScreen.tsx, useHome.ts; engine/daily.go | plan.test.tsx "home: safe to spend today" | 🟨 Safe to spend, buckets and goal dates; spends kept for the session until spend storage lands |
-| FR-42 | The app shall alert when a bucket reaches 80% and 100% used | Must | M5 | | | ⬜ |
-| FR-43 | The app shall send salary-day, bill-due and weekly-summary alerts | Must | M5 | | | ⬜ |
-| FR-44 | The user shall choose which alerts to receive and set quiet hours | Must | M5 | | | ⬜ |
+| FR-42 | The app shall alert when a bucket reaches 80% and 100% used | Must | M5 | domain/alerts.ts `planAlerts` (Spend, engine `percentOf`); app/alertsSync.ts; PayPlanAlertsModule | domain/alerts.test.ts, app/alertsSync.test.tsx | ✅ Spend bucket |
+| FR-43 | The app shall send salary-day, bill-due and weekly-summary alerts | Must | M5 | domain/alerts.ts; AlertScheduler, AlertReceiver (alarms, restart) | domain/alerts.test.ts, AlertsTest.kt | 🟨 bills: monthly fixed costs only (no due month stored for others) |
+| FR-44 | The user shall choose which alerts to receive and set quiet hours | Must | M5 | features/alerts (Settings → Alerts), domain/alerts.ts `afterQuiet` | features/alerts/alerts.test.tsx, domain/alerts.test.ts | ✅ |
 | FR-45 | The user shall change the plan (rule, percentages, incomes, fixed costs, goals) from th… | Must | M7 | mobile/src/features/plan/screens/ChangePlanScreen.tsx, components/ChooseRule.tsx | change.test.tsx: once a plan is saved, choosing a rule opens the change screen | 🟨 |
 | FR-46 | The user shall choose when the change starts: right now, next month, or a picked month… | Must | M7 | mobile/src/features/plan/hooks/useChangePlan.ts, hooks/usePlan.tsx | change.test.tsx: change from a month | ✅ |
 | FR-47 | Before saving, the app shall show before → after: spend left, daily spend, extra saved,… | Must | M7 | mobile/src/features/plan/hooks/useChangePlan.ts, screens/ChangePlanScreen.tsx | change.test.tsx: change now, change from a month | ✅ |
@@ -96,7 +96,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-81 | Money from abroad shall be planned as irregular income by default | Must | M5 | | | ⬜ |
 | FR-82 | A household with a local salary and money from abroad may plan each separately | Must | M5 | | | ⬜ |
 | FR-83 | A credit SMS matching an income source shall notify within a minute with a plan action | Must | M6 | SmsNotifier credit notification; SmsReviewScreen salary → start the month | sms.test.tsx | 🟨 notification within a minute verified on a phone only |
-| FR-84 | The pay-day notification fires from the SMS, not the date; a quieter reminder at 20:00 | Must | M6 | | | ⬜ |
+| FR-84 | The pay-day notification fires from the SMS, not the date; a quieter reminder at 20:00 | Must | M6 | SmsNotifier (credit SMS); salary alert at 20:00 skipped after a credit (`Alerts.skip`) | AlertsTest.kt, domain/alerts.test.ts | ✅ |
 | FR-85 | The pay-day notification runs on the phone; no server push | Must | M6 | SmsNotifier (local notifications only) |  | ✅ |
 | FR-86 | Three plans (Free, Plan pack, PayPlan Plus); Settings shows the active plan and expiry | Must | M12 | | | ⬜ |
 | FR-87 | Every new install gets PayPlan Plus free for 30 days, with no card | Must | M12 | | | ⬜ |

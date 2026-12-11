@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — money alerts and quiet hours (FR-42, FR-43, FR-44, FR-84)
+
+- **Spend 80% and 100% used** (FR-42): one alert each a month, the moment a spend takes Spend past the line, with what is left and today's amount. If it happens in quiet hours it waits until they end.
+- **Pay day** (FR-43, FR-84): at 8 PM on the pay day, a quiet reminder if no salary has been seen. It stays silent when a bank SMS credit came in from 5 days before (an early salary counts) or the new month was started.
+- **Bills due** (FR-43): at 9 AM the day before each monthly fixed cost is due, with its name and amount. Costs that repeat every few months are not reminded yet, because the app does not know which months they fall in.
+- **Weekly summary** (FR-43): Sunday at 7 PM, what was spent from Spend that week, what is left and the amount a day.
+- **Settings → Alerts** (FR-44): turn each alert on or off and set quiet hours (10 PM to 7 AM by default, in half-hour steps). A turned-off alert is removed from the phone's schedule at once. Android's notification prompt is shown once when the first plan is ready; the screen says when notifications are off and opens the phone's settings.
+- Everything runs on the phone (FR-85): a new `PayPlanAlerts` module keeps the schedule in an app-private file encrypted with its own Android Keystore key, sets inexact alarms (no exact-alarm permission), sets them again after a restart or an update, and shows alerts missed in the last 6 hours. Every amount in an alert comes from the engine.
+
 ## Unreleased — M14: Scan & Pay (FR-68, FR-69, FR-70)
 
 - Home has a **Scan & Pay** button (Plus; every install is in its 30-day trial until billing arrives, and Free would see an upgrade prompt). Scan a shop's UPI QR, check the amount, pick the bucket, and see the budget check before paying: Fresh Mart ₹540 takes Spend left from ₹2,400 to ₹1,860, with today's safe amount before and after, all from the engine.

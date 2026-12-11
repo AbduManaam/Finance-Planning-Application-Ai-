@@ -23,14 +23,17 @@ export interface SettingsScreenProps {
   onBack: () => void;
   /** Opens Bank SMS tracking (FR-27). */
   onSms?: () => void;
+  /** Opens Alerts and quiet hours (FR-44). */
+  onAlerts?: () => void;
 }
 
-/** Settings: language (FR-4), the app lock (FR-3) and bank SMS tracking (FR-27). */
+/** Settings: language (FR-4), the app lock (FR-3), alerts (FR-44) and bank SMS tracking (FR-27). */
 export function SettingsScreen({
   onLanguage,
   onFont,
   onBack,
   onSms,
+  onAlerts,
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -104,6 +107,25 @@ export function SettingsScreen({
           <Switch value={settings.lockEnabled} />
         </View>
       </Pressable>
+
+      {onAlerts ? (
+        <Pressable
+          testID="open-alerts"
+          accessibilityRole="button"
+          onPress={onAlerts}
+          style={[styles.row, { borderColor: colors.surfaceVariant }]}
+        >
+          <View style={styles.text}>
+            <AppText variant="titleMedium">{s.alerts.settingsRow}</AppText>
+            <AppText variant="bodyMedium" color="onSurfaceVariant">
+              {s.alerts.settingsRowBody}
+            </AppText>
+          </View>
+          <AppText variant="titleMedium" importantForAccessibility="no">
+            ›
+          </AppText>
+        </Pressable>
+      ) : null}
 
       {onSms ? (
         <Pressable

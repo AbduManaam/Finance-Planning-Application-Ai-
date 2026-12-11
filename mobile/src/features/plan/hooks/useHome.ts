@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Cycle, Spend } from '../../../core/store';
 import {
   EARLY_SALARY_DAYS,
@@ -38,6 +38,8 @@ export interface HomeState {
   rule: Rule | null;
   buckets: Allocation[];
   spendMonth: number;
+  /** Spent from Spend this month, added up by the engine. */
+  spent: number;
   spendLeft: number;
   daily: number;
   daysLeft: number;
@@ -84,6 +86,7 @@ export function useHome(): HomeState {
     rule: null,
     buckets: [],
     spendMonth: 0,
+    spent: 0,
     spendLeft: 0,
     daily: 0,
     daysLeft: plan.days,
@@ -254,6 +257,7 @@ export function useHome(): HomeState {
           rule,
           buckets,
           spendMonth,
+          spent: status.spent,
           spendLeft: status.spendLeft,
           daily: status.daily,
           daysLeft,
@@ -350,5 +354,9 @@ export function useHome(): HomeState {
 
   const reload = useCallback(() => setVersion(v => v + 1), []);
 
-  return { ...state, check, add, remove, startMonth, reload };
+  // One object per change of figures, so listeners (alerts) run only then.
+  return useMemo(
+    () => ({ ...state, check, add, remove, startMonth, reload }),
+    [state, check, add, remove, startMonth, reload],
+  );
 }

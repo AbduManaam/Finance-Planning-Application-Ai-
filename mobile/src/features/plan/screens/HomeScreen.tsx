@@ -20,7 +20,12 @@ import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
 import { ruleName } from '../components/text';
 import type { SetupItem } from '../hooks/useFinishSetup';
-import { useHome, type NewSpend, type Spend } from '../hooks/useHome';
+import {
+  useHome,
+  type HomeState,
+  type NewSpend,
+  type Spend,
+} from '../hooks/useHome';
 import {
   usePlan,
   versionRule,
@@ -63,6 +68,7 @@ export function HomeScreen({
   onFinish,
   sms,
   refresh = 0,
+  onState,
 }: {
   /** Shows a Settings button at the top when given. */
   onSettings?: () => void;
@@ -81,6 +87,8 @@ export function HomeScreen({
   sms?: HomeSms;
   /** Changes when Home comes back into view: spends are read again. */
   refresh?: number;
+  /** Told each time Home's figures change (money alerts, FR-42). */
+  onState?: (home: HomeState) => void;
 } = {}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -97,6 +105,9 @@ export function HomeScreen({
       reload();
     }
   }, [refresh, reload]);
+  useEffect(() => {
+    onState?.(home);
+  }, [home, onState]);
 
   if (plan.error) {
     return (
