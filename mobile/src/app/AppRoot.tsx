@@ -33,6 +33,7 @@ import { AgeScreen } from '../features/onboarding/screens/AgeScreen';
 import { FixedCostsScreen } from '../features/onboarding/screens/FixedCostsScreen';
 import { GoalScreen } from '../features/onboarding/screens/GoalScreen';
 import { IncomeScreen } from '../features/onboarding/screens/IncomeScreen';
+import { FontScreen } from '../features/onboarding/screens/FontScreen';
 import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
 import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
@@ -56,7 +57,15 @@ import { SmsSetupScreen } from '../features/sms/screens/SmsSetupScreen';
 import { useHome } from '../features/plan/hooks/useHome';
 import { usePlan } from '../features/plan/hooks/usePlan';
 import { I18nProvider, en, useStrings, type Language } from '../i18n';
-import { AppText, Button, Screen, useColors } from '../ui';
+import {
+  AppText,
+  Button,
+  FontProvider,
+  Screen,
+  asFont,
+  useColors,
+  type FontChoice,
+} from '../ui';
 import {
   navigationState,
   resumeStack,
@@ -89,6 +98,7 @@ type PlanProps<N extends keyof PlanStackParamList> = CompositeScreenProps<
 interface Boot {
   stack: Route[];
   language: Language;
+  font: FontChoice;
   appLockEnabled: boolean;
 }
 
@@ -101,6 +111,7 @@ async function loadBoot(): Promise<Boot> {
   return {
     stack: resumeStack(step, hasPlan),
     language: profile?.language ?? 'en',
+    font: asFont(profile?.font),
     appLockEnabled: profile?.appLockEnabled ?? false,
   };
 }
@@ -119,6 +130,7 @@ function AppRoot(): React.JSX.Element {
   }, []);
   const [boot, setBoot] = useState<Boot | 'loading' | 'unavailable'>('loading');
   const [language, setLanguage] = useState<Language>('en');
+  const [font, setFont] = useState<FontChoice>('system');
   const [appLockEnabled, setAppLockEnabled] = useState(false);
 
   const load = useCallback(() => {
@@ -126,6 +138,7 @@ function AppRoot(): React.JSX.Element {
     loadBoot()
       .then(next => {
         setLanguage(next.language);
+        setFont(next.font);
         setAppLockEnabled(next.appLockEnabled);
         setBoot(next);
       })
@@ -180,52 +193,72 @@ function AppRoot(): React.JSX.Element {
       {/* The app is light only (ui/theme), so the status bar icons stay dark. */}
       <StatusBar barStyle="dark-content" />
       <I18nProvider language={language}>
-        {!engineOk ? (
-          <Message text={en.engineFailed} />
-        ) : boot === 'loading' ? (
-          <Message text="" />
-        ) : boot === 'unavailable' ? (
-          <DataUnavailable onRetry={load} />
-        ) : (
-          <Locked enabled={appLockEnabled}>
-            <OnboardingProvider>
-              <LanguageSetter.Provider value={setLanguage}>
-                <NavigationContainer
-                  ref={navigationRef}
-                  initialState={navigationState(boot.stack)}
-                >
-                  <Root.Navigator screenOptions={{ headerShown: false }}>
-                    <Root.Screen name="signIn" component={SignInRoute} />
-                    <Root.Screen name="otp" component={OtpRoute} />
-                    <Root.Screen name="language" component={LanguageRoute} />
-                    <Root.Screen name="age" component={AgeRoute} />
-                    <Root.Screen
-                      name="occupation"
-                      component={OccupationRoute}
-                    />
-                    <Root.Screen name="income" component={IncomeRoute} />
-                    <Root.Screen name="fixed" component={FixedRoute} />
-                    <Root.Screen name="goal" component={GoalRoute} />
-                    <Root.Screen name="payer" component={PayerRoute} />
-                    <Root.Screen name="plan" component={PlanRoutes} />
-                    <Root.Screen name="settings" component={SettingsRoute} />
-                    <Root.Screen name="setupAge" component={SetupAgeRoute} />
-                    <Root.Screen
-                      name="setupOccupation"
-                      component={SetupOccupationRoute}
-                    />
-                    <Root.Screen name="setupGoal" component={SetupGoalRoute} />
-                    <Root.Screen name="smsSetup" component={SmsSetupRoute} />
-                    <Root.Screen
-                      name="smsSettings"
-                      component={SmsSettingsRoute}
-                    />
-                  </Root.Navigator>
-                </NavigationContainer>
-              </LanguageSetter.Provider>
-            </OnboardingProvider>
-          </Locked>
-        )}
+        <FontProvider font={font}>
+          {!engineOk ? (
+            <Message text={en.engineFailed} />
+          ) : boot === 'loading' ? (
+            <Message text="" />
+          ) : boot === 'unavailable' ? (
+            <DataUnavailable onRetry={load} />
+          ) : (
+            <Locked enabled={appLockEnabled}>
+              <OnboardingProvider>
+                <LanguageSetter.Provider value={setLanguage}>
+                  <FontSetter.Provider value={setFont}>
+                    <NavigationContainer
+                      ref={navigationRef}
+                      initialState={navigationState(boot.stack)}
+                    >
+                      <Root.Navigator screenOptions={{ headerShown: false }}>
+                        <Root.Screen name="signIn" component={SignInRoute} />
+                        <Root.Screen name="otp" component={OtpRoute} />
+                        <Root.Screen
+                          name="language"
+                          component={LanguageRoute}
+                        />
+                        <Root.Screen name="font" component={FontRoute} />
+                        <Root.Screen name="age" component={AgeRoute} />
+                        <Root.Screen
+                          name="occupation"
+                          component={OccupationRoute}
+                        />
+                        <Root.Screen name="income" component={IncomeRoute} />
+                        <Root.Screen name="fixed" component={FixedRoute} />
+                        <Root.Screen name="goal" component={GoalRoute} />
+                        <Root.Screen name="payer" component={PayerRoute} />
+                        <Root.Screen name="plan" component={PlanRoutes} />
+                        <Root.Screen
+                          name="settings"
+                          component={SettingsRoute}
+                        />
+                        <Root.Screen
+                          name="setupAge"
+                          component={SetupAgeRoute}
+                        />
+                        <Root.Screen
+                          name="setupOccupation"
+                          component={SetupOccupationRoute}
+                        />
+                        <Root.Screen
+                          name="setupGoal"
+                          component={SetupGoalRoute}
+                        />
+                        <Root.Screen
+                          name="smsSetup"
+                          component={SmsSetupRoute}
+                        />
+                        <Root.Screen
+                          name="smsSettings"
+                          component={SmsSettingsRoute}
+                        />
+                      </Root.Navigator>
+                    </NavigationContainer>
+                  </FontSetter.Provider>
+                </LanguageSetter.Provider>
+              </OnboardingProvider>
+            </Locked>
+          )}
+        </FontProvider>
       </I18nProvider>
     </SafeAreaProvider>
   );
@@ -273,6 +306,7 @@ function Locked({
 }
 
 const LanguageSetter = React.createContext<(l: Language) => void>(() => {});
+const FontSetter = React.createContext<(f: FontChoice) => void>(() => {});
 
 /** Starts over at the language screen: nothing to go back to. */
 function resetTo(
@@ -315,7 +349,18 @@ function LanguageRoute({
   return (
     <LanguageScreen
       onLanguage={setLanguage}
-      onDone={() => navigation.push('age')}
+      onDone={() => navigation.push('font')}
+    />
+  );
+}
+
+function FontRoute({ navigation }: RootProps<'font'>): React.JSX.Element {
+  const setFont = React.useContext(FontSetter);
+  return (
+    <FontScreen
+      onFont={setFont}
+      onBack={navigation.goBack}
+      onNext={() => navigation.push('age')}
     />
   );
 }
@@ -362,9 +407,11 @@ function SettingsRoute({
   navigation,
 }: RootProps<'settings'>): React.JSX.Element {
   const setLanguage = React.useContext(LanguageSetter);
+  const setFont = React.useContext(FontSetter);
   return (
     <SettingsScreen
       onLanguage={setLanguage}
+      onFont={setFont}
       onBack={navigation.goBack}
       onSms={() => navigation.push('smsSettings')}
     />

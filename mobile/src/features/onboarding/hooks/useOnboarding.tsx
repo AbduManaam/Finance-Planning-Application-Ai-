@@ -11,6 +11,7 @@ import {
   StoreError,
   type AgeBand,
   type FixedCost,
+  type Font,
   type Goal,
   type IncomeSource,
   type InputProblem,
@@ -51,6 +52,8 @@ export interface Onboarding extends OnboardingData {
   /** Set when the store failed; screens show a retry message. */
   failed: boolean;
   setLanguage(language: Language): Promise<void>;
+  /** Saves the text font; the profile shows it once saved. */
+  setFont(font: Font): Promise<void>;
   setAboutYou(
     ageBand: AgeBand | null,
     occupation: Occupation | null,
@@ -162,6 +165,7 @@ export function OnboardingProvider({
       failed,
       setLanguage: l =>
         guarded(() => store.setLanguage(l), null).then(() => {}),
+      setFont: f => guarded(() => store.setFont(f), null).then(() => {}),
       setAboutYou: (a, o) =>
         guarded(() => store.setAboutYou(a, o), null).then(() => {}),
       setStep: step =>

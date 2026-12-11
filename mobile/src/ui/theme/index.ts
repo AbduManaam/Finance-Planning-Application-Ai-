@@ -8,6 +8,14 @@ import {
 } from './tokens';
 
 export type { ColorName, TypeName } from './tokens';
+export {
+  FONT_CHOICES,
+  FontProvider,
+  asFont,
+  fontStyle,
+  useFont,
+  type FontChoice,
+} from './fonts';
 export { radius, sizes, spacing, typography } from './tokens';
 
 export type Colors = Record<ColorName, string>;

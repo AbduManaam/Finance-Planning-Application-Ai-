@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 10,
-    "identityHash": "2f3d9096289779f8c8c5e40bd07f948c",
+    "identityHash": "e0b25d7885a580533f4c3611f65c7032",
     "entities": [
       {
         "tableName": "profile",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `language` TEXT NOT NULL, `persona` TEXT NOT NULL, `dailyFloorPaise` INTEGER NOT NULL, `appLockEnabled` INTEGER NOT NULL, `ageBand` TEXT, `occupation` TEXT, `onboardingStep` TEXT NOT NULL DEFAULT 'about_you', `noFixedCosts` INTEGER NOT NULL DEFAULT 0, `planPerSource` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `language` TEXT NOT NULL, `persona` TEXT NOT NULL, `dailyFloorPaise` INTEGER NOT NULL, `appLockEnabled` INTEGER NOT NULL, `ageBand` TEXT, `occupation` TEXT, `onboardingStep` TEXT NOT NULL DEFAULT 'about_you', `noFixedCosts` INTEGER NOT NULL DEFAULT 0, `planPerSource` INTEGER NOT NULL DEFAULT 0, `font` TEXT NOT NULL DEFAULT 'system', PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -68,6 +68,13 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
+          },
+          {
+            "fieldPath": "font",
+            "columnName": "font",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'system'"
           }
         ],
         "primaryKey": {
@@ -918,104 +925,11 @@
             "id"
           ]
         }
-      },
-      {
-        "tableName": "scan_payments",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `payeeName` TEXT, `amountPaise` INTEGER NOT NULL, `bucketName` TEXT NOT NULL, `bucketKind` TEXT NOT NULL, `category` TEXT, `status` TEXT NOT NULL, `spendId` INTEGER, `smsId` INTEGER, `handedOffAtEpochMs` INTEGER NOT NULL, `decidedAtEpochMs` INTEGER)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "payeeName",
-            "columnName": "payeeName",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "amountPaise",
-            "columnName": "amountPaise",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "bucketName",
-            "columnName": "bucketName",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "bucketKind",
-            "columnName": "bucketKind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "category",
-            "columnName": "category",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "status",
-            "columnName": "status",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "spendId",
-            "columnName": "spendId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "smsId",
-            "columnName": "smsId",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "handedOffAtEpochMs",
-            "columnName": "handedOffAtEpochMs",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "decidedAtEpochMs",
-            "columnName": "decidedAtEpochMs",
-            "affinity": "INTEGER"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_scan_payments_status",
-            "unique": false,
-            "columnNames": [
-              "status"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_scan_payments_status` ON `${TABLE_NAME}` (`status`)"
-          },
-          {
-            "name": "index_scan_payments_spendId",
-            "unique": false,
-            "columnNames": [
-              "spendId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_scan_payments_spendId` ON `${TABLE_NAME}` (`spendId`)"
-          }
-        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2f3d9096289779f8c8c5e40bd07f948c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e0b25d7885a580533f4c3611f65c7032')"
     ]
   }
 }

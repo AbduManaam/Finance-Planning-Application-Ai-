@@ -80,6 +80,26 @@ class PayPlanStoreTest {
         }
 
     @Test
+    fun `persona is pro until buddy is picked, unknown styles are refused`() =
+        runTest {
+            call("profile.setLanguage", """{"language":"en"}""")
+            assertEquals("pro", call("profile.get").getJSONObject("result").getString("persona"))
+            call("profile.setPersona", """{"persona":"buddy"}""")
+            assertEquals("buddy", call("profile.get").getJSONObject("result").getString("persona"))
+            assertEquals("bad_request", errorCode(call("profile.setPersona", """{"persona":"pirate"}""")))
+        }
+
+    @Test
+    fun `font is the phone's own until another is picked, unknown fonts are refused`() =
+        runTest {
+            call("profile.setLanguage", """{"language":"en"}""")
+            assertEquals("system", call("profile.get").getJSONObject("result").getString("font"))
+            call("profile.setFont", """{"font":"inter"}""")
+            assertEquals("inter", call("profile.get").getJSONObject("result").getString("font"))
+            assertEquals("bad_request", errorCode(call("profile.setFont", """{"font":"comic"}""")))
+        }
+
+    @Test
     fun `about you accepts skipped answers and rejects unknown keys`() =
         runTest {
             call("profile.setLanguage", """{"language":"en"}""")
@@ -448,6 +468,10 @@ private class FakeProfiles : ProfileRepository {
     }
 
     override suspend fun setAppLock(enabled: Boolean) = update { it.copy(appLockEnabled = enabled) }
+
+    override suspend fun setPersona(persona: String) = update { it.copy(persona = persona) }
+
+    override suspend fun setFont(font: String) = update { it.copy(font = font) }
 
     override suspend fun setAboutYou(
         ageBand: AgeBand?,

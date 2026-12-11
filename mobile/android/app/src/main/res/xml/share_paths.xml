@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the share folder in the app's cache: month cards and reports (FR-53, M9). -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

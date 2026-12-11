@@ -317,7 +317,28 @@ class MigrationTest {
     }
 
     @Test
-    fun v1ToV9RunsEveryMigration() {
+    fun v9ToV10KeepsTheProfileAndUsesThePhonesFont() {
+        helper.createDatabase(dbName, 9).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5)
+
+        db.query("SELECT language, persona, font FROM profile WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("ml", c.getString(0))
+            assertEquals("buddy", c.getString(1))
+            assertEquals("system", c.getString(2))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV10RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
@@ -325,12 +346,12 @@ class MigrationTest {
             )
             close()
         }
-        helper.runMigrationsAndValidate(dbName, 9, true, MIGRATION_4_5).close()
+        helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5).close()
     }
 
     @Test
-    fun v9ToV10KeepsSpendsAndSmsAndAddsAnEmptyScanPaymentsTable() {
-        helper.createDatabase(dbName, 9).apply {
+    fun v10ToV11KeepsSpendsAndSmsAndAddsAnEmptyScanPaymentsTable() {
+        helper.createDatabase(dbName, 10).apply {
             execSQL(
                 "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, createdAtEpochMs) " +
                     "VALUES (1, 54000, 'Spend', 'spend', NULL, NULL, 20432, 'sms', 0)",
@@ -343,7 +364,7 @@ class MigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5)
+        val db = helper.runMigrationsAndValidate(dbName, 11, true, MIGRATION_4_5)
 
         db.query("SELECT amountPaise, source FROM spends WHERE id = 1").use { c ->
             c.moveToFirst()
@@ -363,7 +384,7 @@ class MigrationTest {
     }
 
     @Test
-    fun v1ToV10RunsEveryMigration() {
+    fun v1ToV11RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
@@ -371,7 +392,7 @@ class MigrationTest {
             )
             close()
         }
-        helper.runMigrationsAndValidate(dbName, 10, true, MIGRATION_4_5).close()
+        helper.runMigrationsAndValidate(dbName, 11, true, MIGRATION_4_5).close()
     }
 
     @Test

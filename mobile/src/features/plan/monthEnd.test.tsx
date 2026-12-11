@@ -235,3 +235,64 @@ test('home: a finished month without a review shows the review card (FR-51)', as
   });
   expect(has(closed.tree, 'review-due')).toBe(false);
 });
+
+test('month end: the card shares a percent and goal months, never a rupee amount (FR-53); the PDF has the numbers (M9)', async () => {
+  const cards: unknown[] = [];
+  const reports: { report: any; fileName: string }[] = [];
+  const sharer = {
+    card: async (card: unknown) => {
+      cards.push(card);
+      return true;
+    },
+    pdf: async (report: unknown, fileName: string) => {
+      reports.push({ report, fileName });
+      return true;
+    },
+  };
+  const { tree } = await render(
+    <MonthEndScreen onBack={jest.fn()} onDone={jest.fn()} sharer={sharer} />,
+    NOVEMBER_DONE,
+  );
+
+  await press(tree, 'share-month');
+  expect(cards).toHaveLength(1);
+  const card = JSON.stringify(cards[0]);
+  expect(card).not.toContain('₹');
+  expect(cards[0]).toEqual(
+    expect.objectContaining({
+      title: 'My November 2026 with PayPlan',
+      big: '98%',
+      line: 'of my spending plan used',
+    }),
+  );
+
+  await press(tree, 'share-report');
+  expect(reports).toHaveLength(1);
+  expect(reports[0].fileName).toBe('payplan-2026-11.pdf');
+  const report = reports[0].report;
+  expect(report.title).toBe('PayPlan report · November 2026');
+  expect(report.subtitle).toBe('1 November 2026 to 30 November 2026');
+  expect(report.sections[0].rows).toEqual([
+    ['Spend plan', '₹20,250'],
+    ['Spent', '₹19,940'],
+    ['Left over', '₹310'],
+    ['Spend plan used', '98%'],
+    ['To goals each month', expect.stringMatching(/^₹/)],
+  ]);
+  expect(report.sections[1].rows).toEqual([
+    ['Food', '₹12,000'],
+    ['Travel', '₹4,940'],
+    ['Other', '₹3,000'],
+  ]);
+  expect(has(tree, 'share-failed')).toBe(false);
+});
+
+test('month end: a report that could not be shared says so', async () => {
+  const sharer = { card: async () => true, pdf: async () => false };
+  const { tree } = await render(
+    <MonthEndScreen onBack={jest.fn()} onDone={jest.fn()} sharer={sharer} />,
+    NOVEMBER_DONE,
+  );
+  await press(tree, 'share-report');
+  expect(has(tree, 'share-failed')).toBe(true);
+});

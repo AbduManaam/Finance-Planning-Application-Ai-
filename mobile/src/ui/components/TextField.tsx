@@ -1,6 +1,14 @@
 import React from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import { radius, sizes, spacing, typography, useColors } from '../theme';
+import {
+  fontStyle,
+  radius,
+  sizes,
+  spacing,
+  typography,
+  useColors,
+  useFont,
+} from '../theme';
 import { AppText } from './AppText';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
@@ -18,6 +26,7 @@ export function TextField({
   ...input
 }: TextFieldProps): React.JSX.Element {
   const colors = useColors();
+  const font = useFont();
   return (
     <View style={styles.wrap}>
       <AppText variant="labelMedium" color="onSurfaceVariant">
@@ -44,6 +53,7 @@ export function TextField({
           style={[
             styles.input,
             typography.bodyLarge,
+            fontStyle(font),
             { color: colors.onSurface },
           ]}
         />

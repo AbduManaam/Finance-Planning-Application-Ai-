@@ -5,7 +5,15 @@
  */
 import type { FixedCost, Goal, Spend } from '../../core/store';
 import { daysFrom, monthAfter, payDateIn } from '../cycle';
-import type { GoalDate, PlanMath, Verdict } from '../plan';
+import type {
+  Allocation,
+  GoalCheck,
+  GoalDate,
+  PlanMath,
+  Rule,
+  Verdict,
+} from '../plan';
+import { MORE } from './more';
 import type { Intent, Question } from './router';
 
 /** How many months the "save for it" option spreads a purchase over. */
@@ -62,12 +70,132 @@ export type Answer =
   | { kind: 'bill'; name: string; due: string; amount: number; days: number }
   | { kind: 'noBill' }
   | { kind: 'payday'; date: string; days: number }
+  | {
+      kind: 'recurring';
+      perDay: number;
+      days: number;
+      total: number;
+      verdict: Verdict;
+      dailyBefore: number;
+      dailyAfter: number;
+    }
+  | ({ kind: 'newEmi'; amount: number } & Replanned)
+  | {
+      kind: 'topUp';
+      amount: number;
+      goal: string;
+      verdict: Verdict;
+      dailyAfter: number;
+      spendLeftAfter: number;
+      shifts: GoalShift[];
+    }
+  | {
+      kind: 'yesterday';
+      total: number;
+      /** Note (shop or person), or "#category" when there is none. */
+      top: { key: string; total: number }[];
+    }
+  | {
+      kind: 'category';
+      category: string;
+      total: number;
+      /** Null when there was no month before. */
+      lastMonth: number | null;
+    }
+  | {
+      kind: 'saved';
+      total: number;
+      invest: number;
+      save: number;
+      taken: number;
+    }
+  | { kind: 'investTrack'; target: number; actual: number; percent: number }
+  | { kind: 'noInvest' }
+  | { kind: 'fixedDue'; total: number; names: string[] }
+  | {
+      kind: 'billsTotal';
+      total: number;
+      bills: { name: string; amount: number; day: number }[];
+    }
+  | {
+      kind: 'whatIfRate';
+      extra: number;
+      spendBefore: number;
+      spendAfter: number;
+      shifts: GoalShift[];
+    }
+  | {
+      kind: 'whatIfDate';
+      goal: string;
+      /** "YYYY-MM": ready before this month starts (Q-E). */
+      target: string;
+      outcome: GoalCheck['outcome'];
+      neededPerMonth: number;
+      currentPerMonth: number;
+      rule: Rule | null;
+      approxPercent: number[] | null;
+      dailySpend: number | null;
+      readyByNow: string;
+    }
+  | {
+      kind: 'emergency';
+      name: string;
+      saved: number;
+      target: number;
+      percent: number;
+      months: number;
+      full: boolean;
+    }
+  | { kind: 'daysLeft'; days: number; date: string }
+  | ({ kind: 'lastMonth' } & LastMonth)
+  | { kind: 'noLastMonth' }
+  | { kind: 'streak'; current: number; best: number; limit: number }
+  | { kind: 'subscriptions'; items: { name: string; amount: number }[] }
+  | ({ kind: 'whatIfRule'; ruleId: string } & Replanned)
+  | ({
+      kind: 'whatIfFixed';
+      name: string;
+      from: number;
+      to: number;
+    } & Replanned)
+  | { kind: 'lateSalary'; days: number; dailyNow: number; dailyLate: number }
+  | {
+      kind: 'overBudget';
+      spendLeft: number;
+      daily: number;
+      tight: boolean;
+      taken: { name: string; total: number }[];
+    }
+  /** A zero-based plan has no shares to preview a change with. */
+  | { kind: 'zeroPlan' }
+  | { kind: 'fixedTooBig' }
+  | { kind: 'noCost' }
+  | { kind: 'unknownRule' }
   | { kind: 'refuse' }
   | { kind: 'unknown' }
-  /** A question the router knows but this version does not answer yet. */
-  | { kind: 'notYet' }
   /** The engine refused the numbers: said plainly, never guessed. */
   | { kind: 'failed' };
+
+/** A plan worked out again: Spend a month and a day, and goal moves. */
+export interface Replanned {
+  spendBefore: number;
+  spendAfter: number;
+  dailyBefore: number;
+  dailyAfter: number;
+  shifts: GoalShift[];
+}
+
+/** The month before this one, as the month-end review works it out. */
+export interface LastMonth {
+  /** "YYYY-MM-DD" the month started (its pay date). */
+  month: string;
+  spendPlan: number;
+  spent: number;
+  percent: number;
+  /** Below zero when overspent. */
+  unspent: number;
+  top: { key: string; total: number } | null;
+}
 
 /** What the answers read: Home's figures, worked out by the engine. */
 export interface AskContext {
@@ -85,20 +213,31 @@ export interface AskContext {
   /** "YYYY-MM-DD" the next month starts. */
   nextPayDay: string | null;
   fixedCosts: FixedCost[];
+  /** Today as a Date, for the engine's month summaries. */
+  now: Date;
+  toPlan: number;
+  monthlyFixed: number;
+  /** The rule in force; null for a zero-based plan. */
+  rule: Rule | null;
+  standardRules: Rule[];
+  daysInCycle: number;
+  floor: number;
+  /** "YYYY-MM-DD" this pay month began. */
+  cycleStart: string | null;
+  buckets: Allocation[];
+  lastMonth: LastMonth | null;
+  lastMonthSpends: Spend[];
 }
 
 export async function answer(q: Question, c: AskContext): Promise<Answer> {
-  const handler = handlers[q.intent];
-  if (handler === undefined) {
-    return { kind: 'notYet' };
-  }
-  return (await handler(q, c)) ?? { kind: 'failed' };
+  return (await handlers[q.intent](q, c)) ?? { kind: 'failed' };
 }
 
 type Handler = (q: Question, c: AskContext) => Promise<Answer | null>;
 
-/** One handler per answered intent (router.ts ANSWERED). */
-const handlers: Partial<Record<Intent, Handler>> = {
+/** One handler per intent: the compiler checks none is missing. */
+const handlers: Record<Intent, Handler> = {
+  ...MORE,
   'afford.today': afford,
   'afford.one_off': afford,
   'limit.today': async (_q, c) => ({
@@ -189,7 +328,7 @@ async function afford(q: Question, c: AskContext): Promise<Answer | null> {
   if (price === undefined) {
     return { kind: 'unknown' };
   }
-  const r = await c.math.afford(price, c.spendLeft, c.daysLeft);
+  const r = await c.math.afford(price, c.spendLeft, c.daysLeft, c.floor);
   if (r === null) {
     return null;
   }

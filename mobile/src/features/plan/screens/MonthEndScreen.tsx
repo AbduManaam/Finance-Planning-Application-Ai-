@@ -12,6 +12,14 @@ import {
 } from '../../../ui';
 import { monthLabel } from '../components/text';
 import { useMonthEnd } from '../hooks/useMonthEnd';
+import {
+  monthCard,
+  monthReport,
+  reportFileName,
+  useMonthShare,
+  type Sharer,
+  type ShareGoal,
+} from '../hooks/useMonthShare';
 import { usePlan, type GoalDate } from '../hooks/usePlan';
 
 const CATEGORY_KEYS = [
@@ -43,15 +51,20 @@ function goalWhen(s: Strings, d: GoalDate | undefined): string {
 export function MonthEndScreen({
   onBack,
   onDone,
+  sharer,
 }: {
   onBack: () => void;
   onDone: () => void;
+  /** The phone's share sheet unless a test gives another. */
+  sharer?: Sharer;
 }): React.JSX.Element {
   const s = useStrings();
   const plan = usePlan();
   const month = useMonthEnd();
+  const share = useMonthShare(sharer);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   const { review, rollover, goal } = month;
 
   if (month.loading) {
@@ -78,6 +91,34 @@ export function MonthEndScreen({
   const [, m] = review.cycle.scheduled.split('-').map(Number);
   const name = s.goal.monthsLong[m - 1];
   const over = review.unspent < 0;
+
+  const goals: ShareGoal[] = plan.goals.map((g, i) => ({
+    name: g.name,
+    before: goalWhen(s, review.goalsBefore[i]),
+    after: goalWhen(s, review.goalsAfter[i]),
+  }));
+
+  const shareCard = async () => {
+    const ok = await share.card(
+      monthCard(s, review, goals),
+      s.monthEnd.shareVia,
+    );
+    if (!ok) {
+      // No picture sharing on this build: the same words as plain text.
+      await Share.share({
+        message: s.monthEnd.shareText(name, review.percentSpent),
+      }).catch(() => {});
+    }
+  };
+
+  const shareReport = async () => {
+    const ok = await share.report(
+      monthReport(s, review, goals, key => categoryName(s, key)),
+      reportFileName(review),
+      s.monthEnd.shareVia,
+    );
+    setShareFailed(!ok);
+  };
 
   const close = async () => {
     setBusy(true);
@@ -111,12 +152,24 @@ export function MonthEndScreen({
             testID="share-month"
             variant="text"
             label={s.monthEnd.share}
-            onPress={() =>
-              Share.share({
-                message: s.monthEnd.shareText(name, review.percentSpent),
-              })
-            }
+            onPress={shareCard}
           />
+          <Button
+            testID="share-report"
+            variant="text"
+            label={s.monthEnd.shareReport}
+            onPress={shareReport}
+          />
+          {shareFailed ? (
+            <AppText
+              testID="share-failed"
+              variant="bodyMedium"
+              color="error"
+              accessibilityLiveRegion="polite"
+            >
+              {s.monthEnd.shareFailed}
+            </AppText>
+          ) : null}
         </View>
       }
     >

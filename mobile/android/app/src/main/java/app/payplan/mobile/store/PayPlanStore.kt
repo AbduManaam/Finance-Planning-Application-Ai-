@@ -13,6 +13,7 @@ import app.payplan.core.data.plan.PlanInputsRepository
 import app.payplan.core.data.plan.PlanRepository
 import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
+import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
 import app.payplan.core.data.scanpay.ScanAnswerRejected
 import app.payplan.core.data.scanpay.ScanPayments
@@ -91,6 +92,18 @@ class PayPlanStore(
             },
             "profile.setAppLock" to h { r ->
                 profile.setAppLock(r.requiredBoolean("enabled"))
+                null
+            },
+            "profile.setPersona" to h { r ->
+                val persona = r.requiredString("persona")
+                if (persona !in Profile.PERSONAS) throw BadRequest("unknown persona")
+                profile.setPersona(persona)
+                null
+            },
+            "profile.setFont" to h { r ->
+                val font = r.requiredString("font")
+                if (font !in Profile.FONTS) throw BadRequest("unknown font")
+                profile.setFont(font)
                 null
             },
             "profile.setAboutYou" to h { r ->

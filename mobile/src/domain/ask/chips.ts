@@ -21,6 +21,18 @@ const MORE: Partial<Record<Answer['kind'], Intent>> = {
   goalLeft: 'goal.ready_date',
   bill: 'cycle.payday',
   payday: 'limit.today',
+  daysLeft: 'limit.today',
+  yesterday: 'review.month_to_date',
+  category: 'review.month_to_date',
+  lastMonth: 'review.month_to_date',
+  streak: 'limit.today',
+  overBudget: 'bucket.left',
+  saved: 'goal.ready_date',
+  investTrack: 'bucket.saved_mtd',
+  fixedDue: 'bill.month_total',
+  billsTotal: 'bill.next_due',
+  emergency: 'goal.ready_date',
+  lateSalary: 'cycle.payday',
 };
 
 export function chipsFor(a: Answer, asked: Question): Chip[] {
@@ -49,12 +61,10 @@ export function chipsFor(a: Answer, asked: Question): Chip[] {
       ...(a.verdict === 'ok' ? more : [{ kind: 'change' } as const]),
     ];
   }
-  if (
-    a.kind === 'refuse' ||
-    a.kind === 'unknown' ||
-    a.kind === 'notYet' ||
-    a.kind === 'failed'
-  ) {
+  if (a.kind === 'recurring' || a.kind === 'topUp') {
+    return [{ kind: 'wait' }, { kind: 'change' }];
+  }
+  if (a.kind === 'refuse' || a.kind === 'unknown' || a.kind === 'failed') {
     return [];
   }
   return [...more, { kind: 'change' }];
