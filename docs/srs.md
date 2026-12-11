@@ -428,7 +428,7 @@ The app talks to six outside systems; all stored money data belongs to the user 
 | Interface                               | Direction          | Used for                      | Notes                                                             |
 |-----------------------------------------|--------------------|-------------------------------|-------------------------------------------------------------------|
 | Bank / UPI SMS                          | In (phone only)    | Auto-tracking                 | Optional permission; Play declaration: SMS-based money management |
-| User's UPI app                          | Out (UPI intent)   | Scan & Pay hand-off (v2)      | App never sees the PIN or moves money                             |
+| User's UPI app                          | Out (UPI intent)   | Scan & Pay hand-off (Plus)    | App never sees the PIN or moves money                             |
 | OTP SMS gateway                         | Out                | Login codes                   | MSG91 (D-4), behind an interface; fake provider in development    |
 | Push service (Firebase Cloud Messaging) | Out                | Announcements, config refresh | Money alerts are computed on the phone and work without it        |
 | AI model provider                       | Out (backend only) | Cloud assistant (v2)          | Chosen later (D-4); interface + fake now; API key held on server  |

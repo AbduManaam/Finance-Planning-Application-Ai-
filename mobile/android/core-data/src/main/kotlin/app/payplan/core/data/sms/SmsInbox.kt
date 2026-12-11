@@ -10,6 +10,10 @@ import app.payplan.core.data.db.SpendEntity
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
+import app.payplan.core.data.scanpay.ScanStatus
+import app.payplan.core.data.scanpay.scanSmsUnmatched
+import app.payplan.core.data.scanpay.scanSpendRemoved
+import app.payplan.core.data.scanpay.scanWaitingFor
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -148,7 +152,9 @@ interface SmsInbox {
      * Records one parsed SMS. Debits and credits wait for the user. A failed
      * or reversed payment cancels a debit the user has not answered yet; if
      * that debit is already a spend, it waits for the user instead, because
-     * the plan never changes without a tap.
+     * the plan never changes without a tap. A debit that a Scan & Pay
+     * payment is waiting for is tracked to that payment's spend, which the
+     * user's "I paid" already added (FR-70).
      */
     suspend fun capture(sms: CapturedSms): CaptureOutcome
 
@@ -200,7 +206,7 @@ interface SmsInbox {
     /** Takes an answer back; a tracked spend is removed again. */
     suspend fun undo(id: Long)
 
-    /** The user deleted a spend on Home: its SMS no longer counts as tracked. */
+    /** The user deleted a spend on Home: its SMS no longer counts as tracked, nor its Scan & Pay payment. */
     suspend fun spendDeleted(spendId: Long)
 
     suspend fun accounts(): List<SmsAccount>
@@ -260,6 +266,7 @@ class LocalSmsInbox(
 
             var status: SmsStatus
             var match: SmsTransactionEntity? = null
+            var scanSpendId: Long? = null
             when {
                 sms.direction == null || sms.amountPaise == null || sms.kind == null -> status = SmsStatus.Unsorted
                 !accountTracked || ruled -> status = SmsStatus.Ignored
@@ -270,6 +277,12 @@ class LocalSmsInbox(
                 sms.kind == SmsKind.Refund -> {
                     match = findDebit(sms, REFUND_WINDOW_MS, matchCounterparty = true)
                     status = if (match == null || match.status == SmsStatus.Tracked.key) SmsStatus.Pending else SmsStatus.Cancelled
+                }
+                sms.direction == SmsDirection.Debit && sms.kind == SmsKind.Normal -> {
+                    // A Scan & Pay payment the user said they made: this SMS
+                    // confirms it, and its spend is already there (FR-70).
+                    scanSpendId = db.scanWaitingFor(sms.amountPaise!!, sms.sentAtEpochMs)?.spendId
+                    status = if (scanSpendId != null) SmsStatus.Tracked else SmsStatus.Pending
                 }
                 else -> status = SmsStatus.Pending
             }
@@ -283,12 +296,18 @@ class LocalSmsInbox(
                     accountLast4 = sms.accountLast4,
                     sentAtEpochMs = sms.sentAtEpochMs,
                     status = status.key,
-                    spendId = match?.spendId,
+                    spendId = match?.spendId ?: scanSpendId,
                     matchedId = match?.id,
                     createdAtEpochMs = now,
+                    decidedAtEpochMs = if (scanSpendId != null) now else null,
                 )
             val id = txns.insert(row)
             if (id == -1L) return@withTransaction CaptureOutcome.Duplicate
+            if (scanSpendId != null) {
+                db.scanPaymentDao().bySpend(scanSpendId)?.let {
+                    db.scanPaymentDao().update(it.copy(status = ScanStatus.Matched.key, smsId = id, decidedAtEpochMs = now))
+                }
+            }
             // A debit that never became a spend is simply cancelled with it.
             if (match != null && status == SmsStatus.Cancelled) {
                 txns.update(match.copy(status = SmsStatus.Cancelled.key, decidedAtEpochMs = now))
@@ -396,7 +415,10 @@ class LocalSmsInbox(
             val row = waitingRow(db, id)
             val matched = row.matchedId?.let { db.smsTransactionDao().get(it) } ?: throw SmsAnswerRejected("nothing to undo")
             val now = clock.millis()
-            matched.spendId?.let { db.spendDao().delete(it) }
+            matched.spendId?.let {
+                db.spendDao().delete(it)
+                db.scanSpendRemoved(it, now)
+            }
             db.smsTransactionDao().update(matched.copy(status = SmsStatus.Cancelled.key, decidedAtEpochMs = now))
             db.smsTransactionDao().update(row.copy(status = SmsStatus.Done.key, decidedAtEpochMs = now))
         }
@@ -409,7 +431,14 @@ class LocalSmsInbox(
             val row = dao.get(id) ?: throw SmsAnswerRejected("no such item")
             val status = SmsStatus.fromKey(row.status)
             if (status !in UNDOABLE) throw SmsAnswerRejected("this item cannot be undone")
-            if (status == SmsStatus.Tracked) row.spendId?.let { db.spendDao().delete(it) }
+            // An SMS matched to a Scan & Pay payment: the spend is the user's
+            // "I paid", so it stays and waits for another SMS; only the match is undone.
+            val scanned = db.scanPaymentDao().bySms(row.id) != null
+            if (scanned) {
+                db.scanSmsUnmatched(row.id)
+            } else if (status == SmsStatus.Tracked) {
+                row.spendId?.let { db.spendDao().delete(it) }
+            }
             dao.update(
                 row.copy(
                     status = SmsStatus.Pending.key,
@@ -426,6 +455,7 @@ class LocalSmsInbox(
         db.withTransaction {
             val dao = db.smsTransactionDao()
             dao.trackedBySpend(spendId)?.let { dao.update(it.copy(status = SmsStatus.Ignored.key, spendId = null, decidedAtEpochMs = clock.millis())) }
+            db.scanSpendRemoved(spendId, clock.millis())
         }
     }
 
