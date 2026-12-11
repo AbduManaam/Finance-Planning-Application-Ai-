@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_channel_name">പണം അലേർട്ടുകൾ</string>
+    <string name="alerts_channel_description">ചെലവ് പരിധി, ശമ്പള ദിവസം, ബില്ലുകൾ, ആഴ്ചയിലെ ചുരുക്കം</string>
+    <string name="alerts_public_title">PayPlan: ഒരു പണം അലേർട്ട്</string>
+</resources>

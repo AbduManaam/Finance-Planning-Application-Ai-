@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_channel_name">Money alerts</string>
+    <string name="alerts_channel_description">Spend limits, pay day, bills due and the weekly summary</string>
+    <string name="alerts_public_title">PayPlan: a money alert</string>
+</resources>

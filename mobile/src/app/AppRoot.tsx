@@ -51,6 +51,7 @@ import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
 import { ScanPayScreen } from '../features/scanpay/screens/ScanPayScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
+import { AlertsScreen } from '../features/alerts/screens/AlertsScreen';
 import { SmsReviewScreen } from '../features/sms/screens/SmsReviewScreen';
 import { SmsSettingsScreen } from '../features/sms/screens/SmsSettingsScreen';
 import { SmsSetupScreen } from '../features/sms/screens/SmsSetupScreen';
@@ -74,6 +75,7 @@ import {
   type RootStackParamList,
 } from './routes';
 import { useSmsHome } from './smsHome';
+import { replanAlerts, useAlertsSync } from './alertsSync';
 
 /** Our own SMS notifications open this (SmsNotifier.REVIEW_URL). */
 const SMS_REVIEW_URL = 'payplan://sms';
@@ -251,6 +253,7 @@ function AppRoot(): React.JSX.Element {
                           name="smsSettings"
                           component={SmsSettingsRoute}
                         />
+                        <Root.Screen name="alerts" component={AlertsRoute} />
                       </Root.Navigator>
                     </NavigationContainer>
                   </FontSetter.Provider>
@@ -414,8 +417,13 @@ function SettingsRoute({
       onFont={setFont}
       onBack={navigation.goBack}
       onSms={() => navigation.push('smsSettings')}
+      onAlerts={() => navigation.push('alerts')}
     />
   );
+}
+
+function AlertsRoute({ navigation }: RootProps<'alerts'>): React.JSX.Element {
+  return <AlertsScreen onBack={navigation.goBack} onChanged={replanAlerts} />;
 }
 
 /** The phone's own settings for PayPlan, where a refused SMS permission is allowed. */
@@ -706,12 +714,16 @@ function ScanPayRoute({ navigation }: PlanProps<'scanPay'>): React.JSX.Element {
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   const setup = useFinishSetup();
   const sms = useSmsHome();
+  const { math } = usePlan();
+  // Money alerts follow Home's figures (FR-42 to FR-44).
+  const onState = useAlertsSync(math);
   // Spends may have changed on another screen (bank SMS answers).
   const [refresh, setRefresh] = useState(0);
   useFocusEffect(useCallback(() => setRefresh(r => r + 1), []));
   return (
     <HomeScreen
       refresh={refresh}
+      onState={onState}
       sms={{
         ...sms,
         onOpen: () => navigation.push('smsReview'),

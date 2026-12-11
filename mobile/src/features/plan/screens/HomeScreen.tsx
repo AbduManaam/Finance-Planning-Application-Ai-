@@ -20,7 +20,12 @@ import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
 import { ruleName } from '../components/text';
 import type { SetupItem } from '../hooks/useFinishSetup';
-import { useHome, type NewSpend, type Spend } from '../hooks/useHome';
+import {
+  useHome,
+  type HomeState,
+  type NewSpend,
+  type Spend,
+} from '../hooks/useHome';
 import {
   useVoiceSpend,
   type Speech,
@@ -69,6 +74,7 @@ export function HomeScreen({
   sms,
   refresh = 0,
   speech,
+  onState,
 }: {
   /** Shows a Settings button at the top when given. */
   onSettings?: () => void;
@@ -89,6 +95,8 @@ export function HomeScreen({
   refresh?: number;
   /** The phone's speech for Add by voice (FR-26); a fake in tests. */
   speech?: Speech;
+  /** Told each time Home's figures change (money alerts, FR-42). */
+  onState?: (home: HomeState) => void;
 } = {}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -111,6 +119,9 @@ export function HomeScreen({
       reload();
     }
   }, [refresh, reload]);
+  useEffect(() => {
+    onState?.(home);
+  }, [home, onState]);
 
   if (plan.error) {
     return (

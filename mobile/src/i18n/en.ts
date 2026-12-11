@@ -804,6 +804,48 @@ export const en = {
     confirmTitle: "Confirm it's you",
   },
 
+  alerts: {
+    title: 'Alerts',
+    settingsRow: 'Alerts',
+    settingsRowBody:
+      'Spend limits, pay day, bills, weekly summary and quiet hours.',
+    intro: 'Alerts are worked out on this phone. Nothing is sent to a server.',
+    limits: 'Spend 80% and 100% used',
+    limitsBody:
+      'Once each a month, when Spend reaches 80% and when it is used up.',
+    salary: 'Pay day',
+    salaryRowBody: 'At 8 PM on pay day, if no salary has been seen yet.',
+    bills: 'Bills due',
+    billsBody: 'At 9 AM the day before a monthly fixed cost is due.',
+    weekly: 'Weekly summary',
+    weeklyRowBody: 'Sunday at 7 PM: what you spent this week and what is left.',
+    quiet: 'Quiet hours',
+    quietBody:
+      'No alerts in these hours. Any that fall due wait until they end.',
+    from: 'From',
+    to: 'Until',
+    earlier: 'half an hour earlier',
+    later: 'half an hour later',
+    am: 'AM',
+    pm: 'PM',
+    notAllowed: 'Notifications are off for PayPlan, so no alerts can show.',
+    allow: 'Allow notifications',
+    limit80Title: 'Spend is 80% used',
+    limit80Body: (left: string, daily: string) =>
+      `${left} left this month, ${daily} a day.`,
+    limit100Title: 'Spend is used up',
+    limit100Body:
+      "This month's Spend is used up. Open PayPlan to see your plan.",
+    salaryTitle: 'Pay day today',
+    salaryBody:
+      'No salary seen yet. When it comes in, open PayPlan to start the new month.',
+    billTitle: (name: string) => `${name} is due tomorrow`,
+    billBody: (amount: string, day: string) => `${amount} due on ${day}.`,
+    weeklyTitle: 'Your week',
+    weeklyBody: (spent: string, left: string, daily: string) =>
+      `You spent ${spent} this week. ${left} left, ${daily} a day.`,
+  },
+
   sms: {
     setupTitle: 'Track spends from bank SMS',
     setupBody:
