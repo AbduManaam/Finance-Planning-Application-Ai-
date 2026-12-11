@@ -6,6 +6,7 @@
 - **Pay with UPI app** opens the user's own UPI app (GPay, PhonePe, Paytm or a bank app) through the standard UPI intent. PayPlan never sees the PIN and never moves money. A QR with a fixed amount is passed on unchanged.
 - Back in PayPlan the user says whether it went through. Only "Yes, I paid" adds the spend. When the bank SMS arrives it confirms the payment by itself (Waiting for bank SMS → Confirmed by SMS), without asking which bucket again. Unanswered payments wait in the Scan & Pay list.
 - The QR is read by Google's code scanner in Play services, so PayPlan asks for no camera permission. Only the amount, payee name, bucket and status are kept (schema v11, `scan_payments`); never the QR text or the UPI ID. ADR-0010.
+- Go toolchain 1.27.4 → 1.27.5 (engine, backend, backend image): OSV-Scanner flagged new standard-library advisories (GO-2026-7037, -7038, -7039, -7049, -7051, -7052).
 
 ## Unreleased — fonts, clearer bank SMS, month card and monthly report (FR-53, M9)
 
