@@ -5601,5 +5601,135 @@
         ]
       }
     }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "spendLeft": 1325000,
+      "daysLeft": 18
+    },
+    "response": {
+      "result": {
+        "daily": 73600
+      }
+    }
+  },
+  {
+    "method": "percentOf",
+    "request": {
+      "part": 1600000,
+      "whole": 2025000
+    },
+    "response": {
+      "result": {
+        "percent": 79
+      }
+    }
+  },
+  {
+    "method": "percentOf",
+    "request": {
+      "part": 1650000,
+      "whole": 2025000
+    },
+    "response": {
+      "result": {
+        "percent": 81
+      }
+    }
+  },
+  {
+    "method": "percentOf",
+    "request": {
+      "part": 2100000,
+      "whole": 2025000
+    },
+    "response": {
+      "result": {
+        "percent": 103
+      }
+    }
+  },
+  {
+    "method": "sum",
+    "request": {
+      "amounts": [250000, 150000]
+    },
+    "response": {
+      "result": {
+        "total": 400000
+      }
+    }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "spendLeft": 1325000,
+      "daysLeft": 11
+    },
+    "response": {
+      "result": {
+        "daily": 120400
+      }
+    }
+  },
+  {
+    "method": "sum",
+    "request": {
+      "amounts": []
+    },
+    "response": {
+      "result": {
+        "total": 0
+      }
+    }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "spendLeft": 1325000,
+      "daysLeft": 4
+    },
+    "response": {
+      "result": {
+        "daily": 331200
+      }
+    }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "spendLeft": 375000,
+      "daysLeft": 18
+    },
+    "response": {
+      "result": {
+        "daily": 20800
+      }
+    }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "spendLeft": 375000,
+      "daysLeft": 11
+    },
+    "response": {
+      "result": {
+        "daily": 34000
+      }
+    }
+  },
+  {
+    "method": "dailySafe",
+    "request": {
+      "spendLeft": 375000,
+      "daysLeft": 4
+    },
+    "response": {
+      "result": {
+        "daily": 93700
+      }
+    }
   }
 ]

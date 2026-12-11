@@ -70,6 +70,14 @@
         </intent-filter>
       </receiver>
       <receiver android:name=".sms.SmsActionReceiver" android:exported="false" />
+      <!-- Money alerts (FR-42 to FR-44, FR-84): our own alarms, and setting
+           them again after a restart or an update. Local only (FR-85). -->
+      <receiver android:name=".alerts.AlertReceiver" android:exported="false">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        </intent-filter>
+      </receiver>
       <!-- Month cards and reports to the share sheet (FR-53, M9): the cache's share folder only. -->
       <provider
         android:name="androidx.core.content.FileProvider"

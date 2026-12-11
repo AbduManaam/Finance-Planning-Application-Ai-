@@ -25,6 +25,7 @@ export type Route =
   | { name: 'setupGoal' }
   | { name: 'smsSetup' }
   | { name: 'smsSettings' }
+  | { name: 'alerts' }
   | PlanRoute;
 
 /** The plan screens, which share one PlanProvider. */
