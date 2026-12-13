@@ -3,6 +3,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import type { PlanTier } from '../../core/entitlement';
 import {
   CameraPermissionDenied,
+  NoQrInImage,
   ScannerUnavailable,
   type UpiOutcome,
 } from '../../core/scanpay';
@@ -51,6 +52,7 @@ function fakes(
   opts: {
     tier?: PlanTier;
     scanned?: string | Error;
+    galleryScanned?: string | Error;
     outcome?: UpiOutcome;
     hasUpiApp?: boolean;
     smsOn?: boolean;
@@ -64,6 +66,13 @@ function fakes(
     openedSettings: 0,
     listener: null as ((area: StoreArea) => void) | null,
   };
+  const deliverQr = (value: string | Error | undefined) => {
+    const r = value ?? FRESH_MART;
+    if (r instanceof Error) {
+      throw r;
+    }
+    return r;
+  };
   const deps: ScanPayDeps = {
     entitlement: { tier: async () => opts.tier ?? 'trial' },
     subscribe: l => {
@@ -73,13 +82,8 @@ function fakes(
       };
     },
     device: {
-      scanQr: async () => {
-        const r = opts.scanned ?? FRESH_MART;
-        if (r instanceof Error) {
-          throw r;
-        }
-        return r;
-      },
+      scanQr: async () => deliverQr(opts.scanned),
+      scanQrFromGallery: async () => deliverQr(opts.galleryScanned),
       hasUpiApp: async () => opts.hasUpiApp ?? true,
       pay: async link => {
         db.links.push(link);
@@ -333,6 +337,23 @@ test('closing the scanner changes nothing', async () => {
   await press(tree, 'scan-qr');
   expect(has(tree, 'scan-qr')).toBe(true);
   expect(has(tree, 'scan-problem')).toBe(false);
+});
+
+test('choosing a QR from the gallery opens details, and missing QR or cancel behaves cleanly', async () => {
+  let tree = await render(fakes({ galleryScanned: RAVI }).deps);
+  await press(tree, 'scan-gallery');
+  expect(allText(tree)).toContain('Pay Ravi');
+
+  tree = await render(fakes({ galleryScanned: '' }).deps);
+  await press(tree, 'scan-gallery');
+  expect(has(tree, 'scan-gallery')).toBe(true);
+  expect(has(tree, 'scan-problem')).toBe(false);
+
+  tree = await render(fakes({ galleryScanned: new NoQrInImage() }).deps);
+  await press(tree, 'scan-gallery');
+  expect(shown(tree, 'scan-problem')).toContain(
+    'No QR code was found in that image',
+  );
 });
 
 test('an unanswered hand-off waits in the list; a bank SMS then confirms it (FR-70)', async () => {

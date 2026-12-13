@@ -3,17 +3,23 @@ import { TurboModuleRegistry } from 'react-native';
 
 /**
  * Native side of Scan & Pay (FR-68, FR-69). PayPlan never pays and never
- * sees the UPI PIN (FR-101): it reads a QR with Google's code scanner and
- * hands a `upi://pay` link to the user's own UPI app. Implemented in Kotlin by
- * PayPlanScanPayModule.
+ * sees the UPI PIN (FR-101): it reads a QR with on-device CameraX + ML Kit
+ * or from a gallery image, and hands a `upi://pay` link to the user's own
+ * UPI app. Implemented in Kotlin by PayPlanScanPayModule.
  */
 export interface Spec extends TurboModule {
   /**
-   * Opens Google's code scanner (Play services; PayPlan needs no camera
-   * permission and never sees the camera). Resolves to the QR text, or "" if
-   * the user closed it. Rejects when the scanner is not available.
+   * Opens the in-app QR scanner after OS camera permission. Resolves to the
+   * QR text, or "" if the user closed it. Rejects with `permission_denied` or
+   * `unavailable` on failure.
    */
   scanQr(): Promise<string>;
+  /**
+   * Opens Android's image picker and decodes the chosen image on-device.
+   * Resolves to the QR text, or "" if cancelled. Rejects with `no_qr` when no
+   * QR code is found or `unavailable` on read errors.
+   */
+  scanQrFromGallery(): Promise<string>;
   /** True when an app on the phone can take a `upi://pay` link. */
   hasUpiApp(): Promise<boolean>;
   /**

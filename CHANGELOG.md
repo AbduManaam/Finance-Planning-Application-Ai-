@@ -4,6 +4,7 @@
 
 - Replaced Play services' external `play-services-code-scanner` (`barcode_ui`) with a built-in native `QrScannerActivity` backed by **CameraX** (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) and **bundled ML Kit** (`com.google.mlkit:barcode-scanning`), eliminating Play services dynamic module crashes on sideloaded preview APKs.
 - Added standard `android.permission.CAMERA` permission in `AndroidManifest.xml` (requested when tapping **Scan a UPI QR**), flashlight toggle, live QR viewfinder overlay, and an **Open phone settings** action when camera access is off. ADR-0010.
+- Added **Choose QR from gallery** on Scan & Pay and **From gallery** inside the camera scanner using Android's permission-free photo/document picker (`QrPickerIntent` + `QrImageScanner`) decoded on-device via ML Kit, so saved screenshots/QR photos work even without camera permission.
 
 ## Unreleased — add a spend by voice (FR-26)
 

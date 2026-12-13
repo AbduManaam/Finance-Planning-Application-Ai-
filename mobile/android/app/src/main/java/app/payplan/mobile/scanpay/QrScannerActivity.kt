@@ -14,6 +14,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.Camera
@@ -56,6 +58,36 @@ class QrScannerActivity : AppCompatActivity() {
     private var cameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
     private var torchOn = false
+
+    private val pickImageLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val uri = result.data?.data
+            if (result.resultCode != Activity.RESULT_OK || uri == null) {
+                return@registerForActivityResult
+            }
+            val executor = analysisExecutor ?: return@registerForActivityResult
+            QrImageScanner.scanUri(
+                context = this,
+                uri = uri,
+                executor = executor,
+                onResult = { value ->
+                    if (value != null && delivered.compareAndSet(false, true)) {
+                        runOnUiThread { finishWithQr(value) }
+                    } else if (!delivered.get()) {
+                        runOnUiThread {
+                            Toast.makeText(this, R.string.scanpay_no_qr_in_image, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onError = {
+                    if (!delivered.get()) {
+                        runOnUiThread {
+                            Toast.makeText(this, R.string.scanpay_image_error, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+            )
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -168,19 +200,40 @@ class QrScannerActivity : AppCompatActivity() {
             }
         centerArea.addView(reticle)
 
+        val bottomBar =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setBackgroundColor(Color.argb(140, 0, 0, 0))
+                setPadding(dp(24), dp(16), dp(24), dp(24))
+            }
+
+        val galleryButton =
+            pillButton(getString(R.string.scanpay_gallery)).apply {
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        bottomMargin = dp(12)
+                    }
+                setOnClickListener { openGalleryPicker() }
+            }
+
         val hintBar =
             TextView(this).apply {
                 text = getString(R.string.scanpay_hint)
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 gravity = Gravity.CENTER
-                setBackgroundColor(Color.argb(140, 0, 0, 0))
-                setPadding(dp(24), dp(18), dp(24), dp(24))
             }
+
+        bottomBar.addView(galleryButton)
+        bottomBar.addView(hintBar)
 
         overlay.addView(topBar)
         overlay.addView(centerArea)
-        overlay.addView(hintBar)
+        overlay.addView(bottomBar)
 
         ViewCompat.setOnApplyWindowInsetsListener(overlay) { _, insets ->
             val bars =
@@ -188,7 +241,7 @@ class QrScannerActivity : AppCompatActivity() {
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
                 )
             topBar.setPadding(dp(16) + bars.left, dp(12) + bars.top, dp(16) + bars.right, dp(12))
-            hintBar.setPadding(dp(24) + bars.left, dp(18), dp(24) + bars.right, dp(24) + bars.bottom)
+            bottomBar.setPadding(dp(24) + bars.left, dp(16), dp(24) + bars.right, dp(24) + bars.bottom)
             insets
         }
 
@@ -284,6 +337,15 @@ class QrScannerActivity : AppCompatActivity() {
         bound.cameraControl.enableTorch(torchOn)
         torchButton.text =
             getString(if (torchOn) R.string.scanpay_flash_off else R.string.scanpay_flash_on)
+    }
+
+    private fun openGalleryPicker() {
+        if (delivered.get()) return
+        try {
+            pickImageLauncher.launch(QrPickerIntent.create(this))
+        } catch (_: Throwable) {
+            Toast.makeText(this, R.string.scanpay_image_error, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun finishWithQr(qr: String) {
