@@ -19,6 +19,11 @@
   *;
 }
 
-# CameraX + bundled ML Kit QR scanner (FR-68): keep Camera2 initializer and barcode options/client.
+# CameraX + bundled ML Kit QR scanner (FR-68): keep Camera2 initializer, barcode options/client,
+# and ML Kit / Firebase ComponentRegistrar no-arg constructors under R8 full mode.
 -keep class androidx.camera.camera2.Camera2Config$DefaultProvider { *; }
 -keep class com.google.mlkit.vision.barcode.** { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+  <init>();
+  java.util.List getComponents();
+}
