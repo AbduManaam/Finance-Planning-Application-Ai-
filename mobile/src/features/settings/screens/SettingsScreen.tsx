@@ -1,19 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useStrings, type Language } from '../../../i18n';
 import {
   AppText,
+  Button,
   ChoiceRow,
   Dialog,
   FontChoices,
   Screen,
+  Sheet,
+  TextField,
   asFont,
+  formatRupees,
+  paiseToInput,
+  parseRupees,
   sizes,
   spacing,
   useColors,
   type FontChoice,
 } from '../../../ui';
-import { useSettings } from '../hooks/useSettings';
+import { DEFAULT_DAILY_FLOOR_PAISE, useSettings } from '../hooks/useSettings';
 
 export interface SettingsScreenProps {
   /** Updates the app's strings right away. */
@@ -48,6 +54,25 @@ export function SettingsScreen({
   const colors = useColors();
   const settings = useSettings(onLanguage, undefined, onFont);
   const hasPlanInputs = Boolean(onIncomes || onFixedCosts || onGoals);
+  const [editingFloor, setEditingFloor] = useState(false);
+  const [floorText, setFloorText] = useState('');
+  const [floorError, setFloorError] = useState<string | null>(null);
+
+  const openFloor = () => {
+    setFloorText(paiseToInput(settings.dailyFloorPaise));
+    setFloorError(null);
+    setEditingFloor(true);
+  };
+
+  const saveFloor = async () => {
+    const parsed = parseRupees(floorText);
+    if (parsed === null || parsed < 0) {
+      setFloorError(s.settings.dailyFloorInvalid);
+      return;
+    }
+    await settings.saveDailyFloor(parsed);
+    setEditingFloor(false);
+  };
 
   return (
     <Screen testID="settings" title={s.settings.title} onBack={onBack}>
@@ -151,6 +176,14 @@ export function SettingsScreen({
               onPress={onGoals}
             />
           ) : null}
+          <NavRow
+            testID="open-daily-floor"
+            title={s.settings.dailyFloor}
+            body={s.settings.dailyFloorBody(
+              formatRupees(settings.dailyFloorPaise),
+            )}
+            onPress={openFloor}
+          />
         </>
       ) : null}
 
@@ -187,6 +220,43 @@ export function SettingsScreen({
         onConfirm={settings.openSecuritySettings}
         onCancel={settings.closeExplain}
       />
+
+      <Sheet
+        visible={editingFloor}
+        title={s.settings.dailyFloor}
+        subtitle={s.settings.dailyFloorHint}
+        onClose={() => setEditingFloor(false)}
+        footer={
+          <Button
+            testID="daily-floor-save"
+            label={s.settings.dailyFloorSave}
+            busy={settings.busy}
+            onPress={saveFloor}
+          />
+        }
+      >
+        <TextField
+          testID="daily-floor-input"
+          label={s.settings.dailyFloorInput}
+          prefix={s.common.rupee}
+          value={floorText}
+          onChangeText={t => {
+            setFloorText(t);
+            setFloorError(null);
+          }}
+          keyboardType="decimal-pad"
+          error={floorError}
+        />
+        <Button
+          testID="daily-floor-reset"
+          variant="text"
+          label={s.settings.dailyFloorReset}
+          onPress={() => {
+            setFloorText(paiseToInput(DEFAULT_DAILY_FLOOR_PAISE));
+            setFloorError(null);
+          }}
+        />
+      </Sheet>
     </Screen>
   );
 }

@@ -615,22 +615,35 @@ function RuleDetailRoute({
   navigation,
   route,
 }: PlanProps<'ruleDetail'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
   return (
     <RuleDetailScreen
       optionKey={route.params.key}
       onBack={navigation.goBack}
       onChosen={useChosen(navigation)}
       onChange={choice => navigation.push('changePlan', { choice })}
+      onCustom={shares =>
+        shares
+          ? navigation.push('custom', { shares })
+          : navigation.push('custom')
+      }
+      onEditGoal={parent ? () => parent.navigate('setupGoal') : undefined}
     />
   );
 }
 
-function CustomRoute({ navigation }: PlanProps<'custom'>): React.JSX.Element {
+function CustomRoute({
+  navigation,
+  route,
+}: PlanProps<'custom'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
   return (
     <CustomSplitScreen
+      initialShares={route.params?.shares}
       onBack={navigation.goBack}
       onChosen={useChosen(navigation)}
       onChange={choice => navigation.push('changePlan', { choice })}
+      onEditGoal={parent ? () => parent.navigate('setupGoal') : undefined}
     />
   );
 }
@@ -768,6 +781,13 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
       }}
       onSettings={() => navigation.navigate('settings')}
       onChangePlan={() => navigation.push('rules')}
+      onChangeTo={choice => navigation.push('changePlan', { choice })}
+      onCustom={shares =>
+        shares
+          ? navigation.push('custom', { shares })
+          : navigation.push('custom')
+      }
+      onEditGoal={() => navigation.navigate('setupGoal')}
       onReview={() => navigation.push('monthEnd')}
       onAsk={() => navigation.push('ask')}
       onScanPay={() => navigation.push('scanPay')}

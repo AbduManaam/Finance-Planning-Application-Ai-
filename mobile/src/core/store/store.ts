@@ -65,6 +65,9 @@ export class PayPlanStore {
     this.run<null>('profile.setPersona', { persona });
   /** The text font. */
   setFont = (font: Font) => this.run<null>('profile.setFont', { font });
+  /** FR-18, D-5: comfortable minimum daily spend in paise. */
+  setDailyFloor = (paise: number) =>
+    this.run<null>('profile.setDailyFloor', { paise });
   setAboutYou = (ageBand: AgeBand | null, occupation: Occupation | null) =>
     this.run<null>('profile.setAboutYou', { ageBand, occupation });
   setOnboardingStep = (step: OnboardingStep) =>

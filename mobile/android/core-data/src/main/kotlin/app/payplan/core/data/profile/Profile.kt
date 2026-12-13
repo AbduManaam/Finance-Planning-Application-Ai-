@@ -71,5 +71,8 @@ data class Profile(
 
         /** ₹200 a day, the spend floor (D-5). */
         const val DEFAULT_DAILY_FLOOR_PAISE = 20_000L
+
+        /** Upper bound matching the engine's MaxAmount (₹10 lakh crore). */
+        const val MAX_DAILY_FLOOR_PAISE = 1_000_000_000_000_000L
     }
 }

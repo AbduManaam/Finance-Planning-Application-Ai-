@@ -155,4 +155,17 @@ class ProfileRepositoryTest {
             assertNull(repository.observe().first()!!.ageBand)
             assertEquals("other settings untouched", AppLanguage.English, repository.observe().first()!!.language)
         }
+
+    @Test
+    fun dailyFloorIsSavedAndNegativeFloorIsRefused() =
+        runBlocking {
+            repository.setLanguage(AppLanguage.English)
+            repository.setDailyFloor(35_000L)
+            assertEquals(35_000L, repository.observe().first()?.dailyFloorPaise)
+            assertEquals(
+                IllegalArgumentException::class,
+                runCatching { repository.setDailyFloor(-100L) }.exceptionOrNull()?.let { it::class },
+            )
+            assertEquals(35_000L, repository.observe().first()?.dailyFloorPaise)
+        }
 }

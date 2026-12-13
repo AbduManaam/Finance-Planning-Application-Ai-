@@ -9,12 +9,15 @@ import {
 } from '../../../core/store';
 import { createAppLockController } from '../../../domain/lock';
 
+/** Default comfortable daily spend floor: ₹200/day (FR-18, D-5). */
+export const DEFAULT_DAILY_FLOOR_PAISE = 20000;
+
 /** What Settings needs from outside; real modules in the app, fakes in tests. */
 export interface SettingsDeps {
   lock: LockTransport;
   store: Pick<
     PayPlanStore,
-    'profile' | 'setLanguage' | 'setAppLock' | 'setFont'
+    'profile' | 'setLanguage' | 'setAppLock' | 'setFont' | 'setDailyFloor'
   >;
   /** Opens the phone's security settings, where the user sets a screen lock. */
   openSecuritySettings: () => Promise<void>;
@@ -34,6 +37,8 @@ export interface SettingsState {
   language: Language;
   /** The stored font; Settings maps unknown values to the phone's own. */
   font: string;
+  /** Comfortable minimum daily spend in paise (FR-18, D-5). */
+  dailyFloorPaise: number;
   lockEnabled: boolean;
   /** False when the phone has no screen lock: the switch explains instead. */
   lockAvailable: boolean;
@@ -62,6 +67,7 @@ export function useSettings(
     loaded: false,
     language: 'en',
     font: 'system',
+    dailyFloorPaise: DEFAULT_DAILY_FLOOR_PAISE,
     lockEnabled: false,
     lockAvailable: lock.isAvailable(),
     explaining: false,
@@ -78,6 +84,8 @@ export function useSettings(
           loaded: true,
           language: profile?.language ?? 'en',
           font: profile?.font ?? 'system',
+          dailyFloorPaise:
+            profile?.dailyFloorPaise ?? DEFAULT_DAILY_FLOOR_PAISE,
           lockEnabled: profile?.appLockEnabled ?? false,
         }),
       )
@@ -119,6 +127,12 @@ export function useSettings(
       onFont(font);
     });
 
+  const saveDailyFloor = (paise: number) =>
+    run(async () => {
+      await store.setDailyFloor(paise);
+      patch({ dailyFloorPaise: paise });
+    });
+
   const setLock = (wanted: boolean, promptTitle: string) => {
     if (!wanted) {
       return run(async () => {
@@ -144,6 +158,7 @@ export function useSettings(
     ...state,
     chooseLanguage,
     chooseFont,
+    saveDailyFloor,
     setLock,
     closeExplain: () => patch({ explaining: false }),
     openSecuritySettings: () => {

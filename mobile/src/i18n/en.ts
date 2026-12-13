@@ -305,6 +305,8 @@ export const en = {
     overNote: (amount: string, toPlan: string) =>
       `That is ${amount} more than the ${toPlan} you have to plan. Lower a part.`,
     underNote: (amount: string) => `${amount} has no part yet. Raise a part.`,
+    floorWarning: (daily: string, floor: string) =>
+      `This leaves ${daily} a day to spend — below your ${floor} a day comfort floor.`,
     quickPresets: 'Quick presets',
     tightBudget: 'Tight budget',
     zeroTitle: 'Give every rupee a job',
@@ -378,6 +380,53 @@ export const en = {
       Give: 'Give',
     } as Record<string, string>,
     kinds: { spend: 'Spending', invest: 'Investing', save: 'Saving' },
+  },
+
+  goalCheck: {
+    title: 'Goal date check',
+    onTrack: (goal: string, target: string, ready: string) =>
+      `${goal} is on track for ${target} (ready by ${ready}).`,
+    shortStandard: (
+      goal: string,
+      target: string,
+      needed: string,
+      current: string,
+    ) =>
+      `${goal} by ${target} needs ${needed}/month; this plan puts ${current}/month toward goals.`,
+    suggestStandard: (
+      rule: string,
+      daily: string,
+      target: string,
+      readyNow: string,
+    ) =>
+      `Switch to ${rule} (${daily}/day) to reach ${target}, instead of ${readyNow}.`,
+    switchTo: (rule: string) => `Switch to ${rule}`,
+    shortCustom: (
+      goal: string,
+      target: string,
+      needed: string,
+      current: string,
+    ) =>
+      `${goal} by ${target} needs ${needed}/month (saving ${current}/month now); no standard rule fits.`,
+    suggestCustom: (
+      approx: string,
+      daily: string,
+      target: string,
+      readyNow: string,
+    ) =>
+      `Try Custom ${approx} (${daily}/day) to reach ${target}, instead of ${readyNow}.`,
+    applyCustom: (approx: string) => `Use Custom ${approx}`,
+    editCustom: 'Adjust in Custom',
+    floorTitle: (goal: string, target: string, floor: string) =>
+      `No split reaches ${goal} by ${target} above ${floor}/day`,
+    floorBody: (floor: string, readyNow: string) =>
+      `Any faster split leaves less than your ${floor}/day comfort floor. On this plan it is ready by ${readyNow}. You can move the date or target instead.`,
+    floorUnreachable: (floor: string) =>
+      `Any faster split leaves less than your ${floor}/day comfort floor. Edit the goal to set a smaller target or later date.`,
+    editGoal: 'Edit goal',
+    keepCurrent: 'Keep my plan',
+    keptNote: (goal: string, readyNow: string) =>
+      `Keeping this plan — ${goal} will be ready by ${readyNow}.`,
   },
 
   change: {
@@ -824,6 +873,15 @@ export const en = {
     goals: 'Goal',
     goalsBody:
       'Set or change what you are saving for (1 in v1, up to 5 in v2).',
+    dailyFloor: 'Daily spend comfort floor',
+    dailyFloorBody: (amount: string) =>
+      `${amount} a day — suggestions will not go below this.`,
+    dailyFloorHint:
+      'PayPlan avoids suggesting splits that leave your daily spend below this floor.',
+    dailyFloorInput: 'Minimum spend per day',
+    dailyFloorReset: 'Use default (₹200)',
+    dailyFloorSave: 'Save floor',
+    dailyFloorInvalid: 'Enter 0 or a valid rupee amount.',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',

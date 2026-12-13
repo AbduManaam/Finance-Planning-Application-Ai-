@@ -40,6 +40,9 @@ interface ProfileRepository {
 
     /** FR-9. */
     suspend fun setPlanPerSource(perSource: Boolean)
+
+    /** FR-18, D-5: comfortable minimum daily spend in paise. */
+    suspend fun setDailyFloor(paise: Long)
 }
 
 /** [ProfileRepository] on the encrypted on-phone database. */
@@ -89,6 +92,11 @@ class LocalProfileRepository(
     override suspend fun setNoFixedCosts(none: Boolean) = update { it.copy(noFixedCosts = none) }
 
     override suspend fun setPlanPerSource(perSource: Boolean) = update { it.copy(planPerSource = perSource) }
+
+    override suspend fun setDailyFloor(paise: Long) {
+        require(paise in 0L..Profile.MAX_DAILY_FLOOR_PAISE) { "invalid daily floor" }
+        update { it.copy(dailyFloorPaise = paise) }
+    }
 
     /** Changes the existing profile; every setting after the language needs one. */
     private suspend fun update(change: (ProfileEntity) -> ProfileEntity) {

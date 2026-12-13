@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Goal-Date Correction & Daily Comfort Floor (FR-17, FR-18)
+
+- Added `GoalCheckCard` and `useGoalCheck` (`domain/goalCheck.ts`) backed by Go engine `checkGoalDate` on `RuleDetailScreen`, `CustomSplitScreen`, and `HomeScreen`: whenever a goal has a target date that the current plan misses, PayPlan guides the user in order through (1) switching to a qualifying standard rule, (2) applying an exact-amount gap-filling Custom split (or prefilling `CustomSplitScreen` sliders), or (3) choosing a later date / editing the goal when faster splits would breach the daily spend comfort floor.
+- Added user-editable **Daily spend comfort floor** (default ₹200/day, D-5) in **Settings → Your plan** wired end-to-end through `ProfileRepository.setDailyFloor`, `PayPlanStore` (`profile.setDailyFloor`), and `PlanProvider`, plus an inline warning on `CustomSplitScreen` whenever daily spend drops below the floor.
+
 ## Unreleased — reliable voice input with live feedback & error messages (FR-26, FR-59)
 
 - Added a shared **Voice listening sheet** (`VoiceListeningSheet`) for both **Add by voice** (Home) and **Speak** (Ask), showing live partial words (`onPartial`), a **Use what I said** stop button, and a **Cancel** button.

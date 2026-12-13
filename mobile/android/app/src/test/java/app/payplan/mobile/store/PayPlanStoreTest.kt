@@ -100,6 +100,16 @@ class PayPlanStoreTest {
         }
 
     @Test
+    fun `daily floor defaults to 200 rupees and rejects negative values`() =
+        runTest {
+            call("profile.setLanguage", """{"language":"en"}""")
+            assertEquals(20_000L, call("profile.get").getJSONObject("result").getLong("dailyFloorPaise"))
+            call("profile.setDailyFloor", """{"paise":35000}""")
+            assertEquals(35_000L, call("profile.get").getJSONObject("result").getLong("dailyFloorPaise"))
+            assertEquals("bad_request", errorCode(call("profile.setDailyFloor", """{"paise":-1}""")))
+        }
+
+    @Test
     fun `about you accepts skipped answers and rejects unknown keys`() =
         runTest {
             call("profile.setLanguage", """{"language":"en"}""")
@@ -472,6 +482,8 @@ private class FakeProfiles : ProfileRepository {
     override suspend fun setPersona(persona: String) = update { it.copy(persona = persona) }
 
     override suspend fun setFont(font: String) = update { it.copy(font = font) }
+
+    override suspend fun setDailyFloor(paise: Long) = update { it.copy(dailyFloorPaise = paise) }
 
     override suspend fun setAboutYou(
         ageBand: AgeBand?,

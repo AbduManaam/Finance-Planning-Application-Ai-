@@ -154,6 +154,9 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'profile.setFont': r => {
       ensureProfile().font = r.font;
     },
+    'profile.setDailyFloor': r => {
+      ensureProfile().dailyFloorPaise = r.paise;
+    },
     'profile.setAboutYou': r => {
       const p = ensureProfile();
       p.ageBand = r.ageBand;
