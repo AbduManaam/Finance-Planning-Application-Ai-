@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Cycle, Spend } from '../../../core/store';
+import type { Cycle, PaymentMethod, Spend } from '../../../core/store';
 import {
   EARLY_SALARY_DAYS,
   addDays,
@@ -12,7 +12,7 @@ import {
 import { monthSpend, monthVersions } from '../../../domain/monthBudget';
 import { readSplit } from '../../../domain/planVersions';
 
-export type { Spend } from '../../../core/store';
+export type { PaymentMethod, Spend } from '../../../core/store';
 import {
   usePlan,
   type Afford,
@@ -22,12 +22,13 @@ import {
   type Rule,
 } from './usePlan';
 
-/** What the Add spend sheet sends (FR-25). Money is integer paise. */
+/** What the Add spend sheet sends (FR-25, FR-26). Money is integer paise. */
 export interface NewSpend {
   amount: number;
   bucket: { name: string; kind: Kind };
   category: string | null;
   note: string | null;
+  paymentMethod?: PaymentMethod | null;
 }
 
 export interface HomeState {
@@ -306,6 +307,7 @@ export function useHome(): HomeState {
           note: spend.note,
           spentOn: isoDay(today),
           source: 'manual',
+          paymentMethod: spend.paymentMethod ?? null,
         });
         if ('problems' in saved) {
           return false;

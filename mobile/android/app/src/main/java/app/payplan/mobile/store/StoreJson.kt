@@ -3,6 +3,7 @@ package app.payplan.mobile.store
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.RolloverTo
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
@@ -212,6 +213,7 @@ internal fun Spend.toJson(): JSONObject =
         .put("note", note ?: JSONObject.NULL)
         .put("spentOn", spentOn.toString())
         .put("source", source.key)
+        .put("paymentMethod", paymentMethod?.key ?: JSONObject.NULL)
 
 internal fun JSONObject.toSpend(): Spend =
     Spend(
@@ -228,6 +230,7 @@ internal fun JSONObject.toSpend(): Spend =
                 throw BadRequest("spentOn must be YYYY-MM-DD")
             },
         source = key(requiredString("source"), "source", SpendSource::fromKey),
+        paymentMethod = optionalString("paymentMethod")?.let { key(it, "payment method", PaymentMethod::fromKey) },
     )
 
 /** A Scan & Pay hand-off (FR-68–FR-70). Never the QR text or the payee's UPI ID. */

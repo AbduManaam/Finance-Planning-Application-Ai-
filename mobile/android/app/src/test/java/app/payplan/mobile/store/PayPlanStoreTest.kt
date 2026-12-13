@@ -6,6 +6,7 @@ import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
@@ -226,12 +227,14 @@ class PayPlanStoreTest {
         runTest {
             val spend =
                 """{"spend":{"amountPaise":20050,"bucketName":"Spend","bucketKind":"spend",""" +
-                    """"category":"Food","note":null,"spentOn":"2026-12-10","source":"manual"}}"""
+                    """"category":"Food","note":null,"spentOn":"2026-12-10","source":"manual","paymentMethod":"cash"}}"""
             assertEquals(1L, call("ledger.addSpend", spend).getJSONObject("result").getLong("id"))
             val list = call("ledger.spends", """{"from":"2026-12-01","to":"2026-12-31"}""").getJSONArray("result")
             assertEquals(1, list.length())
             assertEquals(20050L, list.getJSONObject(0).getLong("amountPaise"))
             assertTrue(list.getJSONObject(0).isNull("note"))
+            assertEquals("cash", list.getJSONObject(0).getString("paymentMethod"))
+            assertEquals(PaymentMethod.Cash, spends.rows[0].paymentMethod)
             assertEquals(0, call("ledger.spends", """{"from":"2027-01-01","to":"2027-01-31"}""").getJSONArray("result").length())
             call("ledger.deleteSpend", """{"id":1}""")
             assertTrue(spends.rows.isEmpty())
@@ -280,6 +283,8 @@ class PayPlanStoreTest {
             assertEquals("bad_request", errorCode(call("ledger.addSpend", kind)))
             val day = zero.replace("2026-12-10", "10/12/2026")
             assertEquals("bad_request", errorCode(call("ledger.addSpend", day)))
+            val method = zero.replace(""""source":"manual"}""", """"source":"manual","paymentMethod":"card"}""")
+            assertEquals("bad_request", errorCode(call("ledger.addSpend", method)))
             assertTrue(spends.rows.isEmpty())
         }
 

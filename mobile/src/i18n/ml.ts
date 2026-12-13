@@ -773,6 +773,11 @@ export const ml: Strings = {
     whatFor: 'എന്തിന് (ഐച്ഛികം)',
     add: 'ചെലവ് ചേർക്കൂ',
     fromBucket: 'ഏതിൽ നിന്ന്',
+    paymentMethod: 'പേയ്‌മെന്റ് രീതി',
+    paymentMethods: {
+      cash: 'ക്യാഷ്',
+      upi: 'UPI',
+    },
     category: 'വിഭാഗം',
     categories: {
       food: 'ഭക്ഷണം',
