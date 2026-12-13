@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — emergency fund + 1 personal goal in v1 (FR-15, FR-92)
+
+- Updated `GoalScreen` so `emergency_fund` does not consume the v1 personal goal slot (`MAX_GOALS_V1 = 1`): users can now keep **Emergency fund + 1 personal goal** (e.g. Manali) in either order while still capping personal goals at 1 in v1 (5 in v2).
+
 ## Unreleased — reliable voice input with live feedback & error messages (FR-26, FR-59)
 
 - Added a shared **Voice listening sheet** (`VoiceListeningSheet`) for both **Add by voice** (Home) and **Speak** (Ask), showing live partial words (`onPartial`), a **Use what I said** stop button, and a **Cancel** button.

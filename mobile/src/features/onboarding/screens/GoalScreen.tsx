@@ -30,13 +30,13 @@ import type { StepProps } from './AgeScreen';
 type PickablePreset = Exclude<GoalPreset, 'emergency_fund'>;
 const PRESETS: PickablePreset[] = ['trip', 'bike', 'phone'];
 
-/** In v1 only 1 goal is allowed at a time; v2 raises this cap to 5. */
+/** In v1, 1 personal goal is allowed alongside the emergency fund (FR-92); v2 raises this cap to 5. */
 export const MAX_GOALS_V1 = 1;
 
 /**
- * Step 5: goals (FR-14 to FR-16). v1 allows 1 goal (up to 5 in v2).
- * The emergency fund is offered first when fixed costs exist (FR-15) and can
- * be edited or removed cleanly. Optional (FR-79).
+ * Step 5: goals (FR-14 to FR-16). v1 allows 1 personal goal plus the
+ * emergency fund (up to 5 in v2). The emergency fund is offered first when
+ * fixed costs exist (FR-15) and can be edited or removed cleanly. Optional (FR-79).
  */
 export function GoalScreen({
   onNext,
@@ -46,7 +46,7 @@ export function GoalScreen({
 }: StepProps & {
   /** Opened after onboarding: keeps no step bar and finishes back to caller. */
   finishing?: boolean;
-  /** Cap on saved goals; defaults to v1 limit (1). */
+  /** Cap on saved personal goals (emergency fund excluded); defaults to v1 limit (1). */
   maxGoals?: number;
 }): React.JSX.Element {
   const s = useStrings();
@@ -67,7 +67,10 @@ export function GoalScreen({
   const goals = [...o.goals].sort((a, b) => a.priority - b.priority);
   const hasFund = goals.some(g => g.preset === 'emergency_fund');
   const editing = preset !== null;
-  const atLimit = goals.length >= maxGoals;
+  const personalGoalsCount = goals.filter(
+    g => g.preset !== 'emergency_fund',
+  ).length;
+  const atLimit = personalGoalsCount >= maxGoals;
 
   const pick = (p: PickablePreset | 'own') => {
     setChanging(null);
@@ -176,7 +179,7 @@ export function GoalScreen({
         </>
       }
     >
-      {!atLimit && !hasFund && !fundDismissed && o.emergencyFund !== null ? (
+      {!hasFund && !fundDismissed && o.emergencyFund !== null ? (
         <View
           style={[
             styles.note,
