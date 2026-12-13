@@ -5,4 +5,7 @@
     <string name="scanpay_close">സ്കാനർ അടയ്ക്കുക</string>
     <string name="scanpay_flash_on">ഫ്ലാഷ് ഓൺ</string>
     <string name="scanpay_flash_off">ഫ്ലാഷ് ഓഫ്</string>
+    <string name="scanpay_gallery">ഗാലറിയിൽ നിന്ന്</string>
+    <string name="scanpay_no_qr_in_image">ഈ ചിത്രത്തിൽ QR കോഡ് കണ്ടില്ല</string>
+    <string name="scanpay_image_error">ആ ചിത്രം വായിക്കാനായില്ല</string>
 </resources>

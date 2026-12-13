@@ -5,4 +5,7 @@
     <string name="scanpay_close">Close scanner</string>
     <string name="scanpay_flash_on">Flash on</string>
     <string name="scanpay_flash_off">Flash off</string>
+    <string name="scanpay_gallery">From gallery</string>
+    <string name="scanpay_no_qr_in_image">No QR code found in this image</string>
+    <string name="scanpay_image_error">Could not read that image</string>
 </resources>

@@ -969,9 +969,12 @@ export const ml: Strings = {
     safety:
       'PayPlan നിങ്ങളുടെ UPI PIN കാണുന്നില്ല, പണം നീക്കുന്നുമില്ല. പണമടയ്ക്കുന്നത് നിങ്ങളുടെ UPI ആപ്പിലാണ്.',
     scan: 'UPI QR സ്കാൻ ചെയ്യൂ',
+    fromGallery: 'ഗാലറിയിൽ നിന്ന് QR എടുക്കൂ',
     openSettings: 'ഫോൺ സെറ്റിങ്സ് തുറക്കുക',
     problems: {
       not_upi: 'ഈ QR ഒരു UPI പേയ്‌മെന്റ് കോഡ് അല്ല. കടയുടെ UPI QR നോക്കൂ.',
+      no_qr:
+        'ആ ചിത്രത്തിൽ QR കോഡ് കണ്ടില്ല. UPI QR ഉള്ള ഒരു ചിത്രം തിരഞ്ഞെടുക്കൂ.',
       camera_denied:
         'PayPlan-ന് ക്യാമറ അനുമതി നൽകിയിട്ടില്ല. UPI QR സ്കാൻ ചെയ്യാൻ ക്യാമറ അനുമതി നൽകൂ.',
       no_scanner:

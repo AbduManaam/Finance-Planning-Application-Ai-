@@ -956,9 +956,12 @@ export const en = {
     safety:
       'PayPlan never sees your UPI PIN and never moves money. You pay in your UPI app.',
     scan: 'Scan a UPI QR',
+    fromGallery: 'Choose QR from gallery',
     openSettings: 'Open phone settings',
     problems: {
       not_upi: 'This QR is not a UPI payment code. Try the shop’s UPI QR.',
+      no_qr:
+        'No QR code was found in that image. Pick a photo or screenshot with a UPI QR.',
       camera_denied:
         'Camera access is off for PayPlan. Allow camera permission to scan a UPI QR.',
       no_scanner:
