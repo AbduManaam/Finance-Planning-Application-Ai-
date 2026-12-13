@@ -16,6 +16,7 @@ import {
   useColors,
   useFont,
 } from '../../../ui';
+import { VoiceListeningSheet } from '../components/VoiceListeningSheet';
 import { monthLabel, ruleName } from '../components/text';
 import {
   useAsk,
@@ -513,10 +514,26 @@ export function AskScreen({
           onChange={ask.setPersona}
         />
       </View>
-      {voiceFailed ? (
-        <AppText testID="ask-voice-failed" variant="labelMedium" color="error">
-          {s.ask.voiceFailed}
-        </AppText>
+      {voiceFailed || ask.voiceProblem ? (
+        <View style={styles.answer}>
+          <AppText
+            testID="ask-voice-failed"
+            variant="labelMedium"
+            color="error"
+          >
+            {ask.voiceProblem
+              ? s.home.voiceErrors[ask.voiceProblem]
+              : s.ask.voiceFailed}
+          </AppText>
+          {ask.voiceProblem === 'permission_denied' ? (
+            <Button
+              testID="ask-voice-open-settings"
+              variant="secondary"
+              label={s.home.voiceOpenSettings}
+              onPress={ask.openVoiceSettings}
+            />
+          ) : null}
+        </View>
       ) : null}
       {ask.loading ? (
         <AppText variant="labelMedium" color="onSurfaceVariant">
@@ -607,6 +624,15 @@ export function AskScreen({
       <AppText variant="labelMedium" color="onSurfaceVariant">
         {s.ask.note}
       </AppText>
+      {ask.listening ? (
+        <VoiceListeningSheet
+          visible
+          hint={s.ask.listeningHint}
+          partial={ask.partial}
+          onStop={ask.stopListening}
+          onCancel={ask.cancelListening}
+        />
+      ) : null}
     </Screen>
   );
 }

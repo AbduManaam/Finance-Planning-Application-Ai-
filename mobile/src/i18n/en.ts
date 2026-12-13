@@ -627,6 +627,7 @@ export const en = {
     styles: { pro: 'Pro', buddy: 'Buddy' },
     voice: 'Speak',
     listening: 'Listening…',
+    listeningHint: 'Ask a question about your plan.',
     voiceFailed: 'Voice is not available on this phone. Please type.',
     readAloud: 'Read aloud',
     chips: {
@@ -738,7 +739,20 @@ export const en = {
     addSpend: 'Add a spend',
     addByVoice: 'Add by voice',
     listening: 'Listening… say it like “Spent 200 on tea”',
+    voiceSheetTitle: 'Listening…',
+    voiceSpeakNow: 'Speak now…',
+    voiceDone: 'Use what I said',
     voiceMissed: 'Didn’t catch that. Try again, or add it by typing.',
+    voiceErrors: {
+      permission_denied:
+        'Microphone access is off for PayPlan. Allow microphone permission to speak.',
+      no_speech: 'Didn’t catch that. Try again, or add it by typing.',
+      network:
+        'Voice needs an internet connection or an offline speech pack in phone Settings.',
+      unavailable:
+        'Voice recognition is not ready right now. Please type instead.',
+    },
+    voiceOpenSettings: 'Open phone settings',
     voiceCheck: 'Check what we heard, then tap Add.',
     addSpendHint: 'Paid in cash or anywhere else? Add it here.',
     amount: 'Amount',

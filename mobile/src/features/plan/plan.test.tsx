@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { SpeechError, type Speech } from '../../core/speech';
 import { PayPlanStore } from '../../core/store/store';
 import { PlanMath } from '../../domain/plan';
 import recorded from '../../test/arjunEngine.json';
@@ -388,6 +389,69 @@ test('home: no Add by voice where the phone cannot listen (FR-26)', async () => 
   expect(
     tree.root.findAll(n => n.props.testID === 'add-by-voice'),
   ).toHaveLength(0);
+});
+
+test('home: live listening sheet streams partials, supports stop/cancel, and surfaces mic permission error', async () => {
+  let resolveListen: (text: string | null) => void = () => {};
+  let onPartialCb: (t: string) => void = () => {};
+  const openSettings = jest.fn(async () => {});
+  const speech: Speech = {
+    canListen: () => true,
+    listen: jest.fn(
+      () =>
+        new Promise<string | null>(resolve => {
+          resolveListen = resolve;
+        }),
+    ),
+    stopListening: jest.fn(() => resolveListen('Spent 500 on tea')),
+    cancelListening: jest.fn(() => resolveListen(null)),
+    onPartial: listener => {
+      onPartialCb = listener;
+      return () => {};
+    },
+    openSettings,
+    speak: jest.fn(),
+    stopSpeaking: jest.fn(),
+  };
+
+  const { tree } = await render(
+    <HomeScreen speech={speech} />,
+    arjunWithPlan(),
+  );
+  await act(async () => {
+    tree.root.findByProps({ testID: 'add-by-voice' }).props.onPress();
+  });
+  expect(shown(tree, 'voice-partial')).toBe('Speak now…');
+
+  await act(async () => {
+    onPartialCb('Spent 500');
+  });
+  expect(shown(tree, 'voice-partial')).toBe('Spent 500');
+
+  await press(tree, 'voice-stop');
+  expect(speech.stopListening).toHaveBeenCalledTimes(1);
+  expect(
+    tree.root.find(n => n.props.testID === 'spend-amount-input').props.value,
+  ).toBe('500');
+  await press(tree, 'save-spend');
+
+  // Cancel dismisses cleanly with no error shown.
+  await act(async () => {
+    tree.root.findByProps({ testID: 'add-by-voice' }).props.onPress();
+  });
+  await press(tree, 'voice-cancel');
+  expect(
+    tree.root.findAll(n => n.props.testID === 'voice-missed'),
+  ).toHaveLength(0);
+
+  // Mic denied shows message + Open phone settings button.
+  (speech.listen as jest.Mock).mockRejectedValueOnce(
+    new SpeechError('permission_denied'),
+  );
+  await press(tree, 'add-by-voice');
+  expect(shown(tree, 'voice-missed')).toContain('Microphone access is off');
+  await press(tree, 'voice-open-settings');
+  expect(openSettings).toHaveBeenCalledTimes(1);
 });
 
 test('home: a plan chosen part-way through the pay month shares Spend by the days left (FR-36)', async () => {

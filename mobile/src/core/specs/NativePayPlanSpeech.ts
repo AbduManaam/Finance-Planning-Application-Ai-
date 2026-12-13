@@ -1,21 +1,27 @@
-import type { TurboModule } from 'react-native';
+import type { CodegenTypes, TurboModule } from 'react-native';
 import { TurboModuleRegistry } from 'react-native';
 
 /**
- * Native binding to the phone's own speech (FR-59): on-device speech
- * recognition for a question and text-to-speech for the reply. Implemented in
- * Kotlin by PayPlanSpeechModule. Audio never leaves the phone: listening
- * works only where Android has an on-device recogniser (Android 12+).
+ * Native binding to the phone's own speech (FR-26, FR-59): speech
+ * recognition (preferring Android 12+ on-device recognition with fallback to
+ * standard Android speech recognition when needed) and text-to-speech for the
+ * reply. Implemented in Kotlin by PayPlanSpeechModule.
  */
 export interface Spec extends TurboModule {
-  /** True when an on-device recogniser is available. */
+  /** True when on-device or standard Android speech recognition is available. */
   canListen(): boolean;
   /**
-   * Listens once (needs the microphone permission) and resolves with the
-   * recognised text, or null when nothing was heard or it failed.
+   * Listens once (needs the microphone permission), emitting live partials on
+   * [onPartial] and resolving with recognised text (or null when cancelled).
+   * Rejects with `permission_denied`, `no_speech`, `network`, or `unavailable`.
    */
   listen(language: string): Promise<string | null>;
+  /** Stops capturing and asks Android to finalise what was heard so far. */
   stopListening(): void;
+  /** Cancels the current listening session and resolves `listen` with null. */
+  cancelListening(): void;
+  /** Live partial transcripts during recognition. */
+  readonly onPartial: CodegenTypes.EventEmitter<string>;
   /** Reads the text aloud with the phone's own voice. */
   speak(text: string, language: string): void;
   stopSpeaking(): void;

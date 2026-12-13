@@ -1,54 +1,60 @@
-import { useCallback, useState } from 'react';
-import { speech as phoneSpeech, type Speech } from '../../../core/speech';
+import { useCallback } from 'react';
+import {
+  speech as phoneSpeech,
+  type Speech,
+  type SpeechProblem,
+} from '../../../core/speech';
 import type { Language } from '../../../core/store';
 import {
   parseSpokenSpend,
   type SpokenSpend,
 } from '../../../domain/spokenSpend';
+import { useSpeechCapture } from './useSpeechCapture';
 
-export type { Speech } from '../../../core/speech';
+export type { Speech, SpeechProblem } from '../../../core/speech';
 export type { SpokenSpend } from '../../../domain/spokenSpend';
 
 export interface VoiceSpend {
-  /** False where the phone has no on-device recogniser: Add by voice is hidden. */
+  /** False only when the phone has neither an on-device nor a standard speech service. */
   canListen: boolean;
   listening: boolean;
-  /** Nothing was heard, or the microphone was refused. */
+  /** Live partial transcript while listening. */
+  partial: string;
+  /** Problem from the latest attempt, or null if succeeded or cancelled. */
+  problem: SpeechProblem | null;
+  /** Backward-compatible boolean alias for `problem === 'no_speech'`. */
   missed: boolean;
   /**
-   * Listens once and reads the spend; null when nothing was heard. Nothing
-   * is saved: the Add spend sheet opens filled in (FR-26).
+   * Listens once and reads the spend; null when cancelled or nothing was heard.
+   * Nothing is saved: the Add spend sheet opens filled in (FR-26).
    */
   listen(language: Language): Promise<SpokenSpend | null>;
+  stop(): void;
+  cancel(): void;
+  openSettings(): void;
 }
 
-/** "Spent 200 on tea" by voice, with the phone's on-device speech (FR-26, FR-59). */
+/** "Spent 200 on tea" by voice, with Android speech recognition (FR-26, FR-59). */
 export function useVoiceSpend(speech: Speech = phoneSpeech): VoiceSpend {
-  const [canListen] = useState(() => speech.canListen());
-  const [listening, setListening] = useState(false);
-  const [missed, setMissed] = useState(false);
+  const cap = useSpeechCapture(speech);
 
   const listen = useCallback(
     async (language: Language) => {
-      if (!canListen || listening) {
-        return null;
-      }
-      setListening(true);
-      setMissed(false);
-      let heard: string | null = null;
-      try {
-        heard = await speech.listen(language);
-      } finally {
-        setListening(false);
-      }
-      if (heard === null || heard.trim() === '') {
-        setMissed(true);
-        return null;
-      }
-      return parseSpokenSpend(heard);
+      const heard = await cap.capture(language);
+      return heard === null ? null : parseSpokenSpend(heard);
     },
-    [canListen, listening, speech],
+    [cap],
   );
 
-  return { canListen, listening, missed, listen };
+  return {
+    canListen: cap.canListen,
+    listening: cap.listening,
+    partial: cap.partial,
+    problem: cap.problem,
+    missed: cap.problem === 'no_speech',
+    listen,
+    stop: cap.stop,
+    cancel: cap.cancel,
+    openSettings: cap.openSettings,
+  };
 }

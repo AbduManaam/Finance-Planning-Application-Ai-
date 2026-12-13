@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — reliable voice input with live feedback & error messages (FR-26, FR-59)
+
+- Added a shared **Voice listening sheet** (`VoiceListeningSheet`) for both **Add by voice** (Home) and **Speak** (Ask), showing live partial words (`onPartial`), a **Use what I said** stop button, and a **Cancel** button.
+- Surfaced specific voice errors (microphone off with **Open phone settings**, nothing heard, network/speech pack missing, unavailable) instead of silently failing.
+- Updated `PayPlanSpeechModule` to try Android 12+ on-device recognition first and automatically fall back to standard Android `SpeechRecognizer` when an offline speech pack or on-device recognizer fails.
+
 ## Unreleased — Scan & Pay in-app CameraX scanner (FR-68)
 
 - Replaced Play services' external `play-services-code-scanner` (`barcode_ui`) with a built-in native `QrScannerActivity` backed by **CameraX** (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) and **bundled ML Kit** (`com.google.mlkit:barcode-scanning`), eliminating Play services dynamic module crashes on sideloaded preview APKs.

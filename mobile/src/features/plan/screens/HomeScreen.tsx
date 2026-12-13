@@ -18,6 +18,7 @@ import {
 import { BucketList } from '../components/BucketList';
 import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
+import { VoiceListeningSheet } from '../components/VoiceListeningSheet';
 import { ruleName } from '../components/text';
 import type { SetupItem } from '../hooks/useFinishSetup';
 import {
@@ -299,14 +300,24 @@ export function HomeScreen({
           }}
         />
       ) : null}
-      {voice.missed ? (
-        <AppText
-          testID="voice-missed"
-          variant="bodyMedium"
-          color="onSurfaceVariant"
-        >
-          {s.home.voiceMissed}
-        </AppText>
+      {voice.problem ? (
+        <View style={styles.card}>
+          <AppText
+            testID="voice-missed"
+            variant="bodyMedium"
+            color="onSurfaceVariant"
+          >
+            {s.home.voiceErrors[voice.problem]}
+          </AppText>
+          {voice.problem === 'permission_denied' ? (
+            <Button
+              testID="voice-open-settings"
+              variant="secondary"
+              label={s.home.voiceOpenSettings}
+              onPress={voice.openSettings}
+            />
+          ) : null}
+        </View>
       ) : null}
       {onAsk ? (
         <Button
@@ -446,6 +457,15 @@ export function HomeScreen({
           return ok;
         }}
       />
+      {voice.listening ? (
+        <VoiceListeningSheet
+          visible
+          hint={s.home.listening}
+          partial={voice.partial}
+          onStop={voice.stop}
+          onCancel={voice.cancel}
+        />
+      ) : null}
     </Screen>
   );
 }
