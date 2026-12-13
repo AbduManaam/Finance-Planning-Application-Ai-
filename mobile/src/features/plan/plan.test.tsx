@@ -767,3 +767,49 @@ test('PlanProvider reloads when inputs change in the store', async () => {
   });
   expect(shown(tree!, 'plan-breakdown')).toContain('₹20,000 left to plan.');
 });
+
+test('home: ATM Cash wallet displays cash left separately from Spend budget (FR-35)', async () => {
+  const fake = fakeStoreTransport(structuredClone(arjunWithPlan()));
+  const baseTransport = fake.transport;
+  const walletTransport = {
+    call: async (method: string, request: string) =>
+      method === 'sms.cashWallet'
+        ? JSON.stringify({
+            result: {
+              deposits: [200000],
+              cashSpends: [50000],
+              withdrawals: [],
+            },
+          })
+        : baseTransport.call(method, request),
+  };
+  const walletMath = new PlanMath(recordedEngine());
+  const origSpendStatus = walletMath.spendStatus.bind(walletMath);
+  walletMath.spendStatus = async (
+    budget: number,
+    spends: number[],
+    daysLeft: number,
+  ) => {
+    if (spends.length === 1 && (budget === 0 || budget === 200000)) {
+      const spent = spends[0];
+      const spendLeft = budget - spent;
+      return { spent, spendLeft, daily: spendLeft };
+    }
+    return origSpendStatus(budget, spends, daysLeft);
+  };
+  let tree: Renderer | undefined;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanProvider
+        store={new PayPlanStore(walletTransport)}
+        math={walletMath}
+        today={NOV_15}
+      >
+        <HomeScreen />
+      </PlanProvider>,
+    );
+  });
+  expect(shown(tree!, 'home-left')).toBe('₹20,250 left of ₹20,250 to spend');
+  expect(shown(tree!, 'cash-wallet-left')).toBe('₹1,500 cash left in hand');
+  expect(text(tree!)).toContain('₹2,000 from ATM · ₹500 spent in cash');
+});

@@ -184,6 +184,7 @@ private fun FixedCostEntity.toModel() =
         repeatMonths = repeatMonths,
         paidFromIncomeId = paidFromIncomeId,
         endsOnEpochDay = endsOnEpochDay,
+        nextDueYearMonth = nextDueYearMonth,
     )
 
 private fun FixedCost.toEntity() =
@@ -196,6 +197,7 @@ private fun FixedCost.toEntity() =
         repeatMonths = repeatMonths,
         paidFromIncomeId = paidFromIncomeId,
         endsOnEpochDay = endsOnEpochDay,
+        nextDueYearMonth = if (repeatMonths == 1) null else nextDueYearMonth,
     )
 
 private fun GoalEntity.toModel() =

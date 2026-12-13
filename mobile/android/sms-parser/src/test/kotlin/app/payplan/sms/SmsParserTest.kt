@@ -75,4 +75,40 @@ class SmsParserTest {
         val result = parser.parse(debit.copy(body = "Sent Rs.10 From HDFC Bank A/C *1234 To $name On 10/12/26")) as SmsResult.Transaction
         assertEquals(SmsParser.MAX_COUNTERPARTY, result.counterparty!!.length)
     }
+
+    @Test
+    fun atmWithdrawalsAreClassifiedAsAtmNotFailedOrCreditCard() {
+        val sbiAtm =
+            parser.parse(
+                Sms("VM-ATMSBI", "Dear Customer, transaction number 1234 for Rs.2000.00 by SBI Debit Card X1234 done at ATM on 09Dec26.", 1_000L),
+            ) as SmsResult.Transaction
+        assertEquals(Direction.Debit, sbiAtm.direction)
+        assertEquals(TxnKind.Normal, sbiAtm.kind)
+        assertEquals(SmsInstrument.Atm, sbiAtm.instrument)
+        assertEquals(200_000L, sbiAtm.amountPaise)
+
+        val failedAtm =
+            parser.parse(
+                Sms("VM-ATMSBI", "ATM withdrawal of Rs.2000.00 on Card X1234 failed on 09Dec26.", 1_000L),
+            ) as SmsResult.Transaction
+        assertEquals(TxnKind.Failed, failedAtm.kind)
+        assertEquals(SmsInstrument.Bank, failedAtm.instrument)
+    }
+
+    @Test
+    fun creditCardSwipesCountOnSwipeDateAndBillPaymentsSkipDoubleCounting() {
+        val swipe =
+            parser.parse(
+                Sms("VM-ICICIB", "INR 3,499.00 spent using ICICI Bank Card XX7001 on 06-Dec-26 on AMAZON. Avl Limit: INR 96,501.00.", 1_000L),
+            ) as SmsResult.Transaction
+        assertEquals(Direction.Debit, swipe.direction)
+        assertEquals(TxnKind.Normal, swipe.kind)
+        assertEquals(SmsInstrument.CreditCard, swipe.instrument)
+
+        val bill =
+            parser.parse(
+                Sms("VM-HDFCBK", "Rs.3,499.00 debited from A/c XX1234 towards ICICI Credit Card XX7001 bill payment.", 1_000L),
+            )
+        assertEquals(SkipReason.OwnTransfer, (bill as SmsResult.Skipped).reason)
+    }
 }

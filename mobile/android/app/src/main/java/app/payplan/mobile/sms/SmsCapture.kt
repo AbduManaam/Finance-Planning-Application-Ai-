@@ -8,6 +8,7 @@ import app.payplan.core.data.sms.CapturedSms
 import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.core.data.sms.SmsDirection
 import app.payplan.core.data.sms.SmsInbox
+import app.payplan.core.data.sms.SmsInstrument
 import app.payplan.core.data.sms.SmsKind
 import app.payplan.core.data.sms.SmsStatus
 import app.payplan.core.data.sms.SmsTxn
@@ -16,6 +17,7 @@ import app.payplan.sms.Sms
 import app.payplan.sms.SmsParser
 import app.payplan.sms.SmsResult
 import app.payplan.sms.TxnKind
+import app.payplan.sms.SmsInstrument as ParserInstrument
 import java.time.Clock
 
 /**
@@ -69,6 +71,12 @@ class SmsCapture(
                         counterparty = result.counterparty,
                         accountLast4 = result.accountLast4,
                         sentAtEpochMs = result.sentAtMillis,
+                        instrument =
+                            when (result.instrument) {
+                                ParserInstrument.Bank -> SmsInstrument.Bank
+                                ParserInstrument.Atm -> SmsInstrument.Atm
+                                ParserInstrument.CreditCard -> SmsInstrument.CreditCard
+                            },
                     )
             }
     }

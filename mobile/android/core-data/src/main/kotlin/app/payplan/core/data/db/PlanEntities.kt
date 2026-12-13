@@ -45,6 +45,8 @@ data class FixedCostEntity(
     val repeatMonths: Int,
     val paidFromIncomeId: Long?,
     val endsOnEpochDay: Long?,
+    /** Optional anchor YYYYMM for non-monthly bills (`repeatMonths > 1`) so FR-43 reminders fire on time. */
+    val nextDueYearMonth: Int? = null,
 )
 
 /** FR-14. `priority` 1 is filled first. Added in schema v3. */

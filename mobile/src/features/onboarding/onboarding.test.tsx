@@ -288,6 +288,32 @@ test('fixed costs: a yearly cost shows its monthly set-aside from the engine (FR
   ]);
 });
 
+test('fixed costs: a non-monthly cost saves the chosen due month for reminders (FR-43)', async () => {
+  const { tree, fake } = await render(
+    <FixedCostsScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    fakeStoreTransport(),
+    new PlanMath(recordedEngine()),
+  );
+  const now = new Date();
+  const nextYm = now.getFullYear() * 100 + (now.getMonth() + 1);
+  await press(tree, 'preset-own');
+  await type(tree, 'cost-name', 'Insurance');
+  await type(tree, 'cost-amount', '12000');
+  await type(tree, 'cost-due', '15');
+  await press(tree, 'repeat-12');
+  await press(tree, 'cost-due-month');
+  await press(tree, `month-${nextYm}`);
+  await press(tree, 'set-date');
+  await press(tree, 'save-cost');
+  expect(fake.state.fixedCosts).toEqual([
+    expect.objectContaining({
+      name: 'Insurance',
+      repeatMonths: 12,
+      nextDueYearMonth: nextYm,
+    }),
+  ]);
+});
+
 const ids = (tree: Renderer, id: string) =>
   tree.root.findAll(n => n.props.testID === id && n.props.onPress).length;
 

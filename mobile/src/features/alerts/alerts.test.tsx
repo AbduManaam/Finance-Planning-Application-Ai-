@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { I18nProvider } from '../../i18n';
 import { AlertsScreen, clock } from './screens/AlertsScreen';
@@ -145,12 +146,30 @@ test('a saved choice is shown again, keeping what the alerts remembered', async 
   expect(saved().settings.salary).toBe(false);
 });
 
-test('with notifications off, the screen says so and opens the phone settings', async () => {
+test('with notifications off, the screen says so and opens the phone settings, then replans when allowed', async () => {
   mockPhone.allowed = false;
-  const tree = await render();
-  // Android below 13 has no prompt: the phone's own settings open instead.
-  await press(tree, 'alerts-allow');
-  expect(mockPhone.settingsOpened).toBe(1);
+  let listener: ((state: string) => void) | null = null;
+  const origAddListener = AppState.addEventListener;
+  AppState.addEventListener = ((_ev: any, fn: any) => {
+    listener = fn;
+    return { remove: jest.fn() };
+  }) as typeof AppState.addEventListener;
+  try {
+    const onChanged = jest.fn();
+    const tree = await render(onChanged);
+    // Android below 13 has no prompt: the phone's own settings open instead.
+    await press(tree, 'alerts-allow');
+    expect(mockPhone.settingsOpened).toBe(1);
+    expect(onChanged).not.toHaveBeenCalled();
+
+    mockPhone.allowed = true;
+    await act(async () => {
+      listener?.('active');
+    });
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  } finally {
+    AppState.addEventListener = origAddListener;
+  }
 });
 
 test('Malayalam strings are used', async () => {

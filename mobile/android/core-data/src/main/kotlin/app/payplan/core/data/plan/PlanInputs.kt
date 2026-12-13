@@ -162,6 +162,7 @@ data class FixedCost(
     val repeatMonths: Int = 1,
     val paidFromIncomeId: Long? = null,
     val endsOnEpochDay: Long? = null,
+    val nextDueYearMonth: Int? = null,
 ) {
     fun validate(): List<InputProblem> =
         buildList {
@@ -169,6 +170,9 @@ data class FixedCost(
             addAll(amountProblems(amountPaise))
             if (dueDay !in DAYS) add(InputProblem.DueDayOutOfRange)
             if (repeatMonths !in REPEAT_MONTHS) add(InputProblem.RepeatNotSupported)
+            if (nextDueYearMonth != null && !isValidYearMonth(nextDueYearMonth)) {
+                add(InputProblem.TargetMonthInvalid)
+            }
         }
 
     companion object {
@@ -216,16 +220,14 @@ data class Goal(
             if (savedPaise > targetPaise) add(InputProblem.SavedAboveTarget)
             if (targetYearMonth != null && !isValidYearMonth(targetYearMonth)) add(InputProblem.TargetMonthInvalid)
         }
-
-    private companion object {
-        val YEARS = 2000..2100
-        val MONTHS = 1..12
-        const val MONTH_DIGITS = 100 // YYYYMM: the month is the last two digits
-
-        /** YYYYMM with a real month (the engine's YearMonth). Whether it is in the future is checked in M4. */
-        fun isValidYearMonth(value: Int) = value / MONTH_DIGITS in YEARS && value % MONTH_DIGITS in MONTHS
-    }
 }
+
+private val YEAR_RANGE = 2000..2100
+private val MONTH_RANGE = 1..12
+private const val MONTH_DIGITS = 100 // YYYYMM: the month is the last two digits
+
+/** YYYYMM with a real month. */
+private fun isValidYearMonth(value: Int) = value / MONTH_DIGITS in YEAR_RANGE && value % MONTH_DIGITS in MONTH_RANGE
 
 private val DAYS = 1..31
 

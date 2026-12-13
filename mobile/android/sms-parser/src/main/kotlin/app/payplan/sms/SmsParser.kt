@@ -26,6 +26,15 @@ enum class TxnKind {
     Failed,
 }
 
+/** What kind of payment channel produced the bank SMS (FR-35). */
+enum class SmsInstrument {
+    Bank,
+    /** ATM cash withdrawal: moves into the Cash Wallet rather than counting as spent. */
+    Atm,
+    /** Credit card swipe: counts on the swipe date. */
+    CreditCard,
+}
+
 enum class SkipReason {
     UnknownSender,
     Promotional,
@@ -49,6 +58,7 @@ sealed interface SmsResult {
         val accountLast4: String?,
         val sentAtMillis: Long,
         override val smsHash: String,
+        val instrument: SmsInstrument = SmsInstrument.Bank,
     ) : SmsResult
 
     /** A known bank's money SMS in a format the rules cannot read (NFR-6). */
@@ -79,6 +89,9 @@ class SmsParser(
     private val reversal = wordsRegex(rules.reversalWords)
     private val failed = wordsRegex(rules.failedWords)
     private val ownTransfer = wordsRegex(rules.ownTransferWords)
+    private val atm = wordsRegex(rules.atmWords)
+    private val creditCard = wordsRegex(rules.creditCardWords)
+    private val cardBill = wordsRegex(rules.cardBillWords)
     private val balance = Regex("""\b(?:${rules.balanceWords.joinToString("|") { Regex.escape(it) }})\b[^0-9]{0,24}$""")
 
     /**
@@ -114,6 +127,9 @@ class SmsParser(
             return SmsResult.Skipped(SkipReason.Promotional, hash)
         }
         if (ownTransfer.containsMatchIn(text)) return SmsResult.Skipped(SkipReason.OwnTransfer, hash)
+        if (!isRefund && !isReversal && !isFailed && isCardBillPayment(text)) {
+            return SmsResult.Skipped(SkipReason.OwnTransfer, hash)
+        }
 
         // No amount and no account: a notice ("your debit card will expire").
         val amount =
@@ -147,6 +163,12 @@ class SmsParser(
         if (accounts.drop(1).any { it in ownAccounts && it != own }) {
             return SmsResult.Skipped(SkipReason.OwnTransfer, hash)
         }
+        val instrument =
+            when {
+                direction == Direction.Debit && kind == TxnKind.Normal && atm.containsMatchIn(text) -> SmsInstrument.Atm
+                creditCard.containsMatchIn(text) -> SmsInstrument.CreditCard
+                else -> SmsInstrument.Bank
+            }
         return SmsResult.Transaction(
             direction = direction,
             kind = kind,
@@ -155,8 +177,13 @@ class SmsParser(
             accountLast4 = own,
             sentAtMillis = sms.sentAtMillis,
             smsHash = hash,
+            instrument = instrument,
         )
     }
+
+    private fun isCardBillPayment(text: String): Boolean =
+        cardBill.containsMatchIn(text) ||
+            (creditCard.containsMatchIn(text) && CARD_BILL_ACTION.containsMatchIn(text))
 
     /** The first amount that is not a balance or a limit, in paise. */
     private fun amountIn(text: String): Long? =
@@ -188,6 +215,7 @@ class SmsParser(
         private val VPA = Regex("""(?<![\w.])([a-z0-9][a-z0-9._-]+@[a-z]{2,})(?![\w@])""", RegexOption.IGNORE_CASE)
         private val PAYEE_CREDITED = Regex(""";\s*([A-Za-z][A-Za-z0-9 .&'-]{1,40}?)\s+credited\b""")
         private val SENTENCE_GLUE = Regex("""\.(?=[A-Z])""")
+        private val CARD_BILL_ACTION = Regex("""\b(?:bill|bill payment|payment towards|payment received towards)\b""")
         private val DEBIT_MARKERS = setOf("to", "at", "towards", "on")
         private val CREDIT_MARKERS = setOf("from", "by")
         private val HONORIFICS = setOf("mr", "mrs", "ms", "shri", "smt", "m/s")

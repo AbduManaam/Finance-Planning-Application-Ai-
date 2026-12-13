@@ -64,6 +64,7 @@ const words: AlertWords = {
   salary: () => ['salary', ''],
   bill: (name, amount, due) => [`bill ${name}`, `${amount} ${due}`],
   weekly: (spent, left, daily) => ['weekly', `${spent} ${left} ${daily}`],
+  smsUnsorted: () => ['sms unsorted', 'unsorted'],
 };
 
 const month = (over: Partial<MonthState> = {}): MonthState => ({
@@ -92,6 +93,7 @@ const plan = (input: {
   memory?: AlertMemory;
   month?: MonthState;
   fixedCosts?: FixedCost[];
+  smsEnabled?: boolean;
 }) =>
   planAlerts({
     settings: DEFAULT_ALERT_SETTINGS,
@@ -146,7 +148,7 @@ test('limit levels: 80% and 100% (FR-42)', () => {
   expect(limitLevel(140)).toBe(100);
 });
 
-test('bill due days: monthly costs only, short months use the last day, end dates respected', () => {
+test('bill due days: monthly costs and anchored 2/3/6/12-month costs step forward cleanly', () => {
   const cost = (id: number, dueDay: number, over: Partial<FixedCost> = {}) => ({
     ...ARJUN.fixedCosts[0],
     id,
@@ -156,9 +158,16 @@ test('bill due days: monthly costs only, short months use the last day, end date
   const due = billDueDays(
     [
       cost(1, 31),
+      // No anchor month: still skipped so old costs without a due month stay safe.
       cost(2, 5, { repeatMonths: 3 }),
       // Ends 31 January 2027 (epoch day 20849).
       cost(3, 10, { endsOnEpochDay: 20849 }),
+      // Quarterly from Dec 2026 -> due Mar 2027 (not Jan/Feb).
+      cost(4, 15, { repeatMonths: 3, nextDueYearMonth: 202612 }),
+      // Yearly anchored in Apr 2027 -> not due yet in Jan–Mar.
+      cost(5, 20, { repeatMonths: 12, nextDueYearMonth: 202704 }),
+      // Every 2 months from Feb 2027 on day 30 -> clamped to 28 Feb 2027.
+      cost(6, 30, { repeatMonths: 2, nextDueYearMonth: 202702 }),
     ],
     '2027-01-12',
     '2027-03-15',
@@ -166,6 +175,8 @@ test('bill due days: monthly costs only, short months use the last day, end date
   expect(due.map(d => `${d.cost.id} ${d.due}`)).toEqual([
     '1 2027-01-31',
     '1 2027-02-28',
+    '6 2027-02-28',
+    '4 2027-03-15',
   ]);
 });
 
@@ -367,6 +378,30 @@ describe('weekly summary (FR-43)', () => {
       ['weekly:2027-01-03', '0 1325000 331200'],
     ]);
     expect(r?.scheduled[0].fireAt).toBe(
+      new Date(2026, 11, 20, 19, 0).getTime(),
+    );
+  });
+});
+
+describe('weekly unsorted SMS reminder (FR-33)', () => {
+  test('schedules Sunday 7 PM reminders when SMS tracking is enabled', async () => {
+    const off = await plan({
+      now: new Date(2026, 11, 18, 12, 0),
+      settings: only({}),
+    });
+    expect(off?.scheduled).toEqual([]);
+
+    const on = await plan({
+      now: new Date(2026, 11, 18, 12, 0),
+      settings: only({}),
+      smsEnabled: true,
+    });
+    expect(on?.scheduled.map(a => [a.id, a.kind])).toEqual([
+      ['sms_unsorted:2026-12-20', 'sms_unsorted'],
+      ['sms_unsorted:2026-12-27', 'sms_unsorted'],
+      ['sms_unsorted:2027-01-03', 'sms_unsorted'],
+    ]);
+    expect(on?.scheduled[0].fireAt).toBe(
       new Date(2026, 11, 20, 19, 0).getTime(),
     );
   });

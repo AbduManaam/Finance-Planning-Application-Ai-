@@ -19,6 +19,7 @@ import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.plan.PlanVersion
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.scanpay.ScanPayment
+import app.payplan.core.data.sms.CashWalletData
 import app.payplan.core.data.sms.SmsTxn
 import org.json.JSONArray
 import org.json.JSONObject
@@ -131,6 +132,7 @@ internal fun FixedCost.toJson(): JSONObject =
         .put("repeatMonths", repeatMonths)
         .put("paidFromIncomeId", paidFromIncomeId.orNull())
         .put("endsOnEpochDay", endsOnEpochDay.orNull())
+        .put("nextDueYearMonth", nextDueYearMonth.orNull())
 
 internal fun JSONObject.toFixedCost(): FixedCost =
     FixedCost(
@@ -142,6 +144,7 @@ internal fun JSONObject.toFixedCost(): FixedCost =
         repeatMonths = optionalInt("repeatMonths") ?: 1,
         paidFromIncomeId = optionalLong("paidFromIncomeId"),
         endsOnEpochDay = optionalLong("endsOnEpochDay"),
+        nextDueYearMonth = optionalInt("nextDueYearMonth"),
     )
 
 internal fun Goal.toJson(): JSONObject =
@@ -261,6 +264,14 @@ internal fun SmsTxn.toJson(zone: ZoneId): JSONObject =
         .put("status", status.key)
         .put("spend", spend?.toJson() ?: JSONObject.NULL)
         .put("incomeSourceId", incomeSourceId ?: JSONObject.NULL)
+        .put("instrument", instrument.key)
+
+/** Raw Cash Wallet inflows & cash spends; engine computes balance (FR-35). */
+internal fun CashWalletData.toJson(zone: ZoneId): JSONObject =
+    JSONObject()
+        .put("deposits", JSONArray(deposits))
+        .put("cashSpends", JSONArray(cashSpends))
+        .put("withdrawals", withdrawals.toJsonArray { it.toJson(zone) })
 
 internal fun ageBand(value: String?): AgeBand? = value?.let { key(it, "age band", AgeBand::fromKey) }
 

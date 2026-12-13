@@ -28,6 +28,7 @@ data class Rearm(
 /** Pure parts of the alerts, so they run in JVM unit tests. */
 object Alerts {
     const val KIND_SALARY = "salary"
+    const val KIND_SMS_UNSORTED = "sms_unsorted"
 
     /** An alert missed by up to this much (phone off, app updated) still shows. */
     const val LATE_GRACE_MS = 6 * 60 * 60 * 1000L
@@ -85,6 +86,15 @@ object Alerts {
         val since = alert.creditSinceMs ?: return false
         return alert.kind == KIND_SALARY && creditTimesMs.any { it >= since }
     }
+
+    /**
+     * FR-33: the weekly unsorted SMS reminder fires only when SMS tracking
+     * is on and there is at least one waiting or unsorted SMS left to review.
+     */
+    fun skipUnsorted(
+        alert: ScheduledAlert,
+        waitingOrUnsortedCount: Int,
+    ): Boolean = alert.kind == KIND_SMS_UNSORTED && waitingOrUnsortedCount <= 0
 
     /** A stable request code for an alert's alarm. */
     fun requestCode(id: String): Int = id.hashCode()

@@ -159,6 +159,21 @@ export function SmsReviewScreen({
           {s.sms.unsorted(inbox.unsorted)}
         </AppText>
       ) : null}
+      {inbox.unsortedItems.length > 0 ? (
+        <View testID="sms-unsorted-list" style={styles.card}>
+          <AppText variant="titleMedium" accessibilityRole="header">
+            {s.sms.unsortedTitle}
+          </AppText>
+          {inbox.unsortedItems.map(item => (
+            <UnsortedRow
+              key={item.id}
+              item={item}
+              busy={busy}
+              onDismiss={() => answer(item, { kind: 'dismissUnsorted' })}
+            />
+          ))}
+        </View>
+      ) : null}
       {inbox.answered.length > 0 ? (
         <>
           <AppText variant="titleMedium" accessibilityRole="header">
@@ -183,6 +198,39 @@ export function SmsReviewScreen({
   );
 }
 
+function UnsortedRow({
+  item,
+  busy,
+  onDismiss,
+}: {
+  item: SmsItem;
+  busy: boolean;
+  onDismiss: () => void;
+}): React.JSX.Element {
+  const s = useStrings();
+  const line = useItemLine(item);
+  return (
+    <Card testID={`sms-unsorted-${item.id}`} style={styles.card}>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <AppText variant="bodyLarge">{s.sms.unsortedItemTitle}</AppText>
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {line}
+          </AppText>
+        </View>
+        <Button
+          testID={`sms-unsorted-dismiss-${item.id}`}
+          variant="text"
+          label={s.sms.unsortedDismiss}
+          disabled={busy}
+          onPress={onDismiss}
+          style={styles.undo}
+        />
+      </View>
+    </Card>
+  );
+}
+
 function AnsweredRow({
   item,
   busy,
@@ -201,6 +249,7 @@ function AnsweredRow({
       : item.status === 'ignored' ||
         item.status === 'income' ||
         item.status === 'not_in_plan' ||
+        item.status === 'wallet' ||
         item.status === 'done'
       ? s.sms.answers[item.status]
       : '';

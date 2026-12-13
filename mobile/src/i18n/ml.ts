@@ -173,6 +173,12 @@ export const ml: Strings = {
     amount: 'തുക',
     dueDay: 'അടയ്ക്കേണ്ട ദിവസം',
     dueOn: (day: number) => `${day}-ന് അടയ്ക്കണം`,
+    dueMonth: 'അടുത്ത അടയ്ക്കേണ്ട മാസം (ഓർമ്മപ്പെടുത്തലിന്)',
+    pickDueMonth: 'അടുത്ത അടയ്ക്കേണ്ട മാസം തിരഞ്ഞെടുക്കൂ',
+    dueMonthHint: 'അലർട്ടിനായി മാസം തിരഞ്ഞെടുക്കൂ',
+    noDueMonth: 'ഓർമ്മപ്പെടുത്തൽ വേണ്ട — പിന്നീട് നൽകാം',
+    dueOnMonth: (day: number, month: string) =>
+      `${day}-ന് അടയ്ക്കണം (${month})`,
     repeats: 'ആവർത്തനം',
     repeatEvery: {
       1: 'മാസംതോറും',
@@ -807,6 +813,11 @@ export const ml: Strings = {
     recent: 'അടുത്തിടെയുള്ള ചെലവുകൾ',
     noSpends:
       'ഇതുവരെ ചെലവുകളില്ല. ഒന്ന് ചേർത്ത് നിങ്ങളുടെ ദിവസം എങ്ങനെ മാറുന്നു എന്ന് കാണൂ.',
+    cashWalletTitle: 'ക്യാഷ് വാലറ്റ്',
+    cashWalletLeft: (left: string) => `കയ്യിൽ ${left} ക്യാഷ് ബാക്കി`,
+    cashWalletSummary: (atm: string, spent: string) =>
+      `ATM-ൽ നിന്ന് ${atm} · ക്യാഷ് ചെലവ് ${spent}`,
+    cashWalletSpend: '+ ക്യാഷ് ചെലവ്',
     yourPlan: 'നിങ്ങളുടെ പ്ലാൻ',
     yourGoals: 'നിങ്ങളുടെ ലക്ഷ്യങ്ങൾ',
     settings: 'ക്രമീകരണങ്ങൾ',
@@ -893,6 +904,9 @@ export const ml: Strings = {
     weeklyTitle: 'നിങ്ങളുടെ ആഴ്ച',
     weeklyBody: (spent: string, left: string, daily: string) =>
       `ഈ ആഴ്ച ${spent} ചെലവാക്കി. ${left} ബാക്കി, ദിവസം ${daily}.`,
+    smsUnsortedTitle: 'തരംതിരിക്കാത്ത ബാങ്ക് SMS ഉണ്ട്',
+    smsUnsortedBody:
+      'ഒരു കണക്കും വിട്ടുപോകാതിരിക്കാൻ തരംതിരിക്കാത്ത ബാങ്ക് SMS-കൾ പരിശോധിക്കൂ.',
   },
 
   sms: {
@@ -927,6 +941,9 @@ export const ml: Strings = {
     reversal: (amount: string) => `${amount} പേയ്മെന്റ് തിരികെ വന്നു`,
     failed: (amount: string) => `${amount} പേയ്മെന്റ് പരാജയപ്പെട്ടു`,
     account: (last4: string) => `അക്കൗണ്ട് ··${last4}`,
+    creditCardTag: 'ക്രെഡിറ്റ് കാർഡ് · സ്വൈപ്പ് ചെയ്ത ദിവസം എണ്ണും',
+    atmTag: 'ATM പിൻവലിക്കൽ · ക്യാഷ് വാലറ്റിലേക്ക് മാറും',
+    moveToWallet: 'ക്യാഷ് വാലറ്റിലേക്ക് മാറ്റുക',
     whichBucket: 'ഇത് ഏത് ബക്കറ്റിൽ നിന്നാണ്?',
     dontTrack: 'ട്രാക്ക് ചെയ്യേണ്ട',
     neverTrack: (who: string) => `${who} ഇനി ട്രാക്ക് ചെയ്യേണ്ട`,
@@ -950,6 +967,7 @@ export const ml: Strings = {
     answeredTitle: 'അടുത്തിടെ തരംതിരിച്ചവ',
     answers: {
       tracked: (bucket: string) => `${bucket}-ൽ ചേർത്തു`,
+      wallet: 'ക്യാഷ് വാലറ്റിലേക്ക് മാറ്റി',
       ignored: 'ട്രാക്ക് ചെയ്തില്ല',
       income: 'വരുമാനം',
       not_in_plan: 'എന്റെ പ്ലാനിന്റെ ഭാഗമല്ല',
@@ -957,6 +975,9 @@ export const ml: Strings = {
     },
     undo: 'പഴയപടിയാക്കുക',
     notSaved: 'അത് സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+    unsortedTitle: 'തരംതിരിക്കാത്തവ',
+    unsortedItemTitle: 'ബാങ്ക് SMS വായിക്കാനായില്ല',
+    unsortedDismiss: 'കഴിഞ്ഞു',
     unsorted: (n: number) =>
       n === 1
         ? '1 ബാങ്ക് SMS വായിക്കാനായില്ല. ആ ചെലവ് കൈകൊണ്ട് ചേർക്കുക.'

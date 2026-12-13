@@ -1,6 +1,16 @@
 # Changelog
 
- feat/FR-26-spend-payment-method
+## Unreleased — Non-monthly bill reminders & alert delivery-state fix (FR-42, FR-43)
+
+- **Non-monthly bill reminders (FR-43):** Fixed costs repeating every 2, 3, 6, or 12 months can now store their next due month (`nextDueYearMonth`, Room schema v14 `AutoMigration(from = 13, to = 14)`) via `FixedCostSheet`'s month picker and schedule 9 AM day-before reminders in `billDueDays`.
+- **Alert delivery-state fix (FR-42):** `useAlertsSync` now commits 80%/100% limit alerts to `memory.sent` only when notifications are permitted and `device.show` succeeds (and `useAlertSettings` replans automatically when notification permission is granted after returning from phone Settings), preventing critical limit alerts from being marked "sent" and lost while notifications are disabled.
+
+## Unreleased — Bank SMS Duplicate Merge, ATM Cash Wallet, Credit Cards & Weekly Unsorted Reminder (FR-33, FR-34, FR-35)
+
+- **Duplicate Merge (FR-34):** Manual or voice non-cash spends within ±2 hours (`±7,200,000 ms`) of a bank debit SMS for the exact same paise amount automatically merge bi-directionally (manual/voice first or SMS first) into a single spend without double counting. Explicit `cash` spends and ATM withdrawals never auto-merge, and undoing an SMS item preserves the original manual spend.
+- **ATM Cash Wallet & Credit Cards (FR-35):** `sms-parser` (`SmsParser`, `SmsRules`) now classifies ATM withdrawals (`instrument = "atm"`) and Credit Card swipes (`"credit_card"`), while skipping Credit Card bill payments as `OwnTransfer`. ATM withdrawals move to the Cash Wallet (`status = "wallet"`), keeping Spend untouched until Cash spends reduce it; Home displays the Cash Wallet card computed by the Go engine (`math.spendStatus`) with a quick `+ Cash spend` action, while `SmsItemCard` tags Credit Card and ATM SMS clearly.
+- **Weekly Unsorted Reminder (FR-33):** Unreadable bank SMS (`unsorted`) now appear in an Unsorted list in `SmsReviewScreen` with a **Done** dismiss button (`sms.unsorted`, `sms.dismissUnsorted`), and a local Sunday 7 PM reminder (`sms_unsorted`) checks live in `AlertReceiver` so it only notifies when SMS tracking is enabled and unresolved/unsorted items remain (deep-linking to `payplan://sms`). Room schema bumped to v13 (`AutoMigration(from = 12, to = 13)`, `sms_transactions.instrument`).
+
 ## Unreleased — Cash / UPI payment method on spends (FR-26)
 
 - Added optional `paymentMethod` (`cash` / `upi` / `null`) to spends across the encrypted database (`SpendEntity`, Room schema v12 auto-migration), native store JSON bridge (`StoreJson`), and TypeScript models.
@@ -10,7 +20,6 @@
 ## Unreleased — emergency fund + 1 personal goal in v1 (FR-15, FR-92)
 
 - Updated `GoalScreen` so `emergency_fund` does not consume the v1 personal goal slot (`MAX_GOALS_V1 = 1`): users can now keep **Emergency fund + 1 personal goal** (e.g. Manali) in either order while still capping personal goals at 1 in v1 (5 in v2).
- main
 
 ## Unreleased — reliable voice input with live feedback & error messages (FR-26, FR-59)
 

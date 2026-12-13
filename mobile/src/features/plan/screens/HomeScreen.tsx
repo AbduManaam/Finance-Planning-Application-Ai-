@@ -287,6 +287,40 @@ export function HomeScreen({
           </AppText>
         </Card>
       ) : null}
+      {home.cashWallet ? (
+        <Card testID="cash-wallet" style={styles.card}>
+          <AppText variant="titleMedium" accessibilityRole="header">
+            {s.home.cashWalletTitle}
+          </AppText>
+          <AppText testID="cash-wallet-left" variant="titleLarge">
+            {s.home.cashWalletLeft(formatRupees(home.cashWallet.left))}
+          </AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.home.cashWalletSummary(
+              formatRupees(home.cashWallet.total),
+              formatRupees(home.cashWallet.spent),
+            )}
+          </AppText>
+          <Button
+            testID="cash-wallet-spend"
+            variant="secondary"
+            label={s.home.cashWalletSpend}
+            onPress={() => {
+              setHeard(h => ({
+                n: (h?.n ?? 0) + 1,
+                spend: {
+                  amountPaise: null,
+                  note: null,
+                  category: null,
+                  bucket: null,
+                  paymentMethod: 'cash',
+                },
+              }));
+              setAdding(true);
+            }}
+          />
+        </Card>
+      ) : null}
       <Button
         testID="add-spend"
         label={`+ ${s.home.addSpend}`}

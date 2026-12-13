@@ -335,6 +335,11 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'ledger.deleteSpend': r => {
       spends = spends.filter(sp => sp.id !== r.id);
     },
+    'sms.cashWallet': () => ({
+      deposits: [],
+      cashSpends: [],
+      withdrawals: [],
+    }),
     'inputs.setGoalOrder': r => {
       goals = (r.ids as number[]).map((id, i) => ({
         ...goals.find(g => g.id === id)!,
