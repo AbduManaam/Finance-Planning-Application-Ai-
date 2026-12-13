@@ -1,12 +1,37 @@
 import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
+import ReactTestRenderer, { act as rtlAct } from 'react-test-renderer';
 import type { LockTransport } from '../../core/lock';
 import type { Font, Language } from '../../core/store';
+import { I18nProvider } from '../../i18n';
 import { useSettings, type SettingsDeps } from './hooks/useSettings';
+import { SettingsScreen } from './screens/SettingsScreen';
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
 // The default dependencies are TurboModules, which do not exist under Jest.
-jest.mock('../../core/specs/NativePayPlanLock', () => ({}));
-jest.mock('../../core/specs/NativePayPlanStore', () => ({}));
+jest.mock('../../core/specs/NativePayPlanLock', () => ({
+  __esModule: true,
+  default: {
+    isAvailable: () => false,
+    isLocked: () => false,
+    authenticate: async () => false,
+    onLockChanged: () => ({ remove: () => {} }),
+  },
+}));
+jest.mock('../../core/specs/NativePayPlanStore', () => ({
+  __esModule: true,
+  default: {
+    call: jest.fn(async () =>
+      JSON.stringify({
+        ok: true,
+        result: { language: 'en', font: 'system', appLockEnabled: false },
+      }),
+    ),
+    onChanged: jest.fn(),
+  },
+}));
 
 function fakes(opts: {
   available: boolean;
@@ -156,4 +181,36 @@ test('turning the lock off is always allowed, even without a screen lock', async
   expect(calls).toEqual(['lock:false']);
   expect(get().lockEnabled).toBe(false);
   expect(get().explaining).toBe(false);
+});
+
+test('Settings exposes Income, Fixed costs and Goal rows', async () => {
+  const onIncomes = jest.fn();
+  const onFixedCosts = jest.fn();
+  const onGoals = jest.fn();
+  let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+  await rtlAct(async () => {
+    tree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <SettingsScreen
+          onLanguage={jest.fn()}
+          onBack={jest.fn()}
+          onIncomes={onIncomes}
+          onFixedCosts={onFixedCosts}
+          onGoals={onGoals}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(tree);
+  });
+  const tap = async (id: string) => {
+    await rtlAct(async () => {
+      tree!.root.findByProps({ testID: id }).props.onPress();
+    });
+  };
+  await tap('open-income');
+  await tap('open-fixed-costs');
+  await tap('open-goals');
+  expect(onIncomes).toHaveBeenCalledTimes(1);
+  expect(onFixedCosts).toHaveBeenCalledTimes(1);
+  expect(onGoals).toHaveBeenCalledTimes(1);
 });

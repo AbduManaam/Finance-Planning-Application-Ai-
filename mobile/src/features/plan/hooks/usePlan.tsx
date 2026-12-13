@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  onStoreChanged,
   store as appStore,
   StoreError,
   type ChooseResult,
@@ -15,6 +16,7 @@ import {
   type PayPlanStore,
   type PlanChangeReason,
   type PlanVersion,
+  type StoreArea,
 } from '../../../core/store';
 import {
   planAt,
@@ -111,11 +113,13 @@ export function PlanProvider({
   store = appStore,
   math = new PlanMath(),
   today = new Date(),
+  subscribe,
 }: {
   children: React.ReactNode;
   store?: PayPlanStore;
   math?: PlanMath;
   today?: Date;
+  subscribe?: (listener: (area: StoreArea) => void) => () => void;
 }): React.JSX.Element {
   const [state, setState] = useState<
     Pick<
@@ -239,6 +243,18 @@ export function PlanProvider({
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const watch = subscribe ?? (store === appStore ? onStoreChanged : undefined);
+  useEffect(() => {
+    if (!watch) {
+      return undefined;
+    }
+    return watch(area => {
+      if (area === 'inputs' || area === 'profile' || area === 'plan') {
+        reload();
+      }
+    });
+  }, [watch, reload]);
 
   const choose = useCallback(
     async (rule: Rule, splitJson: string): Promise<ChooseResult | null> => {
