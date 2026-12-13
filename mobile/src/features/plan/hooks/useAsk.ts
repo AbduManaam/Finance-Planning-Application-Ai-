@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { speech as phoneSpeech, type Speech } from '../../../core/speech';
+import {
+  speech as phoneSpeech,
+  type Speech,
+  type SpeechProblem,
+} from '../../../core/speech';
 import type { FixedCost, Language, Persona, Spend } from '../../../core/store';
 import { answer, type Answer } from '../../../domain/ask/answer';
 import { chipsFor, STARTERS, type Chip } from '../../../domain/ask/chips';
@@ -9,6 +13,7 @@ import type { Rule } from '../../../domain/plan';
 import { useHome } from './useHome';
 import { useMonthEnd } from './useMonthEnd';
 import { usePlan } from './usePlan';
+import { useSpeechCapture } from './useSpeechCapture';
 
 export type { Answer, GoalShift } from '../../../domain/ask/answer';
 export type { Chip } from '../../../domain/ask/chips';
@@ -40,11 +45,16 @@ export interface AskState {
   messages: AskMessage[];
   busy: boolean;
   starters: readonly Question[];
-  /** Voice (FR-59): only with the phone's on-device recogniser. */
+  /** Voice (FR-59): available with on-device or standard Android speech recognition. */
   canListen: boolean;
   listening: boolean;
+  partial: string;
+  voiceProblem: SpeechProblem | null;
   /** Listens once and asks what was heard; the reply is then read aloud. */
   listen(language: Language): Promise<void>;
+  stopListening(): void;
+  cancelListening(): void;
+  openVoiceSettings(): void;
   /** The id of a reply to read aloud (the question came by voice). */
   speakReply: number | null;
   say(text: string, language: Language): void;
@@ -72,9 +82,8 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
     lastMonthSpends: Spend[];
   } | null>(null);
   const [persona, setPersonaState] = useState<Persona>('pro');
-  const [listening, setListening] = useState(false);
   const [speakReply, setSpeakReply] = useState<number | null>(null);
-  const [canListen] = useState(() => speech.canListen());
+  const cap = useSpeechCapture(speech);
   const nextId = useRef(1);
   const { store, math } = plan;
   const runningMonth = home.cycle?.scheduled ?? null;
@@ -215,23 +224,17 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
 
   const listen = useCallback(
     async (language: Language) => {
-      if (!canListen || listening || loading) {
+      if (!cap.canListen || cap.listening || loading) {
         return;
       }
       speech.stopSpeaking();
-      setListening(true);
-      let heard: string | null = null;
-      try {
-        heard = await speech.listen(language);
-      } finally {
-        setListening(false);
-      }
+      const heard = await cap.capture(language);
       if (heard !== null && heard.trim() !== '') {
         const id = await ask(heard);
         setSpeakReply(id ?? null);
       }
     },
-    [canListen, listening, loading, speech, ask],
+    [cap, loading, speech, ask],
   );
 
   const say = useCallback(
@@ -278,9 +281,14 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
     messages,
     busy,
     starters: STARTERS,
-    canListen,
-    listening,
+    canListen: cap.canListen,
+    listening: cap.listening,
+    partial: cap.partial,
+    voiceProblem: cap.problem,
     listen,
+    stopListening: cap.stop,
+    cancelListening: cap.cancel,
+    openVoiceSettings: cap.openSettings,
     speakReply,
     say,
     persona,

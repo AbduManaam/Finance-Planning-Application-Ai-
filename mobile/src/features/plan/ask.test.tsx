@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { SpeechError, type Speech } from '../../core/speech';
 import type { Spend } from '../../core/store';
 import { PayPlanStore } from '../../core/store/store';
 import { PlanMath } from '../../domain/plan';
@@ -160,7 +161,7 @@ function fakeSpeech(heard: string | null, canListen = true) {
 
 const screen = (
   onChangePlan = jest.fn(),
-  speech = fakeSpeech(null, false).speech,
+  speech: Speech = fakeSpeech(null, false).speech,
 ) => (
   <AskScreen onBack={jest.fn()} onChangePlan={onChangePlan} speech={speech} />
 );
@@ -568,4 +569,45 @@ test('ask: without an on-device recogniser, Speak says to type', async () => {
   expect(texts(tree, 'ask-voice-failed')).toEqual([
     'Voice is not available on this phone. Please type.',
   ]);
+});
+
+test('ask: listening modal shows partial words, supports stop, and surfaces speech errors', async () => {
+  let resolveListen: (t: string | null) => void = () => {};
+  let emitPartial: (t: string) => void = () => {};
+  const liveSpeech: Speech = {
+    canListen: () => true,
+    listen: jest.fn(
+      () =>
+        new Promise<string | null>(resolve => {
+          resolveListen = resolve;
+        }),
+    ),
+    stopListening: jest.fn(() => resolveListen('What can I spend today?')),
+    cancelListening: jest.fn(() => resolveListen(null)),
+    onPartial: l => {
+      emitPartial = l;
+      return () => {};
+    },
+    speak: jest.fn(),
+    stopSpeaking: jest.fn(),
+  };
+
+  const { tree } = await render(screen(jest.fn(), liveSpeech));
+  await act(async () => {
+    tree.root.findByProps({ testID: 'ask-voice' }).props.onPress();
+  });
+  await act(async () => {
+    emitPartial('What can I');
+  });
+  expect(texts(tree, 'voice-partial')).toEqual(['What can I']);
+
+  await press(tree, 'voice-stop');
+  expect(liveSpeech.stopListening).toHaveBeenCalledTimes(1);
+  expect(texts(tree, 'ask-q-1')).toEqual(['What can I spend today?']);
+
+  (liveSpeech.listen as jest.Mock).mockRejectedValueOnce(
+    new SpeechError('network'),
+  );
+  await press(tree, 'ask-voice');
+  expect(texts(tree, 'ask-voice-failed')[0]).toContain('internet connection');
 });
