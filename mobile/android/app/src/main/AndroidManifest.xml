@@ -11,6 +11,10 @@
     <!-- Ask by voice (FR-59), asked only when the user taps Speak. Recognition
          runs on the phone's own on-device recogniser; audio is never sent. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Scan & Pay (FR-68, ADR-0010): read a UPI QR on-device with CameraX + ML Kit.
+         Asked only when the user taps Scan a UPI QR; frames never leave the phone. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Android 11+ package visibility: the phone's speech services. -->
     <queries>
@@ -22,8 +26,7 @@
       </intent>
     </queries>
 
-    <!-- Scan & Pay (FR-69): see whether a UPI app can take a upi://pay link.
-         No camera permission: Google's code scanner reads the QR (ADR-0010). -->
+    <!-- Scan & Pay (FR-69): see whether a UPI app can take a upi://pay link. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -97,9 +100,12 @@
             android:name="android.support.FILE_PROVIDER_PATHS"
             android:resource="@xml/share_paths" />
       </provider>
-      <!-- Play services fetches the code scanner with the app (Scan & Pay, FR-68). -->
-      <meta-data
-        android:name="com.google.mlkit.vision.DEPENDENCIES"
-        android:value="barcode_ui" />
+      <!-- In-app CameraX + ML Kit QR scanner (Scan & Pay, FR-68).
+           Non-exported: only PayPlan itself can launch this screen. -->
+      <activity
+        android:name=".scanpay.QrScannerActivity"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
     </application>
 </manifest>

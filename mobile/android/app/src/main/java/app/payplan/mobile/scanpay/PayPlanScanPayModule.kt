@@ -1,30 +1,33 @@
 package app.payplan.mobile.scanpay
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import app.payplan.mobile.specs.NativePayPlanScanPaySpec
 import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 /**
  * TurboModule for Scan & Pay (FR-68, FR-69, ADR-0010).
  *
- * The QR is read by Google's code scanner, which runs inside Google Play
- * services: PayPlan asks for no camera permission and gets back only the QR
- * text. The payment happens only in the user's own UPI app, opened with the
- * standard UPI intent; PayPlan never sees the PIN, never moves money and
- * stores nothing the UPI app returns except whether it said it succeeded.
+ * The QR is read on-device by [QrScannerActivity] (CameraX + bundled ML Kit)
+ * after standard OS camera permission, returning only the QR text. The payment
+ * happens only in the user's own UPI app, opened with the standard UPI intent;
+ * PayPlan never sees the PIN, never moves money and stores nothing the UPI app
+ * returns except whether it said it succeeded.
  */
 class PayPlanScanPayModule(
     private val context: ReactApplicationContext,
 ) : NativePayPlanScanPaySpec(context) {
+    /** The active QR scanner waiting to finish. */
+    private var scanning: Promise? = null
+
     /** The hand-off waiting for the UPI app to come back. */
     private var paying: Promise? = null
 
@@ -36,11 +39,38 @@ class PayPlanScanPayModule(
                 resultCode: Int,
                 data: Intent?,
             ) {
-                if (requestCode != PAY_REQUEST) return
-                val promise = paying ?: return
-                paying = null
-                // Back without paying usually returns no data: "unknown", and the user is asked.
-                promise.resolve(UpiHandOff.status(data?.getStringExtra("response")))
+                when (requestCode) {
+                    SCAN_REQUEST -> {
+                        val promise = scanning ?: return
+                        scanning = null
+                        val outcome =
+                            QrScannerResult.interpret(
+                                resultCode,
+                                data?.getStringExtra(QrScannerResult.EXTRA_QR),
+                                data?.getStringExtra(QrScannerResult.EXTRA_ERROR),
+                            )
+                        when (outcome) {
+                            is QrScannerResult.Outcome.Scanned -> promise.resolve(outcome.value)
+                            QrScannerResult.Outcome.Cancelled -> promise.resolve("")
+                            is QrScannerResult.Outcome.Failed -> {
+                                val code =
+                                    if (outcome.code == QrScannerResult.ERROR_PERMISSION) {
+                                        PERMISSION_DENIED
+                                    } else {
+                                        UNAVAILABLE
+                                    }
+                                promise.reject(code, "the camera scanner could not open")
+                            }
+                        }
+                    }
+
+                    PAY_REQUEST -> {
+                        val promise = paying ?: return
+                        paying = null
+                        // Back without paying usually returns no data: "unknown", and the user is asked.
+                        promise.resolve(UpiHandOff.status(data?.getStringExtra("response")))
+                    }
+                }
             }
         }
 
@@ -51,23 +81,21 @@ class PayPlanScanPayModule(
     override fun scanQr(promise: Promise) {
         UiThreadUtil.runOnUiThread {
             val activity = context.currentActivity
-            if (activity == null) {
+            if (activity == null || scanning != null) {
                 promise.reject(UNAVAILABLE, "no screen to scan from")
                 return@runOnUiThread
             }
-            val options =
-                GmsBarcodeScannerOptions
-                    .Builder()
-                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                    .enableAutoZoom()
-                    .build()
-            GmsBarcodeScanning
-                .getClient(activity, options)
-                .startScan()
-                .addOnSuccessListener { promise.resolve(it.rawValue.orEmpty()) }
-                .addOnCanceledListener { promise.resolve("") }
-                // No Play services, or its scanner module is still downloading.
-                .addOnFailureListener { promise.reject(UNAVAILABLE, "the code scanner is not available") }
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                promise.reject(PERMISSION_DENIED, "camera permission not granted")
+                return@runOnUiThread
+            }
+            scanning = promise
+            try {
+                activity.startActivityForResult(Intent(activity, QrScannerActivity::class.java), SCAN_REQUEST)
+            } catch (t: Throwable) {
+                scanning = null
+                promise.reject(UNAVAILABLE, t.message ?: "the camera scanner could not open", t)
+            }
         }
     }
 
@@ -100,23 +128,30 @@ class PayPlanScanPayModule(
             try {
                 // The chooser lets the user pick their UPI app; it forwards the app's result.
                 activity.startActivityForResult(Intent.createChooser(pay, chooserTitle), PAY_REQUEST)
-            } catch (e: ActivityNotFoundException) {
+            } catch (_: ActivityNotFoundException) {
                 paying = null
                 promise.resolve(UpiHandOff.STATUS_NO_APP)
+            } catch (t: Throwable) {
+                paying = null
+                promise.reject(UNAVAILABLE, t.message ?: "could not open a UPI app", t)
             }
         }
     }
 
     override fun invalidate() {
         context.removeActivityEventListener(results)
+        scanning?.resolve("")
+        scanning = null
         paying?.resolve(UpiHandOff.STATUS_UNKNOWN)
         paying = null
         super.invalidate()
     }
 
     private companion object {
+        const val SCAN_REQUEST = 4_700
         const val PAY_REQUEST = 4_701
         const val PROBE = "upi://pay"
+        const val PERMISSION_DENIED = "permission_denied"
         const val UNAVAILABLE = "unavailable"
         const val BAD_LINK = "bad_link"
     }

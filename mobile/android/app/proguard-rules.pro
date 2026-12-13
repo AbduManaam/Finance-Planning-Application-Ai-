@@ -18,3 +18,7 @@
 -keep class androidx.credentials.playservices.** {
   *;
 }
+
+# CameraX + bundled ML Kit QR scanner (FR-68): keep Camera2 initializer and barcode options/client.
+-keep class androidx.camera.camera2.Camera2Config$DefaultProvider { *; }
+-keep class com.google.mlkit.vision.barcode.** { *; }

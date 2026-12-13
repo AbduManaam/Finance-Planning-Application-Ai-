@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Scan & Pay in-app CameraX scanner (FR-68)
+
+- Replaced Play services' external `play-services-code-scanner` (`barcode_ui`) with a built-in native `QrScannerActivity` backed by **CameraX** (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) and **bundled ML Kit** (`com.google.mlkit:barcode-scanning`), eliminating Play services dynamic module crashes on sideloaded preview APKs.
+- Added standard `android.permission.CAMERA` permission in `AndroidManifest.xml` (requested when tapping **Scan a UPI QR**), flashlight toggle, live QR viewfinder overlay, and an **Open phone settings** action when camera access is off. ADR-0010.
+
 ## Unreleased — add a spend by voice (FR-26)
 
 - Home has **Add by voice** on phones with an on-device recogniser (Android 12+). Say "Spent 200 on tea" or "ചായയ്ക്ക് 30 രൂപ": the Add spend sheet opens with the amount, what it was for, a category, and the bucket ("from savings" picks Save). Nothing is saved until **Add** is tapped; the sheet says "Check what we heard, then tap Add." Nothing heard shows a short "try again or type" line. Audio stays on the phone (same `PayPlanSpeech` module as Ask).

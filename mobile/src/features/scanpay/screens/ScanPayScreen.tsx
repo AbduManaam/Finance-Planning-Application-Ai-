@@ -194,6 +194,14 @@ export function ScanPayScreen({
         {s.scanPay.safety}
       </AppText>
       {problem}
+      {pay.problem === 'camera_denied' ? (
+        <Button
+          testID="scan-open-settings"
+          variant="secondary"
+          label={s.scanPay.openSettings}
+          onPress={pay.openSettings}
+        />
+      ) : null}
       <AppText variant="titleMedium">{s.scanPay.recent}</AppText>
       {pay.recent.length === 0 ? (
         <AppText variant="bodyMedium" color="onSurfaceVariant">

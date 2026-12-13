@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanpay_title">Scan a UPI QR</string>
+    <string name="scanpay_hint">Point your camera at a shop’s UPI QR code</string>
+    <string name="scanpay_close">Close scanner</string>
+    <string name="scanpay_flash_on">Flash on</string>
+    <string name="scanpay_flash_off">Flash off</string>
+</resources>
