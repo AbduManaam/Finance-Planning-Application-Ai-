@@ -1,7 +1,11 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import type { PlanTier } from '../../core/entitlement';
-import { ScannerUnavailable, type UpiOutcome } from '../../core/scanpay';
+import {
+  CameraPermissionDenied,
+  ScannerUnavailable,
+  type UpiOutcome,
+} from '../../core/scanpay';
 import { StoreError } from '../../core/store';
 import type {
   ScanPayment,
@@ -57,6 +61,7 @@ function fakes(
     spends: [] as Spend[],
     links: [] as string[],
     starts: [] as ScanStart[],
+    openedSettings: 0,
     listener: null as ((area: StoreArea) => void) | null,
   };
   const deps: ScanPayDeps = {
@@ -79,6 +84,9 @@ function fakes(
       pay: async link => {
         db.links.push(link);
         return opts.outcome ?? 'success';
+      },
+      openSettings: async () => {
+        db.openedSettings += 1;
       },
     },
     store: {
@@ -299,7 +307,17 @@ test('a QR that is not UPI, no scanner, or no UPI app is said plainly', async ()
 
   tree = await render(fakes({ scanned: new ScannerUnavailable() }).deps);
   await press(tree, 'scan-qr');
-  expect(shown(tree, 'scan-problem')).toContain('QR scanner is not ready');
+  expect(shown(tree, 'scan-problem')).toContain(
+    'camera scanner could not open',
+  );
+  expect(has(tree, 'scan-open-settings')).toBe(false);
+
+  const denied = fakes({ scanned: new CameraPermissionDenied() });
+  tree = await render(denied.deps);
+  await press(tree, 'scan-qr');
+  expect(shown(tree, 'scan-problem')).toContain('Camera access is off');
+  await press(tree, 'scan-open-settings');
+  expect(denied.db.openedSettings).toBe(1);
 
   const noApp = fakes({ hasUpiApp: false });
   tree = await render(noApp.deps);

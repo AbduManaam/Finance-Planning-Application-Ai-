@@ -1,18 +1,21 @@
+import { Linking, PermissionsAndroid } from 'react-native';
 import NativeScanPay from '../specs/NativePayPlanScanPay';
 
 /** Null in tests and on hosts without the module: Scan & Pay is unavailable there. */
 const NativePayPlanScanPay = NativeScanPay ?? null;
 
 /**
- * The phone side of Scan & Pay (FR-68, FR-69): Google's code scanner and the
- * hand-off to the user's own UPI app. PayPlan never pays (FR-101).
+ * The phone side of Scan & Pay (FR-68, FR-69): on-device CameraX + ML Kit QR
+ * scanner and the hand-off to the user's own UPI app. PayPlan never pays (FR-101).
  */
 export interface ScanPayDevice {
-  /** The scanned QR text; "" when the user closed the scanner. Throws when no scanner is available. */
+  /** Requests camera permission if needed, opens the scanner, returns QR text or "" on close. */
   scanQr(): Promise<string>;
   hasUpiApp(): Promise<boolean>;
   /** What the UPI app reported: success, failure, submitted, unknown or no_app. */
   pay(link: string, chooserTitle: string): Promise<UpiOutcome>;
+  /** Opens Android app settings so the user can turn camera access on. */
+  openSettings(): Promise<void>;
 }
 
 export type UpiOutcome =
@@ -30,9 +33,16 @@ const OUTCOMES: readonly string[] = [
   'no_app',
 ];
 
+export class CameraPermissionDenied extends Error {
+  constructor() {
+    super('camera permission not granted');
+    this.name = 'CameraPermissionDenied';
+  }
+}
+
 export class ScannerUnavailable extends Error {
   constructor() {
-    super('the code scanner is not available');
+    super('the camera scanner is not available');
     this.name = 'ScannerUnavailable';
   }
 }
@@ -42,9 +52,18 @@ export const scanPayDevice: ScanPayDevice = {
     if (NativePayPlanScanPay === null) {
       throw new ScannerUnavailable();
     }
+    const granted = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.CAMERA,
+    );
+    if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+      throw new CameraPermissionDenied();
+    }
     try {
       return await NativePayPlanScanPay.scanQr();
-    } catch {
+    } catch (e) {
+      if ((e as { code?: unknown } | null)?.code === 'permission_denied') {
+        throw new CameraPermissionDenied();
+      }
       throw new ScannerUnavailable();
     }
   },
@@ -56,5 +75,8 @@ export const scanPayDevice: ScanPayDevice = {
     }
     const r = await NativePayPlanScanPay.payWithUpiApp(link, chooserTitle);
     return OUTCOMES.includes(r) ? (r as UpiOutcome) : 'unknown';
+  },
+  openSettings: async () => {
+    await Linking.openSettings();
   },
 };

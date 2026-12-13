@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { entitlement, type EntitlementSource } from '../../../core/entitlement';
 import {
+  CameraPermissionDenied,
   scanPayDevice,
   ScannerUnavailable,
   type ScanPayDevice,
@@ -54,7 +55,9 @@ export interface PayBucket {
 export type ScanProblem =
   /** The QR is not a UPI payment code. */
   | 'not_upi'
-  /** Google's code scanner is not available on this phone. */
+  /** The user declined Android camera access. */
+  | 'camera_denied'
+  /** The camera scanner could not open on this phone. */
   | 'no_scanner'
   | 'no_upi_app'
   | 'amount'
@@ -152,6 +155,9 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     try {
       text = await device.scanQr();
     } catch (e) {
+      if (e instanceof CameraPermissionDenied) {
+        return fail('camera_denied');
+      }
       if (!(e instanceof ScannerUnavailable)) {
         throw e;
       }
@@ -270,7 +276,11 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     [],
   );
 
-  return { ...state, scan, pay, answer, restart };
+  const openSettings = useCallback(() => {
+    device.openSettings().catch(() => {});
+  }, [device]);
+
+  return { ...state, scan, pay, answer, restart, openSettings };
 }
 
 /**

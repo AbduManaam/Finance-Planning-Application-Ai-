@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanpay_title">UPI QR സ്കാൻ ചെയ്യൂ</string>
+    <string name="scanpay_hint">കടയുടെ UPI QR കോഡിലേക്ക് ക്യാമറ പിടിക്കൂ</string>
+    <string name="scanpay_close">സ്കാനർ അടയ്ക്കുക</string>
+    <string name="scanpay_flash_on">ഫ്ലാഷ് ഓൺ</string>
+    <string name="scanpay_flash_off">ഫ്ലാഷ് ഓഫ്</string>
+</resources>
