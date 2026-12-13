@@ -13,6 +13,7 @@ export const en = {
   common: {
     back: 'Back',
     next: 'Next',
+    done: 'Done',
     save: 'Save',
     cancel: 'Cancel',
     close: 'Close',
@@ -190,7 +191,9 @@ export const en = {
 
   goal: {
     title: 'Saving for something?',
-    subtitle: 'Add as many as you like. The top one is filled first.',
+    subtitle: 'Pick one goal for your plan. You can change it any time.',
+    v1Limit:
+      'PayPlan v1 supports 1 goal at a time (up to 5 in v2). Edit or remove your goal to change it.',
     yourOwn: 'Your own',
     saved: 'Saved so far (optional)',
     saveGoal: 'Add goal',
@@ -253,6 +256,12 @@ export const en = {
     chooseTitle: 'Pick a plan for your money',
     chooseSubtitle: (toPlan: string) =>
       `After fixed costs you have ${toPlan} a month to plan.`,
+    breakdown: (income: string, fixed: string, toPlan: string) =>
+      `Income ${income} − Fixed costs ${fixed} = ${toPlan} left to plan.`,
+    zeroToPlan:
+      'Nothing is left to plan after fixed costs. Add more income or lower a fixed cost to see amounts here.',
+    editIncome: 'Edit income',
+    editFixedCosts: 'Edit fixed costs',
     recommended: 'Recommended for you',
     advanced: 'Advanced',
     perMonth: 'a month',
@@ -807,6 +816,14 @@ export const en = {
     open: 'Settings',
     language: 'Language',
     font: 'Font',
+    planSection: 'Your plan',
+    incomes: 'Income',
+    incomesBody: 'Add, edit or remove your salary and other income.',
+    fixedCosts: 'Fixed costs',
+    fixedCostsBody: 'Add or edit rent, EMIs and monthly bills.',
+    goals: 'Goal',
+    goalsBody:
+      'Set or change what you are saving for (1 in v1, up to 5 in v2).',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',

@@ -8,7 +8,14 @@ import { useOnboarding, type IncomeSource } from '../hooks/useOnboarding';
 import type { StepProps } from './AgeScreen';
 
 /** Step 3: every income, added one at a time in a bottom sheet. */
-export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
+export function IncomeScreen({
+  onNext,
+  onBack,
+  finishing = false,
+}: StepProps & {
+  /** Opened after onboarding from Settings or plan edit: keeps onboarding step as done. */
+  finishing?: boolean;
+}): React.JSX.Element {
   const s = useStrings();
   const o = useOnboarding();
   const [adding, setAdding] = useState(false);
@@ -20,7 +27,9 @@ export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const hasIncome = o.incomes.length > 0;
 
   const next = async () => {
-    await o.setStep('fixed_costs');
+    if (!finishing) {
+      await o.setStep('fixed_costs');
+    }
     onNext();
   };
 
@@ -29,12 +38,12 @@ export function IncomeScreen({ onNext, onBack }: StepProps): React.JSX.Element {
       testID="income"
       title={s.income.title}
       subtitle={s.income.subtitle}
-      step={{ current: 3, total: TOTAL_STEPS }}
+      step={finishing ? undefined : { current: 3, total: TOTAL_STEPS }}
       onBack={onBack}
       footer={
         <Button
           testID="next"
-          label={s.common.next}
+          label={finishing ? s.common.done : s.common.next}
           disabled={!hasIncome}
           onPress={next}
         />

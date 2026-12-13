@@ -22,6 +22,8 @@ export type Route =
   | { name: 'settings' }
   | { name: 'setupAge' }
   | { name: 'setupOccupation' }
+  | { name: 'setupIncome' }
+  | { name: 'setupFixed' }
   | { name: 'setupGoal' }
   | { name: 'smsSetup' }
   | { name: 'smsSettings' }

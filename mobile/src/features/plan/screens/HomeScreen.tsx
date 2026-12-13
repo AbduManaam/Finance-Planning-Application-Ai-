@@ -127,6 +127,15 @@ export function HomeScreen({
   if (plan.error) {
     return (
       <Screen testID="home">
+        {onSettings ? (
+          <Button
+            testID="open-settings"
+            variant="text"
+            label={`⚙ ${s.home.settings}`}
+            onPress={onSettings}
+            style={styles.settings}
+          />
+        ) : null}
         <PlanProblem error={plan.error} />
       </Screen>
     );

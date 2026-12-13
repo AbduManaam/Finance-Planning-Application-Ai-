@@ -242,6 +242,14 @@ function AppRoot(): React.JSX.Element {
                           component={SetupOccupationRoute}
                         />
                         <Root.Screen
+                          name="setupIncome"
+                          component={SetupIncomeRoute}
+                        />
+                        <Root.Screen
+                          name="setupFixed"
+                          component={SetupFixedRoute}
+                        />
+                        <Root.Screen
                           name="setupGoal"
                           component={SetupGoalRoute}
                         />
@@ -416,6 +424,9 @@ function SettingsRoute({
       onLanguage={setLanguage}
       onFont={setFont}
       onBack={navigation.goBack}
+      onIncomes={() => navigation.push('setupIncome')}
+      onFixedCosts={() => navigation.push('setupFixed')}
+      onGoals={() => navigation.push('setupGoal')}
       onSms={() => navigation.push('smsSettings')}
       onAlerts={() => navigation.push('alerts')}
     />
@@ -483,15 +494,36 @@ function SetupOccupationRoute({
   );
 }
 
+function SetupIncomeRoute({
+  navigation,
+}: RootProps<'setupIncome'>): React.JSX.Element {
+  return (
+    <IncomeScreen
+      finishing
+      onBack={navigation.goBack}
+      onNext={navigation.goBack}
+    />
+  );
+}
+
+function SetupFixedRoute({
+  navigation,
+}: RootProps<'setupFixed'>): React.JSX.Element {
+  return (
+    <FixedCostsScreen
+      finishing
+      onBack={navigation.goBack}
+      onNext={navigation.goBack}
+    />
+  );
+}
+
 function SetupGoalRoute({
   navigation,
 }: RootProps<'setupGoal'>): React.JSX.Element {
-  return (
-    <GoalScreen
-      onBack={navigation.goBack}
-      onNext={() => backHome(navigation)}
-    />
-  );
+  const done = () =>
+    navigation.canGoBack() ? navigation.goBack() : backHome(navigation);
+  return <GoalScreen finishing onBack={navigation.goBack} onNext={done} />;
 }
 
 /** Onboarding is done: save that, then show the rules. */
@@ -564,12 +596,17 @@ function useChosen(
 }
 
 function RulesRoute({ navigation }: PlanProps<'rules'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
   return (
     <RuleListScreen
       onOpen={key => navigation.push('ruleDetail', { key })}
       onCustom={() => navigation.push('custom')}
       onZero={() => navigation.push('zero')}
       onBack={navigation.canGoBack() ? navigation.goBack : undefined}
+      onEditIncome={parent ? () => parent.navigate('setupIncome') : undefined}
+      onEditFixedCosts={
+        parent ? () => parent.navigate('setupFixed') : undefined
+      }
     />
   );
 }

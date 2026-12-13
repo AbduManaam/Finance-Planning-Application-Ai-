@@ -25,7 +25,11 @@ const QUICK: FixedCostPreset[] = ['rent', 'emi', 'bills'];
 export function FixedCostsScreen({
   onNext,
   onBack,
-}: StepProps): React.JSX.Element {
+  finishing = false,
+}: StepProps & {
+  /** Opened after onboarding from Settings or plan edit: keeps onboarding step as done. */
+  finishing?: boolean;
+}): React.JSX.Element {
   const s = useStrings();
   const o = useOnboarding();
   const [sheet, setSheet] = useState<FixedCostPreset | 'own' | null>(null);
@@ -38,7 +42,9 @@ export function FixedCostsScreen({
   const used = new Set(o.fixedCosts.map(c => c.preset));
 
   const next = async () => {
-    await o.setStep('goals');
+    if (!finishing) {
+      await o.setStep('goals');
+    }
     onNext();
   };
 
@@ -47,12 +53,12 @@ export function FixedCostsScreen({
       testID="fixed"
       title={s.fixed.title}
       subtitle={s.fixed.subtitle}
-      step={{ current: 4, total: TOTAL_STEPS }}
+      step={finishing ? undefined : { current: 4, total: TOTAL_STEPS }}
       onBack={onBack}
       footer={
         <Button
           testID="next"
-          label={s.common.next}
+          label={finishing ? s.common.done : s.common.next}
           disabled={o.fixedCosts.length === 0 && !none}
           onPress={next}
         />
