@@ -12,12 +12,15 @@ import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * TurboModule for Scan & Pay (FR-68, FR-69, ADR-0010).
  *
  * The QR is read on-device by [QrScannerActivity] (CameraX + bundled ML Kit)
- * after standard OS camera permission, returning only the QR text. The payment
+ * after standard OS camera permission, or decoded from a gallery image via
+ * Android's permission-free picker, returning only the QR text. The payment
  * happens only in the user's own UPI app, opened with the standard UPI intent;
  * PayPlan never sees the PIN, never moves money and stores nothing the UPI app
  * returns except whether it said it succeeded.
@@ -28,8 +31,13 @@ class PayPlanScanPayModule(
     /** The active QR scanner waiting to finish. */
     private var scanning: Promise? = null
 
+    /** The active gallery image picker waiting to finish. */
+    private var pickingImage: Promise? = null
+
     /** The hand-off waiting for the UPI app to come back. */
     private var paying: Promise? = null
+
+    private val imageExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private val results =
         object : BaseActivityEventListener() {
@@ -64,6 +72,31 @@ class PayPlanScanPayModule(
                         }
                     }
 
+                    PICK_IMAGE_REQUEST -> {
+                        val promise = pickingImage ?: return
+                        pickingImage = null
+                        val uri = data?.data
+                        if (resultCode != Activity.RESULT_OK || uri == null) {
+                            promise.resolve("")
+                            return
+                        }
+                        QrImageScanner.scanUri(
+                            context = context,
+                            uri = uri,
+                            executor = imageExecutor,
+                            onResult = { value ->
+                                if (value != null) {
+                                    promise.resolve(value)
+                                } else {
+                                    promise.reject(NO_QR, "no QR code found in image")
+                                }
+                            },
+                            onError = { t ->
+                                promise.reject(UNAVAILABLE, t.message ?: "could not read that image", t)
+                            },
+                        )
+                    }
+
                     PAY_REQUEST -> {
                         val promise = paying ?: return
                         paying = null
@@ -95,6 +128,23 @@ class PayPlanScanPayModule(
             } catch (t: Throwable) {
                 scanning = null
                 promise.reject(UNAVAILABLE, t.message ?: "the camera scanner could not open", t)
+            }
+        }
+    }
+
+    override fun scanQrFromGallery(promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            val activity = context.currentActivity
+            if (activity == null || scanning != null || pickingImage != null) {
+                promise.reject(UNAVAILABLE, "no screen to pick an image from")
+                return@runOnUiThread
+            }
+            pickingImage = promise
+            try {
+                activity.startActivityForResult(QrPickerIntent.create(activity), PICK_IMAGE_REQUEST)
+            } catch (t: Throwable) {
+                pickingImage = null
+                promise.reject(UNAVAILABLE, t.message ?: "could not open the photo picker", t)
             }
         }
     }
@@ -142,16 +192,21 @@ class PayPlanScanPayModule(
         context.removeActivityEventListener(results)
         scanning?.resolve("")
         scanning = null
+        pickingImage?.resolve("")
+        pickingImage = null
         paying?.resolve(UpiHandOff.STATUS_UNKNOWN)
         paying = null
+        imageExecutor.shutdown()
         super.invalidate()
     }
 
     private companion object {
         const val SCAN_REQUEST = 4_700
         const val PAY_REQUEST = 4_701
+        const val PICK_IMAGE_REQUEST = 4_702
         const val PROBE = "upi://pay"
         const val PERMISSION_DENIED = "permission_denied"
+        const val NO_QR = "no_qr"
         const val UNAVAILABLE = "unavailable"
         const val BAD_LINK = "bad_link"
     }

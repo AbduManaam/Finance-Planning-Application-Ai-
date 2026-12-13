@@ -182,12 +182,21 @@ export function ScanPayScreen({
       subtitle={s.scanPay.intro}
       onBack={onBack}
       footer={
-        <Button
-          testID="scan-qr"
-          label={s.scanPay.scan}
-          disabled={busy}
-          onPress={() => run(pay.scan)}
-        />
+        <View style={styles.gap}>
+          <Button
+            testID="scan-qr"
+            label={s.scanPay.scan}
+            disabled={busy}
+            onPress={() => run(pay.scan)}
+          />
+          <Button
+            testID="scan-gallery"
+            variant="secondary"
+            label={s.scanPay.fromGallery}
+            disabled={busy}
+            onPress={() => run(pay.scanFromGallery)}
+          />
+        </View>
       }
     >
       <AppText variant="bodyMedium" color="onSurfaceVariant">

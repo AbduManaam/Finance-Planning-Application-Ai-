@@ -11,6 +11,8 @@ const NativePayPlanScanPay = NativeScanPay ?? null;
 export interface ScanPayDevice {
   /** Requests camera permission if needed, opens the scanner, returns QR text or "" on close. */
   scanQr(): Promise<string>;
+  /** Opens Android's photo picker and reads a QR code from the chosen image. */
+  scanQrFromGallery(): Promise<string>;
   hasUpiApp(): Promise<boolean>;
   /** What the UPI app reported: success, failure, submitted, unknown or no_app. */
   pay(link: string, chooserTitle: string): Promise<UpiOutcome>;
@@ -40,6 +42,13 @@ export class CameraPermissionDenied extends Error {
   }
 }
 
+export class NoQrInImage extends Error {
+  constructor() {
+    super('no QR code found in image');
+    this.name = 'NoQrInImage';
+  }
+}
+
 export class ScannerUnavailable extends Error {
   constructor() {
     super('the camera scanner is not available');
@@ -63,6 +72,19 @@ export const scanPayDevice: ScanPayDevice = {
     } catch (e) {
       if ((e as { code?: unknown } | null)?.code === 'permission_denied') {
         throw new CameraPermissionDenied();
+      }
+      throw new ScannerUnavailable();
+    }
+  },
+  scanQrFromGallery: async () => {
+    if (NativePayPlanScanPay === null) {
+      throw new ScannerUnavailable();
+    }
+    try {
+      return await NativePayPlanScanPay.scanQrFromGallery();
+    } catch (e) {
+      if ((e as { code?: unknown } | null)?.code === 'no_qr') {
+        throw new NoQrInImage();
       }
       throw new ScannerUnavailable();
     }

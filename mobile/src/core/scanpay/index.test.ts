@@ -2,6 +2,7 @@ import { Linking, PermissionsAndroid } from 'react-native';
 import NativeScanPay from '../specs/NativePayPlanScanPay';
 import {
   CameraPermissionDenied,
+  NoQrInImage,
   scanPayDevice,
   ScannerUnavailable,
 } from './index';
@@ -10,6 +11,7 @@ jest.mock('../specs/NativePayPlanScanPay', () => ({
   __esModule: true,
   default: {
     scanQr: jest.fn(),
+    scanQrFromGallery: jest.fn(),
     hasUpiApp: jest.fn(),
     payWithUpiApp: jest.fn(),
   },
@@ -58,6 +60,26 @@ describe('scanPayDevice', () => {
 
     mockNative.scanQr.mockRejectedValueOnce({ code: 'unavailable' });
     await expect(scanPayDevice.scanQr()).rejects.toBeInstanceOf(
+      ScannerUnavailable,
+    );
+  });
+
+  it('reads QR from gallery without CAMERA permission and maps no_qr cleanly', async () => {
+    const req = jest.spyOn(PermissionsAndroid, 'request');
+    mockNative.scanQrFromGallery.mockResolvedValueOnce('upi://pay?pa=shop@ybl');
+
+    await expect(scanPayDevice.scanQrFromGallery()).resolves.toBe(
+      'upi://pay?pa=shop@ybl',
+    );
+    expect(req).not.toHaveBeenCalled();
+
+    mockNative.scanQrFromGallery.mockRejectedValueOnce({ code: 'no_qr' });
+    await expect(scanPayDevice.scanQrFromGallery()).rejects.toBeInstanceOf(
+      NoQrInImage,
+    );
+
+    mockNative.scanQrFromGallery.mockRejectedValueOnce({ code: 'unavailable' });
+    await expect(scanPayDevice.scanQrFromGallery()).rejects.toBeInstanceOf(
       ScannerUnavailable,
     );
   });

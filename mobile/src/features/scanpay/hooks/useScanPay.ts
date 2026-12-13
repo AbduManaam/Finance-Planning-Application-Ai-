@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { entitlement, type EntitlementSource } from '../../../core/entitlement';
 import {
   CameraPermissionDenied,
+  NoQrInImage,
   scanPayDevice,
   ScannerUnavailable,
   type ScanPayDevice,
@@ -55,6 +56,8 @@ export interface PayBucket {
 export type ScanProblem =
   /** The QR is not a UPI payment code. */
   | 'not_upi'
+  /** The chosen gallery image contained no readable QR code. */
+  | 'no_qr'
   /** The user declined Android camera access. */
   | 'camera_denied'
   /** The camera scanner could not open on this phone. */
@@ -150,13 +153,16 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
 
   const fail = (problem: ScanProblem) => setState(s => ({ ...s, problem }));
 
-  const scan = useCallback(async () => {
+  const readQr = useCallback(async (reader: () => Promise<string>) => {
     let text: string;
     try {
-      text = await device.scanQr();
+      text = await reader();
     } catch (e) {
       if (e instanceof CameraPermissionDenied) {
         return fail('camera_denied');
+      }
+      if (e instanceof NoQrInImage) {
+        return fail('no_qr');
       }
       if (!(e instanceof ScannerUnavailable)) {
         throw e;
@@ -164,7 +170,7 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
       return fail('no_scanner');
     }
     if (text === '') {
-      return; // The user closed the scanner.
+      return; // The user closed the scanner or picker.
     }
     const qr = parseUpiQr(text);
     setState(s =>
@@ -172,7 +178,16 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
         ? { ...s, problem: 'not_upi' }
         : { ...s, problem: null, step: { kind: 'details', qr } },
     );
-  }, [device]);
+  }, []);
+
+  const scan = useCallback(
+    () => readQr(() => device.scanQr()),
+    [readQr, device],
+  );
+  const scanFromGallery = useCallback(
+    () => readQr(() => device.scanQrFromGallery()),
+    [readQr, device],
+  );
 
   /**
    * Records the hand-off, then opens the UPI app. `chooserTitle` is the
@@ -280,7 +295,15 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     device.openSettings().catch(() => {});
   }, [device]);
 
-  return { ...state, scan, pay, answer, restart, openSettings };
+  return {
+    ...state,
+    scan,
+    scanFromGallery,
+    pay,
+    answer,
+    restart,
+    openSettings,
+  };
 }
 
 /**
