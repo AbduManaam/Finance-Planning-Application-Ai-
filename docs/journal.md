@@ -809,6 +809,12 @@ After onboarding, there was previously no navigation route or Settings entry to 
 
 On real Indian Android phones without manually downloaded offline `en-IN`/`ml-IN` speech models, `PayPlanSpeechModule` only allowed Android 12+ on-device recognition and swallowed all `RecognitionListener.onError` codes into `null`. Added `SpeechRecognitionSupport` (tested on JVM) to map speech error codes cleanly (`permission_denied`, `no_speech`, `network`, `unavailable`) and fall back once to `SpeechRecognizer.createSpeechRecognizer` when on-device initialization/pack fails, while streaming `onPartial` transcripts and adding `cancelListening`. On the RN side, shared `useSpeechCapture` and `VoiceListeningSheet` power both **Add by voice** (Home) and **Speak** (Ask) with live transcript preview, stop/cancel buttons, and actionable error messages.
 
+ feat/FR-26-spend-payment-method
 ## 2026-12-13 — Cash / UPI payment method on spends (FR-26)
 
 Completed the remaining Cash/UPI tagging piece of FR-26 (`spends.paymentMethod` in Room schema v12 via `AutoMigration(from = 11, to = 12)`, `PaymentMethod` enum in `core-data`, `StoreJson` serialization, `ScanPayments` setting `'upi'`, and `parseSpokenSpend` detecting English/Malayalam Cash & UPI keywords). `HomeScreen`'s `SpendSheet` now shows **Cash** / **UPI** chips prefilled from voice input and editable before tapping **Add**, and `SpendRow` displays the method alongside the bucket/category.
+
+## 2026-12-13 — allow Emergency fund + 1 personal goal in v1 (FR-15, FR-92)
+
+Previously `GoalScreen` counted `emergency_fund` against `MAX_GOALS_V1 = 1`, forcing `[Emergency fund] OR [personal goal]`. Aligned with `FR-92` (`1 goal + EF`) and founder clarification: `atLimit` now counts only goals where `preset !== 'emergency_fund'`, and the Emergency fund card remains available whenever `!hasFund && !fundDismissed && o.emergencyFund !== null`. Users can add Emergency fund + 1 personal goal (e.g., Manali) in either order, while adding a 2nd personal goal stays blocked until v2.
+ main

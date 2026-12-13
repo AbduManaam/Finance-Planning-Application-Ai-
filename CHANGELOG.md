@@ -1,10 +1,16 @@
 # Changelog
 
+ feat/FR-26-spend-payment-method
 ## Unreleased — Cash / UPI payment method on spends (FR-26)
 
 - Added optional `paymentMethod` (`cash` / `upi` / `null`) to spends across the encrypted database (`SpendEntity`, Room schema v12 auto-migration), native store JSON bridge (`StoreJson`), and TypeScript models.
 - Updated `parseSpokenSpend` to recognize Cash and UPI phrases in English and Malayalam (and strip them from the item note), prefilling **Paid with** (`Cash` / `UPI`) chips on the Add spend sheet and showing the chosen method in Recent spends.
 - Scan & Pay confirmed spends automatically record `paymentMethod = 'upi'`.
+
+## Unreleased — emergency fund + 1 personal goal in v1 (FR-15, FR-92)
+
+- Updated `GoalScreen` so `emergency_fund` does not consume the v1 personal goal slot (`MAX_GOALS_V1 = 1`): users can now keep **Emergency fund + 1 personal goal** (e.g. Manali) in either order while still capping personal goals at 1 in v1 (5 in v2).
+ main
 
 ## Unreleased — reliable voice input with live feedback & error messages (FR-26, FR-59)
 

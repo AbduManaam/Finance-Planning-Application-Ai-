@@ -193,7 +193,7 @@ export const en = {
     title: 'Saving for something?',
     subtitle: 'Pick one goal for your plan. You can change it any time.',
     v1Limit:
-      'PayPlan v1 supports 1 goal at a time (up to 5 in v2). Edit or remove your goal to change it.',
+      'PayPlan v1 supports 1 goal alongside your emergency fund (up to 5 in v2). Edit or remove your goal to change it.',
     yourOwn: 'Your own',
     saved: 'Saved so far (optional)',
     saveGoal: 'Add goal',
@@ -828,7 +828,7 @@ export const en = {
     fixedCostsBody: 'Add or edit rent, EMIs and monthly bills.',
     goals: 'Goal',
     goalsBody:
-      'Set or change what you are saving for (1 in v1, up to 5 in v2).',
+      'Set or change your goal and emergency fund (1 goal + emergency fund in v1).',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',
