@@ -9,6 +9,9 @@ export type SpendCategory =
   | 'health'
   | 'other';
 
+/** How a spoken or typed spend was paid (FR-26). */
+export type PaymentMethod = 'cash' | 'upi';
+
 /** What was heard, to fill the Add spend sheet; the user still taps Add (FR-26). */
 export interface SpokenSpend {
   /** Paise, read as digits; null when no amount was heard. */
@@ -18,7 +21,16 @@ export interface SpokenSpend {
   category: SpendCategory | null;
   /** "from Save" or "from Invest"; null means the usual Spend bucket. */
   bucket: 'save' | 'invest' | null;
+  /** "cash" or "upi"; null when not spoken. */
+  paymentMethod: PaymentMethod | null;
 }
+
+/** Payment method words, English and Malayalam. */
+const UPI_WORDS =
+  /\b(?:by|via|using|through|with|on|in)?\s*(?:upi|gpay|google\s*pay|phonepe|paytm|bhim)\b|യുപിഐ|ജിപേ|ഫോൺപേ|പേടിഎം/;
+const CASH_WORDS = /\b(?:by|in|with|using)?\s*cash\b|ക്യാഷ്|പണമായി/;
+const PAYMENT_FILLER =
+  /\b(?:by|via|using|through|with|on|in)?\s*(?:upi|gpay|google\s*pay|phonepe|paytm|bhim|cash)\b|യുപിഐ(\s*വഴി)?|ജിപേ(\s*വഴി)?|ഫോൺപേ(\s*വഴി)?|പേടിഎം(\s*വഴി)?|ക്യാഷ്(\s*ആയി)?|പണമായി/g;
 
 /** Words that name a category, English then Malayalam (first match wins). */
 const CATEGORY_WORDS: [SpendCategory, RegExp][] = [
@@ -48,7 +60,7 @@ const CATEGORY_WORDS: [SpendCategory, RegExp][] = [
 const FILLER =
   /\b(i|have|just|spent|spend|paid|pay|gave|bought|buy|rupees?|rs\.?|inr|from (my )?(save|savings|invest|investments?|spend)( bucket)?)\b|₹|ചെലവാക്കി|ചെലവായി|കൊടുത്തു|വാങ്ങി|രൂപ(യ്ക്ക്|ക്ക്)?/g;
 
-/** Reads a spoken spend: "Spent 200 on tea", "ചായയ്ക്ക് 30 രൂപ". */
+/** Reads a spoken spend: "Spent 200 on tea by UPI", "ചായയ്ക്ക് 30 രൂപ". */
 export function parseSpokenSpend(text: string): SpokenSpend {
   const q = text.toLowerCase().replace(/\s+/g, ' ').trim();
   const amountPaise = amountIn(q);
@@ -58,11 +70,17 @@ export function parseSpokenSpend(text: string): SpokenSpend {
     : /\bfrom (my )?(invest|investments?)\b/.test(q)
     ? 'invest'
     : null;
+  const paymentMethod: PaymentMethod | null = UPI_WORDS.test(q)
+    ? 'upi'
+    : CASH_WORDS.test(q)
+    ? 'cash'
+    : null;
 
   // The item: what follows "on"/"for"/"at", else what is left of the words.
   const after = /\b(?:on|for|at)\s+(.+)$/.exec(q);
   const rest = (after ? after[1] : q)
     .replace(FILLER, ' ')
+    .replace(PAYMENT_FILLER, ' ')
     .replace(/(?:₹\s*)?\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|lakhs?)?\b/g, ' ')
     .replace(/\b(on|for|at)\b/g, ' ')
     .replace(/[.,!?]/g, ' ')
@@ -73,5 +91,6 @@ export function parseSpokenSpend(text: string): SpokenSpend {
     note: rest === '' ? null : rest,
     category,
     bucket,
+    paymentMethod,
   };
 }

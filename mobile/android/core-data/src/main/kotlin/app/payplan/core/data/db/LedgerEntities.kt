@@ -24,6 +24,7 @@ data class SpendEntity(
     val spentOnEpochDay: Long,
     val source: String,
     val createdAtEpochMs: Long,
+    val paymentMethod: String? = null,
 )
 
 @Dao

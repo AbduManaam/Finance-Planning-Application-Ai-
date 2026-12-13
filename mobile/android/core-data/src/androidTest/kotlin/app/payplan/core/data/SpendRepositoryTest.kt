@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.PayPlanDatabase
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.LocalSpendRepository
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.security.DatabaseKeyProvider
 import app.payplan.core.data.security.KeystoreKeyWrapper
@@ -40,7 +41,15 @@ class SpendRepositoryTest {
         paise: Long,
         day: Int,
         note: String? = null,
-    ) = Spend(amountPaise = paise, bucketName = "Spend", bucketKind = BucketKind.Spend, note = note, spentOn = LocalDate.of(2026, 12, day))
+        paymentMethod: PaymentMethod? = null,
+    ) = Spend(
+        amountPaise = paise,
+        bucketName = "Spend",
+        bucketKind = BucketKind.Spend,
+        note = note,
+        spentOn = LocalDate.of(2026, 12, day),
+        paymentMethod = paymentMethod,
+    )
 
     @Before
     fun setUp() {
@@ -60,8 +69,8 @@ class SpendRepositoryTest {
     @Test
     fun spendsAreKeptExactlyAndListedNewestFirstWithinTheDates() =
         runBlocking {
-            val tea = repo.add(spend(2_000, 3))
-            val rent = repo.add(spend(400_050, 9, note = "  shoes  "))
+            val tea = repo.add(spend(2_000, 3, paymentMethod = PaymentMethod.Cash))
+            val rent = repo.add(spend(400_050, 9, note = "  shoes  ", paymentMethod = PaymentMethod.Upi))
             repo.add(spend(10_000, 15))
 
             val list = repo.between(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 9))
@@ -69,6 +78,8 @@ class SpendRepositoryTest {
             assertEquals(400_050L, list[0].amountPaise)
             assertEquals("shoes", list[0].note)
             assertEquals(LocalDate.of(2026, 12, 9), list[0].spentOn)
+            assertEquals(PaymentMethod.Upi, list[0].paymentMethod)
+            assertEquals(PaymentMethod.Cash, list[1].paymentMethod)
         }
 
     @Test

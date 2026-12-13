@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Cash / UPI payment method on spends (FR-26)
+
+- Added optional `paymentMethod` (`cash` / `upi` / `null`) to spends across the encrypted database (`SpendEntity`, Room schema v12 auto-migration), native store JSON bridge (`StoreJson`), and TypeScript models.
+- Updated `parseSpokenSpend` to recognize Cash and UPI phrases in English and Malayalam (and strip them from the item note), prefilling **Paid with** (`Cash` / `UPI`) chips on the Add spend sheet and showing the chosen method in Recent spends.
+- Scan & Pay confirmed spends automatically record `paymentMethod = 'upi'`.
+
 ## Unreleased — reliable voice input with live feedback & error messages (FR-26, FR-59)
 
 - Added a shared **Voice listening sheet** (`VoiceListeningSheet`) for both **Add by voice** (Home) and **Speak** (Ask), showing live partial words (`onPartial`), a **Use what I said** stop button, and a **Cancel** button.

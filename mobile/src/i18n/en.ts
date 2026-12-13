@@ -768,6 +768,11 @@ export const en = {
     whatFor: 'What for (optional)',
     add: 'Add spend',
     fromBucket: 'From',
+    paymentMethod: 'Paid with',
+    paymentMethods: {
+      cash: 'Cash',
+      upi: 'UPI',
+    },
     category: 'Category',
     categories: {
       food: 'Food',

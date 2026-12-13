@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.PayPlanDatabase
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.LocalSpendRepository
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.scanpay.LocalScanPayments
 import app.payplan.core.data.scanpay.ScanAnswerRejected
@@ -108,6 +109,7 @@ class ScanPaymentsTest {
             val spend = spends.between(today, today).single()
             assertEquals(54_000L, spend.amountPaise)
             assertEquals(SpendSource.Scan, spend.source)
+            assertEquals(PaymentMethod.Upi, spend.paymentMethod)
             assertEquals("Fresh Mart", spend.note)
 
             val sms = record(debit("a"))

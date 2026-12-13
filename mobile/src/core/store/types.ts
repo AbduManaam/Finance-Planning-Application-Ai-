@@ -148,6 +148,9 @@ export type ChooseResult =
 /** A plan bucket kind (docs/srs.md §4.5). */
 export type BucketKind = 'spend' | 'invest' | 'save';
 
+/** How a spend was paid (FR-26): cash, UPI, or null when unspecified. */
+export type PaymentMethod = 'cash' | 'upi';
+
 /** A spend the user added (FR-25). Money is integer paise. */
 export interface Spend {
   /** 0 for a new spend. */
@@ -162,6 +165,8 @@ export interface Spend {
   spentOn: string;
   /** Typed (FR-25), added from a bank SMS (FR-27) or by Scan & Pay (FR-68). */
   source: 'manual' | 'sms' | 'scan';
+  /** Cash or UPI (FR-26), or null when not chosen. */
+  paymentMethod?: PaymentMethod | null;
 }
 
 /** Validation problems for a spend (SpendProblem in core-data). */

@@ -33,6 +33,19 @@ enum class SpendSource(
     }
 }
 
+/** How the spend was paid (FR-26): Cash, UPI, or null when unspecified. */
+enum class PaymentMethod(
+    val key: String,
+) {
+    Cash("cash"),
+    Upi("upi"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): PaymentMethod? = entries.firstOrNull { it.key == key }
+    }
+}
+
 enum class SpendProblem {
     AmountNotPositive,
     AmountTooLarge,
@@ -50,6 +63,7 @@ data class Spend(
     val note: String? = null,
     val spentOn: LocalDate,
     val source: SpendSource = SpendSource.Manual,
+    val paymentMethod: PaymentMethod? = null,
 ) {
     fun validate(): List<SpendProblem> =
         buildList {
@@ -102,6 +116,7 @@ class LocalSpendRepository(
                 spentOnEpochDay = spend.spentOn.toEpochDay(),
                 source = spend.source.key,
                 createdAtEpochMs = clock.millis(),
+                paymentMethod = spend.paymentMethod?.key,
             ),
         )
     }
@@ -125,4 +140,5 @@ private fun SpendEntity.toModel() =
         note = note,
         spentOn = LocalDate.ofEpochDay(spentOnEpochDay),
         source = SpendSource.fromKey(source) ?: SpendSource.Manual,
+        paymentMethod = paymentMethod?.let(PaymentMethod::fromKey),
     )

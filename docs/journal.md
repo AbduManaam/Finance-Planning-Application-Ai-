@@ -808,3 +808,7 @@ After onboarding, there was previously no navigation route or Settings entry to 
 ## 2026-12-13 — Voice listening modal, error surfacing & standard speech fallback (FR-26, FR-59)
 
 On real Indian Android phones without manually downloaded offline `en-IN`/`ml-IN` speech models, `PayPlanSpeechModule` only allowed Android 12+ on-device recognition and swallowed all `RecognitionListener.onError` codes into `null`. Added `SpeechRecognitionSupport` (tested on JVM) to map speech error codes cleanly (`permission_denied`, `no_speech`, `network`, `unavailable`) and fall back once to `SpeechRecognizer.createSpeechRecognizer` when on-device initialization/pack fails, while streaming `onPartial` transcripts and adding `cancelListening`. On the RN side, shared `useSpeechCapture` and `VoiceListeningSheet` power both **Add by voice** (Home) and **Speak** (Ask) with live transcript preview, stop/cancel buttons, and actionable error messages.
+
+## 2026-12-13 — Cash / UPI payment method on spends (FR-26)
+
+Completed the remaining Cash/UPI tagging piece of FR-26 (`spends.paymentMethod` in Room schema v12 via `AutoMigration(from = 11, to = 12)`, `PaymentMethod` enum in `core-data`, `StoreJson` serialization, `ScanPayments` setting `'upi'`, and `parseSpokenSpend` detecting English/Malayalam Cash & UPI keywords). `HomeScreen`'s `SpendSheet` now shows **Cash** / **UPI** chips prefilled from voice input and editable before tapping **Add**, and `SpendRow` displays the method alongside the bucket/category.

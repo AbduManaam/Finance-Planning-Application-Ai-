@@ -5,6 +5,7 @@ import app.payplan.core.data.db.PayPlanDatabase
 import app.payplan.core.data.db.ScanPaymentEntity
 import app.payplan.core.data.db.SpendEntity
 import app.payplan.core.data.ledger.BucketKind
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendProblem
 import app.payplan.core.data.ledger.SpendSource
@@ -143,6 +144,7 @@ class LocalScanPayments(
                                 .toEpochDay(),
                         source = SpendSource.Scan.key,
                         createdAtEpochMs = now,
+                        paymentMethod = PaymentMethod.Upi.key,
                     ),
                 )
             // The bank SMS may have come in while the user was still in the UPI app.

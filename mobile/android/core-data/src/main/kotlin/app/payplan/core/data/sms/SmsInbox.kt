@@ -8,6 +8,7 @@ import app.payplan.core.data.db.SmsSettingsEntity
 import app.payplan.core.data.db.SmsTransactionEntity
 import app.payplan.core.data.db.SpendEntity
 import app.payplan.core.data.ledger.BucketKind
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.scanpay.ScanStatus
@@ -512,6 +513,7 @@ class LocalSmsInbox(
                         note = it.note,
                         spentOn = LocalDate.ofEpochDay(it.spentOnEpochDay),
                         source = SpendSource.fromKey(it.source) ?: SpendSource.Manual,
+                        paymentMethod = it.paymentMethod?.let(PaymentMethod::fromKey),
                     )
                 }
             }
