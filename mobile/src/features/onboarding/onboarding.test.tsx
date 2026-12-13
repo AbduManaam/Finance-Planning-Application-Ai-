@@ -306,25 +306,47 @@ async function addGoal(
   await press(tree, 'save-goal');
 }
 
-test('goals: v1 allows 1 goal at a time; editing or removing works cleanly', async () => {
+test('goals: v1 allows emergency fund + 1 personal goal; editing or removing works cleanly', async () => {
   const { tree, fake } = await render(
     <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    fakeStoreTransport({ ...ARJUN, goals: [] }),
+    new PlanMath(recordedEngine()),
   );
-  await addGoal(tree, 'Manali trip', '40000', '5000');
+  // Adding the emergency fund still leaves room for 1 personal goal (e.g. Manali).
+  await press(tree, 'add-fund');
   expect(fake.state.goals).toHaveLength(1);
+  expect(fake.state.goals[0].preset).toBe('emergency_fund');
+  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+
+  await addGoal(tree, 'Manali trip', '40000', '5000');
+  expect(fake.state.goals).toHaveLength(2);
+  expect(
+    [...fake.state.goals]
+      .sort((a, b) => a.priority - b.priority)
+      .map(g => g.preset),
+  ).toEqual(['emergency_fund', null]);
   expect(ids(tree, 'goal-own')).toBe(0);
   expect(JSON.stringify(tree.toJSON())).toContain(
-    'PayPlan v1 supports 1 goal at a time (up to 5 in v2)',
+    'PayPlan v1 supports 1 goal alongside your emergency fund (up to 5 in v2)',
   );
 
-  await press(tree, 'goal-row-0-edit');
+  // Editing and removing the personal goal unlocks adding another one.
+  await press(tree, 'goal-row-1-edit');
   await type(tree, 'goal-target', '45000');
   await press(tree, 'save-goal');
-  expect(fake.state.goals[0].targetPaise).toBe(4500000);
+  expect(fake.state.goals[1].targetPaise).toBe(4500000);
 
+  await press(tree, 'goal-row-1-remove');
+  expect(fake.state.goals).toHaveLength(1);
+  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+
+  // Adding a personal goal first still offers the emergency fund afterwards.
   await press(tree, 'goal-row-0-remove');
   expect(fake.state.goals).toEqual([]);
-  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+  await addGoal(tree, 'Manali trip', '40000');
+  expect(ids(tree, 'add-fund')).toBeGreaterThan(0);
+  await press(tree, 'add-fund');
+  expect(fake.state.goals).toHaveLength(2);
 });
 
 test('finishing mode: Income and FixedCosts screens do not revert onboarding step', async () => {
