@@ -88,6 +88,9 @@ test('rule list: Arjun sees ₹27,000 to plan and 75·15·10 recommended (FR-19,
   );
   const json = text(tree);
   expect(json).toContain('₹27,000');
+  expect(shown(tree, 'plan-breakdown')).toBe(
+    'Income ₹45,000 − Fixed costs ₹18,000 = ₹27,000 left to plan.',
+  );
   expect(json).toContain('Recommended for you');
   expect(json).toContain('₹675');
   for (const name of [
@@ -590,4 +593,105 @@ test('finish setup: lists skipped steps and follows the store (FR-79)', async ()
   });
   expect(items).toEqual(['goals']);
   await act(async () => tree!.unmount());
+});
+
+test('rule list: warns at ₹0 left and links to edit income and fixed costs', async () => {
+  const fake = fakeStoreTransport(structuredClone(ARJUN));
+  const zeroMath = Object.assign(
+    Object.create(PlanMath.prototype) as PlanMath,
+    {
+      base: async () => ({
+        ok: true as const,
+        value: {
+          income: 1800000,
+          monthlyFixed: 1800000,
+          toPlan: 0,
+          emergencyFund: 5400000,
+        },
+      }),
+      recommend: async () => 'zero' as const,
+      standardRules: async () => [],
+      summary: async () => ({
+        ok: false as const,
+        error: { kind: 'failed' as const, code: 'none' },
+      }),
+    },
+  );
+  const onEditIncome = jest.fn();
+  const onEditFixedCosts = jest.fn();
+  let tree: Renderer | undefined;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanProvider
+        store={new PayPlanStore(fake.transport)}
+        math={zeroMath}
+        today={NOV_15}
+      >
+        <RuleListScreen
+          onOpen={jest.fn()}
+          onCustom={jest.fn()}
+          onZero={jest.fn()}
+          onEditIncome={onEditIncome}
+          onEditFixedCosts={onEditFixedCosts}
+        />
+      </PlanProvider>,
+    );
+  });
+  expect(shown(tree!, 'plan-breakdown')).toBe(
+    'Income ₹18,000 − Fixed costs ₹18,000 = ₹0 left to plan.',
+  );
+  expect(text(tree!)).toContain('Nothing is left to plan after fixed costs');
+  await press(tree!, 'plan-edit-income');
+  await press(tree!, 'plan-edit-fixed');
+  expect(onEditIncome).toHaveBeenCalledTimes(1);
+  expect(onEditFixedCosts).toHaveBeenCalledTimes(1);
+});
+
+test('PlanProvider reloads when inputs change in the store', async () => {
+  const fake = fakeStoreTransport(structuredClone(ARJUN));
+  let emit: (area: 'inputs' | 'profile' | 'plan') => void = () => {};
+  const subscribe = jest.fn((listener: typeof emit) => {
+    emit = listener;
+    return () => {};
+  });
+  let toPlan = 2700000;
+  const dynamicMath = Object.assign(
+    Object.create(PlanMath.prototype) as PlanMath,
+    {
+      base: async () => ({
+        ok: true as const,
+        value: {
+          income: 4500000,
+          monthlyFixed: toPlan === 2700000 ? 1800000 : 2500000,
+          toPlan,
+          emergencyFund: 5400000,
+        },
+      }),
+      recommend: async () => 'r75' as const,
+      standardRules: async () => [],
+    },
+  );
+  let tree: Renderer | undefined;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanProvider
+        store={new PayPlanStore(fake.transport)}
+        math={dynamicMath}
+        today={NOV_15}
+        subscribe={subscribe as never}
+      >
+        <RuleListScreen
+          onOpen={jest.fn()}
+          onCustom={jest.fn()}
+          onZero={jest.fn()}
+        />
+      </PlanProvider>,
+    );
+  });
+  expect(shown(tree!, 'plan-breakdown')).toContain('₹27,000 left to plan.');
+  toPlan = 2000000;
+  await act(async () => {
+    emit('inputs');
+  });
+  expect(shown(tree!, 'plan-breakdown')).toContain('₹20,000 left to plan.');
 });

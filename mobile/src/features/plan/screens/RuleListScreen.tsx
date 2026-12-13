@@ -4,6 +4,7 @@ import { useStrings } from '../../../i18n';
 import {
   AppText,
   BucketDot,
+  Button,
   Card,
   Screen,
   formatRupees,
@@ -20,6 +21,8 @@ export interface RuleListScreenProps {
   onCustom: () => void;
   onZero: () => void;
   onBack?: () => void;
+  onEditIncome?: () => void;
+  onEditFixedCosts?: () => void;
 }
 
 /** All six rules with the user's own amounts; one is recommended (FR-19, FR-21). */
@@ -28,9 +31,16 @@ export function RuleListScreen({
   onCustom,
   onZero,
   onBack,
+  onEditIncome,
+  onEditFixedCosts,
 }: RuleListScreenProps): React.JSX.Element {
   const s = useStrings();
   const plan = usePlan();
+  const zeroToPlan = plan.base !== null && plan.base.toPlan === 0;
+  const needsEdit =
+    zeroToPlan ||
+    plan.error?.kind === 'shortfall' ||
+    plan.error?.kind === 'no_income';
 
   return (
     <Screen
@@ -45,6 +55,48 @@ export function RuleListScreen({
     >
       {plan.loading ? <ActivityIndicator /> : null}
       {plan.error ? <PlanProblem error={plan.error} /> : null}
+      {plan.base ? (
+        <AppText
+          testID="plan-breakdown"
+          variant="bodyMedium"
+          color="onSurfaceVariant"
+        >
+          {s.plan.breakdown(
+            formatRupees(plan.base.income),
+            formatRupees(plan.base.monthlyFixed),
+            formatRupees(plan.base.toPlan),
+          )}
+        </AppText>
+      ) : null}
+      {needsEdit ? (
+        <Card testID="plan-zero-warning" style={styles.card}>
+          {zeroToPlan ? (
+            <AppText variant="bodyMedium" color="error">
+              {s.plan.zeroToPlan}
+            </AppText>
+          ) : null}
+          {onEditIncome || onEditFixedCosts ? (
+            <View style={styles.editActions}>
+              {onEditIncome ? (
+                <Button
+                  testID="plan-edit-income"
+                  variant="secondary"
+                  label={s.plan.editIncome}
+                  onPress={onEditIncome}
+                />
+              ) : null}
+              {onEditFixedCosts ? (
+                <Button
+                  testID="plan-edit-fixed"
+                  variant="secondary"
+                  label={s.plan.editFixedCosts}
+                  onPress={onEditFixedCosts}
+                />
+              ) : null}
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
       {plan.zeroRecommended ? <ZeroCard recommended onPress={onZero} /> : null}
       {plan.options.map(o => (
         <RuleCard key={o.key} option={o} onPress={() => onOpen(o.key)} />
@@ -231,4 +283,5 @@ const styles = StyleSheet.create({
   },
   section: { marginTop: spacing.lg },
   picked: { borderWidth: 2 },
+  editActions: { gap: spacing.xs },
 });

@@ -30,12 +30,25 @@ import type { StepProps } from './AgeScreen';
 type PickablePreset = Exclude<GoalPreset, 'emergency_fund'>;
 const PRESETS: PickablePreset[] = ['trip', 'bike', 'phone'];
 
+/** In v1 only 1 goal is allowed at a time; v2 raises this cap to 5. */
+export const MAX_GOALS_V1 = 1;
+
 /**
- * Step 5: goals (FR-14 to FR-16). Any number, in priority order: the top one
- * is filled first. The emergency fund is offered first (FR-15) and can be
- * removed like any goal. Optional (FR-79).
+ * Step 5: goals (FR-14 to FR-16). v1 allows 1 goal (up to 5 in v2).
+ * The emergency fund is offered first when fixed costs exist (FR-15) and can
+ * be edited or removed cleanly. Optional (FR-79).
  */
-export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
+export function GoalScreen({
+  onNext,
+  onBack,
+  finishing = false,
+  maxGoals = MAX_GOALS_V1,
+}: StepProps & {
+  /** Opened after onboarding: keeps no step bar and finishes back to caller. */
+  finishing?: boolean;
+  /** Cap on saved goals; defaults to v1 limit (1). */
+  maxGoals?: number;
+}): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
   const o = useOnboarding();
@@ -54,6 +67,7 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
   const goals = [...o.goals].sort((a, b) => a.priority - b.priority);
   const hasFund = goals.some(g => g.preset === 'emergency_fund');
   const editing = preset !== null;
+  const atLimit = goals.length >= maxGoals;
 
   const pick = (p: PickablePreset | 'own') => {
     setChanging(null);
@@ -141,17 +155,17 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
       testID="goal"
       title={s.goal.title}
       subtitle={s.goal.subtitle}
-      step={{ current: 5, total: TOTAL_STEPS }}
+      step={finishing ? undefined : { current: 5, total: TOTAL_STEPS }}
       onBack={editing ? undefined : onBack}
       footer={
         <>
           <Button
             testID="next"
-            label={s.common.next}
+            label={finishing ? s.common.done : s.common.next}
             disabled={editing}
             onPress={onNext}
           />
-          {editing || goals.length > 0 ? null : (
+          {editing || finishing || goals.length > 0 ? null : (
             <Button
               testID="skip-goal"
               variant="text"
@@ -162,7 +176,7 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
         </>
       }
     >
-      {!hasFund && !fundDismissed && o.emergencyFund !== null ? (
+      {!atLimit && !hasFund && !fundDismissed && o.emergencyFund !== null ? (
         <View
           style={[
             styles.note,
@@ -216,23 +230,36 @@ export function GoalScreen({ onNext, onBack }: StepProps): React.JSX.Element {
           }}
         />
       ))}
-      <View style={styles.chips}>
-        {PRESETS.map(p => (
+      {atLimit ? (
+        editing ? null : (
+          <View
+            testID="goal-v1-limit"
+            style={[styles.note, { backgroundColor: colors.surfaceVariant }]}
+          >
+            <AppText variant="bodyMedium" color="onSurfaceVariant">
+              {s.goal.v1Limit}
+            </AppText>
+          </View>
+        )
+      ) : (
+        <View style={styles.chips}>
+          {PRESETS.map(p => (
+            <Chip
+              key={p}
+              testID={`goal-${p}`}
+              label={s.goal.presets[p]}
+              selected={changing === null && preset === p}
+              onPress={() => pick(p)}
+            />
+          ))}
           <Chip
-            key={p}
-            testID={`goal-${p}`}
-            label={s.goal.presets[p]}
-            selected={changing === null && preset === p}
-            onPress={() => pick(p)}
+            testID="goal-own"
+            label={s.goal.yourOwn}
+            selected={changing === null && preset === 'own'}
+            onPress={() => pick('own')}
           />
-        ))}
-        <Chip
-          testID="goal-own"
-          label={s.goal.yourOwn}
-          selected={changing === null && preset === 'own'}
-          onPress={() => pick('own')}
-        />
-      </View>
+        </View>
+      )}
       {editing ? (
         <>
           <TextField

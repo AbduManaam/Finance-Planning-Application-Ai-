@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — edit income, fixed costs and goal after onboarding; 1-goal v1 limit
+
+- **Settings → Your plan**: added rows for **Income**, **Fixed costs**, and **Goal**, reusing `IncomeScreen`, `FixedCostsScreen`, and `GoalScreen` in `finishing` mode so onboarding step stays `'done'`.
+- **`PlanProvider` auto-refresh & `RuleListScreen` ₹0 guard**: `PlanProvider` subscribes to `onStoreChanged` for `'inputs'`, `'profile'`, and `'plan'` so Home, rules, Change plan, and alerts update immediately after editing inputs; `RuleListScreen` shows `Income − Fixed costs = Left to plan` and edit links when ₹0 or shortfall occurs (and `HomeScreen` keeps Settings accessible on shortfall).
+- **1-goal limit in v1**: `GoalScreen` now enforces 1 goal at a time in PayPlan v1 (with v2 planned for up to 5) and explains why when a goal is set.
+
 ## Unreleased — Scan & Pay in-app CameraX scanner (FR-68)
 
 - Replaced Play services' external `play-services-code-scanner` (`barcode_ui`) with a built-in native `QrScannerActivity` backed by **CameraX** (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) and **bundled ML Kit** (`com.google.mlkit:barcode-scanning`), eliminating Play services dynamic module crashes on sideloaded preview APKs.

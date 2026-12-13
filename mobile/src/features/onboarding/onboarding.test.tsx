@@ -306,9 +306,54 @@ async function addGoal(
   await press(tree, 'save-goal');
 }
 
-test('goals: several are kept in priority order and can be moved (FR-14, FR-16)', async () => {
+test('goals: v1 allows 1 goal at a time; editing or removing works cleanly', async () => {
   const { tree, fake } = await render(
     <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+  );
+  await addGoal(tree, 'Manali trip', '40000', '5000');
+  expect(fake.state.goals).toHaveLength(1);
+  expect(ids(tree, 'goal-own')).toBe(0);
+  expect(JSON.stringify(tree.toJSON())).toContain(
+    'PayPlan v1 supports 1 goal at a time (up to 5 in v2)',
+  );
+
+  await press(tree, 'goal-row-0-edit');
+  await type(tree, 'goal-target', '45000');
+  await press(tree, 'save-goal');
+  expect(fake.state.goals[0].targetPaise).toBe(4500000);
+
+  await press(tree, 'goal-row-0-remove');
+  expect(fake.state.goals).toEqual([]);
+  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+});
+
+test('finishing mode: Income and FixedCosts screens do not revert onboarding step', async () => {
+  const seed = structuredClone({
+    ...ARJUN,
+    profile: { ...ARJUN.profile!, onboardingStep: 'done' as const },
+  });
+  const onDone = jest.fn();
+  const inc = await render(
+    <IncomeScreen finishing onNext={onDone} onBack={jest.fn()} />,
+    fakeStoreTransport(seed),
+  );
+  await press(inc.tree, 'next');
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(inc.fake.state.profile?.onboardingStep).toBe('done');
+
+  const fixDone = jest.fn();
+  const fix = await render(
+    <FixedCostsScreen finishing onNext={fixDone} onBack={jest.fn()} />,
+    fakeStoreTransport(seed),
+  );
+  await press(fix.tree, 'next');
+  expect(fixDone).toHaveBeenCalledTimes(1);
+  expect(fix.fake.state.profile?.onboardingStep).toBe('done');
+});
+
+test('goals (v2 cap 5): several are kept in priority order and can be moved (FR-14, FR-16)', async () => {
+  const { tree, fake } = await render(
+    <GoalScreen maxGoals={5} onNext={jest.fn()} onBack={jest.fn()} />,
   );
   await addGoal(tree, 'Manali trip', '40000', '5000');
   await addGoal(tree, 'Phone', '20000');
@@ -328,9 +373,9 @@ test('goals: several are kept in priority order and can be moved (FR-14, FR-16)'
   expect(byPriority()).toEqual(['Manali trip']);
 });
 
-test('goals: tapping a saved goal opens it filled in; saving changes it and keeps its place', async () => {
+test('goals (v2 cap 5): tapping a saved goal opens it filled in; saving changes it and keeps its place', async () => {
   const { tree, fake } = await render(
-    <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    <GoalScreen maxGoals={5} onNext={jest.fn()} onBack={jest.fn()} />,
   );
   await addGoal(tree, 'Manali trip', '40000', '5000');
   await addGoal(tree, 'Phone', '20000');
@@ -371,7 +416,7 @@ test('goals: Next waits while a goal form is open; saved above target is refused
 test('goals: Arjun is offered a ₹54,000 emergency fund first, which can be removed and offered again (FR-15)', async () => {
   const fake = fakeStoreTransport({ ...ARJUN, goals: [] });
   const { tree } = await render(
-    <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    <GoalScreen maxGoals={5} onNext={jest.fn()} onBack={jest.fn()} />,
     fake,
     new PlanMath(recordedEngine()),
   );
