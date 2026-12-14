@@ -54,7 +54,7 @@ class ReceiptRepositoryTest {
     }
 
     @Test
-    fun `saves, searches, filters by spend, and deletes receipt metadata`() =
+    fun savesSearchesFiltersBySpendAndDeletesReceiptMetadata() =
         runBlocking {
             val id1 =
                 repo.save(
