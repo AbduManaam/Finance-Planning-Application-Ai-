@@ -24,6 +24,9 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
+import app.payplan.core.data.receipts.NewReceipt
+import app.payplan.core.data.receipts.Receipt
+import app.payplan.core.data.receipts.ReceiptRepository
 import app.payplan.core.data.scanpay.ScanAnswerRejected
 import app.payplan.core.data.scanpay.ScanPayment
 import app.payplan.core.data.scanpay.ScanPayments
@@ -63,7 +66,8 @@ class PayPlanStoreTest {
     private val cycles = FakeCycles()
     private val sms = FakeSms()
     private val scans = FakeScans()
-    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles, sms, scans, ZoneId.of("Asia/Kolkata"))
+    private val receipts = FakeReceipts()
+    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles, sms, scans, receipts, ZoneId.of("Asia/Kolkata"))
 
     private suspend fun call(
         method: String,
@@ -435,6 +439,32 @@ class PayPlanStoreTest {
             assertEquals(1, sms.mergedCalls.size)
         }
 
+    @Test
+    fun `receipts save, search, filter by spend and delete through store`() =
+        runTest {
+            val saved =
+                call(
+                    "receipts.save",
+                    """{"receipt":{"spendId":5,"title":"TV invoice","merchant":"LG","amountPaise":3500000,"category":"shopping","warrantyUntil":"2028-12-10","note":"2yr","filePath":"/data/r/tv.jpg","fileSizeBytes":84200}}""",
+                ).getJSONObject("result")
+            assertEquals(1L, saved.getLong("id"))
+            assertEquals(1, call("receipts.list").getJSONArray("result").length())
+            assertEquals(1, call("receipts.search", """{"query":"lg"}""").getJSONArray("result").length())
+            assertEquals(1, call("receipts.forSpend", """{"spendId":5}""").getJSONArray("result").length())
+
+            val bad =
+                call(
+                    "receipts.save",
+                    """{"receipt":{"title":"","filePath":"","fileSizeBytes":0}}""",
+                ).getJSONObject("result")
+            assertTrue(bad.getJSONArray("problems").length() >= 2)
+
+            val deleted = call("receipts.delete", """{"id":1}""").getJSONObject("result")
+            assertTrue(deleted.getBoolean("deleted"))
+            assertEquals("/data/r/tv.jpg", deleted.getString("filePath"))
+            assertEquals(0, call("receipts.list").getJSONArray("result").length())
+        }
+
     private fun txn(
         id: Long,
         sentAt: Long = 0,
@@ -752,4 +782,54 @@ private class FakeScans : ScanPayments {
     }
 
     override suspend fun recent(): List<ScanPayment> = rows.reversed()
+}
+
+private class FakeReceipts : ReceiptRepository {
+    private val rows = mutableListOf<Receipt>()
+
+    override suspend fun list(limit: Int): List<Receipt> = rows.reversed().take(limit)
+
+    override suspend fun search(
+        query: String,
+        limit: Int,
+    ): List<Receipt> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return list(limit)
+        return rows
+            .reversed()
+            .filter { r ->
+                r.title.lowercase().contains(q) ||
+                    (r.merchant?.lowercase()?.contains(q) == true) ||
+                    (r.category?.lowercase()?.contains(q) == true) ||
+                    (r.note?.lowercase()?.contains(q) == true)
+            }.take(limit)
+    }
+
+    override suspend fun forSpend(spendId: Long): List<Receipt> = rows.filter { it.spendId == spendId }.reversed()
+
+    override suspend fun save(item: NewReceipt): Long {
+        val id = rows.size + 1L
+        rows +=
+            Receipt(
+                id = id,
+                spendId = item.spendId,
+                title = item.title,
+                merchant = item.merchant,
+                amountPaise = item.amountPaise,
+                category = item.category,
+                warrantyUntil = item.warrantyUntil,
+                note = item.note,
+                filePath = item.filePath,
+                fileSizeBytes = item.fileSizeBytes,
+                capturedOn = item.capturedOn ?: LocalDate.of(2026, 12, 10),
+                createdAtEpochMs = Instant.parse("2026-12-10T13:00:00Z").toEpochMilli(),
+            )
+        return id
+    }
+
+    override suspend fun delete(id: Long): Receipt? {
+        val idx = rows.indexOfFirst { it.id == id }
+        if (idx < 0) return null
+        return rows.removeAt(idx)
+    }
 }

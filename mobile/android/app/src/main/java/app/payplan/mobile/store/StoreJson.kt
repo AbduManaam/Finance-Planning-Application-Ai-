@@ -18,6 +18,8 @@ import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.plan.PlanVersion
 import app.payplan.core.data.profile.Profile
+import app.payplan.core.data.receipts.NewReceipt
+import app.payplan.core.data.receipts.Receipt
 import app.payplan.core.data.scanpay.ScanPayment
 import app.payplan.core.data.sms.CashWalletData
 import app.payplan.core.data.sms.SmsTxn
@@ -275,6 +277,50 @@ internal fun CashWalletData.toJson(zone: ZoneId): JSONObject =
         .put("deposits", JSONArray(deposits))
         .put("cashSpends", JSONArray(cashSpends))
         .put("withdrawals", withdrawals.toJsonArray { it.toJson(zone) })
+
+/** Stored bill/receipt metadata (FR-106, M13). */
+internal fun Receipt.toJson(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("spendId", spendId ?: JSONObject.NULL)
+        .put("title", title)
+        .put("merchant", merchant ?: JSONObject.NULL)
+        .put("amountPaise", amountPaise ?: JSONObject.NULL)
+        .put("category", category ?: JSONObject.NULL)
+        .put("warrantyUntil", warrantyUntil?.toString() ?: JSONObject.NULL)
+        .put("note", note ?: JSONObject.NULL)
+        .put("filePath", filePath)
+        .put("fileSizeBytes", fileSizeBytes)
+        .put("capturedOn", capturedOn.toString())
+        .put("createdAtEpochMs", createdAtEpochMs)
+
+internal fun JSONObject.toNewReceipt(): NewReceipt =
+    NewReceipt(
+        spendId = optionalLong("spendId"),
+        title = requiredString("title"),
+        merchant = optionalString("merchant"),
+        amountPaise = optionalLong("amountPaise"),
+        category = optionalString("category"),
+        warrantyUntil =
+            optionalString("warrantyUntil")?.let {
+                try {
+                    LocalDate.parse(it)
+                } catch (e: DateTimeParseException) {
+                    throw BadRequest("warrantyUntil must be YYYY-MM-DD")
+                }
+            },
+        note = optionalString("note"),
+        filePath = requiredString("filePath"),
+        fileSizeBytes = requiredLong("fileSizeBytes"),
+        capturedOn =
+            optionalString("capturedOn")?.let {
+                try {
+                    LocalDate.parse(it)
+                } catch (e: DateTimeParseException) {
+                    throw BadRequest("capturedOn must be YYYY-MM-DD")
+                }
+            },
+    )
 
 internal fun ageBand(value: String?): AgeBand? = value?.let { key(it, "age band", AgeBand::fromKey) }
 

@@ -531,6 +531,42 @@ class MigrationTest {
     }
 
     @Test
+    fun v15ToV16KeepsScanPaymentsAndAddsReceipts() {
+        helper.createDatabase(dbName, 15).apply {
+            execSQL(
+                "INSERT INTO scan_payments (id, amountPaise, bucketName, bucketKind, status, handedOffAtEpochMs) " +
+                    "VALUES (1, 54000, 'Spend', 'spend', 'pending', 1000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 16, true, MIGRATION_4_5)
+
+        db.query("SELECT amountPaise, status FROM scan_payments WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(54_000L, c.getLong(0))
+            assertEquals("pending", c.getString(1))
+        }
+        db.query("SELECT COUNT(*) FROM receipts").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV16RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 16, true, MIGRATION_4_5).close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

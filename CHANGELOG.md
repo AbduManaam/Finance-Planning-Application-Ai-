@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Bill & Receipt Photo Storage (FR-106, M13)
+
+- **Encrypted bill & receipt storage (`M13`, `FR-106`):** Added `receipts` Room schema v16 (`AutoMigration(from = 15, to = 16)`, `ReceiptEntity`, `ReceiptDao`, `ReceiptRepository`), store handlers (`receipts.list`, `receipts.search`, `receipts.forSpend`, `receipts.save`, `receipts.delete`), and `PayPlanReceiptModule` to capture camera photos (`CAMERA` permission) or pick gallery images, downsample (`<= 1600px`) and JPEG-compress on-device inside app-private `filesDir/receipts/`, share via `FileProvider`, and delete physical files cleanly.
+- **Bills & receipts vault UI:** Added `ReceiptsScreen` (search by title/merchant/category/note, warranty expiry metadata, share & delete sheets, Plus/trial entitlement gate) reachable from Home (`Bills & receipts`) and individual recent spends (`Attach bill`). Receipt OCR auto-fill remains deferred to v2.
+
 ## Unreleased — Variable Salary & Fixed-Cost Shortfall (FR-39, FR-40)
 
 - **Variable salary confirmation & adjustment (`FR-39`):** Added `ResolveCycleIncome` (`engine/cycle_income.go`, `cycleIncome` mobile handler), `cycles` schema v15 (`actualIncomePaise`, `bonusChoice`, `coverShortfallFromSavings` via `AutoMigration(14→15)`), `cycle.updateIncome`, and `SalaryConfirmSheet` (opened on pay-day confirmation, **Adjust this month’s salary** on Home, or salary SMS review). Extra salary offers **Goals (Save)** / **Spend** / **Ignore** with separate Spend, Invest, Save, and **To goals (`Invest + Save`)** totals; partial/lower salary offers **Wait for the rest** (never treating part 1 as a pay cut) or **Start with what came** without modifying the user’s usual salary in `income_sources`.
