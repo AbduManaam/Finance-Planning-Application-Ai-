@@ -45,6 +45,32 @@ interface SpendDao {
     @Query("SELECT * FROM spends WHERE id = :id")
     suspend fun get(id: Long): SpendEntity?
 
+    /**
+     * Oldest/closest manual or voice spend matching an incoming bank debit SMS
+     * within ±2 hours that has not already been linked to an SMS (FR-34).
+     * Explicit Cash spends are excluded so cash purchases never merge with bank debits.
+     */
+    @Query(
+        "SELECT * FROM spends WHERE amountPaise = :amountPaise AND source = 'manual' " +
+            "AND (paymentMethod IS NULL OR paymentMethod != 'cash') " +
+            "AND createdAtEpochMs BETWEEN :fromEpochMs AND :toEpochMs " +
+            "AND id NOT IN (SELECT spendId FROM sms_transactions WHERE spendId IS NOT NULL) " +
+            "ORDER BY ABS(createdAtEpochMs - :targetEpochMs) ASC, id ASC LIMIT 1",
+    )
+    suspend fun findMergeCandidate(
+        amountPaise: Long,
+        fromEpochMs: Long,
+        toEpochMs: Long,
+        targetEpochMs: Long,
+    ): SpendEntity?
+
+    /** Cash-paid spends from [fromEpochDay] onward, used to balance the ATM Cash Wallet (FR-35). */
+    @Query(
+        "SELECT * FROM spends WHERE paymentMethod = 'cash' AND spentOnEpochDay >= :fromEpochDay " +
+            "ORDER BY spentOnEpochDay DESC, id DESC",
+    )
+    suspend fun cashSpendsSince(fromEpochDay: Long): List<SpendEntity>
+
     @Query("DELETE FROM spends WHERE id = :id")
     suspend fun delete(id: Long)
 }

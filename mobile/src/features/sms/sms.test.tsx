@@ -55,7 +55,8 @@ function mockHandle(method: string, r: any): unknown {
         enabled: db.enabled,
         askAfter: db.askAfter,
         pending: db.items.filter(i => i.status === 'pending').length,
-        unsorted: db.unsorted,
+        unsorted:
+          db.unsorted || db.items.filter(i => i.status === 'unsorted').length,
       };
     case 'sms.setEnabled':
       db.enabled = r.enabled;
@@ -68,10 +69,29 @@ function mockHandle(method: string, r: any): unknown {
       return db.items.filter(i => ['pending', 'later'].includes(i.status));
     case 'sms.answered':
       return db.items.filter(i =>
-        ['tracked', 'ignored', 'income', 'not_in_plan', 'done'].includes(
-          i.status,
-        ),
+        [
+          'tracked',
+          'ignored',
+          'income',
+          'not_in_plan',
+          'done',
+          'wallet',
+        ].includes(i.status),
       );
+    case 'sms.unsorted':
+      return db.items.filter(i => i.status === 'unsorted');
+    case 'sms.dismissUnsorted': {
+      const it = db.items.find(i => i.id === r.id);
+      if (it && it.status === 'unsorted') {
+        it.status = 'done';
+      }
+      return null;
+    }
+    case 'sms.moveToWallet': {
+      const it = item();
+      it.status = 'wallet';
+      return null;
+    }
     case 'sms.track': {
       const it = item();
       const spend: Spend = {
@@ -448,6 +468,54 @@ describe('bank SMS review (UC-2, FR-27–FR-31)', () => {
     const tree = await render(review());
     expect(has(tree, 'sms-empty')).toBe(true);
     expect(text(tree)).toContain('2 bank SMS could not be read');
+  });
+
+  test('ATM withdrawal shows ATM badge, moves to Cash wallet, and supports undo (FR-35)', async () => {
+    mockDb.items = [
+      item({
+        id: 10,
+        instrument: 'atm',
+        amountPaise: 200000,
+        counterparty: 'ATM',
+      }),
+    ];
+    const tree = await render(review());
+    expect(text(tree)).toContain('ATM');
+    await press(tree, 'sms-item-10-wallet');
+    expect(mockDb.spends).toEqual([]);
+    expect(has(tree, 'sms-item-10')).toBe(false);
+    expect(text(tree)).toContain('Moved to Cash wallet');
+    await press(tree, 'sms-undo-10');
+    expect(has(tree, 'sms-item-10')).toBe(true);
+  });
+
+  test('credit card swipe shows Credit card badge (FR-35)', async () => {
+    mockDb.items = [
+      item({
+        id: 11,
+        instrument: 'credit_card',
+        amountPaise: 75000,
+        counterparty: 'SWIGGY',
+      }),
+    ];
+    const tree = await render(review());
+    expect(text(tree)).toContain('Credit card');
+  });
+
+  test('unreadable SMS appears in unsorted list and can be marked Done (FR-33)', async () => {
+    mockDb.items = [
+      item({
+        id: 12,
+        status: 'unsorted',
+        amountPaise: null,
+        counterparty: null,
+      }),
+    ];
+    const tree = await render(review());
+    expect(has(tree, 'sms-unsorted-list')).toBe(true);
+    expect(has(tree, 'sms-unsorted-12')).toBe(true);
+    await press(tree, 'sms-unsorted-dismiss-12');
+    expect(has(tree, 'sms-unsorted-list')).toBe(false);
   });
 });
 

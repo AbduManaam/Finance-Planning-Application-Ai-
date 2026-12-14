@@ -138,6 +138,40 @@ test("Android's notification prompt is shown once", async () => {
   expect(log.asked).toBe(1);
 });
 
+test('80%/100% alerts stay unsent while permission is off and fire once permission is granted', async () => {
+  let allowed = false;
+  const log = {
+    state: null as string | null,
+    shown: [] as DeviceAlert[],
+    scheduled: [] as DeviceAlert[],
+  };
+  const device: AlertDevice = {
+    read: async () => log.state,
+    write: async json => {
+      log.state = json;
+    },
+    schedule: async alerts => {
+      log.scheduled = alerts;
+    },
+    show: async alerts => {
+      log.shown.push(...alerts);
+    },
+    allowed: () => allowed,
+    ask: async () => false,
+    openSettings: () => {},
+  };
+  const sync = await mount(device);
+  await sync(home);
+  expect(log.shown).toEqual([]);
+  expect(JSON.parse(log.state!).memory.sent).toEqual([]);
+
+  allowed = true;
+  await sync({ ...home });
+  expect(log.shown).toHaveLength(1);
+  expect(log.shown[0].id).toBe('limit:2026-12-07:80');
+  expect(JSON.parse(log.state!).memory.sent).toEqual(['limit:2026-12-07:80']);
+});
+
 test('a settings change plans again with the last figures', async () => {
   const { device, log } = phone(true);
   const sync = await mount(device);

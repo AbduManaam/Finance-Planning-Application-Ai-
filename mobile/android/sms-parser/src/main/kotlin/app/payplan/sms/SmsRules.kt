@@ -21,8 +21,28 @@ data class SmsRules(
     val ownTransferWords: List<String>,
     /** An amount right after one of these is a balance or limit, not the spend. */
     val balanceWords: List<String>,
+    /** Clues that a debit is an ATM cash withdrawal moving money to Cash Wallet (FR-35). */
+    val atmWords: List<String> = DEFAULT_ATM_WORDS,
+    /** Clues that a spend happened on a credit card (FR-35). */
+    val creditCardWords: List<String> = DEFAULT_CREDIT_CARD_WORDS,
+    /** Clues that a debit or payment settles a credit card bill (already counted on swipe, FR-35). */
+    val cardBillWords: List<String> = DEFAULT_CARD_BILL_WORDS,
 ) {
     companion object {
+        val DEFAULT_ATM_WORDS = listOf("atm", "cash withdrawal", "cash withdrawn", "cash wdl", "atm wdl")
+        val DEFAULT_CREDIT_CARD_WORDS = listOf("credit card", "avl limit", "avl lmt", "credit limit", "cc ending")
+        val DEFAULT_CARD_BILL_WORDS =
+            listOf(
+                "credit card bill",
+                "towards credit card",
+                "toward credit card",
+                "towards your credit card",
+                "toward your credit card",
+                "cc bill",
+                "card bill payment",
+                "credit card payment",
+            )
+
         val DEFAULT =
             SmsRules(
                 senders =

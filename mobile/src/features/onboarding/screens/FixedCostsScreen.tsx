@@ -11,7 +11,7 @@ import {
 } from '../../../ui';
 import { FixedCostSheet } from '../components/FixedCostSheet';
 import { ItemCard } from '../components/ItemCard';
-import { TOTAL_STEPS } from '../hooks/steps';
+import { TOTAL_STEPS, splitYearMonth } from '../hooks/steps';
 import {
   useOnboarding,
   type FixedCost,
@@ -89,9 +89,19 @@ export function FixedCostsScreen({
           detail={
             c.repeatMonths === 1
               ? s.fixed.dueOn(c.dueDay)
-              : `${s.fixed.repeatEvery[c.repeatMonths]} · ${s.fixed.dueOn(
-                  c.dueDay,
-                )}`
+              : `${s.fixed.repeatEvery[c.repeatMonths]} · ${
+                  c.nextDueYearMonth != null
+                    ? (() => {
+                        const { year, month } = splitYearMonth(
+                          c.nextDueYearMonth,
+                        );
+                        return s.fixed.dueOnMonth(
+                          c.dueDay,
+                          `${s.goal.months[month - 1]} ${year}`,
+                        );
+                      })()
+                    : s.fixed.dueOn(c.dueDay)
+                }`
           }
           amount={formatRupees(c.amountPaise)}
           onEdit={() => open(c.preset ?? 'own', c)}

@@ -48,7 +48,9 @@ export const alertDevice: AlertDevice = {
     const r = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
     );
-    return r === PermissionsAndroid.RESULTS.GRANTED;
+    return (
+      r === PermissionsAndroid.RESULTS.GRANTED && NativePayPlanAlerts.allowed()
+    );
   },
   openSettings: () => NativePayPlanAlerts.openSettings(),
 };

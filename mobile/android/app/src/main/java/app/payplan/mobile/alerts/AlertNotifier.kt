@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import app.payplan.mobile.MainActivity
 import app.payplan.mobile.R
@@ -35,11 +36,19 @@ class AlertNotifier(
     }
 
     private fun build(alert: ScheduledAlert): Notification {
+        val target =
+            if (alert.kind == Alerts.KIND_SMS_UNSORTED) {
+                Intent(Intent.ACTION_VIEW, Uri.parse("payplan://sms"))
+                    .setPackage(context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            } else {
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         val open =
             PendingIntent.getActivity(
                 context,
-                0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Alerts.requestCode(alert.id),
+                target,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         return Notification
