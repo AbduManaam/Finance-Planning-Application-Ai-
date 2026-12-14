@@ -19,6 +19,7 @@ import { BucketList } from '../components/BucketList';
 import { GoalCheckCard } from '../components/GoalCheckCard';
 import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
+import { SalaryConfirmSheet } from '../components/SalaryConfirmSheet';
 import { VoiceListeningSheet } from '../components/VoiceListeningSheet';
 import { ruleName } from '../components/text';
 import type { PlanChoice } from '../hooks/useChangePlan';
@@ -74,6 +75,8 @@ export function HomeScreen({
   onChangeTo,
   onCustom,
   onEditGoal,
+  onEditIncome,
+  onEditFixedCosts,
   onReview,
   onAsk,
   onScanPay,
@@ -94,6 +97,10 @@ export function HomeScreen({
   onCustom?: (shares?: [number, number, number]) => void;
   /** Opens Goal editing (FR-18). */
   onEditGoal?: () => void;
+  /** Opens Income editing (FR-40). */
+  onEditIncome?: () => void;
+  /** Opens Fixed costs editing (FR-40). */
+  onEditFixedCosts?: () => void;
   /** Opens the month-end review (FR-51). */
   onReview?: () => void;
   /** Opens the assistant (FR-54–FR-60). */
@@ -127,7 +134,8 @@ export function HomeScreen({
     null,
   );
   const [last, setLast] = useState<Afford | null>(null);
-  const [startFailed, setStartFailed] = useState(false);
+  const [salaryMode, setSalaryMode] = useState<'start' | 'adjust' | null>(null);
+  const [savingsFailed, setSavingsFailed] = useState(false);
   const [cancelNote, setCancelNote] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const { reload } = home;
@@ -140,7 +148,16 @@ export function HomeScreen({
     onState?.(home);
   }, [home, onState]);
 
-  if (plan.error) {
+  const shortfallGap =
+    home.shortfall > 0
+      ? home.shortfall
+      : plan.error?.kind === 'shortfall'
+      ? plan.error.shortfall
+      : 0;
+  const shortfallCovered = home.cycle?.coverShortfallFromSavings === true;
+
+  if (plan.error && !(plan.error.kind === 'shortfall' && shortfallCovered)) {
+    const gap = plan.error.kind === 'shortfall' ? plan.error.shortfall : 0;
     return (
       <Screen testID="home">
         {onSettings ? (
@@ -153,6 +170,63 @@ export function HomeScreen({
           />
         ) : null}
         <PlanProblem error={plan.error} />
+        {gap > 0 ? (
+          <Card testID="home-shortfall" style={styles.setup}>
+            <AppText variant="titleMedium" color="error">
+              {s.home.salaryShortfallTitle(formatRupees(gap))}
+            </AppText>
+            <AppText variant="bodyMedium">
+              {s.home.salaryShortfallRunning(formatRupees(gap))}
+            </AppText>
+            {onEditFixedCosts ? (
+              <Button
+                testID="shortfall-edit-fixed"
+                label={s.home.salaryEditFixed}
+                onPress={onEditFixedCosts}
+              />
+            ) : null}
+            {onEditIncome ? (
+              <Button
+                testID="shortfall-edit-income"
+                variant="secondary"
+                label={s.home.salaryEditIncome}
+                onPress={onEditIncome}
+              />
+            ) : null}
+            <Button
+              testID="shortfall-use-savings"
+              variant="secondary"
+              label={s.home.salaryUseSavings}
+              onPress={async () => {
+                setSavingsFailed(false);
+                const ok = home.cycle
+                  ? await home.adjustCycleIncome({
+                      actualIncomePaise:
+                        home.cycle.actualIncomePaise ?? home.expectedSalary,
+                      bonusChoice: null,
+                      coverShortfallFromSavings: true,
+                    })
+                  : await home.startMonth({
+                      actualIncomePaise: home.expectedSalary,
+                      bonusChoice: null,
+                      coverShortfallFromSavings: true,
+                    });
+                setSavingsFailed(!ok);
+              }}
+            />
+            {savingsFailed ? (
+              <AppText variant="bodyMedium" color="error">
+                {s.home.startFailed}
+              </AppText>
+            ) : null}
+          </Card>
+        ) : plan.error.kind === 'no_income' && onEditIncome ? (
+          <Button
+            testID="shortfall-edit-income"
+            label={s.home.salaryEditIncome}
+            onPress={onEditIncome}
+          />
+        ) : null}
       </Screen>
     );
   }
@@ -235,13 +309,36 @@ export function HomeScreen({
             testID="start-month"
             variant="secondary"
             label={s.home.startMonth}
-            onPress={async () => setStartFailed(!(await home.startMonth()))}
+            onPress={() => setSalaryMode('start')}
           />
-          {startFailed ? (
-            <AppText variant="bodyMedium" color="error">
-              {s.home.startFailed}
-            </AppText>
-          ) : null}
+        </Card>
+      ) : null}
+      {shortfallGap > 0 ? (
+        <Card testID="home-shortfall-banner" style={styles.setup}>
+          <AppText variant="titleMedium" color="error">
+            {s.home.salaryShortfallTitle(formatRupees(shortfallGap))}
+          </AppText>
+          <AppText variant="bodyMedium">
+            {s.home.salaryShortfallRunning(formatRupees(shortfallGap))}
+          </AppText>
+          <View style={styles.actions}>
+            {onEditFixedCosts ? (
+              <Button
+                testID="shortfall-edit-fixed"
+                variant="secondary"
+                label={s.home.salaryEditFixed}
+                onPress={onEditFixedCosts}
+              />
+            ) : null}
+            {onEditIncome ? (
+              <Button
+                testID="shortfall-edit-income"
+                variant="secondary"
+                label={s.home.salaryEditIncome}
+                onPress={onEditIncome}
+              />
+            ) : null}
+          </View>
         </Card>
       ) : null}
       {sms && sms.pending > 0 ? (
@@ -458,6 +555,14 @@ export function HomeScreen({
           {cancelNote}
         </AppText>
       ) : null}
+      {home.expectedSalary > 0 ? (
+        <Button
+          testID="adjust-salary"
+          variant="secondary"
+          label={s.home.adjustSalary}
+          onPress={() => setSalaryMode('adjust')}
+        />
+      ) : null}
       {onChangePlan ? (
         <Button
           testID="change-plan-open"
@@ -545,6 +650,42 @@ export function HomeScreen({
           onCancel={voice.cancel}
         />
       ) : null}
+      <SalaryConfirmSheet
+        visible={salaryMode !== null}
+        title={
+          salaryMode === 'start'
+            ? s.home.salaryConfirmTitle
+            : s.home.adjustSalary
+        }
+        subtitle={s.home.salaryConfirmSubtitle(
+          formatRupees(home.expectedSalary),
+        )}
+        expectedSalary={home.expectedSalary}
+        initialAmountPaise={
+          salaryMode === 'adjust'
+            ? home.cycle?.actualIncomePaise ?? home.expectedSalary
+            : home.expectedSalary
+        }
+        initialBonusChoice={
+          salaryMode === 'adjust' ? home.cycle?.bonusChoice ?? null : null
+        }
+        applyLabel={
+          salaryMode === 'start' ? s.home.salaryApply : s.home.salaryUpdate
+        }
+        canWaitForRest={salaryMode === 'start'}
+        allowUseSavings={true}
+        preview={(actual, bonus) =>
+          home.previewCycleIncome(actual, bonus, salaryMode === 'start')
+        }
+        onApply={options =>
+          salaryMode === 'start'
+            ? home.startMonth(options)
+            : home.adjustCycleIncome(options)
+        }
+        onClose={() => setSalaryMode(null)}
+        onEditFixedCosts={onEditFixedCosts}
+        onEditIncome={onEditIncome}
+      />
     </Screen>
   );
 }

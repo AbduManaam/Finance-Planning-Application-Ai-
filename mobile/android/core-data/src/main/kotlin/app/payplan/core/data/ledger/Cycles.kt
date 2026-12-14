@@ -7,7 +7,21 @@ import app.payplan.core.data.db.PayPlanDatabase
 import java.time.Clock
 import java.time.LocalDate
 
-/** A plan month as the engine built it (FR-36): [start] to [end], both included. */
+/** Where extra salary above expected went for one cycle (FR-39). */
+enum class BonusChoice(
+    val key: String,
+) {
+    Goals("goals"),
+    Spend("spend"),
+    Ignore("ignore"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): BonusChoice? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** One plan month as the engine built it (FR-36): [start] to [end], both included. */
 data class Cycle(
     val id: Long = 0,
     val scheduled: LocalDate,
@@ -15,6 +29,11 @@ data class Cycle(
     val end: LocalDate,
     /** The first month, joined part-way through (amounts shared by days left). */
     val partial: Boolean = false,
+    /** FR-39: actual salary received this cycle, or null when using the usual salary. */
+    val actualIncomePaise: Long? = null,
+    val bonusChoice: BonusChoice? = null,
+    /** FR-40: user chose to cover a shortfall from their own savings outside PayPlan. */
+    val coverShortfallFromSavings: Boolean = false,
 )
 
 /** What happened when a new month was started. */
@@ -93,6 +112,14 @@ interface CycleRepository {
     /** The saved review of a month, or null while it is not closed. */
     suspend fun review(cycleId: Long): MonthReview?
 
+    /** FR-39, FR-40: records the cycle's actual salary, bonus choice, or shortfall savings decision. */
+    suspend fun updateIncome(
+        id: Long,
+        actualIncomePaise: Long?,
+        bonusChoice: BonusChoice?,
+        coverShortfallFromSavings: Boolean,
+    ): Cycle?
+
     /**
      * Closes a month once (FR-52). With [goalSavedAfter], the goal's saved
      * amount is set to it in the same transaction, so the rollover is never
@@ -112,6 +139,7 @@ class LocalCycleRepository(
 
     override suspend fun start(cycle: Cycle): CycleStart {
         require(!cycle.end.isBefore(cycle.start)) { "a cycle ends on or after its start" }
+        require(cycle.actualIncomePaise == null || cycle.actualIncomePaise >= 0) { "actual income is never negative" }
         val db = database()
         return db.withTransaction {
             val dao = db.cycleDao()
@@ -130,8 +158,30 @@ class LocalCycleRepository(
                         endEpochDay = cycle.end.toEpochDay(),
                         partial = cycle.partial,
                         createdAtEpochMs = clock.millis(),
+                        actualIncomePaise = cycle.actualIncomePaise,
+                        bonusChoice = cycle.bonusChoice?.key,
+                        coverShortfallFromSavings = cycle.coverShortfallFromSavings,
                     )
                 CycleStart.Started(row.copy(id = dao.insert(row)).toModel())
+            }
+        }
+    }
+
+    override suspend fun updateIncome(
+        id: Long,
+        actualIncomePaise: Long?,
+        bonusChoice: BonusChoice?,
+        coverShortfallFromSavings: Boolean,
+    ): Cycle? {
+        require(actualIncomePaise == null || actualIncomePaise >= 0) { "actual income is never negative" }
+        val db = database()
+        return db.withTransaction {
+            val dao = db.cycleDao()
+            if (dao.byId(id) == null) {
+                null
+            } else {
+                dao.setIncomeAdjustment(id, actualIncomePaise, bonusChoice?.key, coverShortfallFromSavings)
+                dao.byId(id)?.toModel()
             }
         }
     }
@@ -195,4 +245,7 @@ private fun CycleEntity.toModel() =
         start = LocalDate.ofEpochDay(startEpochDay),
         end = LocalDate.ofEpochDay(endEpochDay),
         partial = partial,
+        actualIncomePaise = actualIncomePaise,
+        bonusChoice = bonusChoice?.let(BonusChoice::fromKey),
+        coverShortfallFromSavings = coverShortfallFromSavings,
     )

@@ -284,9 +284,29 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
         const before = new Date(Date.UTC(y, m - 1, d - 1));
         running.end = before.toISOString().slice(0, 10);
       }
-      const cycle = { ...r, id: nextId++ };
+      const cycle: Cycle = {
+        ...r,
+        actualIncomePaise: r.actualIncomePaise ?? null,
+        bonusChoice: r.bonusChoice ?? null,
+        coverShortfallFromSavings: r.coverShortfallFromSavings ?? false,
+        id: nextId++,
+      };
       cycles = [...cycles, cycle];
       return { started: cycle };
+    },
+    'cycle.updateIncome': r => {
+      const target = cycles.find(c => c.id === r.id);
+      if (!target) {
+        throw new Error(`no such cycle ${r.id}`);
+      }
+      const updated: Cycle = {
+        ...target,
+        actualIncomePaise: r.actualIncomePaise ?? null,
+        bonusChoice: r.bonusChoice ?? null,
+        coverShortfallFromSavings: r.coverShortfallFromSavings ?? false,
+      };
+      cycles = cycles.map(c => (c.id === r.id ? updated : c));
+      return updated;
     },
     'cycle.previous': r => {
       const before = r.before ?? latestCycle()?.scheduled ?? '';

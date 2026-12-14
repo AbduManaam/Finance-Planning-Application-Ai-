@@ -26,6 +26,7 @@ export function SmsReviewScreen({
   incomes,
   salaryDue,
   onStartMonth,
+  onConfirmSalary,
   onBack,
 }: {
   /** The plan's buckets as Home shows them. */
@@ -34,12 +35,13 @@ export function SmsReviewScreen({
   /** Home's salary question is open (FR-37, FR-38). */
   salaryDue: boolean;
   onStartMonth: () => Promise<boolean>;
+  onConfirmSalary?: (amountPaise: number, clear: () => void) => void;
   onBack: () => void;
 }): React.JSX.Element {
   const s = useStrings();
   const inbox = useSmsInbox();
   const [busy, setBusy] = useState(false);
-  const [salaryIn, setSalaryIn] = useState(false);
+  const [salaryIn, setSalaryIn] = useState<number | null>(null);
   const [startFailed, setStartFailed] = useState(false);
   const dayLabel = useDayLabel();
   const monthLabel = useMonthLabel();
@@ -54,7 +56,7 @@ export function SmsReviewScreen({
         a.kind === 'income' &&
         incomes.find(i => i.id === a.incomeSourceId)?.salary
       ) {
-        setSalaryIn(true);
+        setSalaryIn(item.amountPaise);
       }
     } finally {
       setBusy(false);
@@ -63,7 +65,7 @@ export function SmsReviewScreen({
 
   return (
     <Screen testID="sms-review" title={s.sms.reviewTitle} onBack={onBack}>
-      {salaryIn && salaryDue ? (
+      {salaryIn !== null && salaryDue ? (
         <Card testID="sms-salary" style={styles.card}>
           <AppText variant="bodyLarge">{s.sms.salaryIn}</AppText>
           <Button
@@ -71,10 +73,14 @@ export function SmsReviewScreen({
             variant="secondary"
             label={s.home.startMonth}
             onPress={async () => {
+              if (onConfirmSalary) {
+                onConfirmSalary(salaryIn, () => setSalaryIn(null));
+                return;
+              }
               const ok = await onStartMonth();
               setStartFailed(!ok);
               if (ok) {
-                setSalaryIn(false);
+                setSalaryIn(null);
               }
             }}
           />

@@ -70,3 +70,104 @@ test('zeroBased: reports what is left until ₹0, negative when over', async () 
     ]),
   ).toEqual({ complete: true, totals: { spend: 0, invest: 0, save: 2700000 } });
 });
+
+test('cycleIncome: resolves ₹38k lower, ₹50k goals/spend/ignore, and ₹15k shortfall in Go (FR-39, FR-40)', async () => {
+  const rules = await math.standardRules();
+  const r75 = rules!.find(r => r.id === 'r75')!;
+
+  const lower = await math.cycleIncome({
+    expectedIncome: 4500000,
+    actualIncome: 3800000,
+    costs: ARJUN.fixedCosts,
+    rule: r75,
+    daysInCycle: 30,
+  });
+  expect(lower).toEqual({
+    ok: true,
+    value: expect.objectContaining({
+      kind: 'lower',
+      expected: 4500000,
+      actual: 3800000,
+      monthlyFixed: 1800000,
+      toPlan: 2000000,
+      shortBy: 700000,
+      totals: { spend: 1500000, invest: 300000, save: 200000 },
+      spend: { month: 1500000, week: 350000, day: 50000 },
+      goalsPerMonth: 500000,
+    }),
+  });
+
+  const extraGoals = await math.cycleIncome({
+    expectedIncome: 4500000,
+    actualIncome: 5000000,
+    costs: ARJUN.fixedCosts,
+    rule: r75,
+    daysInCycle: 30,
+    bonusChoice: 'goals',
+  });
+  expect(extraGoals).toEqual({
+    ok: true,
+    value: expect.objectContaining({
+      kind: 'extra',
+      extra: 500000,
+      totals: { spend: 2025000, invest: 405000, save: 770000 },
+      spend: { month: 2025000, week: 472500, day: 67500 },
+      goalsPerMonth: 1175000,
+    }),
+  });
+
+  const extraSpend = await math.cycleIncome({
+    expectedIncome: 4500000,
+    actualIncome: 5000000,
+    costs: ARJUN.fixedCosts,
+    rule: r75,
+    daysInCycle: 30,
+    bonusChoice: 'spend',
+  });
+  expect(extraSpend).toEqual({
+    ok: true,
+    value: expect.objectContaining({
+      kind: 'extra',
+      totals: { spend: 2525000, invest: 405000, save: 270000 },
+      spend: { month: 2525000, week: 588700, day: 84100 },
+      goalsPerMonth: 675000,
+    }),
+  });
+
+  const extraIgnore = await math.cycleIncome({
+    expectedIncome: 4500000,
+    actualIncome: 5000000,
+    costs: ARJUN.fixedCosts,
+    rule: r75,
+    daysInCycle: 30,
+    bonusChoice: 'ignore',
+  });
+  expect(extraIgnore).toEqual({
+    ok: true,
+    value: expect.objectContaining({
+      kind: 'extra',
+      totals: { spend: 2025000, invest: 405000, save: 270000 },
+      spend: { month: 2025000, week: 472500, day: 67500 },
+      goalsPerMonth: 675000,
+    }),
+  });
+
+  const shortfall = await math.cycleIncome({
+    expectedIncome: 4500000,
+    actualIncome: 1500000,
+    costs: ARJUN.fixedCosts,
+    rule: r75,
+    daysInCycle: 30,
+  });
+  expect(shortfall).toEqual({
+    ok: true,
+    value: expect.objectContaining({
+      kind: 'shortfall',
+      shortfall: 300000,
+      toPlan: 0,
+      totals: { spend: 0, invest: 0, save: 0 },
+      spend: { month: 0, week: 0, day: 0 },
+      goalsPerMonth: 0,
+    }),
+  });
+});

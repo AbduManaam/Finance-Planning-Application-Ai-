@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Variable Salary & Fixed-Cost Shortfall (FR-39, FR-40)
+
+- **Variable salary confirmation & adjustment (`FR-39`):** Added `ResolveCycleIncome` (`engine/cycle_income.go`, `cycleIncome` mobile handler), `cycles` schema v15 (`actualIncomePaise`, `bonusChoice`, `coverShortfallFromSavings` via `AutoMigration(14→15)`), `cycle.updateIncome`, and `SalaryConfirmSheet` (opened on pay-day confirmation, **Adjust this month’s salary** on Home, or salary SMS review). Extra salary offers **Goals (Save)** / **Spend** / **Ignore** with separate Spend, Invest, Save, and **To goals (`Invest + Save`)** totals; partial/lower salary offers **Wait for the rest** (never treating part 1 as a pay cut) or **Start with what came** without modifying the user’s usual salary in `income_sources`.
+- **Fixed-cost shortfall recovery (`FR-40`):** When actual or usual income is below fixed costs, Home and `SalaryConfirmSheet` display the exact gap, state clearly that PayPlan never moves money or marks fixed costs as paid, and offer **Edit fixed costs**, **Update income**, **Wait for the rest** (on pay day), or **Use your own savings** (running the cycle at ₹0/day while covering the gap externally). Full **"No income" mode** remains deferred to a separate PR.
+
 ## Unreleased — Goal-Date Correction & Daily Comfort Floor (FR-17, FR-18)
 
 - Added `GoalCheckCard` and `useGoalCheck` (`domain/goalCheck.ts`) backed by Go engine `checkGoalDate` on `RuleDetailScreen`, `CustomSplitScreen`, and `HomeScreen`: whenever a goal has a target date that the current plan misses, PayPlan guides the user in order through (1) switching to a qualifying standard rule, (2) applying an exact-amount gap-filling Custom split (or prefilling `CustomSplitScreen` sliders), or (3) choosing a later date / editing the goal when faster splits would breach the daily spend comfort floor.

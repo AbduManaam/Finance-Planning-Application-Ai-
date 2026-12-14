@@ -8,7 +8,15 @@ import {
   type Json,
   type PayPlanEngine,
 } from '../core/engine';
-import type { FixedCost, Goal, IncomeSource, Occupation } from '../core/store';
+import type {
+  BonusChoice,
+  FixedCost,
+  Goal,
+  IncomeSource,
+  Occupation,
+} from '../core/store';
+
+export type { BonusChoice } from '../core/store';
 
 export type Kind = 'spend' | 'invest' | 'save';
 export type RuleId = 'r50' | 'r75' | 'r80' | 'jars' | 'custom' | 'zero';
@@ -115,6 +123,25 @@ export interface GoalCheck {
   readyByNow: GoalDate;
 }
 
+/** The outcome of resolving one cycle's actual salary (FR-39, FR-40). */
+export type CycleIncomeKind = 'exact' | 'lower' | 'extra' | 'shortfall';
+
+/** Allocations for one cycle from the Go engine (`cycleIncome`). */
+export interface CycleIncomeResult {
+  kind: CycleIncomeKind;
+  expected: number;
+  actual: number;
+  monthlyFixed: number;
+  toPlan: number;
+  shortfall: number;
+  shortBy: number;
+  extra: number;
+  buckets: Allocation[];
+  totals: KindTotals;
+  spend: Period;
+  goalsPerMonth: number;
+}
+
 /** A purchase saved for over a few months (FR-54). */
 export interface Fund {
   perMonth: number;
@@ -194,6 +221,52 @@ export class PlanMath {
       emergencyFund: number;
     };
     return { ok: true, value: { income, ...r } };
+  }
+
+  /** Monthly plannable income from the engine (zero arithmetic in TS). */
+  async plannableIncome(incomes: IncomeSource[]): Promise<number | null> {
+    if (incomes.length === 0) {
+      return 0;
+    }
+    const sum = await this.engine.call('plannableIncome', {
+      incomes: incomes.map(i => ({
+        frequency: i.frequency,
+        amount: i.amountPaise,
+        ...(i.minimumPaise === null ? {} : { minimum: i.minimumPaise }),
+      })),
+    });
+    return sum.ok ? (sum.result as { income: number }).income : null;
+  }
+
+  /**
+   * Resolves a single cycle's actual salary (FR-39, FR-40) without altering
+   * the user's usual salary. Every rupee comes from the Go engine.
+   */
+  async cycleIncome(input: {
+    expectedIncome: number;
+    actualIncome: number;
+    costs: FixedCost[];
+    rule: Rule;
+    daysInCycle: number;
+    bonusChoice?: BonusChoice;
+    investCounts?: boolean;
+  }): Promise<Result<CycleIncomeResult>> {
+    const r = await this.engine.call('cycleIncome', {
+      expectedIncome: input.expectedIncome,
+      actualIncome: input.actualIncome,
+      costs: input.costs.map(c => ({
+        name: c.name,
+        amount: c.amountPaise,
+        repeatMonths: c.repeatMonths,
+      })),
+      rule: input.rule as unknown as Json,
+      daysInCycle: input.daysInCycle,
+      ...(input.bonusChoice ? { bonusChoice: input.bonusChoice } : {}),
+      investCounts: input.investCounts ?? INVEST_COUNTS,
+    });
+    return r.ok
+      ? { ok: true, value: r.result as unknown as CycleIncomeResult }
+      : failed(r.code);
   }
 
   /**

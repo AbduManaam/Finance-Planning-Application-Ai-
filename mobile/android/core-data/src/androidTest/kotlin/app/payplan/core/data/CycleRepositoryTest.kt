@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.PayPlanDatabase
+import app.payplan.core.data.ledger.BonusChoice
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.db.GoalEntity
@@ -119,5 +120,33 @@ class CycleRepositoryTest {
             assertTrue(repo.close(review, goalSavedAfter = 62_000) is MonthClose.AlreadyClosed)
             assertEquals(31_000L, db.goalDao().observeAll().first().single().savedPaise)
             assertEquals(RolloverTo.Save, repo.review(nov.id)?.rolloverTo)
+        }
+
+    @Test
+    fun cycleStoresActualSalaryAdjustmentWithoutChangingInputs() =
+        runBlocking {
+            val started =
+                repo.start(
+                    Cycle(
+                        scheduled = day(12, 1),
+                        start = day(12, 1),
+                        end = day(12, 31),
+                        actualIncomePaise = 3_800_000L,
+                    ),
+                ) as CycleStart.Started
+            assertEquals(3_800_000L, repo.current()?.actualIncomePaise)
+            assertNull(repo.current()?.bonusChoice)
+            assertEquals(false, repo.current()?.coverShortfallFromSavings)
+
+            val updated =
+                repo.updateIncome(
+                    id = started.cycle.id,
+                    actualIncomePaise = 5_000_000L,
+                    bonusChoice = BonusChoice.Goals,
+                    coverShortfallFromSavings = false,
+                )
+            assertEquals(5_000_000L, updated?.actualIncomePaise)
+            assertEquals(BonusChoice.Goals, updated?.bonusChoice)
+            assertEquals(5_000_000L, repo.current()?.actualIncomePaise)
         }
 }

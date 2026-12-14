@@ -108,3 +108,69 @@ test('a failing native call becomes an internal StoreError', async () => {
     code: 'internal',
   });
 });
+
+test('startCycle and updateCycleIncome send salary adjustment fields without modifying income_sources (FR-39, FR-40)', async () => {
+  const { store: startStore, calls: startCalls } = answering({
+    result: {
+      started: {
+        id: 4,
+        scheduled: '2026-11-15',
+        start: '2026-11-15',
+        end: '2026-12-14',
+        partial: false,
+        actualIncomePaise: 5000000,
+        bonusChoice: 'goals',
+        coverShortfallFromSavings: false,
+      },
+    },
+  });
+  const started = await startStore.startCycle({
+    scheduled: '2026-11-15',
+    start: '2026-11-15',
+    end: '2026-12-14',
+    partial: false,
+    actualIncomePaise: 5000000,
+    bonusChoice: 'goals',
+    coverShortfallFromSavings: false,
+  });
+  expect('started' in started && started.started.actualIncomePaise).toBe(
+    5000000,
+  );
+  expect('started' in started && started.started.bonusChoice).toBe('goals');
+  expect(startCalls[0]).toEqual({
+    method: 'cycle.start',
+    request: {
+      scheduled: '2026-11-15',
+      start: '2026-11-15',
+      end: '2026-12-14',
+      partial: false,
+      actualIncomePaise: 5000000,
+      bonusChoice: 'goals',
+      coverShortfallFromSavings: false,
+    },
+  });
+
+  const { store: updStore, calls: updCalls } = answering({
+    result: {
+      id: 4,
+      scheduled: '2026-11-15',
+      start: '2026-11-15',
+      end: '2026-12-14',
+      partial: false,
+      actualIncomePaise: 1500000,
+      bonusChoice: null,
+      coverShortfallFromSavings: true,
+    },
+  });
+  const updated = await updStore.updateCycleIncome(4, 1500000, null, true);
+  expect(updated.coverShortfallFromSavings).toBe(true);
+  expect(updCalls[0]).toEqual({
+    method: 'cycle.updateIncome',
+    request: {
+      id: 4,
+      actualIncomePaise: 1500000,
+      bonusChoice: null,
+      coverShortfallFromSavings: true,
+    },
+  });
+});

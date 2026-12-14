@@ -185,6 +185,9 @@ internal fun Cycle.toJson(): JSONObject =
         .put("start", start.toString())
         .put("end", end.toString())
         .put("partial", partial)
+        .put("actualIncomePaise", actualIncomePaise ?: JSONObject.NULL)
+        .put("bonusChoice", bonusChoice?.key ?: JSONObject.NULL)
+        .put("coverShortfallFromSavings", coverShortfallFromSavings)
 
 internal fun MonthReview.toJson(): JSONObject =
     JSONObject()

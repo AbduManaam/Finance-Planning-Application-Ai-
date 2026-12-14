@@ -1,6 +1,7 @@
 package app.payplan.mobile.store
 
 import app.payplan.core.data.db.isStorageFailure
+import app.payplan.core.data.ledger.BonusChoice
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleRepository
@@ -213,18 +214,50 @@ class PayPlanStore(
             // Plan months (FR-36–FR-38): dates as the engine built them.
             "cycle.current" to h { _ -> cycles.current()?.toJson() },
             "cycle.start" to h { r ->
+                val actualIncome = r.optionalLong("actualIncomePaise")
+                if (actualIncome != null && actualIncome < 0) throw BadRequest("actualIncomePaise must not be negative")
+                val bonusChoice =
+                    r.optionalString("bonusChoice")?.let {
+                        BonusChoice.fromKey(it) ?: throw BadRequest("unknown bonus choice $it")
+                    }
+                val coverShortfall =
+                    if (r.has("coverShortfallFromSavings") && !r.isNull("coverShortfallFromSavings")) {
+                        r.requiredBoolean("coverShortfallFromSavings")
+                    } else {
+                        false
+                    }
                 val cycle =
                     Cycle(
                         scheduled = date(r.requiredString("scheduled")),
                         start = date(r.requiredString("start")),
                         end = date(r.requiredString("end")),
                         partial = r.requiredBoolean("partial"),
+                        actualIncomePaise = actualIncome,
+                        bonusChoice = bonusChoice,
+                        coverShortfallFromSavings = coverShortfall,
                     )
                 if (cycle.end.isBefore(cycle.start)) throw BadRequest("end is before start")
                 when (val result = cycles.start(cycle)) {
                     is CycleStart.Started -> JSONObject().put("started", result.cycle.toJson())
                     is CycleStart.AlreadyStarted -> JSONObject().put("alreadyStarted", result.cycle.toJson())
                 }
+            },
+            "cycle.updateIncome" to h { r ->
+                val id = r.requiredLong("id")
+                val actualIncome = r.optionalLong("actualIncomePaise")
+                if (actualIncome != null && actualIncome < 0) throw BadRequest("actualIncomePaise must not be negative")
+                val bonusChoice =
+                    r.optionalString("bonusChoice")?.let {
+                        BonusChoice.fromKey(it) ?: throw BadRequest("unknown bonus choice $it")
+                    }
+                val coverShortfall =
+                    if (r.has("coverShortfallFromSavings") && !r.isNull("coverShortfallFromSavings")) {
+                        r.requiredBoolean("coverShortfallFromSavings")
+                    } else {
+                        false
+                    }
+                cycles.updateIncome(id, actualIncome, bonusChoice, coverShortfall)?.toJson()
+                    ?: throw BadRequest("no such cycle")
             },
             // Month end (FR-51, FR-52): amounts as the engine worked them out.
             "cycle.previous" to h { r -> cycles.previous(r.optionalString("before")?.let(::date))?.toJson() },

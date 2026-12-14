@@ -38,6 +38,7 @@ import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
 import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
+import { SalaryConfirmSheet } from '../features/plan/components/SalaryConfirmSheet';
 import { useFinishSetup } from '../features/plan/hooks/useFinishSetup';
 import { PlanProvider } from '../features/plan/hooks/usePlan';
 import { ChangePlanScreen } from '../features/plan/screens/ChangePlanScreen';
@@ -733,18 +734,50 @@ function SmsReviewRoute({
 }: PlanProps<'smsReview'>): React.JSX.Element {
   const plan = usePlan();
   const home = useHome();
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const [salaryPrompt, setSalaryPrompt] = useState<{
+    amountPaise: number;
+    clear: () => void;
+  } | null>(null);
   return (
-    <SmsReviewScreen
-      buckets={home.buckets.map(b => ({ name: b.name, kind: b.kind }))}
-      incomes={plan.incomes.map(i => ({
-        id: i.id,
-        name: i.name,
-        salary: i.type === 'salary' && i.frequency === 'monthly',
-      }))}
-      salaryDue={home.salary !== 'none'}
-      onStartMonth={home.startMonth}
-      onBack={navigation.goBack}
-    />
+    <>
+      <SmsReviewScreen
+        buckets={home.buckets.map(b => ({ name: b.name, kind: b.kind }))}
+        incomes={plan.incomes.map(i => ({
+          id: i.id,
+          name: i.name,
+          salary: i.type === 'salary' && i.frequency === 'monthly',
+        }))}
+        salaryDue={home.salary !== 'none'}
+        onStartMonth={home.startMonth}
+        onConfirmSalary={(amountPaise, clear) =>
+          setSalaryPrompt({ amountPaise, clear })
+        }
+        onBack={navigation.goBack}
+      />
+      <SalaryConfirmSheet
+        visible={salaryPrompt !== null}
+        expectedSalary={home.expectedSalary}
+        initialAmountPaise={salaryPrompt?.amountPaise ?? home.expectedSalary}
+        canWaitForRest={true}
+        allowUseSavings={true}
+        preview={(actual, bonus) =>
+          home.previewCycleIncome(actual, bonus, true)
+        }
+        onApply={async opts => {
+          const ok = await home.startMonth(opts);
+          if (ok) {
+            salaryPrompt?.clear();
+          }
+          return ok;
+        }}
+        onClose={() => setSalaryPrompt(null)}
+        onEditFixedCosts={
+          parent ? () => parent.navigate('setupFixed') : undefined
+        }
+        onEditIncome={parent ? () => parent.navigate('setupIncome') : undefined}
+      />
+    </>
   );
 }
 
@@ -788,6 +821,8 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
           : navigation.push('custom')
       }
       onEditGoal={() => navigation.navigate('setupGoal')}
+      onEditIncome={() => navigation.navigate('setupIncome')}
+      onEditFixedCosts={() => navigation.navigate('setupFixed')}
       onReview={() => navigation.push('monthEnd')}
       onAsk={() => navigation.push('ask')}
       onScanPay={() => navigation.push('scanPay')}

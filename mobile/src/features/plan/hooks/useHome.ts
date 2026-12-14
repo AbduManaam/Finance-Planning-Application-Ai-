@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Cycle, PaymentMethod, Spend } from '../../../core/store';
+import type {
+  BonusChoice,
+  Cycle,
+  PaymentMethod,
+  Spend,
+} from '../../../core/store';
 import {
   EARLY_SALARY_DAYS,
   addDays,
   daysFrom,
   isoDay,
   latestPayDate,
+  monthAfter,
   payDateOfMonth,
   payDayOf,
 } from '../../../domain/cycle';
 import { monthSpend, monthVersions } from '../../../domain/monthBudget';
+import { INVEST_COUNTS } from '../../../domain/plan';
 import { readSplit } from '../../../domain/planVersions';
 
-export type { PaymentMethod, Spend } from '../../../core/store';
+export type { BonusChoice, PaymentMethod, Spend } from '../../../core/store';
 import {
   usePlan,
   type Afford,
   type Allocation,
+  type CycleIncomeResult,
   type GoalDate,
   type Kind,
   type Rule,
@@ -35,6 +43,12 @@ export interface CashWallet {
   total: number;
   spent: number;
   left: number;
+}
+
+export interface CycleSalaryOptions {
+  actualIncomePaise?: number | null;
+  bonusChoice?: BonusChoice | null;
+  coverShortfallFromSavings?: boolean;
 }
 
 export interface HomeState {
@@ -56,6 +70,10 @@ export interface HomeState {
   goalsPerMonth: number;
   /** Days in the whole pay month, from its pay date (a change right now). */
   daysInCycle: number;
+  /** Expected monthly income from `income_sources` (never overwritten by cycle actuals). */
+  expectedSalary: number;
+  /** Fixed-cost shortfall covered on this cycle via "Use your own savings" (FR-40). */
+  shortfall: number;
   /** This cycle's saved spends, newest first. */
   spends: Spend[];
   /** The plan month running now (FR-36). */
@@ -70,8 +88,16 @@ export interface HomeState {
   salary: 'none' | 'early' | 'late';
   /** The month before this one ended and has no review yet (FR-51). */
   reviewDue: string | null;
-  /** Starts the next month from today, once the salary is in (FR-37). */
-  startMonth(): Promise<boolean>;
+  /** Starts the next month from today, once the salary is in (FR-37, FR-39). */
+  startMonth(options?: CycleSalaryOptions): Promise<boolean>;
+  /** Updates the running cycle's actual salary, bonus choice, or shortfall cover (FR-39, FR-40). */
+  adjustCycleIncome(options: CycleSalaryOptions): Promise<boolean>;
+  /** Asks the Go engine how an actual salary splits before applying it (FR-39, FR-40). */
+  previewCycleIncome(
+    actualIncome: number,
+    bonusChoice?: BonusChoice,
+    forNextCycle?: boolean,
+  ): Promise<CycleIncomeResult | null>;
   /** What a spend would do, before it is added. */
   check(price: number): Promise<Afford | null>;
   /**
@@ -88,7 +114,16 @@ export interface HomeState {
 export function useHome(): HomeState {
   const plan = usePlan();
   const [state, setState] = useState<
-    Omit<HomeState, 'check' | 'add' | 'remove' | 'startMonth' | 'reload'>
+    Omit<
+      HomeState,
+      | 'check'
+      | 'add'
+      | 'remove'
+      | 'startMonth'
+      | 'adjustCycleIncome'
+      | 'previewCycleIncome'
+      | 'reload'
+    >
   >({
     loading: true,
     failed: false,
@@ -101,6 +136,8 @@ export function useHome(): HomeState {
     daysLeft: plan.days,
     cashWallet: null,
     daysInCycle: plan.days,
+    expectedSalary: 0,
+    shortfall: 0,
     goalDates: [],
     goalsPerMonth: 0,
     spends: [],
@@ -117,9 +154,11 @@ export function useHome(): HomeState {
     today,
     goals,
     base,
+    error: planError,
     current,
     loading,
     incomes,
+    costs,
     history,
   } = plan;
   const payDay = payDayOf(incomes);
@@ -131,12 +170,20 @@ export function useHome(): HomeState {
     let live = true;
     const fail = () =>
       live && setState(s => ({ ...s, loading: false, failed: true }));
-    if (current === null || base === null) {
+    if (
+      current === null ||
+      (base === null && planError?.kind !== 'shortfall')
+    ) {
       fail();
       return;
     }
     const day = isoDay(today);
     (async () => {
+      const expectedIncome =
+        base !== null ? base.income : await math.plannableIncome(incomes);
+      if (expectedIncome === null) {
+        return fail();
+      }
       // The month running now; the first one starts when the plan does
       // (part-way through a pay month, its amount shared by the days left).
       let cycle: Cycle | null;
@@ -199,41 +246,116 @@ export function useHome(): HomeState {
       if (baseSplit === null || saved === null) {
         return fail();
       }
+      const daysInCycle = daysFrom(cycle.scheduled, cycle.end) + 1;
+      const hasCycleIncomeAdjustment =
+        cycle.actualIncomePaise != null ||
+        Boolean(cycle.coverShortfallFromSavings) ||
+        base === null;
       let buckets: Allocation[];
       let spendMonth = 0;
       let goalDates: GoalDate[] = [];
       let goalsPerMonth = 0;
+      let shortfall = 0;
       let rule: Rule;
       if (saved.kind === 'rule') {
-        const r = await math.summary(base.toPlan, saved.rule, goals, today);
-        if (!r.ok) {
-          return fail();
+        if (hasCycleIncomeAdjustment) {
+          const actual = cycle.actualIncomePaise ?? expectedIncome;
+          const adj = await math.cycleIncome({
+            expectedIncome,
+            actualIncome: actual,
+            costs,
+            rule: saved.rule,
+            daysInCycle,
+            bonusChoice: cycle.bonusChoice ?? 'ignore',
+            investCounts: INVEST_COUNTS,
+          });
+          if (!adj.ok) {
+            return fail();
+          }
+          rule = saved.rule;
+          buckets = adj.value.buckets;
+          spendMonth = adj.value.totals.spend;
+          goalsPerMonth = adj.value.goalsPerMonth;
+          shortfall = adj.value.shortfall;
+          if (goals.length > 0 && base !== null) {
+            const usual = await math.summary(
+              base.toPlan,
+              saved.rule,
+              goals,
+              today,
+            );
+            if (!usual.ok) {
+              return fail();
+            }
+            if (usual.value.goalsPerMonth === goalsPerMonth) {
+              goalDates = usual.value.goals;
+            } else {
+              const sim = await math.simulateGoals(
+                monthAfter(day, 0),
+                [
+                  { from: monthAfter(day, 0), amount: goalsPerMonth },
+                  {
+                    from: monthAfter(day, 1),
+                    amount: usual.value.goalsPerMonth,
+                  },
+                ],
+                goals,
+              );
+              if (sim !== null) {
+                goalDates = sim;
+              }
+            }
+          }
+        } else {
+          const r = await math.summary(base.toPlan, saved.rule, goals, today);
+          if (!r.ok) {
+            return fail();
+          }
+          rule = saved.rule;
+          buckets = r.value.buckets;
+          spendMonth = r.value.totals.spend;
+          goalDates = r.value.goals;
+          goalsPerMonth = r.value.goalsPerMonth;
         }
-        rule = saved.rule;
-        buckets = r.value.buckets;
-        spendMonth = r.value.totals.spend;
-        goalDates = r.value.goals;
-        goalsPerMonth = r.value.goalsPerMonth;
       } else {
+        if (base === null && planError?.kind === 'shortfall') {
+          shortfall = planError.shortfall;
+        }
         const r = await math.zeroBased(saved.amount, saved.jobs);
         if (!r.complete) {
           return fail();
         }
         rule = { id: 'zero' };
         buckets = saved.jobs;
-        spendMonth = r.totals.spend;
+        spendMonth = shortfall > 0 ? 0 : r.totals.spend;
       }
       if (monthBase.id !== inForce.id) {
         // Spend starts from the month's own plan (a share rule: a change
         // right now needs one); each change since moved part of it.
-        const r =
-          baseSplit.kind === 'rule'
-            ? await math.summary(base.toPlan, baseSplit.rule, [], today)
-            : null;
-        if (r === null || !r.ok) {
-          return fail();
+        if (hasCycleIncomeAdjustment && baseSplit.kind === 'rule') {
+          const adjBase = await math.cycleIncome({
+            expectedIncome,
+            actualIncome: cycle.actualIncomePaise ?? expectedIncome,
+            costs,
+            rule: baseSplit.rule,
+            daysInCycle,
+            bonusChoice: cycle.bonusChoice ?? 'ignore',
+            investCounts: INVEST_COUNTS,
+          });
+          if (!adjBase.ok) {
+            return fail();
+          }
+          spendMonth = adjBase.value.totals.spend;
+        } else {
+          const r =
+            baseSplit.kind === 'rule' && base !== null
+              ? await math.summary(base.toPlan, baseSplit.rule, [], today)
+              : null;
+          if (r === null || !r.ok) {
+            return fail();
+          }
+          spendMonth = r.value.totals.spend;
         }
-        spendMonth = r.value.totals.spend;
       }
       // A late salary keeps the old month running (FR-37). What is left is
       // spread over up to 5 more days rather than offered all at once today.
@@ -245,13 +367,10 @@ export function useHome(): HomeState {
         : daysFrom(day, nextPayDay) <= EARLY_SALARY_DAYS
         ? 'early'
         : 'none';
-      const budget = await monthSpend(
-        math,
-        cycle,
-        spendMonth,
-        changes,
-        carriedIn,
-      );
+      const budget =
+        shortfall > 0
+          ? 0
+          : await monthSpend(math, cycle, spendMonth, changes, carriedIn);
       if (budget === null) {
         return fail();
       }
@@ -298,7 +417,9 @@ export function useHome(): HomeState {
           daily: status.daily,
           daysLeft,
           cashWallet,
-          daysInCycle: daysFrom(cycle.scheduled, cycle.end) + 1,
+          daysInCycle,
+          expectedSalary: expectedIncome,
+          shortfall,
           goalDates,
           goalsPerMonth,
           spends,
@@ -317,11 +438,14 @@ export function useHome(): HomeState {
     current,
     history,
     base,
+    planError,
     goals,
     math,
     store,
     today,
     payDay,
+    incomes,
+    costs,
     version,
   ]);
 
@@ -368,33 +492,145 @@ export function useHome(): HomeState {
     [store],
   );
 
-  const startMonth = useCallback(async () => {
-    if (state.nextPayDay === null) {
-      return false;
-    }
-    const day = isoDay(today);
-    const built = await math.cycle(
-      payDateOfMonth(state.nextPayDay, payDay),
-      day,
+  const startMonth = useCallback(
+    async (options?: CycleSalaryOptions) => {
+      if (state.nextPayDay === null) {
+        return false;
+      }
+      const day = isoDay(today);
+      const built = await math.cycle(
+        payDateOfMonth(state.nextPayDay, payDay),
+        day,
+        payDay,
+      );
+      if (built === null) {
+        return false;
+      }
+      try {
+        await store.startCycle({
+          ...built,
+          partial: false,
+          ...(options?.actualIncomePaise !== undefined
+            ? { actualIncomePaise: options.actualIncomePaise }
+            : {}),
+          ...(options?.bonusChoice !== undefined
+            ? { bonusChoice: options.bonusChoice }
+            : {}),
+          ...(options?.coverShortfallFromSavings !== undefined
+            ? { coverShortfallFromSavings: options.coverShortfallFromSavings }
+            : {}),
+        });
+      } catch {
+        return false;
+      }
+      setVersion(v => v + 1);
+      return true;
+    },
+    [math, store, today, payDay, state.nextPayDay],
+  );
+
+  const adjustCycleIncome = useCallback(
+    async (options: CycleSalaryOptions) => {
+      if (state.cycle === null) {
+        return false;
+      }
+      try {
+        await store.updateCycleIncome(
+          state.cycle.id,
+          options.actualIncomePaise ?? null,
+          options.bonusChoice ?? null,
+          Boolean(options.coverShortfallFromSavings),
+        );
+      } catch {
+        return false;
+      }
+      setVersion(v => v + 1);
+      return true;
+    },
+    [store, state.cycle],
+  );
+
+  const previewCycleIncome = useCallback(
+    async (
+      actualIncome: number,
+      bonusChoice?: BonusChoice,
+      forNextCycle?: boolean,
+    ): Promise<CycleIncomeResult | null> => {
+      const ruleFromCurrent = current ? readSplit(current.splitJson) : null;
+      const activeRule: Rule | null =
+        state.rule && state.rule.id !== 'zero'
+          ? state.rule
+          : ruleFromCurrent?.kind === 'rule'
+          ? ruleFromCurrent.rule
+          : null;
+      if (activeRule === null) {
+        return null;
+      }
+      const expected =
+        base !== null ? base.income : await math.plannableIncome(incomes);
+      if (expected === null) {
+        return null;
+      }
+      let days = state.daysInCycle;
+      if (forNextCycle && state.nextPayDay !== null) {
+        const day = isoDay(today);
+        const built = await math.cycle(
+          payDateOfMonth(state.nextPayDay, payDay),
+          day,
+          payDay,
+        );
+        if (built !== null) {
+          days = daysFrom(built.scheduled, built.end) + 1;
+        }
+      }
+      const r = await math.cycleIncome({
+        expectedIncome: expected,
+        actualIncome,
+        costs,
+        rule: activeRule,
+        daysInCycle: Math.max(1, days),
+        bonusChoice,
+        investCounts: INVEST_COUNTS,
+      });
+      return r.ok ? r.value : null;
+    },
+    [
+      state.rule,
+      state.daysInCycle,
+      state.nextPayDay,
+      current,
+      base,
+      math,
+      incomes,
+      costs,
+      today,
       payDay,
-    );
-    if (built === null) {
-      return false;
-    }
-    try {
-      await store.startCycle({ ...built, partial: false });
-    } catch {
-      return false;
-    }
-    setVersion(v => v + 1);
-    return true;
-  }, [math, store, today, payDay, state.nextPayDay]);
+    ],
+  );
 
   const reload = useCallback(() => setVersion(v => v + 1), []);
 
   // One object per change of figures, so listeners (alerts) run only then.
   return useMemo(
-    () => ({ ...state, check, add, remove, startMonth, reload }),
-    [state, check, add, remove, startMonth, reload],
+    () => ({
+      ...state,
+      check,
+      add,
+      remove,
+      startMonth,
+      adjustCycleIncome,
+      previewCycleIncome,
+      reload,
+    }),
+    [
+      state,
+      check,
+      add,
+      remove,
+      startMonth,
+      adjustCycleIncome,
+      previewCycleIncome,
+      reload,
+    ],
   );
 }

@@ -382,4 +382,11 @@ var handlers = map[string]handler{
 		}
 		return engine.MonthEndRollover(in.Unspent, in.To)
 	},
+	"cycleIncome": func(req string) (any, error) {
+		in, err := decode[engine.CycleIncomeInput](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.ResolveCycleIncome(in)
+	},
 }

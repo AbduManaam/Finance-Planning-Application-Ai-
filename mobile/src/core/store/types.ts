@@ -181,6 +181,10 @@ export type SpendProblem =
 export type SpendSaveResult = { id: number } | { problems: SpendProblem[] };
 
 /** A plan month as the engine built it (FR-36). Dates are "YYYY-MM-DD". */
+/** Where extra salary above expected goes for one cycle (FR-39). */
+export type BonusChoice = 'goals' | 'spend' | 'ignore';
+
+/** A plan month as the engine built it (FR-36). Dates are "YYYY-MM". */
 export interface Cycle {
   id: number;
   /** The pay date this month belongs to. */
@@ -191,6 +195,11 @@ export interface Cycle {
   end: string;
   /** The first month, joined part-way: amounts are shared by the days left. */
   partial: boolean;
+  /** FR-39: actual salary received for this cycle; usual salary stays unchanged. */
+  actualIncomePaise?: number | null;
+  bonusChoice?: BonusChoice | null;
+  /** FR-40: user confirmed covering a fixed-cost shortfall from their own savings. */
+  coverShortfallFromSavings?: boolean;
 }
 
 export type CycleStartResult = { started: Cycle } | { alreadyStarted: Cycle };

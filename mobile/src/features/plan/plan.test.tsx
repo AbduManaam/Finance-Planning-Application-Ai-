@@ -503,6 +503,7 @@ test('home: a late salary keeps the old month running until it is confirmed (FR-
   // What is left is spread over up to 5 more days, never all on one day.
   expect(shown(tree, 'home-daily')).toBe('₹4,050');
   await press(tree, 'start-month');
+  await press(tree, 'salary-apply');
   const now = JSON.parse(
     await fake.transport.call('cycle.current', '{}'),
   ).result;
@@ -536,6 +537,7 @@ test('home: up to 5 days before pay day the salary can start the month early (FR
   });
   expect(text(tree)).toContain('due on 19 November');
   await press(tree, 'start-month');
+  await press(tree, 'salary-apply');
   const all = fake.state.cycles;
   expect(all.map(c => [c.start, c.end])).toEqual([
     ['2026-10-19', '2026-11-14'],
@@ -933,4 +935,177 @@ test('home: ATM Cash wallet displays cash left separately from Spend budget (FR-
   expect(shown(tree!, 'home-left')).toBe('₹20,250 left of ₹20,250 to spend');
   expect(shown(tree!, 'cash-wallet-left')).toBe('₹1,500 cash left in hand');
   expect(text(tree!)).toContain('₹2,000 from ATM · ₹500 spent in cash');
+});
+
+test('home: two-part salary offers Wait for the rest without cutting pay, or Start with what came (FR-39)', async () => {
+  const seed = {
+    ...arjunWithPlan(),
+    incomes: ARJUN.incomes.map(i => ({ ...i, payDay: 15 })),
+    cycles: [
+      {
+        id: 1,
+        scheduled: '2026-10-15',
+        start: '2026-10-15',
+        end: '2026-11-14',
+        partial: false,
+      },
+    ],
+  };
+  const { tree, fake } = await render(<HomeScreen />, seed);
+  await press(tree, 'start-month');
+  await type(tree, 'salary-actual-input', '38000');
+
+  expect(text(tree)).toContain('₹7,000 less than your usual salary');
+  expect(shown(tree, 'salary-spend-row')).toBe(
+    'Spend allocation: ₹15,000 (₹500 a day)',
+  );
+  expect(shown(tree, 'salary-invest-row')).toBe('Invest allocation: ₹3,000');
+  expect(shown(tree, 'salary-save-row')).toBe('Save allocation: ₹2,000');
+  expect(shown(tree, 'salary-goals-total')).toBe(
+    'To goals (Invest + Save): ₹5,000',
+  );
+
+  // "Wait for the rest" leaves the running cycle untouched.
+  await press(tree, 'salary-wait');
+  expect(fake.state.cycles).toHaveLength(1);
+
+  // "Start with what came" starts the cycle at ₹38,000 without changing usual ₹45,000 salary.
+  await press(tree, 'start-month');
+  await type(tree, 'salary-actual-input', '38000');
+  await press(tree, 'salary-apply');
+  expect(fake.state.cycles).toHaveLength(2);
+  expect(fake.state.cycles[1].actualIncomePaise).toBe(3800000);
+  expect(fake.state.incomes[0].amountPaise).toBe(4500000);
+  expect(shown(tree, 'home-daily')).toBe('₹500');
+  expect(shown(tree, 'home-left')).toBe('₹15,000 left of ₹15,000 to spend');
+});
+
+test('home: extra salary offers Goals, Spend, and Ignore and updates the running cycle (FR-39)', async () => {
+  const seed = {
+    ...arjunWithPlan(),
+    cycles: [
+      {
+        id: 1,
+        scheduled: '2026-11-15',
+        start: '2026-11-15',
+        end: '2026-12-14',
+        partial: false,
+      },
+    ],
+  };
+  const { tree, fake } = await render(<HomeScreen />, seed);
+
+  await press(tree, 'adjust-salary');
+  await type(tree, 'salary-actual-input', '50000');
+  expect(text(tree)).toContain('₹5,000 extra above your usual salary');
+
+  // Goals: adds ₹5,000 to Save (₹7,700), Invest stays ₹4,050, To goals ₹11,750, Spend ₹20,250.
+  await press(tree, 'salary-bonus-goals');
+  expect(shown(tree, 'salary-spend-row')).toBe(
+    'Spend allocation: ₹20,250 (₹675 a day)',
+  );
+  expect(shown(tree, 'salary-invest-row')).toBe('Invest allocation: ₹4,050');
+  expect(shown(tree, 'salary-save-row')).toBe('Save allocation: ₹7,700');
+  expect(shown(tree, 'salary-goals-total')).toBe(
+    'To goals (Invest + Save): ₹11,750',
+  );
+  await press(tree, 'salary-apply');
+  expect(fake.state.cycles[0].bonusChoice).toBe('goals');
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+  expect(shown(tree, 'home-left')).toBe('₹20,250 left of ₹20,250 to spend');
+
+  // Spend: adds ₹5,000 to Spend (₹25,250, ₹841/day floored).
+  await press(tree, 'adjust-salary');
+  await type(tree, 'salary-actual-input', '50000');
+  await press(tree, 'salary-bonus-spend');
+  expect(shown(tree, 'salary-spend-row')).toBe(
+    'Spend allocation: ₹25,250 (₹841 a day)',
+  );
+  expect(shown(tree, 'salary-save-row')).toBe('Save allocation: ₹2,700');
+  await press(tree, 'salary-apply');
+  expect(fake.state.cycles[0].bonusChoice).toBe('spend');
+  expect(shown(tree, 'home-daily')).toBe('₹841');
+  expect(shown(tree, 'home-left')).toBe('₹25,250 left of ₹25,250 to spend');
+
+  // Ignore: keeps base Spend ₹20,250 (₹675/day).
+  await press(tree, 'adjust-salary');
+  await type(tree, 'salary-actual-input', '50000');
+  await press(tree, 'salary-bonus-ignore');
+  expect(shown(tree, 'salary-ignore-note')).toContain(
+    'outside your monthly plan',
+  );
+  await press(tree, 'salary-apply');
+  expect(fake.state.cycles[0].bonusChoice).toBe('ignore');
+  expect(shown(tree, 'home-daily')).toBe('₹675');
+  expect(fake.state.incomes[0].amountPaise).toBe(4500000);
+});
+
+test('home: salary shortfall shows exact gap, never implies moving money, and offers recovery actions (FR-40)', async () => {
+  const onEditFixedCosts = jest.fn();
+  const onEditIncome = jest.fn();
+  const seed = {
+    ...arjunWithPlan(),
+    cycles: [
+      {
+        id: 1,
+        scheduled: '2026-11-15',
+        start: '2026-11-15',
+        end: '2026-12-14',
+        partial: false,
+      },
+    ],
+  };
+  const { tree, fake } = await render(
+    <HomeScreen
+      onEditFixedCosts={onEditFixedCosts}
+      onEditIncome={onEditIncome}
+    />,
+    seed,
+  );
+
+  await press(tree, 'adjust-salary');
+  await type(tree, 'salary-actual-input', '15000');
+  expect(text(tree)).toContain('Short by ₹3,000 for fixed costs');
+  expect(text(tree)).toContain('PayPlan never moves money');
+  expect(text(tree)).toContain('does not mark fixed costs as paid');
+
+  await press(tree, 'salary-use-savings');
+  expect(fake.state.cycles[0].actualIncomePaise).toBe(1500000);
+  expect(fake.state.cycles[0].coverShortfallFromSavings).toBe(true);
+  expect(shown(tree, 'home-daily')).toBe('₹0');
+  expect(shown(tree, 'home-left')).toBe('₹0 left of ₹0 to spend');
+  expect(text(tree)).toContain(
+    'Cover ₹3,000 from your own savings outside PayPlan — PayPlan never moves money.',
+  );
+
+  await press(tree, 'shortfall-edit-fixed');
+  await press(tree, 'shortfall-edit-income');
+  expect(onEditFixedCosts).toHaveBeenCalledTimes(1);
+  expect(onEditIncome).toHaveBeenCalledTimes(1);
+
+  // Baseline fixed-cost shortfall (expected income ₹15,000 < ₹18,000 fixed costs).
+  const baselineShortfall = {
+    ...arjunWithPlan(),
+    incomes: ARJUN.incomes.map(i => ({ ...i, amountPaise: 1500000 })),
+    cycles: [
+      {
+        id: 1,
+        scheduled: '2026-11-15',
+        start: '2026-11-15',
+        end: '2026-12-14',
+        partial: false,
+      },
+    ],
+  };
+  const baseRender = await render(
+    <HomeScreen
+      onEditFixedCosts={onEditFixedCosts}
+      onEditIncome={onEditIncome}
+    />,
+    baselineShortfall,
+  );
+  expect(text(baseRender.tree)).toContain('Short by ₹3,000 for fixed costs');
+  await press(baseRender.tree, 'shortfall-use-savings');
+  expect(shown(baseRender.tree, 'home-daily')).toBe('₹0');
+  expect(text(baseRender.tree)).toContain('₹3,000');
 });

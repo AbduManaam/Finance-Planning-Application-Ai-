@@ -11,6 +11,7 @@ import {
   store as appStore,
   StoreError,
   type ChooseResult,
+  type FixedCost,
   type Goal,
   type IncomeSource,
   type PayPlanStore,
@@ -38,6 +39,9 @@ export type { PlanVersion } from '../../../core/store';
 export type {
   Afford,
   Allocation,
+  BonusChoice,
+  CycleIncomeKind,
+  CycleIncomeResult,
   GoalDate,
   Kind,
   Period,
@@ -66,6 +70,7 @@ export interface PlanState {
   options: RuleOption[];
   goals: Goal[];
   incomes: IncomeSource[];
+  costs: FixedCost[];
   zeroRecommended: boolean;
   /** The plan in force today, or null before the user chooses one. */
   current: PlanVersion | null;
@@ -130,6 +135,7 @@ export function PlanProvider({
       | 'options'
       | 'goals'
       | 'incomes'
+      | 'costs'
       | 'zeroRecommended'
       | 'current'
       | 'scheduled'
@@ -143,6 +149,7 @@ export function PlanProvider({
     options: [],
     goals: [],
     incomes: [],
+    costs: [],
     zeroRecommended: false,
     current: null,
     scheduled: null,
@@ -175,8 +182,15 @@ export function PlanProvider({
           ...s,
           loading: false,
           error: base.error,
+          base: null,
+          options: [],
           incomes,
+          costs,
           goals: ordered,
+          current,
+          scheduled,
+          history,
+          dailyFloor,
         }));
         return;
       }
@@ -221,6 +235,7 @@ export function PlanProvider({
         options,
         goals: ordered,
         incomes,
+        costs,
         zeroRecommended: suggested === 'zero',
         current,
         scheduled,
