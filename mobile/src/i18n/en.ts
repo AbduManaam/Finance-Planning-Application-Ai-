@@ -843,6 +843,46 @@ export const en = {
       `Salary not seen yet (due ${date}). This month keeps running until it comes.`,
     startMonth: 'Salary has come: start the new month',
     startFailed: 'The new month could not be started. Please try again.',
+    adjustSalary: 'Adjust this month’s salary',
+    salaryConfirmTitle: 'Confirm this month’s salary',
+    salaryConfirmSubtitle: (expected: string) =>
+      `Usual salary: ${expected} (stays unchanged)`,
+    salaryActualLabel: 'Amount received (₹)',
+    salaryApply: 'Start month',
+    salaryUpdate: 'Update this month',
+    salaryExactNote: (toPlan: string) =>
+      `Matches your usual salary. ${toPlan} is split by your plan.`,
+    salaryLowerTitle: (shortBy: string) =>
+      `${shortBy} less than your usual salary`,
+    salaryLowerNote: (actual: string, toPlan: string) =>
+      `If your salary came in two parts, wait for the rest. Or start now with ${actual} (${toPlan} to plan). Your usual salary stays unchanged.`,
+    salaryWaitRest: (shortBy: string) => `Wait for the rest (${shortBy} left)`,
+    salaryStartPart: 'Start with what came',
+    salaryExtraTitle: (extra: string) =>
+      `${extra} extra above your usual salary`,
+    salaryExtraPrompt: 'Where should the extra money go?',
+    salaryBonusChoices: {
+      goals: 'Goals (Save)',
+      spend: 'Spend',
+      ignore: 'Ignore',
+    },
+    salarySpendRow: (amount: string, daily: string) =>
+      `Spend allocation: ${amount} (${daily} a day)`,
+    salaryInvestRow: (amount: string) => `Invest allocation: ${amount}`,
+    salarySaveRow: (amount: string) => `Save allocation: ${amount}`,
+    salaryGoalsTotal: (amount: string) => `To goals (Invest + Save): ${amount}`,
+    salaryIgnoreNote: (extra: string) =>
+      `${extra} stays unallocated outside your monthly plan.`,
+    salaryShortfallTitle: (gap: string) => `Short by ${gap} for fixed costs`,
+    salaryShortfallBody: (actual: string, fixed: string, gap: string) =>
+      `This month's income (${actual}) is ${gap} below your ${fixed} fixed costs. PayPlan never moves money and does not mark fixed costs as paid — cover the ${gap} gap from your own savings outside this salary, lower a cost, or update income.`,
+    salaryShortfallRunning: (gap: string) =>
+      `Fixed costs are ${gap} above this month's income. Cover ${gap} from your own savings outside PayPlan — PayPlan never moves money.`,
+    salaryEditFixed: 'Edit fixed costs',
+    salaryEditIncome: 'Update income',
+    salaryUseSavings: 'Use your own savings',
+    salarySavingsNote:
+      'Runs this month at ₹0 a day while you cover the gap from your own savings.',
     remove: 'Remove',
     removeLabel: (what: string, amount: string) => `Remove ${what}, ${amount}`,
     verdict: {

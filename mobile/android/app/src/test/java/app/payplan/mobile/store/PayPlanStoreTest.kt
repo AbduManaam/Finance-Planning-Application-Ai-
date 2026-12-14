@@ -1,5 +1,6 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.BonusChoice
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleRepository
@@ -323,6 +324,27 @@ class PayPlanStoreTest {
             assertEquals("2026-12-01", call("cycle.current").getJSONObject("result").getString("start"))
             assertEquals("bad_request", errorCode(call("cycle.start", dec.replace("2026-12-31", "2026-11-30"))))
             assertEquals("bad_request", errorCode(call("cycle.start", """{"scheduled":"1 Dec","start":"2026-12-01","end":"2026-12-31","partial":false}""")))
+        }
+
+    @Test
+    fun `a month records actual salary, bonus choice and shortfall cover without touching income sources`() =
+        runTest {
+            val dec =
+                """{"scheduled":"2026-12-01","start":"2026-12-01","end":"2026-12-31","partial":false,""" +
+                    """"actualIncomePaise":3800000,"coverShortfallFromSavings":false}"""
+            val started = call("cycle.start", dec).getJSONObject("result").getJSONObject("started")
+            assertEquals(3_800_000L, started.getLong("actualIncomePaise"))
+            assertTrue(started.isNull("bonusChoice"))
+
+            val updated =
+                call(
+                    "cycle.updateIncome",
+                    """{"id":1,"actualIncomePaise":5000000,"bonusChoice":"goals","coverShortfallFromSavings":false}""",
+                ).getJSONObject("result")
+            assertEquals(5_000_000L, updated.getLong("actualIncomePaise"))
+            assertEquals("goals", updated.getString("bonusChoice"))
+            assertEquals("bad_request", errorCode(call("cycle.updateIncome", """{"id":1,"actualIncomePaise":5000000,"bonusChoice":"other"}""")))
+            assertEquals("bad_request", errorCode(call("cycle.updateIncome", """{"id":1,"actualIncomePaise":-1}""")))
         }
 
     @Test
@@ -663,6 +685,21 @@ private class FakeCycles : CycleRepository {
         val now = running
         if (now != null && !now.scheduled.isBefore(cycle.scheduled)) return CycleStart.AlreadyStarted(now)
         return CycleStart.Started(cycle.copy(id = 1).also { running = it })
+    }
+
+    override suspend fun updateIncome(
+        id: Long,
+        actualIncomePaise: Long?,
+        bonusChoice: BonusChoice?,
+        coverShortfallFromSavings: Boolean,
+    ): Cycle? {
+        val now = running ?: return null
+        if (now.id != id) return null
+        return now.copy(
+            actualIncomePaise = actualIncomePaise,
+            bonusChoice = bonusChoice,
+            coverShortfallFromSavings = coverShortfallFromSavings,
+        ).also { running = it }
     }
 
     val reviews = mutableMapOf<Long, MonthReview>()

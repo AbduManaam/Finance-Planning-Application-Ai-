@@ -1,6 +1,7 @@
 import { decodeEnvelope, Json } from '../engine/engine';
 import type {
   AgeBand,
+  BonusChoice,
   BucketKind,
   CashWalletData,
   ChooseResult,
@@ -119,14 +120,30 @@ export class PayPlanStore {
     this.run('ledger.addSpend', { spend: spend as unknown as Json });
   deleteSpend = (id: number) => this.run<null>('ledger.deleteSpend', { id });
 
-  // Plan months (FR-36–FR-38): dates as the engine built them.
+  // Plan months (FR-36–FR-40): dates as the engine built them.
   currentCycle = (): Promise<Cycle | null> => this.run('cycle.current');
   startCycle = (cycle: {
     scheduled: string;
     start: string;
     end: string;
     partial: boolean;
+    actualIncomePaise?: number | null;
+    bonusChoice?: BonusChoice | null;
+    coverShortfallFromSavings?: boolean;
   }): Promise<CycleStartResult> => this.run('cycle.start', cycle);
+  /** Updates this cycle's actual salary, bonus choice or shortfall cover (FR-39, FR-40). */
+  updateCycleIncome = (
+    id: number,
+    actualIncomePaise: number | null,
+    bonusChoice: BonusChoice | null,
+    coverShortfallFromSavings: boolean,
+  ): Promise<Cycle> =>
+    this.run('cycle.updateIncome', {
+      id,
+      actualIncomePaise,
+      bonusChoice,
+      coverShortfallFromSavings,
+    });
   /** The month before the running one, or before the month paid on `before`. */
   previousCycle = (before?: string): Promise<Cycle | null> =>
     this.run('cycle.previous', before ? { before } : {});

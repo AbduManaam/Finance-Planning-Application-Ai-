@@ -1,0 +1,86 @@
+{
+  "method": "cycleIncome",
+  "request": {
+    "expectedIncome": 4500000,
+    "actualIncome": 3800000,
+    "costs": [
+      {
+        "name": "Rent",
+        "amount": 1200000,
+        "repeatMonths": 1
+      },
+      {
+        "name": "EMI",
+        "amount": 400000,
+        "repeatMonths": 1
+      },
+      {
+        "name": "Power \u0026 phone bills",
+        "amount": 200000,
+        "repeatMonths": 1
+      }
+    ],
+    "rule": {
+      "id": "r75",
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "bp": 7500
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "bp": 1500
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "bp": 1000
+        }
+      ]
+    },
+    "daysInCycle": 30,
+    "investCounts": true
+  },
+  "response": {
+    "result": {
+      "kind": "lower",
+      "expected": 4500000,
+      "actual": 3800000,
+      "monthlyFixed": 1800000,
+      "toPlan": 2000000,
+      "shortfall": 0,
+      "shortBy": 700000,
+      "extra": 0,
+      "buckets": [
+        {
+          "name": "Spend",
+          "kind": "spend",
+          "amount": 1500000
+        },
+        {
+          "name": "Invest",
+          "kind": "invest",
+          "amount": 300000
+        },
+        {
+          "name": "Save",
+          "kind": "save",
+          "amount": 200000
+        }
+      ],
+      "totals": {
+        "spend": 1500000,
+        "invest": 300000,
+        "save": 200000
+      },
+      "spend": {
+        "month": 1500000,
+        "week": 350000,
+        "day": 50000
+      },
+      "goalsPerMonth": 500000
+    }
+  }
+}

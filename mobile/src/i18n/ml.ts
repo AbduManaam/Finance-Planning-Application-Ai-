@@ -849,6 +849,48 @@ export const ml: Strings = {
       `ശമ്പളം ഇതുവരെ കണ്ടില്ല (${date}-ന് വരേണ്ടത്). അത് വരുന്നതുവരെ ഈ മാസം തുടരും.`,
     startMonth: 'ശമ്പളം വന്നു: പുതിയ മാസം തുടങ്ങൂ',
     startFailed: 'പുതിയ മാസം തുടങ്ങാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    adjustSalary: 'ഈ മാസത്തെ ശമ്പളം മാറ്റൂ',
+    salaryConfirmTitle: 'ഈ മാസത്തെ ശമ്പളം സ്ഥിരീകരിക്കൂ',
+    salaryConfirmSubtitle: (expected: string) =>
+      `സാധാരണ ശമ്പളം: ${expected} (മാറില്ല)`,
+    salaryActualLabel: 'ലഭിച്ച തുക (₹)',
+    salaryApply: 'മാസം തുടങ്ങൂ',
+    salaryUpdate: 'ഈ മാസം അപ്ഡേറ്റ് ചെയ്യൂ',
+    salaryExactNote: (toPlan: string) =>
+      `സാധാരണ ശമ്പളവുമായി യോജിക്കുന്നു. ${toPlan} നിങ്ങളുടെ പ്ലാൻ പ്രകാരം വിഭജിക്കുന്നു.`,
+    salaryLowerTitle: (shortBy: string) =>
+      `സാധാരണ ശമ്പളത്തേക്കാൾ ${shortBy} കുറവ്`,
+    salaryLowerNote: (actual: string, toPlan: string) =>
+      `ശമ്പളം രണ്ട് ഭാഗമായിട്ടാണ് വരുന്നതെങ്കിൽ ബാക്കിക്കായി കാത്തിരിക്കാം. അല്ലെങ്കിൽ ${actual} ഉപയോഗിച്ച് തുടങ്ങാം (${toPlan} പ്ലാൻ ചെയ്യാൻ). സാധാരണ ശമ്പളം മാറില്ല.`,
+    salaryWaitRest: (shortBy: string) =>
+      `ബാക്കിക്കായി കാത്തിരിക്കൂ (${shortBy} ബാക്കി)`,
+    salaryStartPart: 'വന്ന തുക ഉപയോഗിച്ച് തുടങ്ങൂ',
+    salaryExtraTitle: (extra: string) =>
+      `സാധാരണ ശമ്പളത്തേക്കാൾ ${extra} കൂടുതൽ`,
+    salaryExtraPrompt: 'അധിക തുക എവിടെ പോകണം?',
+    salaryBonusChoices: {
+      goals: 'ലക്ഷ്യങ്ങൾ (Save)',
+      spend: 'ചെലവ് (Spend)',
+      ignore: 'ഒഴിവാക്കുക',
+    },
+    salarySpendRow: (amount: string, daily: string) =>
+      `ചെലവ് വിഹിതം: ${amount} (ദിവസം ${daily})`,
+    salaryInvestRow: (amount: string) => `നിക്ഷേപ വിഹിതം: ${amount}`,
+    salarySaveRow: (amount: string) => `സമ്പാദ്യ വിഹിതം: ${amount}`,
+    salaryGoalsTotal: (amount: string) =>
+      `ലക്ഷ്യങ്ങളിലേക്ക് (Invest + Save): ${amount}`,
+    salaryIgnoreNote: (extra: string) =>
+      `${extra} നിങ്ങളുടെ മാസ പ്ലാനിന് പുറത്ത് മാറ്റിവെക്കുന്നു.`,
+    salaryShortfallTitle: (gap: string) => `സ്ഥിര ചെലവുകൾക്ക് ${gap} കുറവ്`,
+    salaryShortfallBody: (actual: string, fixed: string, gap: string) =>
+      `ഈ മാസത്തെ വരുമാനം (${actual}) നിങ്ങളുടെ ${fixed} സ്ഥിര ചെലവുകളേക്കാൾ ${gap} കുറവാണ്. PayPlan ഒരിക്കലും പണം മാറ്റുകയോ ബില്ലുകൾ അടച്ചതായി കാണിക്കുകയോ ഇല്ല — കുറവുള്ള ${gap} സ്വന്തം സമ്പാദ്യത്തിൽ നിന്ന് കണ്ടെത്തുക, ചെലവ് കുറയ്ക്കുക, അല്ലെങ്കിൽ വരുമാനം മാറ്റുക.`,
+    salaryShortfallRunning: (gap: string) =>
+      `സ്ഥിര ചെലവുകൾ ഈ മാസത്തെ വരുമാനത്തേക്കാൾ ${gap} കൂടുതലാണ്. PayPlan-ന് പുറത്തുള്ള നിങ്ങളുടെ സമ്പാദ്യത്തിൽ നിന്ന് ${gap} കണ്ടെത്തുക — PayPlan പണം മാറ്റില്ല.`,
+    salaryEditFixed: 'സ്ഥിര ചെലവുകൾ മാറ്റൂ',
+    salaryEditIncome: 'വരുമാനം മാറ്റൂ',
+    salaryUseSavings: 'സ്വന്തം സമ്പാദ്യം ഉപയോഗിക്കൂ',
+    salarySavingsNote:
+      'കുറവ് സ്വന്തം സമ്പാദ്യത്തിൽ നിന്ന് കണ്ടെത്തുമ്പോൾ ഈ മാസം ദിവസം ₹0 പരിധിയിൽ നടക്കും.',
     remove: 'നീക്കം ചെയ്യൂ',
     removeLabel: (what: string, amount: string) =>
       `${what}, ${amount} നീക്കം ചെയ്യൂ`,

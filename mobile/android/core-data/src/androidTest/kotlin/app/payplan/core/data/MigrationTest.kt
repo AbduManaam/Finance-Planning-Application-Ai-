@@ -495,6 +495,42 @@ class MigrationTest {
     }
 
     @Test
+    fun v14ToV15KeepsCyclesAndDefaultsSalaryAdjustmentColumns() {
+        helper.createDatabase(dbName, 14).apply {
+            execSQL(
+                "INSERT INTO cycles (id, scheduledEpochDay, startEpochDay, endEpochDay, partial, createdAtEpochMs) " +
+                    "VALUES (1, 20423, 20423, 20453, 0, 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 15, true, MIGRATION_4_5)
+
+        db.query(
+            "SELECT scheduledEpochDay, actualIncomePaise, bonusChoice, coverShortfallFromSavings FROM cycles WHERE id = 1",
+        ).use { c ->
+            c.moveToFirst()
+            assertEquals(20423L, c.getLong(0))
+            assertTrue(c.isNull(1))
+            assertTrue(c.isNull(2))
+            assertEquals(0, c.getInt(3))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV15RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 15, true, MIGRATION_4_5).close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

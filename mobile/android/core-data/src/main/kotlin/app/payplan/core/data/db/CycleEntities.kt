@@ -1,5 +1,6 @@
 package app.payplan.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -21,12 +22,21 @@ data class CycleEntity(
     /** The first month, joined part-way: its amounts are shared by the days left. */
     val partial: Boolean,
     val createdAtEpochMs: Long,
+    /** v15 (FR-39): actual salary received for this cycle; usual salary stays unchanged. */
+    val actualIncomePaise: Long? = null,
+    /** v15 (FR-39): `goals`, `spend`, or `ignore` when actual salary > expected. */
+    val bonusChoice: String? = null,
+    /** v15 (FR-40): true when user covers a fixed-cost shortfall from own savings outside the app. */
+    @ColumnInfo(defaultValue = "0") val coverShortfallFromSavings: Boolean = false,
 )
 
 @Dao
 interface CycleDao {
     @Query("SELECT * FROM cycles ORDER BY scheduledEpochDay DESC LIMIT 1")
     suspend fun latest(): CycleEntity?
+
+    @Query("SELECT * FROM cycles WHERE id = :id")
+    suspend fun byId(id: Long): CycleEntity?
 
     /** The month before the one for [scheduledEpochDay]: the one to review (FR-51). */
     @Query("SELECT * FROM cycles WHERE scheduledEpochDay < :scheduledEpochDay ORDER BY scheduledEpochDay DESC LIMIT 1")
@@ -40,6 +50,18 @@ interface CycleDao {
     suspend fun setEnd(
         id: Long,
         endEpochDay: Long,
+    )
+
+    /** FR-39, FR-40: stores this cycle's actual salary, bonus choice, or shortfall savings decision. */
+    @Query(
+        "UPDATE cycles SET actualIncomePaise = :actualIncomePaise, bonusChoice = :bonusChoice, " +
+            "coverShortfallFromSavings = :coverShortfallFromSavings WHERE id = :id",
+    )
+    suspend fun setIncomeAdjustment(
+        id: Long,
+        actualIncomePaise: Long?,
+        bonusChoice: String?,
+        coverShortfallFromSavings: Boolean,
     )
 }
 
