@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Insights, Recurring Detector & 6-Month Forecasting (M15)
+
+- **Go engine (`engine/insights.go`, `"insights"` mobile bridge):** Added `ComputeInsights` computing cycle-over-cycle spending comparison (`currentTotal`, `previousTotal`, `totalDelta`, `totalChangePct`), `savingsRatePct`, category breakdown (`sharePct`, `changePct`), repeated merchant/amount subscription detection (`recurring`), 6-month savings trajectory (`forecast` with Go-calculated `progressPct`), and goal ready-date projection (`goals`) strictly in integer paise.
+- **Insights & forecast UI (`features/insights`):** Added `InsightsScreen` and `useInsights` (Plus/trial entitlement gate, recorded Go golden contract in `arjunEngine.json`, bilingual `en`/`ml` strings) reachable from Home (**Insights & forecast**).
+
 ## Unreleased — Variable Salary & Fixed-Cost Shortfall (FR-39, FR-40)
 
 - **Variable salary confirmation & adjustment (`FR-39`):** Added `ResolveCycleIncome` (`engine/cycle_income.go`, `cycleIncome` mobile handler), `cycles` schema v15 (`actualIncomePaise`, `bonusChoice`, `coverShortfallFromSavings` via `AutoMigration(14→15)`), `cycle.updateIncome`, and `SalaryConfirmSheet` (opened on pay-day confirmation, **Adjust this month’s salary** on Home, or salary SMS review). Extra salary offers **Goals (Save)** / **Spend** / **Ignore** with separate Spend, Invest, Save, and **To goals (`Invest + Save`)** totals; partial/lower salary offers **Wait for the rest** (never treating part 1 as a pay cut) or **Start with what came** without modifying the user’s usual salary in `income_sources`.

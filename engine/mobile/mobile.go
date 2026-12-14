@@ -389,4 +389,11 @@ var handlers = map[string]handler{
 		}
 		return engine.ResolveCycleIncome(in)
 	},
+	"insights": func(req string) (any, error) {
+		in, err := decode[engine.InsightsInput](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.ComputeInsights(in)
+	},
 }

@@ -1151,6 +1151,40 @@ export const en = {
     upgradeBody:
       'Scan a QR, check it against your plan, then pay in your own UPI app. Your free plan keeps everything else.',
   },
+  insights: {
+    open: 'Insights & forecast',
+    title: 'Insights & forecast',
+    intro:
+      'See how this month compares to last month, spot repeated charges, and project your goal savings.',
+    loading: 'Crunching your numbers…',
+    loadError: 'Could not load insights right now.',
+    retry: 'Try again',
+    summaryTitle: 'Spent this month',
+    previousSpent: (amount: string) => `Last month: ${amount}`,
+    deltaSame: 'Same spending as last month',
+    deltaUp: (diff: string, pct: number) =>
+      `${diff} more than last month (+${pct}%)`,
+    deltaDown: (diff: string, pct: number) =>
+      `${diff} less than last month (−${pct}%)`,
+    savingsRate: (pct: number) =>
+      `Setting aside ${pct}% of monthly income for goals`,
+    categoriesTitle: 'By category',
+    noCategories: 'Add a spend to see category trends.',
+    recurringTitle: 'Recurring & subscriptions',
+    noRecurring:
+      'No repeated bills or subscriptions spotted across recent spends.',
+    recurringDetail: (count: number, lastOn: string) =>
+      `${count} payments · last on ${lastOn}`,
+    forecastTitle: '6-month savings forecast',
+    projectedGoals: 'Projected goal dates',
+    goalReached: (name: string) => `${name}: already reached`,
+    goalReady: (name: string, date: string) => `${name}: ready by ${date}`,
+    goalUnreachable: (name: string) =>
+      `${name}: not reachable at current savings rate`,
+    upgradeTitle: 'Insights & forecasting are part of PayPlan Plus',
+    upgradeBody:
+      'Track category changes, spot recurring subscriptions, and forecast your next 6 months of savings. Your free plan keeps everything else.',
+  },
   lock: {
     title: 'PayPlan is locked',
     unlock: 'Unlock',

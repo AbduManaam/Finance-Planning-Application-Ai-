@@ -80,6 +80,7 @@ export function HomeScreen({
   onReview,
   onAsk,
   onScanPay,
+  onInsights,
   setup = [],
   onFinish,
   sms,
@@ -107,6 +108,8 @@ export function HomeScreen({
   onAsk?: () => void;
   /** Opens Scan & Pay (FR-68). */
   onScanPay?: () => void;
+  /** Opens Insights & forecast (M15). */
+  onInsights?: () => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -489,6 +492,14 @@ export function HomeScreen({
           variant="secondary"
           label={s.scanPay.open}
           onPress={onScanPay}
+        />
+      ) : null}
+      {onInsights ? (
+        <Button
+          testID="open-insights"
+          variant="secondary"
+          label={s.insights.open}
+          onPress={onInsights}
         />
       ) : null}
       <AppText variant="titleMedium">{s.home.recent}</AppText>

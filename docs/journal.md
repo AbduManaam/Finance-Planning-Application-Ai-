@@ -838,3 +838,9 @@ Wired the Go engine's `CheckGoalDate` into `RuleDetailScreen`, `CustomSplitScree
 - **Go engine (`cycle_income.go`):** Added `ResolveCycleIncome` (and `cycleIncome` mobile handler + golden contracts) so every variable-salary calculation (`exact`, `lower`, `extra` with `goals`/`spend`/`ignore`, and `shortfall` below fixed costs) runs in Go with zero TypeScript money math.
 - **Room v15 (`cycles`):** Stored `actualIncomePaise`, `bonusChoice`, and `coverShortfallFromSavings` on `cycles` via `AutoMigration(from = 14, to = 15)` (`15.json` schema committed) plus `cycle.updateIncome`, leaving `income_sources` untouched so the usual salary never gets overwritten by a single uneven month.
 - **UI & safety (`SalaryConfirmSheet`, `HomeScreen`, `SmsReviewRoute`):** Added confirmation/adjustment for variable pay (offering **Wait for the rest** on two-part pay vs **Start with what came**, and **Goals (Save)** / **Spend** / **Ignore** on extra pay with explicit Invest/Save/To-goals breakdown) and fixed-cost shortfall recovery (exact gap, explicit non-moving-money copy, **Edit fixed costs**, **Update income**, **Use your own savings**). Full **"No income" mode** stays deferred to its own PR (`docs/traceability.md`).
+
+## 2026-12-14 — Insights, Recurring Detector & Forecasting (M15)
+
+Built on-device spending insights, recurring charge detection, and 6-month savings forecasting in Go (`engine/insights.go`, `insights` mobile handler + golden contract) and React Native (`features/insights`):
+- Every delta, share %, savings rate %, bar progress %, and goal projection stays inside Go integer paise (`ComputeInsights`), keeping zero money arithmetic in JavaScript per ADR-0007.
+- `InsightsScreen` compares the active cycle against the previous cycle, highlights category shares, surfaces repeated merchant+amount charges across days (`recurring`), and visualizes 6 months of goal savings growth (`trial`/`plus` unlocked, `free` upgrade screen).

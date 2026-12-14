@@ -42,6 +42,7 @@ export type PlanRoute =
   | { name: 'smsReview' }
   | { name: 'ask' }
   | { name: 'scanPay' }
+  | { name: 'insights' }
   | { name: 'home' };
 
 export type OnboardingStepName =
@@ -121,6 +122,7 @@ const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
   'smsReview',
   'ask',
   'scanPay',
+  'insights',
   'home',
 ]);
 

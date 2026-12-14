@@ -51,6 +51,7 @@ import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
 import { ScanPayScreen } from '../features/scanpay/screens/ScanPayScreen';
+import { InsightsScreen } from '../features/insights/screens/InsightsScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { AlertsScreen } from '../features/alerts/screens/AlertsScreen';
 import { SmsReviewScreen } from '../features/sms/screens/SmsReviewScreen';
@@ -571,6 +572,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="smsReview" component={SmsReviewRoute} />
         <Plan.Screen name="ask" component={AskRoute} />
         <Plan.Screen name="scanPay" component={ScanPayRoute} />
+        <Plan.Screen name="insights" component={InsightsRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
@@ -794,6 +796,23 @@ function ScanPayRoute({ navigation }: PlanProps<'scanPay'>): React.JSX.Element {
   );
 }
 
+function InsightsRoute({
+  navigation,
+}: PlanProps<'insights'>): React.JSX.Element {
+  const plan = usePlan();
+  const home = useHome();
+  return (
+    <InsightsScreen
+      onBack={navigation.goBack}
+      planContext={{
+        monthlyIncome: plan.base?.income ?? 0,
+        goalsPerMonth: home.goalsPerMonth,
+        spendBudget: home.spendMonth,
+      }}
+    />
+  );
+}
+
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   const setup = useFinishSetup();
   const sms = useSmsHome();
@@ -826,6 +845,7 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
       onReview={() => navigation.push('monthEnd')}
       onAsk={() => navigation.push('ask')}
       onScanPay={() => navigation.push('scanPay')}
+      onInsights={() => navigation.push('insights')}
       setup={setup}
       onFinish={item =>
         navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')

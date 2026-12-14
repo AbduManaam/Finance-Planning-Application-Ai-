@@ -16210,5 +16210,146 @@
         ]
       }
     }
+  },
+  {
+    "method": "insights",
+    "request": {
+      "start": "2026-12",
+      "monthlyIncome": 4500000,
+      "goalsPerMonth": 675000,
+      "spendBudget": 2025000,
+      "currentSpends": [
+        {
+          "amount": 19900,
+          "category": "bills",
+          "merchant": "Netflix",
+          "spentOn": "2026-12-05"
+        },
+        {
+          "amount": 450000,
+          "category": "food",
+          "merchant": "Fresh Mart",
+          "spentOn": "2026-12-08"
+        },
+        {
+          "amount": 50000,
+          "category": "travel",
+          "merchant": "Uber",
+          "spentOn": "2026-12-10"
+        }
+      ],
+      "previousSpends": [
+        {
+          "amount": 19900,
+          "category": "bills",
+          "merchant": "Netflix",
+          "spentOn": "2026-11-05"
+        },
+        {
+          "amount": 300000,
+          "category": "food",
+          "merchant": "Swiggy",
+          "spentOn": "2026-11-12"
+        },
+        {
+          "amount": 100000,
+          "category": "travel",
+          "merchant": "Uber",
+          "spentOn": "2026-11-18"
+        }
+      ],
+      "forecastMonths": 6,
+      "goals": [
+        {
+          "name": "Manali trip",
+          "target": 6000000,
+          "saved": 600000
+        }
+      ]
+    },
+    "response": {
+      "result": {
+        "currentTotal": 519900,
+        "previousTotal": 419900,
+        "totalDelta": 100000,
+        "totalChangePct": 23,
+        "savingsRatePct": 15,
+        "topCategory": "food",
+        "categories": [
+          {
+            "category": "food",
+            "current": 450000,
+            "previous": 300000,
+            "delta": 150000,
+            "sharePct": 86,
+            "changePct": 50
+          },
+          {
+            "category": "travel",
+            "current": 50000,
+            "previous": 100000,
+            "delta": -50000,
+            "sharePct": 9,
+            "changePct": -50
+          },
+          {
+            "category": "bills",
+            "current": 19900,
+            "previous": 19900,
+            "delta": 0,
+            "sharePct": 3,
+            "changePct": 0
+          }
+        ],
+        "recurring": [
+          {
+            "merchant": "Netflix",
+            "amount": 19900,
+            "count": 2,
+            "lastSeenOn": "2026-12-05"
+          }
+        ],
+        "forecast": [
+          {
+            "month": "2027-01",
+            "projectedSavings": 675000,
+            "progressPct": 16
+          },
+          {
+            "month": "2027-02",
+            "projectedSavings": 1350000,
+            "progressPct": 33
+          },
+          {
+            "month": "2027-03",
+            "projectedSavings": 2025000,
+            "progressPct": 50
+          },
+          {
+            "month": "2027-04",
+            "projectedSavings": 2700000,
+            "progressPct": 66
+          },
+          {
+            "month": "2027-05",
+            "projectedSavings": 3375000,
+            "progressPct": 83
+          },
+          {
+            "month": "2027-06",
+            "projectedSavings": 4050000,
+            "progressPct": 100
+          }
+        ],
+        "goals": [
+          {
+            "name": "Manali trip",
+            "readyBy": "2027-07",
+            "alreadyReached": false,
+            "reachable": true
+          }
+        ]
+      }
+    }
   }
 ]
