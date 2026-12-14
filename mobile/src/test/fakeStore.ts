@@ -325,12 +325,24 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
         return { problems: ['AmountNotPositive'] };
       }
       const id = nextId++;
-      spends = [...spends, { ...r.spend, id }];
+      spends = [
+        ...spends,
+        {
+          ...r.spend,
+          paymentMethod: r.spend.paymentMethod ?? null,
+          id,
+        },
+      ];
       return { id };
     },
     'ledger.deleteSpend': r => {
       spends = spends.filter(sp => sp.id !== r.id);
     },
+    'sms.cashWallet': () => ({
+      deposits: [],
+      cashSpends: [],
+      withdrawals: [],
+    }),
     'inputs.setGoalOrder': r => {
       goals = (r.ids as number[]).map((id, i) => ({
         ...goals.find(g => g.id === id)!,

@@ -6,6 +6,7 @@ import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
@@ -30,6 +31,7 @@ import app.payplan.core.data.scanpay.ScanStatus
 import app.payplan.core.data.security.DatabaseKeyUnavailable
 import app.payplan.core.data.sms.CaptureOutcome
 import app.payplan.core.data.sms.CapturedSms
+import app.payplan.core.data.sms.CashWalletData
 import app.payplan.core.data.sms.SmsAccount
 import app.payplan.core.data.sms.SmsAnswerRejected
 import app.payplan.core.data.sms.SmsDirection
@@ -160,6 +162,19 @@ class PayPlanStoreTest {
         }
 
     @Test
+    fun `fixed costs round-trip nextDueYearMonth for non-monthly reminders`() =
+        runTest {
+            val saved =
+                call(
+                    "inputs.saveFixedCost",
+                    """{"cost":{"preset":"insurance","name":"Insurance","amountPaise":1200000,"dueDay":15,"repeatMonths":12,"nextDueYearMonth":202706}}""",
+                )
+            assertTrue(saved.getJSONObject("result").has("id"))
+            val costs = call("inputs.fixedCosts").getJSONArray("result")
+            assertEquals(202706, costs.getJSONObject(0).getInt("nextDueYearMonth"))
+        }
+
+    @Test
     fun `goals keep their order`() =
         runTest {
             call("inputs.saveGoal", """{"goal":{"preset":"trip","name":"Manali","targetPaise":4000000,"targetYearMonth":202706}}""")
@@ -236,12 +251,14 @@ class PayPlanStoreTest {
         runTest {
             val spend =
                 """{"spend":{"amountPaise":20050,"bucketName":"Spend","bucketKind":"spend",""" +
-                    """"category":"Food","note":null,"spentOn":"2026-12-10","source":"manual"}}"""
+                    """"category":"Food","note":null,"spentOn":"2026-12-10","source":"manual","paymentMethod":"cash"}}"""
             assertEquals(1L, call("ledger.addSpend", spend).getJSONObject("result").getLong("id"))
             val list = call("ledger.spends", """{"from":"2026-12-01","to":"2026-12-31"}""").getJSONArray("result")
             assertEquals(1, list.length())
             assertEquals(20050L, list.getJSONObject(0).getLong("amountPaise"))
             assertTrue(list.getJSONObject(0).isNull("note"))
+            assertEquals("cash", list.getJSONObject(0).getString("paymentMethod"))
+            assertEquals(PaymentMethod.Cash, spends.rows[0].paymentMethod)
             assertEquals(0, call("ledger.spends", """{"from":"2027-01-01","to":"2027-01-31"}""").getJSONArray("result").length())
             call("ledger.deleteSpend", """{"id":1}""")
             assertTrue(spends.rows.isEmpty())
@@ -290,6 +307,8 @@ class PayPlanStoreTest {
             assertEquals("bad_request", errorCode(call("ledger.addSpend", kind)))
             val day = zero.replace("2026-12-10", "10/12/2026")
             assertEquals("bad_request", errorCode(call("ledger.addSpend", day)))
+            val method = zero.replace(""""source":"manual"}""", """"source":"manual","paymentMethod":"card"}""")
+            assertEquals("bad_request", errorCode(call("ledger.addSpend", method)))
             assertTrue(spends.rows.isEmpty())
         }
 
@@ -337,7 +356,7 @@ class PayPlanStoreTest {
             assertEquals(
                 setOf(
                     "id", "direction", "kind", "amountPaise", "counterparty", "accountLast4", "sentOn", "sentAtEpochMs",
-                    "status", "spend", "incomeSourceId",
+                    "status", "spend", "incomeSourceId", "instrument",
                 ),
                 item.keys().asSequence().toSet(),
             )
@@ -374,6 +393,26 @@ class PayPlanStoreTest {
             assertEquals("bad_request", errorCode(call("sms.askAfter", """{"day":"17/12/2026"}""")))
         }
 
+    @Test
+    fun `unsorted list, cash wallet and manual spend merge round-trip through store`() =
+        runTest {
+            sms.unsortedItems += SmsTxn(10, null, null, null, null, null, 0, SmsStatus.Unsorted, null, null, null)
+            assertEquals(1, call("sms.unsorted").getJSONArray("result").length())
+            call("sms.dismissUnsorted", """{"id":10}""")
+            assertEquals(0, call("sms.unsorted").getJSONArray("result").length())
+
+            sms.items += txn(11)
+            call("sms.moveToWallet", """{"id":11}""")
+            assertEquals("wallet", sms.items.single { it.id == 11L }.status.key)
+            val wallet = call("sms.cashWallet").getJSONObject("result")
+            assertEquals(1, wallet.getJSONArray("deposits").length())
+
+            val spend =
+                """{"spend":{"amountPaise":20000,"bucketName":"Spend","bucketKind":"spend","category":null,"note":"tea","spentOn":"2026-12-10","source":"manual"}}"""
+            call("ledger.addSpend", spend)
+            assertEquals(1, sms.mergedCalls.size)
+        }
+
     private fun txn(
         id: Long,
         sentAt: Long = 0,
@@ -384,7 +423,9 @@ class PayPlanStoreTest {
 
 private class FakeSms : SmsInbox {
     val items = mutableListOf<SmsTxn>()
+    val unsortedItems = mutableListOf<SmsTxn>()
     val deletedSpends = mutableListOf<Long>()
+    val mergedCalls = mutableListOf<Long>()
     private var settings = SmsSettings(enabled = false, askAfter = null, readUpToEpochMs = 0)
 
     override suspend fun settings() = settings
@@ -411,7 +452,32 @@ private class FakeSms : SmsInbox {
 
     override suspend fun pendingCount() = waiting().size
 
-    override suspend fun unsortedCount() = 0
+    override suspend fun unsortedCount() = unsortedItems.size
+
+    override suspend fun unsorted(): List<SmsTxn> = unsortedItems.toList()
+
+    override suspend fun dismissUnsorted(id: Long) {
+        unsortedItems.removeAll { it.id == id }
+    }
+
+    override suspend fun moveToWallet(id: Long) {
+        val i = items.indexOfFirst { it.id == id }
+        if (i >= 0) items[i] = items[i].copy(status = SmsStatus.Wallet)
+    }
+
+    override suspend fun cashWallet(): CashWalletData {
+        val w = items.filter { it.status == SmsStatus.Wallet }
+        return CashWalletData(deposits = w.mapNotNull { it.amountPaise }, cashSpends = emptyList(), withdrawals = w)
+    }
+
+    override suspend fun mergeManualSpend(
+        spendId: Long,
+        spend: Spend,
+        createdAtEpochMs: Long,
+    ): Long? {
+        mergedCalls += spendId
+        return null
+    }
 
     override suspend fun track(
         id: Long,

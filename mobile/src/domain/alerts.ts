@@ -53,7 +53,7 @@ export const EMPTY_MEMORY: AlertMemory = {
   asked: false,
 };
 
-export type AlertKind = 'limit' | 'salary' | 'bill' | 'weekly';
+export type AlertKind = 'limit' | 'salary' | 'bill' | 'weekly' | 'sms_unsorted';
 export type LimitLevel = 80 | 100;
 
 /** One notification, ready for the phone to show at `fireAt` (epoch ms). */
@@ -76,6 +76,8 @@ export interface AlertWords {
   salary(): [string, string];
   bill(name: string, amount: number, due: string): [string, string];
   weekly(spent: number, left: number, daily: number): [string, string];
+  /** Weekly reminder when unsorted or pending bank SMS wait for review (FR-33). */
+  smsUnsorted?(): [string, string];
 }
 
 /** Where the month stands, as Home worked it out (FR-41). */
@@ -142,10 +144,10 @@ export function limitLevel(percent: number): LimitLevel | null {
 }
 
 /**
- * Due dates of monthly fixed costs from `from` to `to` (inclusive). A due
- * day past a short month's end falls on its last day, as pay days do (FR-7).
- * Costs that repeat every few months are left out: the app does not know
- * which months they fall in.
+ * Due dates of fixed costs from `from` to `to` (inclusive). A due day past
+ * a short month's end falls on its last day, as pay days do (FR-7). Monthly
+ * costs fall in every month; costs repeating every 2/3/6/12 months step
+ * forward from their saved `nextDueYearMonth` anchor (FR-43).
  */
 export function billDueDays(
   costs: FixedCost[],
@@ -154,7 +156,8 @@ export function billDueDays(
 ): { cost: FixedCost; due: string }[] {
   const out: { cost: FixedCost; due: string }[] = [];
   for (const cost of costs) {
-    if (cost.repeatMonths !== 1) {
+    const anchor = cost.nextDueYearMonth ?? null;
+    if (cost.repeatMonths !== 1 && !isValidYearMonth(anchor)) {
       continue;
     }
     const ends =
@@ -162,6 +165,12 @@ export function billDueDays(
         ? null
         : addDays('1970-01-01', cost.endsOnEpochDay);
     for (let month = from; month <= to; month = firstOfNextMonth(month)) {
+      if (cost.repeatMonths !== 1 && anchor !== null) {
+        const delta = monthIndex(month) - yearMonthIndex(anchor);
+        if (delta < 0 || delta % cost.repeatMonths !== 0) {
+          continue;
+        }
+      }
       const due = payDateOfMonth(month, cost.dueDay);
       if (due >= from && due <= to && (ends === null || due <= ends)) {
         out.push({ cost, due });
@@ -171,6 +180,26 @@ export function billDueDays(
   return out.sort((a, b) =>
     a.due === b.due ? a.cost.id - b.cost.id : a.due < b.due ? -1 : 1,
   );
+}
+
+function isValidYearMonth(ym: number | null): ym is number {
+  return (
+    ym !== null &&
+    Number.isInteger(ym) &&
+    ym >= 200001 &&
+    ym <= 210012 &&
+    ym % 100 >= 1 &&
+    ym % 100 <= 12
+  );
+}
+
+function yearMonthIndex(ym: number): number {
+  return Math.floor(ym / 100) * 12 + ((ym % 100) - 1);
+}
+
+function monthIndex(day: string): number {
+  const [y, m] = day.split('-').map(Number);
+  return y * 12 + (m - 1);
 }
 
 function firstOfNextMonth(day: string): string {
@@ -217,6 +246,8 @@ export async function planAlerts(input: {
   fixedCosts: FixedCost[];
   math: PlanMath;
   words: AlertWords;
+  /** True when bank SMS tracking is enabled so Sunday unsorted reminders are armed (FR-33). */
+  smsEnabled?: boolean;
 }): Promise<AlertPlan | null> {
   const { now, settings, month, math, words } = input;
   const nowMs = now.getTime();
@@ -343,6 +374,18 @@ export async function planAlerts(input: {
       const [title, body] = words.weekly(spent, month.spendLeft, daily);
       later(
         { id: `weekly:${sunday}`, kind: 'weekly', title, body },
+        timeOn(sunday, WEEKLY_AT),
+      );
+    }
+  }
+
+  // FR-33: weekly reminder on Sundays if bank SMS tracking is enabled; native
+  // AlertReceiver checks live at fire time and stays quiet when nothing waits.
+  if (input.smsEnabled && words.smsUnsorted) {
+    const [title, body] = words.smsUnsorted();
+    for (const sunday of sundays(today, month.cycle.end)) {
+      later(
+        { id: `sms_unsorted:${sunday}`, kind: 'sms_unsorted', title, body },
         timeOn(sunday, WEEKLY_AT),
       );
     }

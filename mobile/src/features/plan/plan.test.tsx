@@ -264,11 +264,13 @@ test('home: a spend shows its effect first, is saved, then lowers today’s amou
   expect(shown(tree, 'spend-verdict')).toBe('Fits your plan.');
   expect(text(tree)).toContain('₹675 → ₹658');
   await press(tree, 'spend-category-food');
+  await press(tree, 'spend-method-cash');
   await type(tree, 'spend-label', 'Lunch');
   await press(tree, 'save-spend');
   expect(shown(tree, 'home-daily')).toBe('₹658');
   expect(shown(tree, 'home-left')).toBe('₹19,750 left of ₹20,250 to spend');
   expect(text(tree)).toContain('Lunch');
+  expect(text(tree)).toContain('Cash');
 
   // Saved exactly, so it is still there after the app restarts.
   const saved = JSON.parse(
@@ -287,6 +289,7 @@ test('home: a spend shows its effect first, is saved, then lowers today’s amou
       note: 'Lunch',
       spentOn: '2026-11-15',
       source: 'manual',
+      paymentMethod: 'cash',
     },
   ]);
   const again = await render(<HomeScreen />, {
@@ -330,7 +333,7 @@ const fakeSpeech = (heard: string | null) => ({
 });
 
 test('home: Add by voice fills the sheet and saves only on Add (FR-26)', async () => {
-  const speech = fakeSpeech('Spent 500 on tea');
+  const speech = fakeSpeech('Spent 500 on tea by UPI');
   const { tree, fake } = await render(
     <HomeScreen speech={speech} />,
     arjunWithPlan(),
@@ -342,6 +345,9 @@ test('home: Add by voice fills the sheet and saves only on Add (FR-26)', async (
       .props.value;
   expect(field('spend-amount-input')).toBe('500');
   expect(field('spend-label')).toBe('tea');
+  expect(
+    tree.root.find(n => n.props.testID === 'spend-method-upi').props.selected,
+  ).toBe(true);
   expect(text(tree)).toContain('Check what we heard, then tap Add.');
   const spends = async () =>
     JSON.parse(
@@ -358,8 +364,10 @@ test('home: Add by voice fills the sheet and saves only on Add (FR-26)', async (
       category: 'food',
       note: 'tea',
       bucketKind: 'spend',
+      paymentMethod: 'upi',
     }),
   ]);
+  expect(text(tree)).toContain('UPI');
   expect(shown(tree, 'home-daily')).toBe('₹658');
 });
 
@@ -879,4 +887,50 @@ test('home: shows goal-date check card and opens Change plan when a fix is tappe
       rule: expect.objectContaining({ id: 'custom' }),
     }),
   );
+});
+
+test('home: ATM Cash wallet displays cash left separately from Spend budget (FR-35)', async () => {
+  const fake = fakeStoreTransport(structuredClone(arjunWithPlan()));
+  const baseTransport = fake.transport;
+  const walletTransport = {
+    call: async (method: string, request: string) =>
+      method === 'sms.cashWallet'
+        ? JSON.stringify({
+            result: {
+              deposits: [200000],
+              cashSpends: [50000],
+              withdrawals: [],
+            },
+          })
+        : baseTransport.call(method, request),
+  };
+  const walletMath = new PlanMath(recordedEngine());
+  const origSpendStatus = walletMath.spendStatus.bind(walletMath);
+  walletMath.spendStatus = async (
+    budget: number,
+    spends: number[],
+    daysLeft: number,
+  ) => {
+    if (spends.length === 1 && (budget === 0 || budget === 200000)) {
+      const spent = spends[0];
+      const spendLeft = budget - spent;
+      return { spent, spendLeft, daily: spendLeft };
+    }
+    return origSpendStatus(budget, spends, daysLeft);
+  };
+  let tree: Renderer | undefined;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanProvider
+        store={new PayPlanStore(walletTransport)}
+        math={walletMath}
+        today={NOV_15}
+      >
+        <HomeScreen />
+      </PlanProvider>,
+    );
+  });
+  expect(shown(tree!, 'home-left')).toBe('₹20,250 left of ₹20,250 to spend');
+  expect(shown(tree!, 'cash-wallet-left')).toBe('₹1,500 cash left in hand');
+  expect(text(tree!)).toContain('₹2,000 from ATM · ₹500 spent in cash');
 });

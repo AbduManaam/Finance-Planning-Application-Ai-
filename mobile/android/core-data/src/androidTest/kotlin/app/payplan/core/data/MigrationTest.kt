@@ -396,6 +396,105 @@ class MigrationTest {
     }
 
     @Test
+    fun v11ToV12KeepsExistingSpendsAndDefaultsPaymentMethodToNull() {
+        helper.createDatabase(dbName, 11).apply {
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, createdAtEpochMs) " +
+                    "VALUES (1, 20000, 'Spend', 'spend', 'food', 'tea', 20432, 'manual', 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 12, true, MIGRATION_4_5)
+
+        db.query("SELECT amountPaise, note, paymentMethod FROM spends WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(20000L, c.getLong(0))
+            assertEquals("tea", c.getString(1))
+            assertTrue(c.isNull(2))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV12RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 12, true, MIGRATION_4_5).close()
+    }
+
+    @Test
+    fun v12ToV13KeepsSmsAndDefaultsInstrumentToBank() {
+        helper.createDatabase(dbName, 12).apply {
+            execSQL(
+                "INSERT INTO sms_transactions (id, smsHash, direction, kind, amountPaise, counterparty, accountLast4, " +
+                    "sentAtEpochMs, status, createdAtEpochMs) " +
+                    "VALUES (1, 'h12', 'debit', 'normal', 20000, 'ZUDIO', '1234', 0, 'pending', 0)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 13, true, MIGRATION_4_5)
+
+        db.query("SELECT amountPaise, instrument FROM sms_transactions WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(20000L, c.getLong(0))
+            assertEquals("bank", c.getString(1))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV13RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 13, true, MIGRATION_4_5).close()
+    }
+
+    @Test
+    fun v13ToV14KeepsFixedCostsAndDefaultsNextDueYearMonthToNull() {
+        helper.createDatabase(dbName, 13).apply {
+            execSQL(
+                "INSERT INTO fixed_costs (id, preset, name, amountPaise, dueDay, repeatMonths) " +
+                    "VALUES (1, 'insurance', 'Insurance', 1200000, 15, 12)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 14, true, MIGRATION_4_5)
+
+        db.query("SELECT name, repeatMonths, nextDueYearMonth FROM fixed_costs WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("Insurance", c.getString(0))
+            assertEquals(12, c.getInt(1))
+            assertTrue(c.isNull(2))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV14RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 14, true, MIGRATION_4_5).close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

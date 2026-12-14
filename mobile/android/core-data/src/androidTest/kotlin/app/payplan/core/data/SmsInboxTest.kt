@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.PayPlanDatabase
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.LocalSpendRepository
+import app.payplan.core.data.ledger.PaymentMethod
+import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.security.DatabaseKeyProvider
 import app.payplan.core.data.security.KeystoreKeyWrapper
@@ -14,6 +16,7 @@ import app.payplan.core.data.sms.CapturedSms
 import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.core.data.sms.SmsAnswerRejected
 import app.payplan.core.data.sms.SmsDirection
+import app.payplan.core.data.sms.SmsInstrument
 import app.payplan.core.data.sms.SmsKind
 import app.payplan.core.data.sms.SmsStatus
 import kotlinx.coroutines.runBlocking
@@ -56,7 +59,8 @@ class SmsInboxTest {
         who: String? = "ZUDIO",
         account: String? = "1234",
         at: Long = evening,
-    ) = CapturedSms(hash, direction, kind, paise, who, account, at)
+        instrument: SmsInstrument = SmsInstrument.Bank,
+    ) = CapturedSms(hash, direction, kind, paise, who, account, at, instrument)
 
     private suspend fun record(sms: CapturedSms) = (inbox.capture(sms) as CaptureOutcome.Recorded).txn
 
@@ -206,11 +210,70 @@ class SmsInboxTest {
         }
 
     @Test
-    fun anUnreadableBankSmsIsCountedAsUnsorted() =
+    fun anUnreadableBankSmsIsCountedAndListedAsUnsortedUntilDismissed() =
         runBlocking<Unit> {
-            record(sms("a", direction = null, kind = null, paise = null, who = null, account = null))
+            val row = record(sms("a", direction = null, kind = null, paise = null, who = null, account = null))
             assertEquals(1, inbox.unsortedCount())
+            assertEquals(listOf(row.id), inbox.unsorted().map { it.id })
             assertTrue(inbox.waiting().isEmpty())
+            inbox.dismissUnsorted(row.id)
+            assertEquals(0, inbox.unsortedCount())
+            assertTrue(inbox.unsorted().isEmpty())
+        }
+
+    @Test
+    fun aManualOrVoiceSpendMergesWithABankSmsWithinTwoHoursWithoutDoubleCounting() =
+        runBlocking<Unit> {
+            val manual = Spend(amountPaise = 20_000, bucketName = "Spend", bucketKind = BucketKind.Spend, note = "tea", spentOn = LocalDate.of(2026, 12, 10))
+            val spendId = spends.add(manual)
+            // SMS arrives 1 hour before clock.millis() (within ±2 hours): merges automatically.
+            val smsAt = clock.millis() - hour
+            val merged = record(sms("merge-1", paise = 20_000, who = "CHAIWALA", at = smsAt))
+            assertEquals(SmsStatus.Tracked, merged.status)
+            assertEquals(spendId, merged.spendId)
+            assertTrue(inbox.waiting().isEmpty())
+            assertEquals(1, spends.between(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).size)
+
+            // Undoing the SMS merge keeps the user's original manual/voice spend.
+            inbox.undo(merged.id)
+            assertEquals(1, spends.between(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).size)
+            assertEquals(SmsStatus.Pending, inbox.waiting().single().status)
+
+            // Explicit Cash spend does not merge with a bank SMS.
+            val cashSpend = manual.copy(paymentMethod = PaymentMethod.Cash)
+            val cashId = spends.add(cashSpend)
+            assertNull(inbox.mergeManualSpend(cashId, cashSpend, clock.millis()))
+
+            // Non-cash manual spend added AFTER a waiting SMS merges with it.
+            val upiSpend = manual.copy(paymentMethod = PaymentMethod.Upi)
+            val upiId = spends.add(upiSpend)
+            val linkedSmsId = inbox.mergeManualSpend(upiId, upiSpend, smsAt + 30 * 60 * 1000L)
+            assertEquals(merged.id, linkedSmsId)
+            assertTrue(inbox.waiting().isEmpty())
+        }
+
+    @Test
+    fun atmWithdrawalsMoveToCashWalletInsteadOfCountingAsSpent() =
+        runBlocking<Unit> {
+            val atm = record(sms("atm-1", paise = 200_000, who = null, at = clock.millis(), instrument = SmsInstrument.Atm))
+            assertEquals(SmsStatus.Wallet, atm.status)
+            assertTrue(inbox.waiting().isEmpty())
+            assertTrue(spends.between(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).isEmpty())
+
+            spends.add(
+                Spend(
+                    amountPaise = 20_000,
+                    bucketName = "Spend",
+                    bucketKind = BucketKind.Spend,
+                    note = "tea",
+                    spentOn = LocalDate.of(2026, 12, 10),
+                    paymentMethod = PaymentMethod.Cash,
+                ),
+            )
+            val wallet = inbox.cashWallet()
+            assertEquals(listOf(200_000L), wallet.deposits)
+            assertEquals(listOf(20_000L), wallet.cashSpends)
+            assertEquals(1, wallet.withdrawals.size)
         }
 
     @Test

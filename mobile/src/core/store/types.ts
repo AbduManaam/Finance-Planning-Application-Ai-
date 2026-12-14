@@ -81,6 +81,8 @@ export interface FixedCost {
   repeatMonths: number;
   paidFromIncomeId: number | null;
   endsOnEpochDay: number | null;
+  /** Optional anchor "YYYYMM" for non-monthly bills (`repeatMonths > 1`, FR-43). */
+  nextDueYearMonth?: number | null;
 }
 
 export type GoalPreset =
@@ -148,6 +150,9 @@ export type ChooseResult =
 /** A plan bucket kind (docs/srs.md §4.5). */
 export type BucketKind = 'spend' | 'invest' | 'save';
 
+/** How a spend was paid (FR-26): cash, UPI, or null when unspecified. */
+export type PaymentMethod = 'cash' | 'upi';
+
 /** A spend the user added (FR-25). Money is integer paise. */
 export interface Spend {
   /** 0 for a new spend. */
@@ -162,6 +167,8 @@ export interface Spend {
   spentOn: string;
   /** Typed (FR-25), added from a bank SMS (FR-27) or by Scan & Pay (FR-68). */
   source: 'manual' | 'sms' | 'scan';
+  /** Cash or UPI (FR-26), or null when not chosen. */
+  paymentMethod?: PaymentMethod | null;
 }
 
 /** Validation problems for a spend (SpendProblem in core-data). */
@@ -223,9 +230,11 @@ export type SmsStatus =
   | 'not_in_plan'
   | 'cancelled'
   | 'done'
-  | 'unsorted';
+  | 'unsorted'
+  | 'wallet';
 
 export type SmsKind = 'normal' | 'refund' | 'reversal' | 'failed';
+export type SmsInstrument = 'bank' | 'atm' | 'credit_card';
 
 /**
  * One money movement read from a bank SMS. Never the SMS text (FR-29): only
@@ -246,6 +255,15 @@ export interface SmsItem {
   /** The spend it added, or the one a refund or reversal would remove. */
   spend: Spend | null;
   incomeSourceId: number | null;
+  /** Payment channel from the SMS parser (FR-35). */
+  instrument?: SmsInstrument;
+}
+
+/** Raw ATM deposit & Cash spend amounts for the Cash Wallet; Go engine adds/subtracts them (FR-35). */
+export interface CashWalletData {
+  deposits: number[];
+  cashSpends: number[];
+  withdrawals: SmsItem[];
 }
 
 export interface SmsSettings {

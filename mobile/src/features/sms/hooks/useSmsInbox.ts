@@ -19,12 +19,15 @@ export interface SmsInboxDeps {
     | 'smsSettings'
     | 'smsWaiting'
     | 'smsAnswered'
+    | 'smsUnsorted'
     | 'smsTrack'
     | 'smsDontTrack'
     | 'smsIncome'
     | 'smsNotInPlan'
     | 'smsLater'
     | 'smsApplyMatch'
+    | 'smsDismissUnsorted'
+    | 'smsMoveToWallet'
     | 'smsUndo'
     | 'currentCycle'
   >;
@@ -44,6 +47,8 @@ export interface SmsInboxState {
   waiting: SmsItem[];
   /** Recent answers, for undo. */
   answered: SmsItem[];
+  /** Bank SMS the parser couldn't read (FR-33). */
+  unsortedItems: SmsItem[];
   unsorted: number;
   /** The first day of the current plan month, or null before the first one. */
   monthStart: string | null;
@@ -53,7 +58,7 @@ export interface SmsInboxState {
   failed: boolean;
 }
 
-/** What the user can answer for one item (FR-30, FR-31). */
+/** What the user can answer for one item (FR-30, FR-31, FR-33, FR-35). */
 export type SmsAnswer =
   | {
       kind: 'track';
@@ -65,6 +70,8 @@ export type SmsAnswer =
   | { kind: 'notInPlan'; always: boolean }
   | { kind: 'later' }
   | { kind: 'applyMatch' }
+  | { kind: 'dismissUnsorted' }
+  | { kind: 'moveToWallet' }
   | { kind: 'undo' };
 
 /**
@@ -77,6 +84,7 @@ export function useSmsInbox(deps: SmsInboxDeps = defaults) {
     loading: true,
     waiting: [],
     answered: [],
+    unsortedItems: [],
     unsorted: 0,
     monthStart: null,
     lastTracked: null,
@@ -85,18 +93,21 @@ export function useSmsInbox(deps: SmsInboxDeps = defaults) {
 
   const load = useCallback(async () => {
     try {
-      const [settings, waiting, answered, cycle] = await Promise.all([
-        store.smsSettings(),
-        store.smsWaiting(),
-        store.smsAnswered(),
-        store.currentCycle(),
-      ]);
+      const [settings, waiting, answered, unsortedItems, cycle] =
+        await Promise.all([
+          store.smsSettings(),
+          store.smsWaiting(),
+          store.smsAnswered(),
+          store.smsUnsorted ? store.smsUnsorted() : Promise.resolve([]),
+          store.currentCycle(),
+        ]);
       const order = (i: SmsItem) => (i.status === 'pending' ? 0 : 1);
       setState(s => ({
         ...s,
         loading: false,
         waiting: [...waiting].sort((a, b) => order(a) - order(b)),
         answered,
+        unsortedItems,
         unsorted: settings.unsorted,
         monthStart: cycle?.start ?? null,
       }));
@@ -145,6 +156,12 @@ export function useSmsInbox(deps: SmsInboxDeps = defaults) {
             break;
           case 'applyMatch':
             await store.smsApplyMatch(item.id);
+            break;
+          case 'dismissUnsorted':
+            await store.smsDismissUnsorted(item.id);
+            break;
+          case 'moveToWallet':
+            await store.smsMoveToWallet(item.id);
             break;
           case 'undo':
             await store.smsUndo(item.id);

@@ -79,6 +79,9 @@ interface ProfileDao {
  * v9: `sms_transactions`, `sms_rules`, `sms_accounts`, `sms_settings` (FR-27–FR-31, M6).
  * v10: `profile.font`, the app's text font.
  * v11: `scan_payments` (FR-68–FR-70, M14).
+ * v12: `spends.paymentMethod` (FR-26, Cash / UPI).
+ * v13: `sms_transactions.instrument` (`bank` / `atm` / `credit_card`, FR-35).
+ * v14: `fixed_costs.nextDueYearMonth` (anchor `YYYYMM` for non-monthly bill reminders, FR-43).
  */
 @Database(
     entities = [
@@ -99,7 +102,7 @@ interface ProfileDao {
         SmsSettingsEntity::class,
         ScanPaymentEntity::class,
     ],
-    version = 11,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -111,6 +114,9 @@ interface ProfileDao {
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14),
     ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {

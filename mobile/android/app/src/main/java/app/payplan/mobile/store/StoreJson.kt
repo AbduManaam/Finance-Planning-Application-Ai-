@@ -3,6 +3,7 @@ package app.payplan.mobile.store
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.RolloverTo
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
@@ -18,6 +19,7 @@ import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.plan.PlanVersion
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.scanpay.ScanPayment
+import app.payplan.core.data.sms.CashWalletData
 import app.payplan.core.data.sms.SmsTxn
 import org.json.JSONArray
 import org.json.JSONObject
@@ -130,6 +132,7 @@ internal fun FixedCost.toJson(): JSONObject =
         .put("repeatMonths", repeatMonths)
         .put("paidFromIncomeId", paidFromIncomeId.orNull())
         .put("endsOnEpochDay", endsOnEpochDay.orNull())
+        .put("nextDueYearMonth", nextDueYearMonth.orNull())
 
 internal fun JSONObject.toFixedCost(): FixedCost =
     FixedCost(
@@ -141,6 +144,7 @@ internal fun JSONObject.toFixedCost(): FixedCost =
         repeatMonths = optionalInt("repeatMonths") ?: 1,
         paidFromIncomeId = optionalLong("paidFromIncomeId"),
         endsOnEpochDay = optionalLong("endsOnEpochDay"),
+        nextDueYearMonth = optionalInt("nextDueYearMonth"),
     )
 
 internal fun Goal.toJson(): JSONObject =
@@ -212,6 +216,7 @@ internal fun Spend.toJson(): JSONObject =
         .put("note", note ?: JSONObject.NULL)
         .put("spentOn", spentOn.toString())
         .put("source", source.key)
+        .put("paymentMethod", paymentMethod?.key ?: JSONObject.NULL)
 
 internal fun JSONObject.toSpend(): Spend =
     Spend(
@@ -228,6 +233,7 @@ internal fun JSONObject.toSpend(): Spend =
                 throw BadRequest("spentOn must be YYYY-MM-DD")
             },
         source = key(requiredString("source"), "source", SpendSource::fromKey),
+        paymentMethod = optionalString("paymentMethod")?.let { key(it, "payment method", PaymentMethod::fromKey) },
     )
 
 /** A Scan & Pay hand-off (FR-68–FR-70). Never the QR text or the payee's UPI ID. */
@@ -258,6 +264,14 @@ internal fun SmsTxn.toJson(zone: ZoneId): JSONObject =
         .put("status", status.key)
         .put("spend", spend?.toJson() ?: JSONObject.NULL)
         .put("incomeSourceId", incomeSourceId ?: JSONObject.NULL)
+        .put("instrument", instrument.key)
+
+/** Raw Cash Wallet inflows & cash spends; engine computes balance (FR-35). */
+internal fun CashWalletData.toJson(zone: ZoneId): JSONObject =
+    JSONObject()
+        .put("deposits", JSONArray(deposits))
+        .put("cashSpends", JSONArray(cashSpends))
+        .put("withdrawals", withdrawals.toJsonArray { it.toJson(zone) })
 
 internal fun ageBand(value: String?): AgeBand? = value?.let { key(it, "age band", AgeBand::fromKey) }
 

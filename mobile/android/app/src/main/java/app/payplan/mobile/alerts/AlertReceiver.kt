@@ -56,7 +56,7 @@ class AlertReceiver : BroadcastReceiver() {
         val store = AlertStore(app)
         val alert = store.schedule().firstOrNull { it.id == id } ?: return
         store.remove(id)
-        if (!Alerts.skip(alert, creditTimes(app, alert))) {
+        if (!Alerts.skip(alert, creditTimes(app, alert)) && !Alerts.skipUnsorted(alert, waitingSmsCount(app, alert))) {
             AlertNotifier(app).show(alert)
         }
     }
@@ -69,7 +69,26 @@ class AlertReceiver : BroadcastReceiver() {
         plan.arm.forEach { scheduler.arm(it) }
         val notifier = AlertNotifier(app)
         plan.showNow.forEach { alert ->
-            if (!Alerts.skip(alert, creditTimes(app, alert))) notifier.show(alert)
+            if (!Alerts.skip(alert, creditTimes(app, alert)) && !Alerts.skipUnsorted(alert, waitingSmsCount(app, alert))) {
+                notifier.show(alert)
+            }
+        }
+    }
+
+    /** Count of waiting + unsorted bank SMS when an [Alerts.KIND_SMS_UNSORTED] reminder fires (FR-33). */
+    private suspend fun waitingSmsCount(
+        app: Context,
+        alert: ScheduledAlert,
+    ): Int {
+        if (alert.kind != Alerts.KIND_SMS_UNSORTED) return 1
+        return try {
+            val holder = DatabaseHolder(app)
+            holder.get()
+            val inbox = LocalSmsInbox({ holder.get() }, Clock.systemDefaultZone())
+            if (!inbox.settings().enabled) return 0
+            inbox.waiting().size + inbox.unsortedCount()
+        } catch (e: Exception) {
+            0
         }
     }
 

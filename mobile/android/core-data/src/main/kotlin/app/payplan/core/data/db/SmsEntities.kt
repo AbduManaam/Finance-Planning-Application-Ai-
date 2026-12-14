@@ -47,6 +47,8 @@ data class SmsTransactionEntity(
     val incomeSourceId: Long? = null,
     val createdAtEpochMs: Long,
     val decidedAtEpochMs: Long? = null,
+    /** v13: bank, atm or credit_card (FR-35). */
+    @ColumnInfo(defaultValue = "bank") val instrument: String = "bank",
 )
 
 @Dao
@@ -90,6 +92,27 @@ interface SmsTransactionDao {
 
     @Query("SELECT * FROM sms_transactions WHERE spendId = :spendId AND status = 'tracked' LIMIT 1")
     suspend fun trackedBySpend(spendId: Long): SmsTransactionEntity?
+
+    /** Waiting normal non-ATM debit SMS within ±2 hours for Duplicate Merge (FR-34). */
+    @Query(
+        "SELECT * FROM sms_transactions WHERE direction = 'debit' AND kind = 'normal' " +
+            "AND instrument != 'atm' AND amountPaise = :amountPaise " +
+            "AND status IN ('pending', 'later') " +
+            "AND sentAtEpochMs BETWEEN :fromEpochMs AND :toEpochMs " +
+            "ORDER BY ABS(sentAtEpochMs - :targetEpochMs) ASC, id ASC LIMIT 1",
+    )
+    suspend fun findManualMergeCandidate(
+        amountPaise: Long,
+        fromEpochMs: Long,
+        toEpochMs: Long,
+        targetEpochMs: Long,
+    ): SmsTransactionEntity?
+
+    @Query("SELECT * FROM sms_transactions WHERE status = 'wallet' ORDER BY sentAtEpochMs DESC, id DESC LIMIT 200")
+    suspend fun walletEntries(): List<SmsTransactionEntity>
+
+    @Query("SELECT MIN(sentAtEpochMs) FROM sms_transactions WHERE status = 'wallet'")
+    suspend fun earliestWalletEpochMs(): Long?
 }
 
 /** "Always ignore from this person or merchant" (app-spec §5A). */

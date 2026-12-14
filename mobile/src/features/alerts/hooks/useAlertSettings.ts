@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { alertDevice, type AlertDevice } from '../../../core/alerts';
 import {
@@ -43,6 +43,7 @@ export function useAlertSettings(
     settings: DEFAULT_ALERT_SETTINGS,
     memory: EMPTY_MEMORY,
   });
+  const allowedRef = useRef(true);
 
   useEffect(() => {
     let live = true;
@@ -53,12 +54,14 @@ export function useAlertSettings(
           return;
         }
         const read = readAlertState(json);
+        const nowAllowed = device.allowed();
+        allowedRef.current = nowAllowed;
         setSaved(read);
         setState(st => ({
           ...st,
           loaded: true,
           settings: read.settings,
-          allowed: device.allowed(),
+          allowed: nowAllowed,
         }));
       })
       .catch(
@@ -67,14 +70,20 @@ export function useAlertSettings(
     // The user may allow notifications in the phone's settings and come back.
     const sub = AppState.addEventListener('change', next => {
       if (next === 'active') {
-        setState(st => ({ ...st, allowed: device.allowed() }));
+        const nowAllowed = device.allowed();
+        const turnedOn = !allowedRef.current && nowAllowed;
+        allowedRef.current = nowAllowed;
+        setState(st => ({ ...st, allowed: nowAllowed }));
+        if (turnedOn) {
+          onChanged();
+        }
       }
     });
     return () => {
       live = false;
-      sub.remove();
+      sub?.remove();
     };
-  }, [device]);
+  }, [device, onChanged]);
 
   const save = useCallback(
     async (settings: AlertSettings) => {

@@ -59,4 +59,12 @@ class AlertsTest {
     fun `only the salary reminder is ever skipped`() {
         assertFalse(Alerts.skip(alert("bill:1:2026-12-07", 50 * hour, creditSince = 0), listOf(12 * hour)))
     }
+
+    @Test
+    fun `FR-33 weekly unsorted SMS reminder skips when nothing waits`() {
+        val reminder = alert("sms_unsorted:2026-12-13", 50 * hour, kind = Alerts.KIND_SMS_UNSORTED)
+        assertTrue(Alerts.skipUnsorted(reminder, 0))
+        assertFalse(Alerts.skipUnsorted(reminder, 2))
+        assertFalse(Alerts.skipUnsorted(alert("weekly:2026-12-13", 50 * hour, kind = "weekly"), 0))
+    }
 }

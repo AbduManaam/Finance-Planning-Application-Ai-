@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Cycle, Spend } from '../../../core/store';
+import type { Cycle, PaymentMethod, Spend } from '../../../core/store';
 import {
   EARLY_SALARY_DAYS,
   addDays,
@@ -12,7 +12,7 @@ import {
 import { monthSpend, monthVersions } from '../../../domain/monthBudget';
 import { readSplit } from '../../../domain/planVersions';
 
-export type { Spend } from '../../../core/store';
+export type { PaymentMethod, Spend } from '../../../core/store';
 import {
   usePlan,
   type Afford,
@@ -22,12 +22,19 @@ import {
   type Rule,
 } from './usePlan';
 
-/** What the Add spend sheet sends (FR-25). Money is integer paise. */
+/** What the Add spend sheet sends (FR-25, FR-26). Money is integer paise. */
 export interface NewSpend {
   amount: number;
   bucket: { name: string; kind: Kind };
   category: string | null;
   note: string | null;
+  paymentMethod?: PaymentMethod | null;
+}
+
+export interface CashWallet {
+  total: number;
+  spent: number;
+  left: number;
 }
 
 export interface HomeState {
@@ -43,6 +50,8 @@ export interface HomeState {
   spendLeft: number;
   daily: number;
   daysLeft: number;
+  /** Cash withdrawn at ATMs and cash spent since the first withdrawal (FR-35). */
+  cashWallet: CashWallet | null;
   goalDates: GoalDate[];
   goalsPerMonth: number;
   /** Days in the whole pay month, from its pay date (a change right now). */
@@ -90,6 +99,7 @@ export function useHome(): HomeState {
     spendLeft: 0,
     daily: 0,
     daysLeft: plan.days,
+    cashWallet: null,
     daysInCycle: plan.days,
     goalDates: [],
     goalsPerMonth: 0,
@@ -131,6 +141,7 @@ export function useHome(): HomeState {
       // (part-way through a pay month, its amount shared by the days left).
       let cycle: Cycle | null;
       let spends: Spend[];
+      let wallet: { deposits: number[]; cashSpends: number[] };
       try {
         cycle = await store.currentCycle();
         if (cycle === null) {
@@ -154,7 +165,12 @@ export function useHome(): HomeState {
           });
           cycle = 'started' in r ? r.started : r.alreadyStarted;
         }
-        spends = await store.spends(cycle.start, day);
+        [spends, wallet] = await Promise.all([
+          store.spends(cycle.start, day),
+          store.cashWallet
+            ? store.cashWallet()
+            : Promise.resolve({ deposits: [], cashSpends: [] }),
+        ]);
       } catch {
         return fail();
       }
@@ -250,6 +266,26 @@ export function useHome(): HomeState {
       if (status === null) {
         return fail();
       }
+      let cashWallet: CashWallet | null = null;
+      if (wallet.deposits.length > 0) {
+        const deposited = await math.spendStatus(0, wallet.deposits, 1);
+        if (deposited === null) {
+          return fail();
+        }
+        const cashStatus = await math.spendStatus(
+          deposited.spent,
+          wallet.cashSpends,
+          1,
+        );
+        if (cashStatus === null) {
+          return fail();
+        }
+        cashWallet = {
+          total: deposited.spent,
+          spent: cashStatus.spent,
+          left: cashStatus.spendLeft,
+        };
+      }
       if (live) {
         setState({
           loading: false,
@@ -261,6 +297,7 @@ export function useHome(): HomeState {
           spendLeft: status.spendLeft,
           daily: status.daily,
           daysLeft,
+          cashWallet,
           daysInCycle: daysFrom(cycle.scheduled, cycle.end) + 1,
           goalDates,
           goalsPerMonth,
@@ -306,6 +343,7 @@ export function useHome(): HomeState {
           note: spend.note,
           spentOn: isoDay(today),
           source: 'manual',
+          paymentMethod: spend.paymentMethod ?? null,
         });
         if ('problems' in saved) {
           return false;

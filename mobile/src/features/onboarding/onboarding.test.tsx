@@ -288,6 +288,32 @@ test('fixed costs: a yearly cost shows its monthly set-aside from the engine (FR
   ]);
 });
 
+test('fixed costs: a non-monthly cost saves the chosen due month for reminders (FR-43)', async () => {
+  const { tree, fake } = await render(
+    <FixedCostsScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    fakeStoreTransport(),
+    new PlanMath(recordedEngine()),
+  );
+  const now = new Date();
+  const nextYm = now.getFullYear() * 100 + (now.getMonth() + 1);
+  await press(tree, 'preset-own');
+  await type(tree, 'cost-name', 'Insurance');
+  await type(tree, 'cost-amount', '12000');
+  await type(tree, 'cost-due', '15');
+  await press(tree, 'repeat-12');
+  await press(tree, 'cost-due-month');
+  await press(tree, `month-${nextYm}`);
+  await press(tree, 'set-date');
+  await press(tree, 'save-cost');
+  expect(fake.state.fixedCosts).toEqual([
+    expect.objectContaining({
+      name: 'Insurance',
+      repeatMonths: 12,
+      nextDueYearMonth: nextYm,
+    }),
+  ]);
+});
+
 const ids = (tree: Renderer, id: string) =>
   tree.root.findAll(n => n.props.testID === id && n.props.onPress).length;
 
@@ -306,25 +332,47 @@ async function addGoal(
   await press(tree, 'save-goal');
 }
 
-test('goals: v1 allows 1 goal at a time; editing or removing works cleanly', async () => {
+test('goals: v1 allows emergency fund + 1 personal goal; editing or removing works cleanly', async () => {
   const { tree, fake } = await render(
     <GoalScreen onNext={jest.fn()} onBack={jest.fn()} />,
+    fakeStoreTransport({ ...ARJUN, goals: [] }),
+    new PlanMath(recordedEngine()),
   );
-  await addGoal(tree, 'Manali trip', '40000', '5000');
+  // Adding the emergency fund still leaves room for 1 personal goal (e.g. Manali).
+  await press(tree, 'add-fund');
   expect(fake.state.goals).toHaveLength(1);
+  expect(fake.state.goals[0].preset).toBe('emergency_fund');
+  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+
+  await addGoal(tree, 'Manali trip', '40000', '5000');
+  expect(fake.state.goals).toHaveLength(2);
+  expect(
+    [...fake.state.goals]
+      .sort((a, b) => a.priority - b.priority)
+      .map(g => g.preset),
+  ).toEqual(['emergency_fund', null]);
   expect(ids(tree, 'goal-own')).toBe(0);
   expect(JSON.stringify(tree.toJSON())).toContain(
-    'PayPlan v1 supports 1 goal at a time (up to 5 in v2)',
+    'PayPlan v1 supports 1 goal alongside your emergency fund (up to 5 in v2)',
   );
 
-  await press(tree, 'goal-row-0-edit');
+  // Editing and removing the personal goal unlocks adding another one.
+  await press(tree, 'goal-row-1-edit');
   await type(tree, 'goal-target', '45000');
   await press(tree, 'save-goal');
-  expect(fake.state.goals[0].targetPaise).toBe(4500000);
+  expect(fake.state.goals[1].targetPaise).toBe(4500000);
 
+  await press(tree, 'goal-row-1-remove');
+  expect(fake.state.goals).toHaveLength(1);
+  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+
+  // Adding a personal goal first still offers the emergency fund afterwards.
   await press(tree, 'goal-row-0-remove');
   expect(fake.state.goals).toEqual([]);
-  expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
+  await addGoal(tree, 'Manali trip', '40000');
+  expect(ids(tree, 'add-fund')).toBeGreaterThan(0);
+  await press(tree, 'add-fund');
+  expect(fake.state.goals).toHaveLength(2);
 });
 
 test('finishing mode: Income and FixedCosts screens do not revert onboarding step', async () => {

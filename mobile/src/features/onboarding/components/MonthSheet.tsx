@@ -11,15 +11,19 @@ export interface MonthSheetProps {
   /** YYYYMM; earlier months are disabled. */
   earliest: number;
   value: number | null;
+  title?: string;
+  clearLabel?: string;
   onPick: (ym: number | null) => void;
   onClose: () => void;
 }
 
-/** Year stepper and a 12-month grid for a goal's target month. */
+/** Year stepper and a 12-month grid for choosing a calendar month. */
 export function MonthSheet({
   visible,
   earliest,
   value,
+  title,
+  clearLabel,
   onPick,
   onClose,
 }: MonthSheetProps): React.JSX.Element {
@@ -39,7 +43,7 @@ export function MonthSheet({
   return (
     <Sheet
       visible={visible}
-      title={s.goal.pickDate}
+      title={title ?? s.goal.pickDate}
       onClose={onClose}
       footer={
         <View style={styles.footer}>
@@ -52,7 +56,7 @@ export function MonthSheet({
           <Button
             testID="no-date"
             variant="text"
-            label={s.goal.noDate}
+            label={clearLabel ?? s.goal.noDate}
             onPress={() => onPick(null)}
           />
         </View>

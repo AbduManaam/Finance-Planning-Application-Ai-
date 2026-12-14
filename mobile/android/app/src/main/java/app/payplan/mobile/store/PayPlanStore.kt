@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -54,6 +55,7 @@ class PayPlanStore(
     private val sms: SmsInbox,
     private val scans: ScanPayments,
     private val zone: ZoneId,
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     suspend fun call(
         method: String,
@@ -197,7 +199,9 @@ class PayPlanStore(
             },
             "ledger.addSpend" to h { r ->
                 val spend = r.requiredObject("spend").toSpend()
-                saved(spend.validate()) { spends.add(spend) }
+                saved(spend.validate()) {
+                    spends.add(spend).also { id -> sms.mergeManualSpend(id, spend, clock.millis()) }
+                }
             },
             "ledger.deleteSpend" to h { r ->
                 val id = r.requiredLong("id")
@@ -254,6 +258,16 @@ class PayPlanStore(
             },
             "sms.waiting" to h { _ -> sms.waiting().toJsonArray { it.toJson(zone) } },
             "sms.answered" to h { _ -> sms.answered().toJsonArray { it.toJson(zone) } },
+            "sms.unsorted" to h { _ -> sms.unsorted().toJsonArray { it.toJson(zone) } },
+            "sms.dismissUnsorted" to h { r ->
+                sms.dismissUnsorted(r.requiredLong("id"))
+                null
+            },
+            "sms.moveToWallet" to h { r ->
+                sms.moveToWallet(r.requiredLong("id"))
+                null
+            },
+            "sms.cashWallet" to h { _ -> sms.cashWallet().toJson(zone) },
             "sms.track" to h { r ->
                 val spendId =
                     sms.track(

@@ -39,6 +39,7 @@ export function alertWords(s: Strings): AlertWords {
         formatRupees(daily),
       ),
     ],
+    smsUnsorted: () => [s.alerts.smsUnsortedTitle, s.alerts.smsUnsortedBody],
   };
 }
 
@@ -50,7 +51,8 @@ export function replanAlerts(): void {
 
 export interface AlertsSyncDeps {
   device: AlertDevice;
-  store: Pick<PayPlanStore, 'fixedCosts'>;
+  store: Pick<PayPlanStore, 'fixedCosts'> &
+    Partial<Pick<PayPlanStore, 'smsSettings'>>;
   now: () => Date;
 }
 
@@ -89,6 +91,9 @@ export function useAlertsSync(
       queue.current = queue.current.then(async () => {
         try {
           const saved = readAlertState(await device.read());
+          const sms = store.smsSettings
+            ? await store.smsSettings().catch(() => null)
+            : null;
           const plan = await planAlerts({
             now: now(),
             settings: saved.settings,
@@ -105,20 +110,48 @@ export function useAlertsSync(
             fixedCosts: await store.fixedCosts(),
             math,
             words: alertWords(s),
+            smsEnabled: sms?.enabled ?? false,
           });
           if (plan === null) {
             return;
           }
-          const memory = { ...plan.memory };
-          if (!memory.asked && !device.allowed()) {
+          let allowed = device.allowed();
+          let asked = saved.memory.asked;
+          if (!asked && !allowed) {
             // Once, when the first plan is ready (Android 13+ asks).
-            memory.asked = true;
-            await device.write(alertStateJson({ ...saved, memory }));
-            await device.ask().catch(() => false);
+            asked = true;
+            await device.write(
+              alertStateJson({
+                ...saved,
+                memory: { ...saved.memory, asked },
+              }),
+            );
+            allowed =
+              (await device.ask().catch(() => false)) && device.allowed();
           }
-          await device.write(alertStateJson({ ...saved, memory }));
-          await device.show(plan.now);
-          await device.schedule(plan.scheduled);
+          if (allowed) {
+            await device.show(plan.now);
+            await device.schedule(plan.scheduled);
+            await device.write(
+              alertStateJson({
+                ...saved,
+                memory: { ...plan.memory, asked },
+              }),
+            );
+          } else {
+            // Keep previously delivered sent IDs pruned to this cycle, but never
+            // record undelivered or deferred limit alerts while permission is off.
+            const keptSent = saved.memory.sent.filter(id =>
+              plan.memory.sent.includes(id),
+            );
+            await device.write(
+              alertStateJson({
+                ...saved,
+                memory: { sent: keptSent, deferred: null, asked },
+              }),
+            );
+            await device.schedule(plan.scheduled);
+          }
         } catch {
           // Alerts are worked out again the next time Home changes.
         }

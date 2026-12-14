@@ -167,6 +167,11 @@ export const en = {
     amount: 'Amount',
     dueDay: 'Due day',
     dueOn: (day: number) => `Due on ${day}`,
+    dueMonth: 'Next due month (for reminders)',
+    pickDueMonth: 'Pick next due month',
+    dueMonthHint: 'Choose month for bill alert',
+    noDueMonth: 'Skip reminder — choose later',
+    dueOnMonth: (day: number, month: string) => `Due ${day} (${month})`,
     repeats: 'Repeats',
     repeatEvery: {
       1: 'Monthly',
@@ -193,7 +198,7 @@ export const en = {
     title: 'Saving for something?',
     subtitle: 'Pick one goal for your plan. You can change it any time.',
     v1Limit:
-      'PayPlan v1 supports 1 goal at a time (up to 5 in v2). Edit or remove your goal to change it.',
+      'PayPlan v1 supports 1 goal alongside your emergency fund (up to 5 in v2). Edit or remove your goal to change it.',
     yourOwn: 'Your own',
     saved: 'Saved so far (optional)',
     saveGoal: 'Add goal',
@@ -817,6 +822,11 @@ export const en = {
     whatFor: 'What for (optional)',
     add: 'Add spend',
     fromBucket: 'From',
+    paymentMethod: 'Paid with',
+    paymentMethods: {
+      cash: 'Cash',
+      upi: 'UPI',
+    },
     category: 'Category',
     categories: {
       food: 'Food',
@@ -844,6 +854,11 @@ export const en = {
       `Safe to spend today: ${before} → ${after}`,
     recent: 'Recent spends',
     noSpends: 'No spends yet. Add one to see how your day changes.',
+    cashWalletTitle: 'Cash wallet',
+    cashWalletLeft: (left: string) => `${left} cash left in hand`,
+    cashWalletSummary: (atm: string, spent: string) =>
+      `${atm} from ATM · ${spent} spent in cash`,
+    cashWalletSpend: '+ Cash spend',
     yourPlan: 'Your plan',
     yourGoals: 'Your goals',
     settings: 'Settings',
@@ -872,7 +887,7 @@ export const en = {
     fixedCostsBody: 'Add or edit rent, EMIs and monthly bills.',
     goals: 'Goal',
     goalsBody:
-      'Set or change what you are saving for (1 in v1, up to 5 in v2).',
+      'Set or change your goal and emergency fund (1 goal + emergency fund in v1).',
     dailyFloor: 'Daily spend comfort floor',
     dailyFloorBody: (amount: string) =>
       `${amount} a day — suggestions will not go below this.`,
@@ -933,6 +948,9 @@ export const en = {
     weeklyTitle: 'Your week',
     weeklyBody: (spent: string, left: string, daily: string) =>
       `You spent ${spent} this week. ${left} left, ${daily} a day.`,
+    smsUnsortedTitle: 'Unsorted bank SMS waiting',
+    smsUnsortedBody:
+      'You have bank SMS waiting to sort or enter by hand so nothing is missed.',
   },
 
   sms: {
@@ -967,6 +985,9 @@ export const en = {
     reversal: (amount: string) => `${amount} payment reversed`,
     failed: (amount: string) => `${amount} payment failed`,
     account: (last4: string) => `A/c ··${last4}`,
+    creditCardTag: 'Credit card · counts on swipe date',
+    atmTag: 'ATM withdrawal · moves to Cash wallet',
+    moveToWallet: 'Move to Cash wallet',
     whichBucket: 'Which bucket is this from?',
     dontTrack: 'Don’t track',
     neverTrack: (who: string) => `Never track ${who}`,
@@ -992,6 +1013,7 @@ export const en = {
     answeredTitle: 'Recently sorted',
     answers: {
       tracked: (bucket: string) => `Added to ${bucket}`,
+      wallet: 'Moved to Cash wallet',
       ignored: 'Not tracked',
       income: 'Income',
       not_in_plan: 'Not part of my plan',
@@ -999,6 +1021,9 @@ export const en = {
     },
     undo: 'Undo',
     notSaved: 'That could not be saved. Please try again.',
+    unsortedTitle: 'Unsorted',
+    unsortedItemTitle: 'Bank SMS could not be read',
+    unsortedDismiss: 'Done',
     unsorted: (n: number) =>
       n === 1
         ? '1 bank SMS could not be read. Add that spend by hand.'

@@ -1,6 +1,7 @@
 package app.payplan.mobile.sms
 
 import app.payplan.core.data.sms.SmsDirection
+import app.payplan.core.data.sms.SmsInstrument
 import app.payplan.core.data.sms.SmsKind
 import app.payplan.sms.Sms
 import app.payplan.sms.SmsParser
@@ -47,5 +48,14 @@ class SmsCaptureTest {
         val c = captured("VM-YESBNK", "Refund of INR 1,250.00 from FLIPKART credited to your YES BANK A/c XX6666 on 08-12-26.")!!
         assertEquals(SmsDirection.Credit, c.direction)
         assertEquals(SmsKind.Refund, c.kind)
+    }
+
+    @Test
+    fun `atm withdrawals and credit card swipes keep their instrument`() {
+        val atm = captured("VM-ATMSBI", "Rs 2000.00 withdrawn at ATM by SBI Card X1234 on 09Dec26.")!!
+        assertEquals(SmsInstrument.Atm, atm.instrument)
+
+        val card = captured("VM-ICICIB", "INR 3,499.00 spent using ICICI Bank Card XX7001 on 06-Dec-26 on AMAZON. Avl Limit: INR 96,501.00.")!!
+        assertEquals(SmsInstrument.CreditCard, card.instrument)
     }
 }

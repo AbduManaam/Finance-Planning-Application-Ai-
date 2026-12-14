@@ -116,6 +116,8 @@ class PlanInputsTest {
             assertEquals("$months", listOf(RepeatNotSupported), gym.copy(repeatMonths = months).validate())
         }
         assertEquals(listOf(DueDayOutOfRange), gym.copy(dueDay = 0).validate())
+        assertEquals(emptyList<InputProblem>(), gym.copy(repeatMonths = 12, nextDueYearMonth = 202703).validate())
+        assertEquals(listOf(TargetMonthInvalid), gym.copy(repeatMonths = 12, nextDueYearMonth = 202713).validate())
     }
 
     @Test

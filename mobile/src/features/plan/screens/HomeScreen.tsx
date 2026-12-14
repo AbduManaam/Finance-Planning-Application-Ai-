@@ -28,6 +28,7 @@ import {
   useHome,
   type HomeState,
   type NewSpend,
+  type PaymentMethod,
   type Spend,
 } from '../hooks/useHome';
 import {
@@ -301,6 +302,40 @@ export function HomeScreen({
           </AppText>
         </Card>
       ) : null}
+      {home.cashWallet ? (
+        <Card testID="cash-wallet" style={styles.card}>
+          <AppText variant="titleMedium" accessibilityRole="header">
+            {s.home.cashWalletTitle}
+          </AppText>
+          <AppText testID="cash-wallet-left" variant="titleLarge">
+            {s.home.cashWalletLeft(formatRupees(home.cashWallet.left))}
+          </AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.home.cashWalletSummary(
+              formatRupees(home.cashWallet.total),
+              formatRupees(home.cashWallet.spent),
+            )}
+          </AppText>
+          <Button
+            testID="cash-wallet-spend"
+            variant="secondary"
+            label={s.home.cashWalletSpend}
+            onPress={() => {
+              setHeard(h => ({
+                n: (h?.n ?? 0) + 1,
+                spend: {
+                  amountPaise: null,
+                  note: null,
+                  category: null,
+                  bucket: null,
+                  paymentMethod: 'cash',
+                },
+              }));
+              setAdding(true);
+            }}
+          />
+        </Card>
+      ) : null}
       <Button
         testID="add-spend"
         label={`+ ${s.home.addSpend}`}
@@ -526,16 +561,24 @@ function SpendRow({
   const category = isCategory(spend.category)
     ? s.home.categories[spend.category]
     : null;
+  const method = spend.paymentMethod
+    ? s.home.paymentMethods[spend.paymentMethod]
+    : null;
   const what = spend.note ?? category ?? spend.bucketName;
   const amount = formatRupees(spend.amountPaise);
+  const details = [
+    spend.bucketName,
+    category && spend.note ? category : null,
+    method,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <View testID={`spend-${spend.id}`} style={styles.row}>
       <View style={styles.rowText}>
         <AppText variant="bodyLarge">{what}</AppText>
         <AppText variant="labelMedium" color="onSurfaceVariant">
-          {category && spend.note
-            ? `${spend.bucketName} · ${category}`
-            : spend.bucketName}
+          {details}
         </AppText>
       </View>
       <AppText variant="bodyLarge">− {amount}</AppText>
@@ -596,6 +639,9 @@ function SpendSheet({
   const [category, setCategory] = useState<Category | null>(
     prefill?.category ?? null,
   );
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(
+    prefill?.paymentMethod ?? null,
+  );
   const [preview, setPreview] = useState<Afford | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -629,6 +675,7 @@ function SpendSheet({
         bucket: { name: bucket.name, kind: bucket.kind },
         category,
         note: note.trim() === '' ? null : note.trim(),
+        paymentMethod,
       },
       preview,
     );
@@ -637,6 +684,7 @@ function SpendSheet({
       setAmount('');
       setNote('');
       setCategory(null);
+      setPaymentMethod(null);
       setBucketName(null);
       setError(null);
     }
@@ -685,6 +733,20 @@ function SpendSheet({
               label={s.home.categories[c]}
               selected={c === category}
               onPress={() => setCategory(c === category ? null : c)}
+            />
+          ))}
+        </View>
+      </View>
+      <View style={styles.preview}>
+        <AppText variant="labelLarge">{s.home.paymentMethod}</AppText>
+        <View style={styles.chips}>
+          {(['cash', 'upi'] as const).map(m => (
+            <Chip
+              key={m}
+              testID={`spend-method-${m}`}
+              label={s.home.paymentMethods[m]}
+              selected={m === paymentMethod}
+              onPress={() => setPaymentMethod(m === paymentMethod ? null : m)}
             />
           ))}
         </View>

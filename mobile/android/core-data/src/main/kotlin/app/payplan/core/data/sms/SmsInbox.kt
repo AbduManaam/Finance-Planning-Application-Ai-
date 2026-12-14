@@ -8,6 +8,7 @@ import app.payplan.core.data.db.SmsSettingsEntity
 import app.payplan.core.data.db.SmsTransactionEntity
 import app.payplan.core.data.db.SpendEntity
 import app.payplan.core.data.ledger.BucketKind
+import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.scanpay.ScanStatus
@@ -44,6 +45,20 @@ enum class SmsKind(
     }
 }
 
+/** Payment channel from the SMS parser (FR-35). */
+enum class SmsInstrument(
+    val key: String,
+) {
+    Bank("bank"),
+    Atm("atm"),
+    CreditCard("credit_card"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): SmsInstrument = entries.firstOrNull { it.key == key } ?: Bank
+    }
+}
+
 /** See SmsTransactionEntity for what each status means. */
 enum class SmsStatus(
     val key: String,
@@ -57,6 +72,8 @@ enum class SmsStatus(
     Cancelled("cancelled"),
     Done("done"),
     Unsorted("unsorted"),
+    /** ATM withdrawal moved into the Cash Wallet rather than counted as spent (FR-35). */
+    Wallet("wallet"),
     ;
 
     companion object {
@@ -76,6 +93,7 @@ data class CapturedSms(
     val counterparty: String?,
     val accountLast4: String?,
     val sentAtEpochMs: Long,
+    val instrument: SmsInstrument = SmsInstrument.Bank,
 )
 
 /** One SMS money movement and the user's answer for it. Never the SMS text. */
@@ -93,6 +111,14 @@ data class SmsTxn(
     /** That spend, when it still exists: shows which bucket a refund goes back to. */
     val spend: Spend?,
     val incomeSourceId: Long?,
+    val instrument: SmsInstrument = SmsInstrument.Bank,
+)
+
+/** Raw ATM deposit & Cash spend amounts for the Cash Wallet; Go engine adds/subtracts them (FR-35). */
+data class CashWalletData(
+    val deposits: List<Long>,
+    val cashSpends: List<Long>,
+    val withdrawals: List<SmsTxn>,
 )
 
 sealed interface CaptureOutcome {
@@ -167,6 +193,25 @@ interface SmsInbox {
     suspend fun pendingCount(): Int
 
     suspend fun unsortedCount(): Int
+
+    /** Bank SMS items that could not be parsed automatically and await manual handling (FR-33). */
+    suspend fun unsorted(): List<SmsTxn>
+
+    /** Marks an unsorted bank SMS as handled/dismissed so it leaves the Unsorted list (FR-33). */
+    suspend fun dismissUnsorted(id: Long)
+
+    /** Moves a waiting ATM withdrawal SMS into the Cash Wallet without adding a spend (FR-35). */
+    suspend fun moveToWallet(id: Long)
+
+    /** ATM deposits and Cash spends since the first ATM withdrawal; the engine computes the balance (FR-35). */
+    suspend fun cashWallet(): CashWalletData
+
+    /** Merges a newly added manual/voice spend with a matching waiting debit SMS within ±2 hours (FR-34). */
+    suspend fun mergeManualSpend(
+        spendId: Long,
+        spend: Spend,
+        createdAtEpochMs: Long,
+    ): Long?
 
     /** Adds a pending debit to a bucket as a spend dated the day of the SMS (UC-2). Returns the spend id. */
     suspend fun track(
@@ -266,6 +311,7 @@ class LocalSmsInbox(
 
             var status: SmsStatus
             var match: SmsTransactionEntity? = null
+            var linkedSpendId: Long? = null
             var scanSpendId: Long? = null
             when {
                 sms.direction == null || sms.amountPaise == null || sms.kind == null -> status = SmsStatus.Unsorted
@@ -278,11 +324,23 @@ class LocalSmsInbox(
                     match = findDebit(sms, REFUND_WINDOW_MS, matchCounterparty = true)
                     status = if (match == null || match.status == SmsStatus.Tracked.key) SmsStatus.Pending else SmsStatus.Cancelled
                 }
+                sms.direction == SmsDirection.Debit && sms.kind == SmsKind.Normal && sms.instrument == SmsInstrument.Atm -> {
+                    // FR-35: ATM withdrawal moves into the Cash Wallet rather than counting as spent.
+                    status = SmsStatus.Wallet
+                }
                 sms.direction == SmsDirection.Debit && sms.kind == SmsKind.Normal -> {
-                    // A Scan & Pay payment the user said they made: this SMS
-                    // confirms it, and its spend is already there (FR-70).
+                    // A Scan & Pay payment the user said they made (FR-70), or a recent
+                    // manual/voice spend within ±2 hours (FR-34): link without adding a second spend.
                     scanSpendId = db.scanWaitingFor(sms.amountPaise!!, sms.sentAtEpochMs)?.spendId
-                    status = if (scanSpendId != null) SmsStatus.Tracked else SmsStatus.Pending
+                    linkedSpendId =
+                        scanSpendId
+                            ?: db.spendDao().findMergeCandidate(
+                                amountPaise = sms.amountPaise!!,
+                                fromEpochMs = sms.sentAtEpochMs - MERGE_WINDOW_MS,
+                                toEpochMs = sms.sentAtEpochMs + MERGE_WINDOW_MS,
+                                targetEpochMs = sms.sentAtEpochMs,
+                            )?.id
+                    status = if (linkedSpendId != null) SmsStatus.Tracked else SmsStatus.Pending
                 }
                 else -> status = SmsStatus.Pending
             }
@@ -296,10 +354,11 @@ class LocalSmsInbox(
                     accountLast4 = sms.accountLast4,
                     sentAtEpochMs = sms.sentAtEpochMs,
                     status = status.key,
-                    spendId = match?.spendId ?: scanSpendId,
+                    spendId = match?.spendId ?: linkedSpendId,
                     matchedId = match?.id,
                     createdAtEpochMs = now,
-                    decidedAtEpochMs = if (scanSpendId != null) now else null,
+                    decidedAtEpochMs = if (linkedSpendId != null || status == SmsStatus.Wallet) now else null,
+                    instrument = sms.instrument.key,
                 )
             val id = txns.insert(row)
             if (id == -1L) return@withTransaction CaptureOutcome.Duplicate
@@ -337,13 +396,70 @@ class LocalSmsInbox(
 
     override suspend fun answered(): List<SmsTxn> {
         val db = database()
-        val statuses = listOf(SmsStatus.Tracked, SmsStatus.Ignored, SmsStatus.Income, SmsStatus.NotInPlan, SmsStatus.Done)
+        val statuses = listOf(SmsStatus.Tracked, SmsStatus.Wallet, SmsStatus.Ignored, SmsStatus.Income, SmsStatus.NotInPlan, SmsStatus.Done)
         return db.smsTransactionDao().withStatus(statuses.map { it.key }, LIST_LIMIT).map { load(db, it) }
     }
 
     override suspend fun pendingCount(): Int = database().smsTransactionDao().count(listOf(SmsStatus.Pending.key))
 
     override suspend fun unsortedCount(): Int = database().smsTransactionDao().count(listOf(SmsStatus.Unsorted.key))
+
+    override suspend fun unsorted(): List<SmsTxn> {
+        val db = database()
+        return db.smsTransactionDao().withStatus(listOf(SmsStatus.Unsorted.key), LIST_LIMIT).map { load(db, it) }
+    }
+
+    override suspend fun dismissUnsorted(id: Long) {
+        val db = database()
+        db.withTransaction {
+            val row = db.smsTransactionDao().get(id) ?: throw SmsAnswerRejected("no such item")
+            if (row.status != SmsStatus.Unsorted.key) throw SmsAnswerRejected("already answered")
+            db.smsTransactionDao().update(row.copy(status = SmsStatus.Ignored.key, decidedAtEpochMs = clock.millis()))
+        }
+    }
+
+    override suspend fun moveToWallet(id: Long) {
+        val db = database()
+        db.withTransaction {
+            val row = waitingRow(db, id)
+            if (row.direction != SmsDirection.Debit.key || row.kind != SmsKind.Normal.key) {
+                throw SmsAnswerRejected("only a debit moves to cash wallet")
+            }
+            db.smsTransactionDao().update(row.copy(status = SmsStatus.Wallet.key, decidedAtEpochMs = clock.millis()))
+        }
+    }
+
+    override suspend fun cashWallet(): CashWalletData {
+        val db = database()
+        val dao = db.smsTransactionDao()
+        val withdrawals = dao.walletEntries().map { load(db, it) }
+        val earliestMs = dao.earliestWalletEpochMs() ?: return CashWalletData(emptyList(), emptyList(), emptyList())
+        val fromDay = Instant.ofEpochMilli(earliestMs).atZone(clock.zone).toLocalDate().toEpochDay()
+        val cashSpends = db.spendDao().cashSpendsSince(fromDay).map { it.amountPaise }
+        val deposits = withdrawals.mapNotNull { it.amountPaise }
+        return CashWalletData(deposits = deposits, cashSpends = cashSpends, withdrawals = withdrawals)
+    }
+
+    override suspend fun mergeManualSpend(
+        spendId: Long,
+        spend: Spend,
+        createdAtEpochMs: Long,
+    ): Long? {
+        if (spend.source != SpendSource.Manual || spend.paymentMethod == PaymentMethod.Cash) return null
+        val db = database()
+        return db.withTransaction {
+            val dao = db.smsTransactionDao()
+            val match =
+                dao.findManualMergeCandidate(
+                    amountPaise = spend.amountPaise,
+                    fromEpochMs = createdAtEpochMs - MERGE_WINDOW_MS,
+                    toEpochMs = createdAtEpochMs + MERGE_WINDOW_MS,
+                    targetEpochMs = createdAtEpochMs,
+                ) ?: return@withTransaction null
+            dao.update(match.copy(status = SmsStatus.Tracked.key, spendId = spendId, decidedAtEpochMs = createdAtEpochMs))
+            match.id
+        }
+    }
 
     override suspend fun track(
         id: Long,
@@ -431,13 +547,14 @@ class LocalSmsInbox(
             val row = dao.get(id) ?: throw SmsAnswerRejected("no such item")
             val status = SmsStatus.fromKey(row.status)
             if (status !in UNDOABLE) throw SmsAnswerRejected("this item cannot be undone")
-            // An SMS matched to a Scan & Pay payment: the spend is the user's
-            // "I paid", so it stays and waits for another SMS; only the match is undone.
+            // An SMS matched to a Scan & Pay payment or a merged manual/voice spend:
+            // keep the user's original spend and only undo the SMS link.
             val scanned = db.scanPaymentDao().bySms(row.id) != null
+            val linkedSpend = row.spendId?.let { db.spendDao().get(it) }
             if (scanned) {
                 db.scanSmsUnmatched(row.id)
-            } else if (status == SmsStatus.Tracked) {
-                row.spendId?.let { db.spendDao().delete(it) }
+            } else if (status == SmsStatus.Tracked && linkedSpend?.source == SpendSource.Sms.key) {
+                db.spendDao().delete(linkedSpend.id)
             }
             dao.update(
                 row.copy(
@@ -512,6 +629,7 @@ class LocalSmsInbox(
                         note = it.note,
                         spentOn = LocalDate.ofEpochDay(it.spentOnEpochDay),
                         source = SpendSource.fromKey(it.source) ?: SpendSource.Manual,
+                        paymentMethod = it.paymentMethod?.let(PaymentMethod::fromKey),
                     )
                 }
             }
@@ -527,12 +645,16 @@ class LocalSmsInbox(
             spendId = row.spendId,
             spend = spend,
             incomeSourceId = row.incomeSourceId,
+            instrument = SmsInstrument.fromKey(row.instrument),
         )
     }
 
     companion object {
         const val RULE_IGNORE = "ignore"
         const val LIST_LIMIT = 200
+
+        /** FR-34: manual/voice spend and bank debit SMS within ±2 hours merge into one spend. */
+        const val MERGE_WINDOW_MS = 2L * 60 * 60 * 1000
 
         /** A failed or reversed payment refers to a debit from the last 7 days. */
         const val UNDO_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
@@ -543,7 +665,8 @@ class LocalSmsInbox(
         /** Bank SMS clocks can run a little ahead. */
         const val CLOCK_SKEW_MS = 60L * 60 * 1000
 
-        private val UNDOABLE = setOf(SmsStatus.Tracked, SmsStatus.Ignored, SmsStatus.Income, SmsStatus.NotInPlan, SmsStatus.Later)
+        private val UNDOABLE =
+            setOf(SmsStatus.Tracked, SmsStatus.Wallet, SmsStatus.Ignored, SmsStatus.Income, SmsStatus.NotInPlan, SmsStatus.Later)
 
         fun normalise(counterparty: String): String = counterparty.trim().lowercase()
     }

@@ -104,6 +104,23 @@ export function SmsItemCard({
         >
           {title}
         </AppText>
+        {item.instrument === 'credit_card' ? (
+          <AppText
+            testID={`${id}-instrument`}
+            variant="labelMedium"
+            color="onSurfaceVariant"
+          >
+            {s.sms.creditCardTag}
+          </AppText>
+        ) : item.instrument === 'atm' ? (
+          <AppText
+            testID={`${id}-instrument`}
+            variant="labelMedium"
+            color="onSurfaceVariant"
+          >
+            {s.sms.atmTag}
+          </AppText>
+        ) : null}
         {item.status === 'later' ? (
           <AppText variant="labelMedium" color="onSurfaceVariant">
             {s.sms.waitingTag}
@@ -201,6 +218,15 @@ export function SmsItemCard({
               </View>
             ))}
           </View>
+          {item.instrument === 'atm' ? (
+            <Button
+              testID={`${id}-wallet`}
+              variant="secondary"
+              label={s.sms.moveToWallet}
+              disabled={busy}
+              onPress={() => onAnswer({ kind: 'moveToWallet' })}
+            />
+          ) : null}
           <Button
             testID={`${id}-dont-track`}
             variant="text"

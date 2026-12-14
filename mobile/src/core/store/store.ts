@@ -2,6 +2,7 @@ import { decodeEnvelope, Json } from '../engine/engine';
 import type {
   AgeBand,
   BucketKind,
+  CashWalletData,
   ChooseResult,
   Cycle,
   CycleStartResult,
@@ -151,6 +152,11 @@ export class PayPlanStore {
   smsAskAfter = (day: string) => this.run<null>('sms.askAfter', { day });
   smsWaiting = (): Promise<SmsItem[]> => this.run('sms.waiting');
   smsAnswered = (): Promise<SmsItem[]> => this.run('sms.answered');
+  smsUnsorted = (): Promise<SmsItem[]> => this.run('sms.unsorted');
+  smsDismissUnsorted = (id: number) =>
+    this.run<null>('sms.dismissUnsorted', { id });
+  smsMoveToWallet = (id: number) => this.run<null>('sms.moveToWallet', { id });
+  cashWallet = (): Promise<CashWalletData> => this.run('sms.cashWallet');
   smsTrack = (
     id: number,
     bucket: { name: string; kind: BucketKind },
