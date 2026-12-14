@@ -15,7 +15,9 @@ import {
   type BucketKind,
 } from '../../../ui';
 import { ChooseRule, type ChosenPlan } from '../components/ChooseRule';
+import { GoalCheckCard } from '../components/GoalCheckCard';
 import type { PlanChoice } from '../hooks/useChangePlan';
+import { useGoalCheck } from '../hooks/useGoalCheck';
 import { GoalDates } from '../components/GoalDates';
 import { PeriodSummary } from '../components/PeriodSummary';
 import { ruleName } from '../components/text';
@@ -40,20 +42,30 @@ const PRESETS: { shares: Shares; tight: boolean }[] = [
 
 /** Your own Spend · Invest · Save on 1% sliders, each part's money from the engine (FR-22). */
 export function CustomSplitScreen({
+  initialShares,
   onBack,
   onChosen,
   onChange,
+  onEditGoal,
 }: {
+  initialShares?: Shares;
   onBack: () => void;
   onChosen: (chosen: ChosenPlan) => void;
   /** Once a plan is saved: opens the change screen (FR-45). */
   onChange?: (choice: PlanChoice) => void;
+  /** Opens Goal editing if daily floor prevents meeting a target date (FR-18). */
+  onEditGoal?: () => void;
 }): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
   const plan = usePlan();
-  const custom = useCustomSplit();
+  const custom = useCustomSplit(initialShares);
   const ok = custom.total === FULL;
+  const goalCheck = useGoalCheck(ok && custom.summary ? custom.rule : null);
+  const belowFloor =
+    custom.summary !== null &&
+    plan.dailyFloor > 0 &&
+    custom.summary.spend.day < plan.dailyFloor;
   const over = custom.total > FULL;
   const off = percentOf(Math.abs(custom.total - FULL));
   const offAmount = custom.off === null ? null : formatRupees(custom.off);
@@ -170,6 +182,20 @@ export function CustomSplitScreen({
       {custom.summary ? (
         <>
           <PeriodSummary summary={custom.summary} />
+          {belowFloor ? (
+            <Card>
+              <AppText
+                testID="custom-floor-warning"
+                variant="bodyMedium"
+                color="error"
+              >
+                {s.plan.floorWarning(
+                  formatRupees(custom.summary.spend.day),
+                  formatRupees(plan.dailyFloor),
+                )}
+              </AppText>
+            </Card>
+          ) : null}
           <GoalDates
             goals={plan.goals.map(g => ({
               name: g.name,
@@ -177,6 +203,13 @@ export function CustomSplitScreen({
             }))}
             dates={custom.summary.goals}
             perMonth={custom.summary.goalsPerMonth}
+          />
+          <GoalCheckCard
+            checks={goalCheck.checks}
+            dailyFloor={goalCheck.dailyFloor}
+            keptIds={goalCheck.keptIds}
+            onKeep={goalCheck.keep}
+            onEditGoal={onEditGoal}
           />
         </>
       ) : null}

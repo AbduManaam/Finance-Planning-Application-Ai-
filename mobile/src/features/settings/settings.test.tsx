@@ -67,6 +67,13 @@ function fakes(opts: {
       calls.push(`font:${font}`);
       return null;
     },
+    setDailyFloor: async (paise: number) => {
+      if (failNext) {
+        throw new Error('disk');
+      }
+      calls.push(`floor:${paise}`);
+      return null;
+    },
   };
   const deps: SettingsDeps = {
     lock,
@@ -213,4 +220,13 @@ test('Settings exposes Income, Fixed costs and Goal rows', async () => {
   expect(onIncomes).toHaveBeenCalledTimes(1);
   expect(onFixedCosts).toHaveBeenCalledTimes(1);
   expect(onGoals).toHaveBeenCalledTimes(1);
+});
+
+test('daily spend floor saves and resets to default ₹200 (FR-18)', async () => {
+  const { deps, calls } = fakes({ available: true, passes: true });
+  const { get, act } = await render(deps);
+  expect(get().dailyFloorPaise).toBe(20000);
+  await act(s => s.saveDailyFloor(35000));
+  expect(calls).toEqual(['floor:35000']);
+  expect(get().dailyFloorPaise).toBe(35000);
 });

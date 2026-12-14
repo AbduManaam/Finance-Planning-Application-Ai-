@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Goal-Date Correction & Daily Comfort Floor (FR-17, FR-18)
+
+- Added `GoalCheckCard` and `useGoalCheck` (`domain/goalCheck.ts`) backed by Go engine `checkGoalDate` on `RuleDetailScreen`, `CustomSplitScreen`, and `HomeScreen`: whenever a goal has a target date that the current plan misses, PayPlan guides the user in order through (1) switching to a qualifying standard rule, (2) applying an exact-amount gap-filling Custom split (or prefilling `CustomSplitScreen` sliders), or (3) choosing a later date / editing the goal when faster splits would breach the daily spend comfort floor.
+- Added user-editable **Daily spend comfort floor** (default ₹200/day, D-5) in **Settings → Your plan** wired end-to-end through `ProfileRepository.setDailyFloor`, `PayPlanStore` (`profile.setDailyFloor`), and `PlanProvider`, plus an inline warning on `CustomSplitScreen` whenever daily spend drops below the floor.
+
 ## Unreleased — Non-monthly bill reminders & alert delivery-state fix (FR-42, FR-43)
 
 - **Non-monthly bill reminders (FR-43):** Fixed costs repeating every 2, 3, 6, or 12 months can now store their next due month (`nextDueYearMonth`, Room schema v14 `AutoMigration(from = 13, to = 14)`) via `FixedCostSheet`'s month picker and schedule 9 AM day-before reminders in `billDueDays`.

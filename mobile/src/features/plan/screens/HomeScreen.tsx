@@ -16,11 +16,14 @@ import {
   useColors,
 } from '../../../ui';
 import { BucketList } from '../components/BucketList';
+import { GoalCheckCard } from '../components/GoalCheckCard';
 import { GoalDates } from '../components/GoalDates';
 import { PlanProblem } from '../components/PlanProblem';
 import { VoiceListeningSheet } from '../components/VoiceListeningSheet';
 import { ruleName } from '../components/text';
+import type { PlanChoice } from '../hooks/useChangePlan';
 import type { SetupItem } from '../hooks/useFinishSetup';
+import { useGoalCheck } from '../hooks/useGoalCheck';
 import {
   useHome,
   type HomeState,
@@ -68,6 +71,9 @@ export interface HomeSms {
 export function HomeScreen({
   onSettings,
   onChangePlan,
+  onChangeTo,
+  onCustom,
+  onEditGoal,
   onReview,
   onAsk,
   onScanPay,
@@ -82,6 +88,12 @@ export function HomeScreen({
   onSettings?: () => void;
   /** Opens the rule list to change the plan (FR-45). */
   onChangePlan?: () => void;
+  /** Opens Change plan directly to a suggested rule (FR-17). */
+  onChangeTo?: (choice: PlanChoice) => void;
+  /** Opens Custom split with prefilled shares (FR-17). */
+  onCustom?: (shares?: [number, number, number]) => void;
+  /** Opens Goal editing (FR-18). */
+  onEditGoal?: () => void;
   /** Opens the month-end review (FR-51). */
   onReview?: () => void;
   /** Opens the assistant (FR-54–FR-60). */
@@ -105,6 +117,9 @@ export function HomeScreen({
   const language = useLanguage();
   const plan = usePlan();
   const home = useHome();
+  const goalCheck = useGoalCheck(
+    home.rule && home.rule.id !== 'zero' ? home.rule : null,
+  );
   const voice = useVoiceSpend(speech);
   const [adding, setAdding] = useState(false);
   // What was heard; a new one opens a fresh, filled-in sheet (FR-26).
@@ -452,14 +467,34 @@ export function HomeScreen({
         />
       ) : null}
       {home.goalDates.length > 0 ? (
-        <GoalDates
-          goals={plan.goals.map(g => ({
-            name: g.name,
-            targetPaise: g.targetPaise,
-          }))}
-          dates={home.goalDates}
-          perMonth={home.goalsPerMonth}
-        />
+        <>
+          <GoalDates
+            goals={plan.goals.map(g => ({
+              name: g.name,
+              targetPaise: g.targetPaise,
+            }))}
+            dates={home.goalDates}
+            perMonth={home.goalsPerMonth}
+          />
+          <GoalCheckCard
+            checks={goalCheck.checks}
+            dailyFloor={goalCheck.dailyFloor}
+            keptIds={goalCheck.keptIds}
+            onKeep={goalCheck.keep}
+            onApplyRule={
+              onChangeTo
+                ? (suggested, suggestedName) =>
+                    onChangeTo({
+                      rule: suggested,
+                      name: suggestedName,
+                      splitJson: JSON.stringify(suggested),
+                    })
+                : undefined
+            }
+            onEditCustom={onCustom}
+            onEditGoal={onEditGoal}
+          />
+        </>
       ) : null}
       {plan.history.length > 1 ? (
         <>

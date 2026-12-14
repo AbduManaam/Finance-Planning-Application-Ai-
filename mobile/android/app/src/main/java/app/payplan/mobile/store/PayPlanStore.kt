@@ -108,6 +108,12 @@ class PayPlanStore(
                 profile.setFont(font)
                 null
             },
+            "profile.setDailyFloor" to h { r ->
+                val paise = r.requiredLong("paise")
+                if (paise < 0L || paise > Profile.MAX_DAILY_FLOOR_PAISE) throw BadRequest("invalid daily floor")
+                profile.setDailyFloor(paise)
+                null
+            },
             "profile.setAboutYou" to h { r ->
                 profile.setAboutYou(ageBand(r.optionalString("ageBand")), occupation(r.optionalString("occupation")))
                 null

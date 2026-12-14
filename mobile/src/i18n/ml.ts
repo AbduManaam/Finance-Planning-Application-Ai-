@@ -319,6 +319,8 @@ export const ml: Strings = {
       `പ്ലാൻ ചെയ്യാനുള്ള ${toPlan}-നേക്കാൾ ${amount} കൂടുതലാണ്. ഒരു ഭാഗം കുറയ്ക്കൂ.`,
     underNote: (amount: string) =>
       `${amount}-ന് ഇതുവരെ ഭാഗമില്ല. ഒരു ഭാഗം കൂട്ടൂ.`,
+    floorWarning: (daily: string, floor: string) =>
+      `ഇത് ദിവസം ചെലവിന് ${daily} മാത്രമേ നൽകൂ — നിങ്ങളുടെ ${floor}/ദിവസം പരിധിക്ക് താഴെയാണ്.`,
     quickPresets: 'പെട്ടെന്നുള്ള പ്രീസെറ്റുകൾ',
     tightBudget: 'ടൈറ്റ് ബജറ്റ്',
     zeroTitle: 'ഓരോ രൂപയ്ക്കും ഒരു ജോലി നൽകൂ',
@@ -401,6 +403,53 @@ export const ml: Strings = {
       invest: 'നിക്ഷേപത്തിന്',
       save: 'സമ്പാദ്യത്തിന്',
     },
+  },
+
+  goalCheck: {
+    title: 'ലക്ഷ്യ തീയതി പരിശോധന',
+    onTrack: (goal: string, target: string, ready: string) =>
+      `${goal} — ${target}-ലേക്കുള്ള പ്ലാൻ ശരിയായ പാതയിലാണ് (${ready}-ന് തയ്യാറാകും).`,
+    shortStandard: (
+      goal: string,
+      target: string,
+      needed: string,
+      current: string,
+    ) =>
+      `${target}-ഓടെ ${goal} നേടാൻ മാസം ${needed} വേണം; ഈ പ്ലാനിൽ ${current} മാത്രമേ ലക്ഷ്യങ്ങളിലേക്ക് പോകുന്നുള്ളൂ.`,
+    suggestStandard: (
+      rule: string,
+      daily: string,
+      target: string,
+      readyNow: string,
+    ) =>
+      `${readyNow}-ന് പകരം ${target}-ൽ എത്താൻ ${rule} (${daily}/ദിവസം) തിരഞ്ഞെടുക്കാം.`,
+    switchTo: (rule: string) => `${rule}-ലേക്ക് മാറൂ`,
+    shortCustom: (
+      goal: string,
+      target: string,
+      needed: string,
+      current: string,
+    ) =>
+      `${target}-ഓടെ ${goal} നേടാൻ മാസം ${needed} വേണം (ഇപ്പോൾ ${current}); സാധാരണ നിയമങ്ങളൊന്നും ഇതിന് തികയില്ല.`,
+    suggestCustom: (
+      approx: string,
+      daily: string,
+      target: string,
+      readyNow: string,
+    ) =>
+      `${readyNow}-ന് പകരം ${target}-ൽ എത്താൻ കസ്റ്റം ${approx} (${daily}/ദിവസം) ഉപയോഗിക്കാം.`,
+    applyCustom: (approx: string) => `കസ്റ്റം ${approx} ഉപയോഗിക്കൂ`,
+    editCustom: 'കസ്റ്റമിൽ മാറ്റൂ',
+    floorTitle: (goal: string, target: string, floor: string) =>
+      `${floor}/ദിവസം പരിധി കാത്ത് ${target}-ൽ ${goal} എത്താൻ കഴിയില്ല`,
+    floorBody: (floor: string, readyNow: string) =>
+      `ഇതിലും വേഗത്തിലുള്ള പ്ലാൻ നിങ്ങളുടെ ${floor}/ദിവസം കുറഞ്ഞ ചെലവ് പരിധിയിൽ താഴെ പോകും. ഈ പ്ലാനിൽ ഇത് ${readyNow}-ന് തയ്യാറാകും. അല്ലെങ്കിൽ ലക്ഷ്യ തീയതിയോ തുകയോ മാറ്റാം.`,
+    floorUnreachable: (floor: string) =>
+      `വേഗത്തിലുള്ള വിഭജനം നിങ്ങളുടെ ${floor}/ദിവസം പരിധിയിൽ താഴെ പോകും. തീയതി നീട്ടാനോ തുക കുറയ്ക്കാനോ ലക്ഷ്യം എഡിറ്റ് ചെയ്യൂ.`,
+    editGoal: 'ലക്ഷ്യം എഡിറ്റ് ചെയ്യൂ',
+    keepCurrent: 'ഈ പ്ലാൻ മതി',
+    keptNote: (goal: string, readyNow: string) =>
+      `ഈ പ്ലാൻ തുടരുന്നു — ${goal} ${readyNow}-ന് തയ്യാറാകും.`,
   },
 
   change: {
@@ -848,6 +897,15 @@ export const ml: Strings = {
     goals: 'ലക്ഷ്യം',
     goalsBody:
       'നിങ്ങളുടെ ലക്ഷ്യവും എമർജൻസി ഫണ്ടും മാറ്റൂ (v1-ൽ എമർജൻസി ഫണ്ട് + 1 ലക്ഷ്യം).',
+    dailyFloor: 'ദിവസേന കുറഞ്ഞ ചെലവ് പരിധി',
+    dailyFloorBody: (amount: string) =>
+      `ദിവസം ${amount} — ആപ്പ് നിർദ്ദേശിക്കുന്ന പ്ലാനുകൾ ഇതിൽ താഴെ പോകില്ല.`,
+    dailyFloorHint:
+      'ദിവസേന ചെലവഴിക്കാനുള്ള തുക ഈ പരിധിയിൽ താഴെ പോകുന്ന പ്ലാനുകൾ PayPlan നിർദ്ദേശിക്കില്ല.',
+    dailyFloorInput: 'ദിവസം കുറഞ്ഞത് ചെലവിന് വേണ്ടത്',
+    dailyFloorReset: 'ഡിഫോൾട്ട് (₹200) ഉപയോഗിക്കൂ',
+    dailyFloorSave: 'പരിധി സേവ് ചെയ്യൂ',
+    dailyFloorInvalid: '0 അല്ലെങ്കിൽ ശരിയായ രൂപ തുക നൽകൂ.',
     appLock: 'ആപ്പ് ലോക്ക്',
     appLockBody:
       'PayPlan തുറക്കുമ്പോൾ വിരലടയാളം, മുഖം അല്ലെങ്കിൽ ഫോണിന്റെ PIN ചോദിക്കും.',

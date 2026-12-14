@@ -34,7 +34,7 @@ export type Route =
 export type PlanRoute =
   | { name: 'rules' }
   | { name: 'ruleDetail'; key: string }
-  | { name: 'custom' }
+  | { name: 'custom'; shares?: [number, number, number] }
   | { name: 'zero' }
   | { name: 'planReady'; chosen: ChosenPlan }
   | { name: 'changePlan'; choice: PlanChoice }
@@ -95,6 +95,8 @@ export function resumeStack(
 export type PlanStackParamList = {
   [R in PlanRoute as R['name']]: Omit<R, 'name'> extends Record<string, never>
     ? undefined
+    : Record<string, never> extends Omit<R, 'name'>
+    ? Omit<R, 'name'> | undefined
     : Omit<R, 'name'>;
 };
 

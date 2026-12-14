@@ -768,6 +768,127 @@ test('PlanProvider reloads when inputs change in the store', async () => {
   expect(shown(tree!, 'plan-breakdown')).toContain('₹20,000 left to plan.');
 });
 
+test('rule detail: goal-date check suggests Custom 50·15·35 for Arjun on 75·15·10 and applies it on Confirm (FR-17)', async () => {
+  const onChosen = jest.fn();
+  const onCustom = jest.fn();
+  const { tree, fake } = await render(
+    <RuleDetailScreen
+      optionKey="r75#1"
+      onBack={jest.fn()}
+      onChosen={onChosen}
+      onCustom={onCustom}
+    />,
+  );
+  expect(shown(tree, 'goal-check-1')).toContain(
+    'Manali trip by Jun 2027 needs ₹13,430/month (saving ₹6,750/month now); no standard rule fits.',
+  );
+  expect(text(tree)).toContain('Custom 50·15·35 (₹452/day)');
+
+  await press(tree, 'goal-check-custom-1');
+  expect(onCustom).toHaveBeenCalledWith([5000, 1500, 3500]);
+
+  await press(tree, 'goal-check-apply-1');
+  expect(fake.state.plans).toEqual([]);
+  await press(tree, 'dialog-confirm');
+  expect(fake.state.plans).toEqual([
+    expect.objectContaining({
+      rule: 'custom',
+      reason: 'onboarding',
+      effectiveFrom: '2026-11-15',
+    }),
+  ]);
+  expect(JSON.parse(fake.state.plans[0].splitJson)).toEqual(
+    expect.objectContaining({
+      id: 'custom',
+      amounts: { invest: 405000, save: 938000 },
+    }),
+  );
+  expect(onChosen).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: 'Custom 50·15·35',
+    }),
+  );
+});
+
+test('rule detail: goal-date check suggests a standard rule when one fits, and protects the daily floor (FR-17, FR-18)', async () => {
+  const sepSeed = {
+    ...ARJUN,
+    goals: ARJUN.goals.map(g =>
+      g.id === 6 ? { ...g, targetYearMonth: 202709 } : g,
+    ),
+  };
+  const sep = await render(
+    <RuleDetailScreen
+      optionKey="r50#0"
+      onBack={jest.fn()}
+      onChosen={jest.fn()}
+    />,
+    sepSeed,
+  );
+  expect(shown(sep.tree, 'goal-check-1')).toContain(
+    'Manali trip by Sep 2027 needs ₹9,400/month; this plan puts ₹5,400/month toward goals.',
+  );
+  expect(text(sep.tree)).toContain('Switch to Custom 60·20·20 (₹540/day)');
+
+  const floorSeed = {
+    ...ARJUN,
+    profile: { ...ARJUN.profile, dailyFloorPaise: 60000 },
+  };
+  const onEditGoal = jest.fn();
+  const guarded = await render(
+    <RuleDetailScreen
+      optionKey="r75#1"
+      onBack={jest.fn()}
+      onChosen={jest.fn()}
+      onEditGoal={onEditGoal}
+    />,
+    floorSeed,
+  );
+  expect(shown(guarded.tree, 'goal-check-1')).toContain(
+    'Any faster split leaves less than your ₹600/day comfort floor. On this plan it is ready by Dec 2027.',
+  );
+  expect(
+    guarded.tree.root.findAll(n => n.props.testID === 'goal-check-apply-1'),
+  ).toHaveLength(0);
+  await press(guarded.tree, 'goal-check-edit-goal-1');
+  expect(onEditGoal).toHaveBeenCalledTimes(1);
+  await press(guarded.tree, 'goal-check-keep-1');
+  expect(shown(guarded.tree, 'goal-check-kept-1')).toContain(
+    'Keeping this plan — Manali trip will be ready by Dec 2027.',
+  );
+});
+
+test('custom split: warns when daily spend drops below the user comfort floor (FR-18)', async () => {
+  const { tree } = await render(
+    <CustomSplitScreen
+      initialShares={[1000, 4500, 4500]}
+      onBack={jest.fn()}
+      onChosen={jest.fn()}
+    />,
+  );
+  expect(shown(tree, 'custom-floor-warning')).toContain(
+    'This leaves ₹90 a day to spend — below your ₹200 a day comfort floor.',
+  );
+});
+
+test('home: shows goal-date check card and opens Change plan when a fix is tapped (FR-17)', async () => {
+  const onChangeTo = jest.fn();
+  const { tree } = await render(
+    <HomeScreen onChangeTo={onChangeTo} />,
+    arjunWithPlan(),
+  );
+  expect(shown(tree, 'goal-check-1')).toContain(
+    'Manali trip by Jun 2027 needs ₹13,430/month',
+  );
+  await press(tree, 'goal-check-apply-1');
+  expect(onChangeTo).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: 'Custom 50·15·35',
+      rule: expect.objectContaining({ id: 'custom' }),
+    }),
+  );
+});
+
 test('home: ATM Cash wallet displays cash left separately from Spend budget (FR-35)', async () => {
   const fake = fakeStoreTransport(structuredClone(arjunWithPlan()));
   const baseTransport = fake.transport;
