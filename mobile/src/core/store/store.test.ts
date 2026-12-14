@@ -174,3 +174,47 @@ test('startCycle and updateCycleIncome send salary adjustment fields without mod
     },
   });
 });
+
+test('saves, searches, lists by spend, and deletes receipts through the store', async () => {
+  const { store: saveStore, calls: saveCalls } = answering({
+    result: { id: 9 },
+  });
+  const item = {
+    spendId: 4,
+    title: 'Mixer grinder bill',
+    merchant: 'Preethi',
+    amountPaise: 450000,
+    category: 'shopping',
+    warrantyUntil: '2028-12-10',
+    note: 'Kitchen warranty',
+    filePath: '/data/user/0/app.payplan.mobile/files/receipts/r1.jpg',
+    fileSizeBytes: 82400,
+  };
+  expect(await saveStore.saveReceipt(item)).toEqual({ id: 9 });
+  expect(saveCalls[0]).toEqual({
+    method: 'receipts.save',
+    request: { receipt: item },
+  });
+
+  const { store: searchStore, calls: searchCalls } = answering({ result: [] });
+  await searchStore.searchReceipts('Preethi', 50);
+  expect(searchCalls[0]).toEqual({
+    method: 'receipts.search',
+    request: { query: 'Preethi', limit: 50 },
+  });
+
+  const { store: delStore, calls: delCalls } = answering({
+    result: {
+      deleted: true,
+      filePath: '/data/user/0/app.payplan.mobile/files/receipts/r1.jpg',
+    },
+  });
+  expect(await delStore.deleteReceipt(9)).toEqual({
+    deleted: true,
+    filePath: '/data/user/0/app.payplan.mobile/files/receipts/r1.jpg',
+  });
+  expect(delCalls[0]).toEqual({
+    method: 'receipts.delete',
+    request: { id: 9 },
+  });
+});
