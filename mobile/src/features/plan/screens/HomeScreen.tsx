@@ -80,6 +80,7 @@ export function HomeScreen({
   onReview,
   onAsk,
   onScanPay,
+  onInsights,
   onReceipts,
   setup = [],
   onFinish,
@@ -108,6 +109,8 @@ export function HomeScreen({
   onAsk?: () => void;
   /** Opens Scan & Pay (FR-68). */
   onScanPay?: () => void;
+  /** Opens Insights & forecast (M15). */
+  onInsights?: () => void;
   /** Opens Bills & receipts vault, optionally linked to one spend (FR-106, M13). */
   onReceipts?: (opts?: {
     spendId?: number;
@@ -497,6 +500,14 @@ export function HomeScreen({
           variant="secondary"
           label={s.scanPay.open}
           onPress={onScanPay}
+        />
+      ) : null}
+      {onInsights ? (
+        <Button
+          testID="open-insights"
+          variant="secondary"
+          label={s.insights.open}
+          onPress={onInsights}
         />
       ) : null}
       {onReceipts ? (

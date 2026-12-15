@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Insights, Recurring Detector & 6-Month Forecasting (M15)
+
+- **Go engine (`engine/insights.go`, `"insights"` mobile bridge):** Added `ComputeInsights` computing cycle-over-cycle spending comparison (`currentTotal`, `previousTotal`, `totalDelta`, `totalChangePct`), `savingsRatePct`, category breakdown (`sharePct`, `changePct`), repeated merchant/amount subscription detection (`recurring`), 6-month savings trajectory (`forecast` with Go-calculated `progressPct`), and goal ready-date projection (`goals`) strictly in integer paise.
+- **Insights & forecast UI (`features/insights`):** Added `InsightsScreen` and `useInsights` (Plus/trial entitlement gate, recorded Go golden contract in `arjunEngine.json`, bilingual `en`/`ml` strings) reachable from Home (**Insights & forecast**).
+
 ## Unreleased — Bill & Receipt Photo Storage (FR-106, M13)
 
 - **Encrypted bill & receipt storage (`M13`, `FR-106`):** Added `receipts` Room schema v16 (`AutoMigration(from = 15, to = 16)`, `ReceiptEntity`, `ReceiptDao`, `ReceiptRepository`), store handlers (`receipts.list`, `receipts.search`, `receipts.forSpend`, `receipts.save`, `receipts.delete`), and `PayPlanReceiptModule` to capture camera photos (`CAMERA` permission) or pick gallery images, downsample (`<= 1600px`) and JPEG-compress on-device inside app-private `filesDir/receipts/`, share via `FileProvider`, and delete physical files cleanly.

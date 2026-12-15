@@ -844,3 +844,9 @@ Wired the Go engine's `CheckGoalDate` into `RuleDetailScreen`, `CustomSplitScree
 Added on-device Bill & Receipt Photo Storage across Kotlin (`core-data` Room v16 + `PayPlanReceiptModule`) and React Native (`features/receipts`):
 - Camera captures and gallery picks are downscaled to at most `1600px` on the long edge and JPEG-compressed (`80%`) into app-private `filesDir/receipts/`, enforcing canonical path containment for sharing via `FileProvider` and deletion so files outside `receipts/` can never be touched.
 - Encrypted SQLCipher Room schema v16 (`ReceiptEntity` with optional `spendId`, merchant, integer-paise amount, category, warranty date, note) lets users attach bills directly from **Recent spends** or open **Bills & receipts** from Home to search, preview, share, or remove stored bills. Gated cleanly behind `core/entitlement` (`free` shows the upgrade message; `trial`/`plus` unlocked). Receipt OCR auto-fill stays v2 per SRS.
+
+## 2026-12-14 — Insights, Recurring Detector & Forecasting (M15)
+
+Built on-device spending insights, recurring charge detection, and 6-month savings forecasting in Go (`engine/insights.go`, `insights` mobile handler + golden contract) and React Native (`features/insights`):
+- Every delta, share %, savings rate %, bar progress %, and goal projection stays inside Go integer paise (`ComputeInsights`), keeping zero money arithmetic in JavaScript per ADR-0007.
+- `InsightsScreen` compares the active cycle against the previous cycle, highlights category shares, surfaces repeated merchant+amount charges across days (`recurring`), and visualizes 6 months of goal savings growth (`trial`/`plus` unlocked, `free` upgrade screen).
