@@ -16,6 +16,7 @@ import app.payplan.core.data.profile.AppLanguage
 import app.payplan.core.data.profile.OnboardingStep
 import app.payplan.core.data.profile.Profile
 import app.payplan.core.data.profile.ProfileRepository
+import app.payplan.core.data.receipts.ReceiptRepository
 import app.payplan.core.data.scanpay.ScanAnswerRejected
 import app.payplan.core.data.scanpay.ScanPayments
 import app.payplan.core.data.scanpay.ScanStart
@@ -55,6 +56,7 @@ class PayPlanStore(
     private val cycles: CycleRepository,
     private val sms: SmsInbox,
     private val scans: ScanPayments,
+    private val receipts: ReceiptRepository,
     private val zone: ZoneId,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
@@ -362,6 +364,28 @@ class PayPlanStore(
                 sms.deleteRule(r.requiredLong("id"))
                 null
             },
+            // Receipts & bills (FR-106, M13)
+            "receipts.list" to h { r ->
+                val limit = r.optionalInt("limit") ?: ReceiptRepository.DEFAULT_LIMIT
+                receipts.list(limit).toJsonArray { it.toJson() }
+            },
+            "receipts.search" to h { r ->
+                val limit = r.optionalInt("limit") ?: ReceiptRepository.DEFAULT_LIMIT
+                receipts.search(r.requiredString("query"), limit).toJsonArray { it.toJson() }
+            },
+            "receipts.forSpend" to h { r ->
+                receipts.forSpend(r.requiredLong("spendId")).toJsonArray { it.toJson() }
+            },
+            "receipts.save" to h { r ->
+                val item = r.requiredObject("receipt").toNewReceipt()
+                saved(item.validate()) { receipts.save(item) }
+            },
+            "receipts.delete" to h { r ->
+                val removed = receipts.delete(r.requiredLong("id"))
+                JSONObject()
+                    .put("deleted", removed != null)
+                    .put("filePath", removed?.filePath ?: JSONObject.NULL)
+            },
         )
 
     /** Types a handler lambda as suspending (a bare lambda in `to` would not be). */
@@ -407,6 +431,7 @@ class PayPlanStore(
                 "sms_accounts" to "sms",
                 "sms_settings" to "sms",
                 "scan_payments" to "ledger",
+                "receipts" to "ledger",
             )
     }
 }

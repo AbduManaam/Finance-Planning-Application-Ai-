@@ -81,6 +81,7 @@ export function HomeScreen({
   onAsk,
   onScanPay,
   onInsights,
+  onReceipts,
   setup = [],
   onFinish,
   sms,
@@ -110,6 +111,13 @@ export function HomeScreen({
   onScanPay?: () => void;
   /** Opens Insights & forecast (M15). */
   onInsights?: () => void;
+  /** Opens Bills & receipts vault, optionally linked to one spend (FR-106, M13). */
+  onReceipts?: (opts?: {
+    spendId?: number;
+    prefillTitle?: string;
+    prefillAmountPaise?: number;
+    prefillCategory?: string | null;
+  }) => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -502,6 +510,14 @@ export function HomeScreen({
           onPress={onInsights}
         />
       ) : null}
+      {onReceipts ? (
+        <Button
+          testID="open-receipts"
+          variant="secondary"
+          label={s.receipts.open}
+          onPress={() => onReceipts()}
+        />
+      ) : null}
       <AppText variant="titleMedium">{s.home.recent}</AppText>
       {home.spends.length === 0 ? (
         <AppText variant="bodyMedium" color="onSurfaceVariant">
@@ -510,7 +526,22 @@ export function HomeScreen({
       ) : (
         <Card style={styles.card}>
           {home.spends.map(sp => (
-            <SpendRow key={sp.id} spend={sp} onRemove={home.remove} />
+            <SpendRow
+              key={sp.id}
+              spend={sp}
+              onRemove={home.remove}
+              onAttachReceipt={
+                onReceipts
+                  ? () =>
+                      onReceipts({
+                        spendId: sp.id,
+                        prefillTitle: sp.note ?? sp.category ?? sp.bucketName,
+                        prefillAmountPaise: sp.amountPaise,
+                        prefillCategory: sp.category,
+                      })
+                  : undefined
+              }
+            />
           ))}
         </Card>
       )}
@@ -705,9 +736,11 @@ export function HomeScreen({
 function SpendRow({
   spend,
   onRemove,
+  onAttachReceipt,
 }: {
   spend: Spend;
   onRemove: (id: number) => Promise<void>;
+  onAttachReceipt?: () => void;
 }): React.JSX.Element {
   const s = useStrings();
   const category = isCategory(spend.category)
@@ -734,6 +767,15 @@ function SpendRow({
         </AppText>
       </View>
       <AppText variant="bodyLarge">− {amount}</AppText>
+      {onAttachReceipt ? (
+        <Button
+          testID={`attach-receipt-${spend.id}`}
+          variant="text"
+          label={s.receipts.attachHint}
+          onPress={onAttachReceipt}
+          style={styles.remove}
+        />
+      ) : null}
       <Button
         testID={`remove-spend-${spend.id}`}
         variant="text"

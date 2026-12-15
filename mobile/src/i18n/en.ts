@@ -1185,6 +1185,46 @@ export const en = {
     upgradeBody:
       'Track category changes, spot recurring subscriptions, and forecast your next 6 months of savings. Your free plan keeps everything else.',
   },
+  receipts: {
+    open: 'Bills & receipts',
+    title: 'Bills & receipts',
+    intro:
+      'Keep warranty bills and receipts compressed on this phone so you can find them quickly whenever needed.',
+    searchPlaceholder: 'Search by item, shop, category or note',
+    captureCamera: 'Take bill photo',
+    pickGallery: 'Pick from gallery',
+    empty:
+      'No receipts saved yet. Capture a bill or pick one from your gallery.',
+    noMatches: 'No saved receipts match that search.',
+    attachHint: 'Attach bill',
+    linkedToSpend: 'Linked to spend',
+    warrantyLabel: (date: string) => `Warranty until ${date}`,
+    sizeKb: (kb: number) => `${kb} KB`,
+    formTitle: 'Save bill details',
+    itemTitle: 'Bill title (e.g. Mixer warranty)',
+    merchant: 'Shop or merchant (optional)',
+    amount: 'Amount in ₹ (optional)',
+    warranty: 'Warranty until (YYYY-MM-DD, optional)',
+    note: 'Note (optional)',
+    save: 'Save receipt',
+    share: 'Share photo',
+    deleteReceipt: 'Delete receipt',
+    deleteConfirm: 'Delete this bill photo from this phone?',
+    deleteYes: 'Delete',
+    deleteCancel: 'Keep',
+    problems: {
+      cameraDenied:
+        'Camera permission was denied. Turn on Camera access or pick a photo from your gallery.',
+      unavailable: 'Could not open camera or read the selected photo.',
+      titleRequired: 'Add a short title for this bill.',
+      invalidWarranty: 'Enter warranty date as YYYY-MM-DD.',
+      invalidAmount: 'Enter a valid amount in rupees.',
+      saveFailed: 'Could not save this receipt right now.',
+    },
+    upgradeTitle: 'Bill & receipt storage is part of PayPlan Plus',
+    upgradeBody:
+      'Store compressed warranty bills and search receipts anytime. Your free plan keeps everything else.',
+  },
   lock: {
     title: 'PayPlan is locked',
     unlock: 'Unlock',

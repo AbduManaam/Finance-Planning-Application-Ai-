@@ -118,7 +118,7 @@ Status: ⬜ not started · 🟨 engine done (tests green), UI/storage still to b
 | FR-103 | Each part is funded by its own due date, not all by the final date | Must | M11 | | | ⬜ |
 | FR-104 | Vendor list with advance paid, balance due per vendor and a running total owed | Must | M11 | | | ⬜ |
 | FR-105 | Contributions from other people reduce the user's own monthly target | Must | M11 | | | ⬜ |
-| FR-106 | A bill photo attaches to a specific payment; compressed on the phone before upload | Must | M11, M13 | | | ⬜ |
+| FR-106 | A bill photo attaches to a specific payment; compressed on the phone before upload | Must | M11, M13 | mobile PayPlanReceiptModule, Receipts.kt, ReceiptsScreen.tsx | 🟨 (local on-phone M13 done; cloud pack backup M11) |
 | FR-107 | A what-if shows the new monthly amount before the change is applied | Must | M11 | | | ⬜ |
 | FR-108 | Month-by-month checklist with a reminder before each milestone | Must | M11 | | | ⬜ |
 | FR-109 | The whole pack plan exports and shares as a PDF | Must | M11 | | | ⬜ |

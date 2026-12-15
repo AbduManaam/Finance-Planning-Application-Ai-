@@ -58,7 +58,7 @@ type ForecastPoint struct {
 	ProgressPct      int       `json:"progressPct"`
 }
 
-// InsightsReport summarizes cycle-over-cycle spending trends, detected recurring
+// InsightsReport summarises cycle-over-cycle spending trends, detected recurring
 // subscriptions, and multi-month savings/goal forecasts (M15).
 type InsightsReport struct {
 	CurrentTotal   Paise            `json:"currentTotal"`

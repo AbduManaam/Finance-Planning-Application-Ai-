@@ -328,3 +328,46 @@ export interface ScanStart {
   bucketKind: BucketKind;
   category: string | null;
 }
+
+/** A compressed bill or receipt photo stored on-device (FR-106, M13). */
+export interface Receipt {
+  id: number;
+  spendId: number | null;
+  title: string;
+  merchant: string | null;
+  amountPaise: number | null;
+  category: string | null;
+  warrantyUntil: string | null;
+  note: string | null;
+  filePath: string;
+  fileSizeBytes: number;
+  capturedOn: string;
+  createdAtEpochMs: number;
+}
+
+export interface NewReceipt {
+  spendId?: number | null;
+  title: string;
+  merchant?: string | null;
+  amountPaise?: number | null;
+  category?: string | null;
+  warrantyUntil?: string | null;
+  note?: string | null;
+  filePath: string;
+  fileSizeBytes: number;
+  capturedOn?: string | null;
+}
+
+export type ReceiptProblem =
+  | 'TitleMissing'
+  | 'TextTooLong'
+  | 'AmountNotPositive'
+  | 'AmountTooLarge'
+  | 'FileMissing';
+
+export type ReceiptSaveResult = { id: number } | { problems: ReceiptProblem[] };
+
+export interface DeleteReceiptResult {
+  deleted: boolean;
+  filePath: string | null;
+}

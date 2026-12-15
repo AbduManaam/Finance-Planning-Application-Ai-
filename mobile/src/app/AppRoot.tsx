@@ -52,6 +52,7 @@ import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
 import { ScanPayScreen } from '../features/scanpay/screens/ScanPayScreen';
 import { InsightsScreen } from '../features/insights/screens/InsightsScreen';
+import { ReceiptsScreen } from '../features/receipts/screens/ReceiptsScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { AlertsScreen } from '../features/alerts/screens/AlertsScreen';
 import { SmsReviewScreen } from '../features/sms/screens/SmsReviewScreen';
@@ -573,6 +574,7 @@ function PlanRoutes(): React.JSX.Element {
         <Plan.Screen name="ask" component={AskRoute} />
         <Plan.Screen name="scanPay" component={ScanPayRoute} />
         <Plan.Screen name="insights" component={InsightsRoute} />
+        <Plan.Screen name="receipts" component={ReceiptsRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
@@ -813,6 +815,22 @@ function InsightsRoute({
   );
 }
 
+function ReceiptsRoute({
+  navigation,
+  route,
+}: PlanProps<'receipts'>): React.JSX.Element {
+  const p = route.params;
+  return (
+    <ReceiptsScreen
+      onBack={navigation.goBack}
+      spendId={p?.spendId}
+      prefillTitle={p?.prefillTitle}
+      prefillAmountPaise={p?.prefillAmountPaise}
+      prefillCategory={p?.prefillCategory}
+    />
+  );
+}
+
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   const setup = useFinishSetup();
   const sms = useSmsHome();
@@ -846,6 +864,7 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
       onAsk={() => navigation.push('ask')}
       onScanPay={() => navigation.push('scanPay')}
       onInsights={() => navigation.push('insights')}
+      onReceipts={opts => navigation.push('receipts', opts)}
       setup={setup}
       onFinish={item =>
         navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')

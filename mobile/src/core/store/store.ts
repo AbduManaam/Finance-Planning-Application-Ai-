@@ -7,17 +7,21 @@ import type {
   ChooseResult,
   Cycle,
   CycleStartResult,
+  DeleteReceiptResult,
   FixedCost,
   Goal,
   IncomeSource,
   Language,
   MonthCloseResult,
   MonthReview,
+  NewReceipt,
   Occupation,
   OnboardingStep,
   PlanChangeReason,
   PlanVersion,
   Profile,
+  Receipt,
+  ReceiptSaveResult,
   ScanPayment,
   ScanStart,
   SaveResult,
@@ -207,6 +211,21 @@ export class PayPlanStore {
   scanConfirm = (id: number, paid: boolean): Promise<ScanPayment> =>
     this.run('scan.confirm', { id, paid });
   scanPayments = (): Promise<ScanPayment[]> => this.run('scan.recent');
+
+  // Bill & receipt photo storage (FR-106, M13)
+  receipts = (limit?: number): Promise<Receipt[]> =>
+    this.run('receipts.list', limit !== undefined ? { limit } : {});
+  searchReceipts = (query: string, limit?: number): Promise<Receipt[]> =>
+    this.run(
+      'receipts.search',
+      limit !== undefined ? { query, limit } : { query },
+    );
+  receiptsForSpend = (spendId: number): Promise<Receipt[]> =>
+    this.run('receipts.forSpend', { spendId });
+  saveReceipt = (receipt: NewReceipt): Promise<ReceiptSaveResult> =>
+    this.run('receipts.save', { receipt: receipt as unknown as Json });
+  deleteReceipt = (id: number): Promise<DeleteReceiptResult> =>
+    this.run('receipts.delete', { id });
 
   private async run<T>(method: string, request: Json = {}): Promise<T> {
     let raw: string;

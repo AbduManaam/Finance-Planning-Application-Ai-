@@ -43,6 +43,13 @@ export type PlanRoute =
   | { name: 'ask' }
   | { name: 'scanPay' }
   | { name: 'insights' }
+  | {
+      name: 'receipts';
+      spendId?: number;
+      prefillTitle?: string;
+      prefillAmountPaise?: number;
+      prefillCategory?: string | null;
+    }
   | { name: 'home' };
 
 export type OnboardingStepName =
@@ -123,6 +130,7 @@ const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
   'ask',
   'scanPay',
   'insights',
+  'receipts',
   'home',
 ]);
 
