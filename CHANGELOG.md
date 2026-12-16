@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — Per-goal monthly allocation breakdown & roadmap (FR-16)
+
+- **Go engine (`engine/goals.go`, `simulateGoalsBreakdown` mobile bridge):** Added `SimulateGoalsBreakdown` (with shared deterministic priority-ordered simulation used by `SimulateGoals` so existing `GoalDate` outputs and golden fixtures remain unchanged), returning versioned per-month allocations (`goalId`, validated `goalIndex`, `openingSaved`, `plannedContribution`, `projectedClosing`, `remaining`, `unallocatedPool`), deterministic ordering, and overflow/horizon validation.
+- **Per-goal roadmap UI (`GoalDates`, `GoalRoadmapSheet`, `useHome`):** Tapping a goal or **View allocation breakdown** on Home opens `GoalRoadmapSheet` (available within Free limits, distinct from paid Insights), labelling all future figures as projected, keeping actual saved balances unchanged, explaining higher-priority goal ordering, and surfacing forecast assumptions (including assuming full first-cycle savings when partial-cycle capacity is unknown).
+
+## Unreleased — Home and local data controls
+
+- Home now shows a cycle logging streak and a calendar of bills and paydays. The Android widget displays the latest Safe-to-Spend value and hides it when app lock is enabled.
+- Settings now offers CSV sharing and local data erasure, each with a confirmation. Erasure applies only to PayPlan data stored on this phone.
+- Insights includes a separate savings estimate based on the last full cycle’s logged spending.
+
+## Unreleased — Bill & Receipt Photo Storage (FR-106, M13)
+
+- **Private bill photos and encrypted receipt metadata (`M13`, `FR-106`):** Added `receipts` Room schema v16 (`AutoMigration(from = 15, to = 16)`, `ReceiptEntity`, `ReceiptDao`, `ReceiptRepository`), store handlers (`receipts.list`, `receipts.search`, `receipts.forSpend`, `receipts.save`, `receipts.delete`), and `PayPlanReceiptModule` to capture camera photos (`CAMERA` permission) or pick gallery images, downsample (`<= 1600px`) and JPEG-compress to under 200,000 bytes on-device inside app-private `filesDir/receipts/`, share via `FileProvider`, and delete physical files cleanly.
+- **Bills & receipts vault UI:** Added `ReceiptsScreen` (search by title/merchant/category/note, warranty expiry metadata, share & delete sheets, Plus/trial entitlement gate) reachable from Home (`Bills & receipts`) and individual recent spends (`Attach bill`). Receipt OCR auto-fill remains deferred to v2.
+
+## Unreleased — Insights, Recurring Detector & 6-Month Forecasting (M15)
+
+- **Go engine (`engine/insights.go`, `"insights"` mobile bridge):** Added `ComputeInsights` computing cycle-over-cycle spending comparison (`currentTotal`, `previousTotal`, `totalDelta`, `totalChangePct`), `savingsRatePct`, category breakdown (`sharePct`, `changePct`), repeated merchant/amount subscription detection (`recurring`), 6-month savings trajectory (`forecast` with Go-calculated `progressPct`), and goal ready-date projection (`goals`) strictly in integer paise.
+- **Insights & forecast UI (`features/insights`):** Added `InsightsScreen` and `useInsights` (Plus/trial entitlement gate, recorded Go golden contract in `arjunEngine.json`, bilingual `en`/`ml` strings) reachable from Home (**Insights & forecast**).
+
 ## Unreleased — Variable Salary & Fixed-Cost Shortfall (FR-39, FR-40)
 
 - **Variable salary confirmation & adjustment (`FR-39`):** Added `ResolveCycleIncome` (`engine/cycle_income.go`, `cycleIncome` mobile handler), `cycles` schema v15 (`actualIncomePaise`, `bonusChoice`, `coverShortfallFromSavings` via `AutoMigration(14→15)`), `cycle.updateIncome`, and `SalaryConfirmSheet` (opened on pay-day confirmation, **Adjust this month’s salary** on Home, or salary SMS review). Extra salary offers **Goals (Save)** / **Spend** / **Ignore** with separate Spend, Invest, Save, and **To goals (`Invest + Save`)** totals; partial/lower salary offers **Wait for the rest** (never treating part 1 as a pay cut) or **Start with what came** without modifying the user’s usual salary in `income_sources`.

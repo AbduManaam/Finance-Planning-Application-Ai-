@@ -26,7 +26,7 @@ export interface ButtonProps {
   accessibilityLabel?: string;
 }
 
-/** Full-width pill button. Primary is the dark "ink" button from the design. */
+/** Full-width Mint action with a quieter secondary variant. */
 export function Button({
   label,
   onPress,
@@ -44,10 +44,10 @@ export function Button({
     ButtonVariant,
     { bg: string; fg: ColorName; border?: string }
   > = {
-    primary: { bg: colors.onBackground, fg: 'background' },
+    primary: { bg: colors.primary, fg: 'onPrimary' },
     secondary: {
-      bg: colors.surface,
-      fg: 'onSurface',
+      bg: colors.primaryContainer,
+      fg: 'primary',
       border: colors.surfaceVariant,
     },
     text: { bg: 'transparent', fg: 'onSurfaceVariant' },
@@ -76,7 +76,7 @@ export function Button({
       ) : (
         <View style={styles.row}>
           {leading}
-          <AppText variant="labelLarge" color={fg}>
+          <AppText variant="labelLarge" color={fg} style={styles.label}>
             {label}
           </AppText>
         </View>
@@ -88,11 +88,17 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     minHeight: sizes.minTouchTarget + 4,
-    borderRadius: radius.pill,
+    borderRadius: radius.lg,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.md,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  label: {
+    textAlign: 'center',
+    fontWeight: '600',
+    flexShrink: 1,
+    paddingVertical: spacing.sm,
+  },
 });

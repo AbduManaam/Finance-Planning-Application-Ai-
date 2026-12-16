@@ -3,8 +3,8 @@ import {
   speech as phoneSpeech,
   type Speech,
   type SpeechProblem,
+  type SpeechLanguage,
 } from '../../../core/speech';
-import type { Language } from '../../../core/store';
 import {
   parseSpokenSpend,
   type SpokenSpend,
@@ -28,7 +28,7 @@ export interface VoiceSpend {
    * Listens once and reads the spend; null when cancelled or nothing was heard.
    * Nothing is saved: the Add spend sheet opens filled in (FR-26).
    */
-  listen(language: Language): Promise<SpokenSpend | null>;
+  listen(language: SpeechLanguage): Promise<SpokenSpend | null>;
   stop(): void;
   cancel(): void;
   openSettings(): void;
@@ -39,7 +39,7 @@ export function useVoiceSpend(speech: Speech = phoneSpeech): VoiceSpend {
   const cap = useSpeechCapture(speech);
 
   const listen = useCallback(
-    async (language: Language) => {
+    async (language: SpeechLanguage) => {
       const heard = await cap.capture(language);
       return heard === null ? null : parseSpokenSpend(heard);
     },

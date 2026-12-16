@@ -180,6 +180,12 @@ Rule: the app never adds a credit to the plan by itself; it always asks.
 | Refund                                   | Returned to the bucket the original spend came from                                                                               |
 | Salary credit near pay day               | Matched to the salary income (confirm once, then automatic)                                                                       |
 
+**Optional SMS history import**
+
+With tracking and SMS permission enabled, Settings → Bank SMS tracking offers a manual scan of 30, 60 or 90 local calendar days including today. The user can scan again without resetting the automatic catch-up position. Preview shows new transactions, duplicates, ignored bank alerts and other messages. Raw text stays on the device and is never saved by PayPlan.
+
+The user selects up to 200 items and confirms the import. PayPlan checks the inbox and duplicate rules again, then queues eligible items for Bank SMS review. Review keeps the original date. Earlier-cycle spending leaves this cycle’s budget unchanged. A previous cycle’s salary cannot start a new cycle. Scanning alone cannot post spending, move cash or reverse existing transactions.
+
 Keeping it light for the user:
 
 - **Always ignore from this person or merchant:** saved as a rule; no more questions from that sender.
@@ -277,7 +283,7 @@ Every case below must have a defined behaviour and an engine or UI test before v
 
 | Case                               | Handling                                                                              |
 |------------------------------------|---------------------------------------------------------------------------------------|
-| New phone or reinstall             | Restore from the end-to-end encrypted backup after OTP login and key recovery (ADR-0001); re-read SMS for the current cycle only |
+| New phone or reinstall             | Restore from the end-to-end encrypted backup after OTP login and key recovery (ADR-0001). Automatic SMS catch-up covers the current cycle. Older messages require a manual import under §5A. |
 | Offline for days                   | Everything works on the phone; sync when back online                                  |
 | Phone date or time changed by hand | Use server time when online; flag records with odd dates                              |
 | Account delete                     | Wipe phone and server data (DPDP Act)                                                 |
@@ -384,7 +390,7 @@ Native Android app (Kotlin) that works offline first, a Go backend for sync, aut
 | Auth                | Phone OTP via MSG91 (decided D-4; data stays in India); JWT access (15 min) + rotating refresh tokens       | India phone-first login                                             |
 | Push                | Firebase Cloud Messaging                                                                                   | announcements and config refresh; money alerts are local            |
 | AI assistant        | LLM API behind the backend, with tool calls into the money engine                                          | LLM explains; the engine does the numbers                           |
-| Voice               | Android SpeechRecognizer (STT) + Android TextToSpeech, Malayalam and English                               | on device, no audio upload                                          |
+| Voice               | Add by voice requests English and Malayalam switching on compatible Android 14+ recognizers. Older phones use their speech settings. Review the editable draft before adding it. | PayPlan does not store audio. The phone’s speech service may use the network. |
 | Infra               | Docker, AWS (ECS Fargate, RDS Postgres, ElastiCache Redis, S3, CloudWatch), Mumbai region ap-south-1       | data stays in India                                                 |
 | CI/CD               | GitHub Actions: lint, tests, build AAB, deploy backend; Play Console internal → closed → production tracks |                                                                     |
 | Analytics / crashes | Firebase Crashlytics; privacy-safe product events (no amounts, no merchants)                               |                                                                     |

@@ -1,10 +1,10 @@
 package app.payplan.mobile.sms
 
 import android.app.NotificationManager
-import app.payplan.core.data.db.isStorageFailure
 import app.payplan.mobile.specs.NativePayPlanSmsSpec
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,17 +17,27 @@ class PayPlanSmsModule(
 ) : NativePayPlanSmsSpec(context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun catchUp(promise: Promise) {
+    private fun readInbox(promise: Promise, read: suspend SmsCatchUp.() -> Any) {
         scope.launch {
             try {
-                // The app is open: the list shows new items, so no notification.
-                promise.resolve(SmsCatchUp(context.applicationContext).run().size.toDouble())
-            } catch (e: Exception) {
-                if (!e.isStorageFailure()) throw e
-                promise.reject("storage", "storage failure")
+                promise.resolve(SmsCatchUp(context.applicationContext).read())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SecurityException) {
+                promise.reject("permission", "SMS permission is required")
+            } catch (_: Exception) {
+                promise.reject("storage", "Could not read bank messages")
             }
         }
     }
+
+    override fun catchUp(promise: Promise) = readInbox(promise) { run().size.toDouble() }
+
+    override fun previewHistory(days: Double, promise: Promise) =
+        readInbox(promise) { previewHistory(days.toInt()) }
+
+    override fun confirmHistory(days: Double, hashes: String, promise: Promise) =
+        readInbox(promise) { confirmHistory(days.toInt(), hashes).toDouble() }
 
     override fun clearNotifications() {
         val manager = context.getSystemService(NotificationManager::class.java)

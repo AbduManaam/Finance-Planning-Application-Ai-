@@ -611,3 +611,15 @@ test('ask: listening modal shows partial words, supports stop, and surfaces spee
   await press(tree, 'ask-voice');
   expect(texts(tree, 'ask-voice-failed')[0]).toContain('internet connection');
 });
+
+test('Ask keeps the editable question and submit control inside the keyboard-aware frame', async () => {
+  const { tree } = await render(screen());
+  const question = 'When is my next bill due? അടുത്ത ബിൽ എപ്പോൾ?';
+  await act(async () => {
+    tree.root.findByProps({ testID: 'ask-input' }).props.onChangeText(question);
+  });
+  const frame = tree.root.findByProps({ testID: 'ask-keyboard' });
+  expect(frame.props.behavior).toBe('padding');
+  expect(frame.findByProps({ testID: 'ask-input' }).props.value).toBe(question);
+  expect(frame.findByProps({ testID: 'ask-send' })).toBeTruthy();
+});

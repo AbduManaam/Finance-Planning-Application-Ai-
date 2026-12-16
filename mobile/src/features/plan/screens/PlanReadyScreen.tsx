@@ -5,6 +5,9 @@ import {
   AppText,
   Button,
   Card,
+  MintHeader,
+  MintHero,
+  MintRow,
   Screen,
   formatRupees,
   spacing,
@@ -14,25 +17,46 @@ import type { ChosenPlan } from '../components/ChooseRule';
 import { monthLabel } from '../components/text';
 import { usePlan } from '../hooks/usePlan';
 
-/** "Your plan is ready": today's safe-to-spend and the goal dates, then Home. */
+/** #11 Getting started · Plan ready (01 · Mint, Step 7 of 7). */
 export function PlanReadyScreen({
   chosen,
   onHome,
+  onEditSetup,
 }: {
   chosen: ChosenPlan;
   onHome?: () => void;
+  onEditSetup?: () => void;
 }): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
   const plan = usePlan();
   const month = s.goal.monthsLong[plan.today.getMonth()];
+  const days = new Date(
+    plan.today.getFullYear(),
+    plan.today.getMonth() + 1,
+    0,
+  ).getDate();
 
   return (
     <Screen
       testID="plan-ready"
+      header={<MintHeader brand title={s.appName} />}
+      step={{ current: 7, total: 7 }}
       footer={
-        onHome ? (
-          <Button testID="go-home" label={s.plan.goHome} onPress={onHome} />
+        onHome || onEditSetup ? (
+          <View style={styles.footer}>
+            {onHome ? (
+              <Button testID="go-home" label={s.plan.goHome} onPress={onHome} />
+            ) : null}
+            {onEditSetup ? (
+              <Button
+                testID="ready-edit-setup"
+                variant="secondary"
+                label={s.plan.editIncome}
+                onPress={onEditSetup}
+              />
+            ) : null}
+          </View>
         ) : undefined
       }
     >
@@ -51,65 +75,66 @@ export function PlanReadyScreen({
           {s.plan.readySubtitle(`${month} · ${chosen.name}`)}
         </AppText>
       </View>
-      <Card style={styles.card}>
-        <AppText variant="labelMedium" color="onSurfaceVariant">
-          {s.plan.safeToSpendToday}
-        </AppText>
-        <View style={styles.row}>
-          <AppText testID="ready-daily" variant="displaySmall">
-            {formatRupees(chosen.spend.day)}
-          </AppText>
-          <AppText variant="labelMedium" color="onSurfaceVariant">
-            {s.plan.forDays(
-              formatRupees(chosen.spend.month),
-              new Date(
-                plan.today.getFullYear(),
-                plan.today.getMonth() + 1,
-                0,
-              ).getDate(),
-            )}
-          </AppText>
-        </View>
-      </Card>
-      {chosen.goals.length > 0
-        ? plan.goals.map((g, i) => {
+
+      <MintHero
+        eyebrow={s.plan.safeToSpendToday}
+        amount={formatRupees(chosen.spend.day)}
+        amountTestID="ready-daily"
+        subtitle={s.plan.forDays(formatRupees(chosen.spend.month), days)}
+      />
+
+      {plan.base ? (
+        <Card style={styles.card}>
+          <MintRow
+            label={s.settings.incomes}
+            amount={formatRupees(plan.base.income)}
+          />
+          <MintRow
+            label={s.settings.fixedCosts}
+            amount={`−${formatRupees(plan.base.monthlyFixed)}`}
+          />
+          <MintRow
+            label={s.plan.leftToPlan}
+            amount={formatRupees(plan.base.toPlan)}
+            divider={false}
+          />
+        </Card>
+      ) : null}
+
+      {chosen.goals.length > 0 ? (
+        <Card style={styles.card}>
+          {plan.goals.map((g, i) => {
             const d = chosen.goals[i];
+            const readyText =
+              d && d.reachable && !d.alreadyReached
+                ? `${s.plan.readyBy} ${monthLabel(s, d.readyBy)}`
+                : undefined;
             return (
-              <Card key={g.id} style={styles.card}>
-                <AppText variant="labelMedium" color="onSurfaceVariant">
-                  {g.name}
-                </AppText>
-                <View style={styles.row}>
-                  <AppText variant="titleLarge">
-                    {formatRupees(g.targetPaise)}
-                  </AppText>
-                  {d && d.reachable && !d.alreadyReached ? (
-                    <AppText variant="labelMedium" color="primary">
-                      {s.plan.readyBy} {monthLabel(s, d.readyBy)}
-                    </AppText>
-                  ) : null}
-                </View>
-              </Card>
+              <MintRow
+                key={g.id}
+                label={g.name}
+                detail={readyText}
+                amount={formatRupees(g.targetPaise)}
+                icon="goal"
+                divider={i < plan.goals.length - 1}
+              />
             );
-          })
-        : null}
+          })}
+        </Card>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { alignItems: 'center', gap: spacing.sm, marginVertical: spacing.xl },
+  top: { alignItems: 'center', gap: spacing.xs, marginVertical: spacing.xs },
   tick: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  card: { gap: spacing.xs },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
+  card: { paddingVertical: spacing.xs },
+  footer: { gap: spacing.sm },
 });

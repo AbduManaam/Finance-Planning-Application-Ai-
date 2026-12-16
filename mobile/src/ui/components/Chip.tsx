@@ -28,15 +28,12 @@ export function Chip({
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? colors.onBackground : colors.surface,
-          borderColor: selected ? colors.onBackground : colors.surfaceVariant,
+          backgroundColor: selected ? colors.primaryContainer : colors.surface,
+          borderColor: selected ? colors.primary : colors.surfaceVariant,
         },
       ]}
     >
-      <AppText
-        variant="labelLarge"
-        color={selected ? 'background' : 'onSurface'}
-      >
+      <AppText variant="labelLarge" color={selected ? 'primary' : 'onSurface'}>
         {label}
       </AppText>
     </Pressable>

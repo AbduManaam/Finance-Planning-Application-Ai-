@@ -171,3 +171,169 @@ test('cycleIncome: resolves ₹38k lower, ₹50k goals/spend/ignore, and ₹15k 
     }),
   });
 });
+
+test('simulateGoalsBreakdown: Task 03 acceptance, duplicates, reorder, completed, zero savings, horizon, schedule & overflow', async () => {
+  const mkGoal = (
+    id: number,
+    name: string,
+    targetPaise: number,
+    savedPaise: number,
+    priority: number,
+  ) => ({
+    id,
+    preset: null,
+    name,
+    targetPaise,
+    savedPaise,
+    targetYearMonth: null,
+    priority,
+  });
+
+  // Acceptance: ₹7,500 Emergency + ₹5,000 Trip at ₹9,500/month from Dec 2026.
+  const emergency = mkGoal(101, 'Emergency', 750000, 0, 1);
+  const trip = mkGoal(102, 'Trip', 500000, 0, 2);
+  const acc = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [{ from: '2026-12', amount: 950000 }],
+    [emergency, trip],
+  );
+  expect(acc).not.toBeNull();
+  expect(acc!.version).toBe(1);
+  expect(acc!.horizonReached).toBe(false);
+  expect(acc!.goals.map(g => g.readyBy)).toEqual(['2026-12', '2027-01']);
+  expect(acc!.months).toEqual([
+    {
+      month: '2026-12',
+      pool: 950000,
+      allocated: 950000,
+      unallocatedPool: 0,
+      allocations: [
+        {
+          goalIndex: 0,
+          goalId: 101,
+          goalName: 'Emergency',
+          openingSaved: 0,
+          plannedContribution: 750000,
+          projectedClosing: 750000,
+          remaining: 0,
+          completed: true,
+        },
+        {
+          goalIndex: 1,
+          goalId: 102,
+          goalName: 'Trip',
+          openingSaved: 0,
+          plannedContribution: 200000,
+          projectedClosing: 200000,
+          remaining: 300000,
+          completed: false,
+        },
+      ],
+    },
+    {
+      month: '2027-01',
+      pool: 950000,
+      allocated: 300000,
+      unallocatedPool: 650000,
+      allocations: [
+        {
+          goalIndex: 0,
+          goalId: 101,
+          goalName: 'Emergency',
+          openingSaved: 750000,
+          plannedContribution: 0,
+          projectedClosing: 750000,
+          remaining: 0,
+          completed: true,
+        },
+        {
+          goalIndex: 1,
+          goalId: 102,
+          goalName: 'Trip',
+          openingSaved: 200000,
+          plannedContribution: 300000,
+          projectedClosing: 500000,
+          remaining: 0,
+          completed: true,
+        },
+      ],
+    },
+  ]);
+  expect(emergency.savedPaise).toBe(0);
+  expect(trip.savedPaise).toBe(0);
+
+  // Priority reorder flips December contributions.
+  const reordered = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [{ from: '2026-12', amount: 950000 }],
+    [trip, emergency],
+  );
+  expect(
+    reordered!.months[0].allocations.map(a => a.plannedContribution),
+  ).toEqual([500000, 450000]);
+  expect(reordered!.months[1].unallocatedPool).toBe(650000);
+
+  // Duplicate names map distinctly by goalIndex/goalId.
+  const dup = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [{ from: '2026-12', amount: 500000 }],
+    [mkGoal(201, 'Trip', 400000, 100000, 1), mkGoal(202, 'Trip', 600000, 0, 2)],
+  );
+  expect(dup!.months[0].allocations[0]).toMatchObject({
+    goalIndex: 0,
+    goalId: 201,
+    plannedContribution: 300000,
+  });
+  expect(dup!.months[0].allocations[1]).toMatchObject({
+    goalIndex: 1,
+    goalId: 202,
+    plannedContribution: 200000,
+  });
+
+  // Completed goal gets ₹0 and lets next goal receive funds.
+  const completed = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [{ from: '2026-12', amount: 500000 }],
+    [mkGoal(301, 'Done', 100000, 150000, 1), mkGoal(302, 'Next', 400000, 0, 2)],
+  );
+  expect(completed!.goals[0].alreadyReached).toBe(true);
+  expect(completed!.months[0].allocations[1].plannedContribution).toBe(400000);
+  expect(completed!.months[0].unallocatedPool).toBe(100000);
+
+  // Zero savings & bounded horizon.
+  const noSave = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [{ from: '2026-12', amount: 0 }],
+    [mkGoal(401, 'Goal', 1000000, 0, 1)],
+    6,
+  );
+  expect(noSave!.horizonReached).toBe(true);
+  expect(noSave!.goals[0].reachable).toBe(false);
+  expect(noSave!.months).toHaveLength(6);
+
+  // Schedule step-up across months.
+  const stepped = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [
+      { from: '2026-12', amount: 200000 },
+      { from: '2027-01', amount: 600000 },
+    ],
+    [mkGoal(501, 'Trip', 1000000, 0, 1)],
+  );
+  expect(
+    stepped!.months.map(m => [m.month, m.allocated, m.unallocatedPool]),
+  ).toEqual([
+    ['2026-12', 200000, 0],
+    ['2027-01', 600000, 0],
+    ['2027-02', 200000, 400000],
+  ]);
+
+  // Horizon > 600 rejected cleanly.
+  const badHorizon = await math.simulateGoalsBreakdown(
+    '2026-12',
+    [{ from: '2026-12', amount: 100000 }],
+    [mkGoal(401, 'Goal', 1000000, 0, 1)],
+    601,
+  );
+  expect(badHorizon).toBeNull();
+});

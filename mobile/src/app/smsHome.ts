@@ -35,7 +35,8 @@ export function useSmsHome(): { pending: number; offerSetup: boolean } {
     };
     const catchUp = async () => {
       if (await load()) {
-        await smsDevice.catchUp().catch(() => 0);
+        const added = await smsDevice.catchUp().catch(() => 0);
+        if (live && added > 0) await load();
       }
     };
     catchUp();

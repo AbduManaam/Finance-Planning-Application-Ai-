@@ -6,13 +6,11 @@ buildscript {
         targetSdkVersion = 36
         ndkVersion = "27.1.12297006"
         kotlinVersion = "2.2.0"
-        // core-data (ADR-0005/0007). Versions chosen for React Native's Kotlin
-        // 2.2: KSP is the release paired with it, and Room and coroutines are
-        // built with Kotlin no newer than 2.2.
+        // Keep the Room compiler's KSP plugin paired with React Native's Kotlin.
         kspVersion = "2.2.0-2.0.2"
         roomVersion = "2.7.2"
         sqlcipherVersion = "4.21.0"
-        coroutinesVersion = "1.10.2"
+        coroutinesVersion = "1.11.0"
     }
     repositories {
         google()

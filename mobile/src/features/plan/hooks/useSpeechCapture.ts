@@ -1,18 +1,18 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 import {
   SpeechError,
   type Speech,
   type SpeechProblem,
+  type SpeechLanguage,
 } from '../../../core/speech';
-import type { Language } from '../../../core/store';
 
 export interface SpeechCapture {
   canListen: boolean;
   listening: boolean;
   partial: string;
   problem: SpeechProblem | null;
-  capture(language: Language): Promise<string | null>;
+  capture(language: SpeechLanguage): Promise<string | null>;
   stop(): void;
   cancel(): void;
   clearProblem(): void;
@@ -29,25 +29,36 @@ export function useSpeechCapture(speech: Speech): SpeechCapture {
   const [listening, setListening] = useState(false);
   const [partial, setPartial] = useState('');
   const [problem, setProblem] = useState<SpeechProblem | null>(null);
-  const cancelledRef = useRef(false);
+  const active = useRef(0);
+  const sequence = useRef(0);
+  useEffect(
+    () => () => {
+      if (active.current) {
+        active.current = 0;
+        speech.cancelListening?.();
+      }
+    },
+    [speech],
+  );
 
   const capture = useCallback(
-    async (language: Language): Promise<string | null> => {
-      if (!canListen || listening) {
+    async (language: SpeechLanguage): Promise<string | null> => {
+      if (!canListen || active.current) {
         return null;
       }
-      cancelledRef.current = false;
+      const id = ++sequence.current;
+      active.current = id;
       setListening(true);
       setPartial('');
       setProblem(null);
       const unsubscribe = speech.onPartial?.(text => {
-        if (!cancelledRef.current) {
+        if (active.current === id) {
           setPartial(text);
         }
       });
       try {
         const heard = await speech.listen(language);
-        if (cancelledRef.current) {
+        if (active.current !== id) {
           return null;
         }
         if (heard === null || heard.trim() === '') {
@@ -56,7 +67,7 @@ export function useSpeechCapture(speech: Speech): SpeechCapture {
         }
         return heard;
       } catch (e) {
-        if (cancelledRef.current) {
+        if (active.current !== id) {
           return null;
         }
         if (e instanceof SpeechError) {
@@ -66,11 +77,14 @@ export function useSpeechCapture(speech: Speech): SpeechCapture {
         throw e;
       } finally {
         unsubscribe?.();
-        setListening(false);
-        setPartial('');
+        if (active.current === id) {
+          active.current = 0;
+          setListening(false);
+          setPartial('');
+        }
       }
     },
-    [canListen, listening, speech],
+    [canListen, speech],
   );
 
   const stop = useCallback(() => {
@@ -78,7 +92,7 @@ export function useSpeechCapture(speech: Speech): SpeechCapture {
   }, [speech]);
 
   const cancel = useCallback(() => {
-    cancelledRef.current = true;
+    active.current = 0;
     (speech.cancelListening ?? speech.stopListening).call(speech);
     setListening(false);
     setPartial('');

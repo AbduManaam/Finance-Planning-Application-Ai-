@@ -341,6 +341,13 @@ var handlers = map[string]handler{
 		}
 		return map[string]any{"goals": d}, nil
 	},
+	"simulateGoalsBreakdown": func(req string) (any, error) {
+		in, err := decode[engine.GoalSimulationInput](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.SimulateGoalsBreakdown(in)
+	},
 	"checkGoalDate": func(req string) (any, error) {
 		in, err := decode[engine.GoalCheckInput](req)
 		if err != nil {
@@ -388,5 +395,12 @@ var handlers = map[string]handler{
 			return nil, err
 		}
 		return engine.ResolveCycleIncome(in)
+	},
+	"insights": func(req string) (any, error) {
+		in, err := decode[engine.InsightsInput](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.ComputeInsights(in)
 	},
 }

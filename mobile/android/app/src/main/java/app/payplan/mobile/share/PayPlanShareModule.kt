@@ -45,6 +45,33 @@ class PayPlanShareModule(
         open(file, "application/pdf", chooserTitle)
     }
 
+    override fun shareWorkbook(
+        workbookJson: String,
+        fileName: String,
+        chooserTitle: String,
+        promise: Promise,
+    ) = work(promise) {
+        val output = file(safeName(fileName, defaultName = "payplan-export.xlsx"))
+        try {
+            output.outputStream().buffered().use { ExcelWorkbook.write(workbookJson, it) }
+            open(output, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", chooserTitle)
+        } catch (e: Exception) {
+            output.delete()
+            throw e
+        }
+    }
+
+    override fun shareCsv(
+        csvText: String,
+        fileName: String,
+        chooserTitle: String,
+        promise: Promise,
+    ) = work(promise) {
+        val file = file(safeName(fileName, defaultName = "payplan-export.csv"))
+        file.writeText("\uFEFF" + csvText, Charsets.UTF_8)
+        open(file, "text/csv", chooserTitle)
+    }
+
     override fun invalidate() {
         worker.shutdown()
         super.invalidate()
@@ -90,9 +117,12 @@ class PayPlanShareModule(
 
     companion object {
         /** Letters, digits, dot, dash and underscore only, so a name can't leave the share folder. */
-        internal fun safeName(name: String): String {
+        internal fun safeName(
+            name: String,
+            defaultName: String = "payplan-report.pdf",
+        ): String {
             val cleaned = name.replace(Regex("[^A-Za-z0-9._-]"), "-").trimStart('.')
-            return cleaned.ifEmpty { "payplan-report.pdf" }
+            return cleaned.ifEmpty { defaultName }
         }
     }
 }

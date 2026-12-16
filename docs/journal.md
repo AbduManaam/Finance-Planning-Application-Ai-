@@ -838,3 +838,29 @@ Wired the Go engine's `CheckGoalDate` into `RuleDetailScreen`, `CustomSplitScree
 - **Go engine (`cycle_income.go`):** Added `ResolveCycleIncome` (and `cycleIncome` mobile handler + golden contracts) so every variable-salary calculation (`exact`, `lower`, `extra` with `goals`/`spend`/`ignore`, and `shortfall` below fixed costs) runs in Go with zero TypeScript money math.
 - **Room v15 (`cycles`):** Stored `actualIncomePaise`, `bonusChoice`, and `coverShortfallFromSavings` on `cycles` via `AutoMigration(from = 14, to = 15)` (`15.json` schema committed) plus `cycle.updateIncome`, leaving `income_sources` untouched so the usual salary never gets overwritten by a single uneven month.
 - **UI & safety (`SalaryConfirmSheet`, `HomeScreen`, `SmsReviewRoute`):** Added confirmation/adjustment for variable pay (offering **Wait for the rest** on two-part pay vs **Start with what came**, and **Goals (Save)** / **Spend** / **Ignore** on extra pay with explicit Invest/Save/To-goals breakdown) and fixed-cost shortfall recovery (exact gap, explicit non-moving-money copy, **Edit fixed costs**, **Update income**, **Use your own savings**). Full **"No income" mode** stays deferred to its own PR (`docs/traceability.md`).
+
+## 2026-12-14 — Bill & Receipt Photo Storage (FR-106, M13)
+
+Added on-device Bill & Receipt Photo Storage across Kotlin (`core-data` Room v16 + `PayPlanReceiptModule`) and React Native (`features/receipts`):
+- Camera captures and gallery picks are downscaled to at most `1600px` on the long edge and JPEG-compressed (adaptive quality and dimensions, under 200,000 bytes) into app-private `filesDir/receipts/`, enforcing canonical path containment for sharing via `FileProvider` and deletion so files outside `receipts/` can never be touched.
+- Encrypted SQLCipher Room schema v16 (`ReceiptEntity` with optional `spendId`, merchant, integer-paise amount, category, warranty date, note) lets users attach bills directly from **Recent spends** or open **Bills & receipts** from Home to search, preview, share, or remove stored bills. Gated cleanly behind `core/entitlement` (`free` shows the upgrade message; `trial`/`plus` unlocked). Receipt OCR auto-fill stays v2 per SRS.
+
+## 2026-12-14 — Insights, Recurring Detector & Forecasting (M15)
+
+Built on-device spending insights, recurring charge detection, and 6-month savings forecasting in Go (`engine/insights.go`, `insights` mobile handler + golden contract) and React Native (`features/insights`):
+- Every delta, share %, savings rate %, bar progress %, and goal projection stays inside Go integer paise (`ComputeInsights`), keeping zero money arithmetic in JavaScript per ADR-0007.
+- `InsightsScreen` compares the active cycle against the previous cycle, highlights category shares, surfaces repeated merchant+amount charges across days (`recurring`), and visualizes 6 months of goal savings growth (`trial`/`plus` unlocked, `free` upgrade screen).
+
+## 2026-12-14 — Combined local preview
+
+- Home shows the logging streak for the current cycle, monthly paydays and scheduled bills. The Android widget displays the latest Home amount and remaining days. Its local snapshot is encrypted with a dedicated Keystore key. App lock hides the amount. On a later day the next widget refresh falls back to opening PayPlan until Home recomputes the plan.
+- Insights compares category totals with the previous cycle. The optional six-month scenario holds the current budget constant and repeats the previous full cycle’s Spend expenses. Unused budget increases savings, and overspending reduces contributions to a floor of zero. A missing, empty or partial comparison skips this scenario.
+- Settings offers confirmed CSV sharing and confirmed erasure of PayPlan data on the phone. The CSV includes all recorded spends, plan inputs, the current cycle and the 50 latest Scan & Pay records. It contains private information in plain text. External copies, the original gallery photos and remote accounts remain outside local erasure.
+- Receipt metadata uses the encrypted database. JPEG files use app-private storage. Pack attachments, cloud backups, cross-device restore and server account deletion remain open.
+
+## 2026-12-16 — Per-goal monthly allocation breakdown & roadmap (FR-16)
+
+Exposed the Go engine's existing month-by-month goal simulation (`engine/goals.go`) so PayPlan can explain how and when monthly savings reach each goal in priority order without mutating `savedPaise` or changing approved `GoalDate` results:
+- **Shared deterministic Go path:** Refactored `SimulateGoals` to delegate to `SimulateGoalsBreakdown` (`GoalBreakdownVersion = 1`, additive `"simulateGoalsBreakdown"` handler in `engine/mobile/mobile.go`), preserving `"simulateGoals"`, D-3 Invest counting, Q-E target month rules, overflow/range checks, and `engine/insights.go` untouched. Returns `goalId` (when supplied), validated `goalIndex`, per-month `openingSaved`, `plannedContribution`, `projectedClosing`, `remaining`, and `unallocatedPool`.
+- **Free per-goal roadmap UI:** Extended `PlanMath.simulateGoalsBreakdown`, `useHome.loadGoalRoadmap`, `GoalDates`, and `GoalRoadmapSheet` from `HomeScreen`. Future allocations are labelled projected only, higher-priority goal ordering is explained directly, and schedule assumptions (including full first-cycle savings assumed when capacity is unknown) remain visible without requiring a paid Insights plan or writing any ledger data.
+- **Verification:** Covered acceptance figures (`₹7,500 + ₹2,000` in Dec, `₹3,000` + `₹6,500` unallocated in Jan), duplicate names, priority reorder, zero savings, already-completed goals, overflow validation, adjusted salary schedules, horizon limits, and Q-E/D-3 rules across `engine/goals_breakdown_test.go`, `engine/mobile/testdata/golden/simulate_goals_breakdown.json`, `mobile/src/domain/plan.test.ts`, and `mobile/src/features/plan/plan.test.tsx`.

@@ -53,6 +53,9 @@ data class SmsTransactionEntity(
 
 @Dao
 interface SmsTransactionDao {
+    @Query("SELECT smsHash FROM sms_transactions WHERE smsHash IN (:hashes)")
+    suspend fun existingHashes(hashes: List<String>): List<String>
+
     /** -1 when the hash is already there (a duplicate). */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(row: SmsTransactionEntity): Long

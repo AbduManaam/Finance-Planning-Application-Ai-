@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { smsDevice, type SmsDevice } from '../../../core/sms';
 import {
@@ -91,6 +92,10 @@ export function useSmsSetup(deps: SmsSetupDeps = defaults) {
 
   useEffect(() => {
     load();
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'active') load();
+    });
+    return () => subscription.remove();
   }, [load]);
 
   const run = useCallback(

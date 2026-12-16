@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useLanguage, useStrings, type Strings } from '../../../i18n';
 import {
   AppText,
@@ -451,196 +456,209 @@ export function AskScreen({
       (last.answer.kind === 'unknown' || last.answer.kind === 'refuse'));
 
   return (
-    <Screen
-      testID="ask"
-      title={s.ask.title}
-      onBack={onBack}
-      footer={
-        <View style={styles.inputRow}>
-          <TextInput
-            testID="ask-input"
-            value={text}
-            onChangeText={setText}
-            placeholder={s.ask.placeholder}
-            placeholderTextColor={colors.onSurfaceVariant}
-            onSubmitEditing={send}
-            returnKeyType="send"
-            style={[
-              styles.input,
-              typography.bodyLarge,
-              fontStyle(font),
-              {
-                color: colors.onSurface,
-                backgroundColor: colors.surface,
-                borderColor: colors.surfaceVariant,
-              },
-            ]}
-          />
-          {text.trim() === '' ? (
-            <Button
-              testID="ask-voice"
-              variant="secondary"
-              label={ask.listening ? s.ask.listening : s.ask.voice}
-              onPress={() =>
-                ask.canListen ? ask.listen(language) : setVoiceFailed(true)
-              }
-              disabled={ask.loading || ask.busy || ask.listening}
-            />
-          ) : (
-            <Button
-              testID="ask-send"
-              label={s.ask.send}
-              onPress={send}
-              disabled={ask.loading || ask.busy}
-            />
-          )}
-        </View>
-      }
+    <KeyboardAvoidingView
+      testID="ask-keyboard"
+      behavior="padding"
+      style={styles.fill}
     >
-      {ask.messages.length === 0 ? (
-        <AppText variant="bodyLarge">{s.ask.intro}</AppText>
-      ) : null}
-      <View style={styles.style}>
-        <AppText variant="labelMedium" color="onSurfaceVariant">
-          {s.ask.style}
-        </AppText>
-        <Segmented
-          testID="ask-style"
-          options={[
-            { value: 'pro', label: s.ask.styles.pro },
-            { value: 'buddy', label: s.ask.styles.buddy },
-          ]}
-          value={ask.persona}
-          onChange={ask.setPersona}
-        />
-      </View>
-      {voiceFailed || ask.voiceProblem ? (
-        <View style={styles.answer}>
-          <AppText
-            testID="ask-voice-failed"
-            variant="labelMedium"
-            color="error"
-          >
-            {ask.voiceProblem
-              ? s.home.voiceErrors[ask.voiceProblem]
-              : s.ask.voiceFailed}
-          </AppText>
-          {ask.voiceProblem === 'permission_denied' ? (
-            <Button
-              testID="ask-voice-open-settings"
-              variant="secondary"
-              label={s.home.voiceOpenSettings}
-              onPress={ask.openVoiceSettings}
+      <Screen
+        testID="ask"
+        title={s.ask.title}
+        onBack={onBack}
+        footer={
+          <View style={styles.inputRow}>
+            <TextInput
+              testID="ask-input"
+              value={text}
+              onChangeText={setText}
+              placeholder={s.ask.placeholder}
+              placeholderTextColor={colors.onSurfaceVariant}
+              onSubmitEditing={send}
+              returnKeyType="send"
+              multiline
+              submitBehavior="submit"
+              textAlignVertical="center"
+              accessibilityLabel={s.ask.placeholder}
+              style={[
+                styles.input,
+                typography.bodyLarge,
+                fontStyle(font),
+                {
+                  color: colors.onSurface,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.surfaceVariant,
+                },
+              ]}
             />
-          ) : null}
-        </View>
-      ) : null}
-      {ask.loading ? (
-        <AppText variant="labelMedium" color="onSurfaceVariant">
-          {s.ask.loading}
-        </AppText>
-      ) : null}
-      {ask.messages.map(m => {
-        if (m.from === 'user' || m.from === 'user-question') {
-          return (
-            <View
-              key={m.id}
-              style={[styles.mine, { backgroundColor: colors.onBackground }]}
-            >
-              <AppText
-                testID={`ask-q-${m.id}`}
-                variant="bodyLarge"
-                color="background"
-              >
-                {m.from === 'user'
-                  ? m.text
-                  : questionText(s, m.question, firstGoal)}
-              </AppText>
-            </View>
-          );
+            {text.trim() === '' ? (
+              <Button
+                testID="ask-voice"
+                variant="secondary"
+                label={ask.listening ? s.ask.listening : s.ask.voice}
+                onPress={() =>
+                  ask.canListen ? ask.listen(language) : setVoiceFailed(true)
+                }
+                disabled={ask.loading || ask.busy || ask.listening}
+              />
+            ) : (
+              <Button
+                testID="ask-send"
+                label={s.ask.send}
+                onPress={send}
+                disabled={ask.loading || ask.busy}
+              />
+            )}
+          </View>
         }
-        if (m.from === 'payplan-note') {
+      >
+        {ask.messages.length === 0 ? (
+          <AppText variant="bodyLarge">{s.ask.intro}</AppText>
+        ) : null}
+        <View style={styles.style}>
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {s.ask.style}
+          </AppText>
+          <Segmented
+            testID="ask-style"
+            options={[
+              { value: 'pro', label: s.ask.styles.pro },
+              { value: 'buddy', label: s.ask.styles.buddy },
+            ]}
+            value={ask.persona}
+            onChange={ask.setPersona}
+          />
+        </View>
+        {voiceFailed || ask.voiceProblem ? (
+          <View style={styles.answer}>
+            <AppText
+              testID="ask-voice-failed"
+              variant="labelMedium"
+              color="error"
+            >
+              {ask.voiceProblem
+                ? s.home.voiceErrors[ask.voiceProblem]
+                : s.ask.voiceFailed}
+            </AppText>
+            {ask.voiceProblem === 'permission_denied' ? (
+              <Button
+                testID="ask-voice-open-settings"
+                variant="secondary"
+                label={s.home.voiceOpenSettings}
+                onPress={ask.openVoiceSettings}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {ask.loading ? (
+          <AppText variant="labelMedium" color="onSurfaceVariant">
+            {s.ask.loading}
+          </AppText>
+        ) : null}
+        {ask.messages.map(m => {
+          if (m.from === 'user' || m.from === 'user-question') {
+            return (
+              <View
+                key={m.id}
+                style={[styles.mine, { backgroundColor: colors.onBackground }]}
+              >
+                <AppText
+                  testID={`ask-q-${m.id}`}
+                  variant="bodyLarge"
+                  color="background"
+                >
+                  {m.from === 'user'
+                    ? m.text
+                    : questionText(s, m.question, firstGoal)}
+                </AppText>
+              </View>
+            );
+          }
+          if (m.from === 'payplan-note') {
+            return (
+              <Card key={m.id} testID={`ask-note-${m.id}`}>
+                <AppText testID="ask-note" variant="bodyLarge">
+                  {noteText(s, m.note, ask.persona)}
+                </AppText>
+              </Card>
+            );
+          }
+          const { head, lines } = answerLines(s, m.answer, ask.persona);
           return (
-            <Card key={m.id} testID={`ask-note-${m.id}`}>
-              <AppText testID="ask-note" variant="bodyLarge">
-                {noteText(s, m.note, ask.persona)}
+            <Card key={m.id} testID={`ask-a-${m.id}`} style={styles.answer}>
+              {m.answer.kind === 'afford' ? (
+                <AppText
+                  testID="ask-verdict"
+                  variant="labelLarge"
+                  color={m.answer.verdict === 'ok' ? 'primary' : 'error'}
+                >
+                  {s.ask.verdict[m.answer.verdict]}
+                </AppText>
+              ) : null}
+              <AppText
+                testID="ask-head"
+                variant="titleMedium"
+                color={m.answer.kind === 'failed' ? 'error' : 'onSurface'}
+              >
+                {head}
               </AppText>
+              {lines.map((l, i) => (
+                <AppText key={i} testID="ask-line" variant="bodyLarge">
+                  {l}
+                </AppText>
+              ))}
+              {m.chips.length > 0 ? (
+                <View style={styles.chips}>
+                  {m.chips.map(c => (
+                    <Chip
+                      key={c.kind}
+                      testID={`ask-chip-${c.kind}-${m.id}`}
+                      label={s.ask.chips[c.kind]}
+                      selected={false}
+                      onPress={() => onChip(c)}
+                    />
+                  ))}
+                </View>
+              ) : null}
             </Card>
           );
-        }
-        const { head, lines } = answerLines(s, m.answer, ask.persona);
-        return (
-          <Card key={m.id} testID={`ask-a-${m.id}`} style={styles.answer}>
-            {m.answer.kind === 'afford' ? (
-              <AppText
-                testID="ask-verdict"
-                variant="labelLarge"
-                color={m.answer.verdict === 'ok' ? 'primary' : 'error'}
-              >
-                {s.ask.verdict[m.answer.verdict]}
-              </AppText>
-            ) : null}
-            <AppText
-              testID="ask-head"
-              variant="titleMedium"
-              color={m.answer.kind === 'failed' ? 'error' : 'onSurface'}
-            >
-              {head}
-            </AppText>
-            {lines.map((l, i) => (
-              <AppText key={i} testID="ask-line" variant="bodyLarge">
-                {l}
-              </AppText>
+        })}
+        {offerStarters && !ask.loading ? (
+          <View style={styles.chips}>
+            {ask.starters.map((q, i) => (
+              <Chip
+                key={i}
+                testID={`ask-starter-${i}`}
+                label={questionText(s, q, firstGoal)}
+                selected={false}
+                onPress={() => ask.askQuestion(q)}
+              />
             ))}
-            {m.chips.length > 0 ? (
-              <View style={styles.chips}>
-                {m.chips.map(c => (
-                  <Chip
-                    key={c.kind}
-                    testID={`ask-chip-${c.kind}-${m.id}`}
-                    label={s.ask.chips[c.kind]}
-                    selected={false}
-                    onPress={() => onChip(c)}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </Card>
-        );
-      })}
-      {offerStarters && !ask.loading ? (
-        <View style={styles.chips}>
-          {ask.starters.map((q, i) => (
-            <Chip
-              key={i}
-              testID={`ask-starter-${i}`}
-              label={questionText(s, q, firstGoal)}
-              selected={false}
-              onPress={() => ask.askQuestion(q)}
-            />
-          ))}
-        </View>
-      ) : null}
-      <AppText variant="labelMedium" color="onSurfaceVariant">
-        {s.ask.note}
-      </AppText>
-      {ask.listening ? (
-        <VoiceListeningSheet
-          visible
-          hint={s.ask.listeningHint}
-          partial={ask.partial}
-          onStop={ask.stopListening}
-          onCancel={ask.cancelListening}
-        />
-      ) : null}
-    </Screen>
+          </View>
+        ) : null}
+        <AppText variant="labelMedium" color="onSurfaceVariant">
+          {s.ask.note}
+        </AppText>
+        {ask.listening ? (
+          <VoiceListeningSheet
+            visible
+            hint={s.ask.listeningHint}
+            partial={ask.partial}
+            onStop={ask.stopListening}
+            onCancel={ask.cancelListening}
+          />
+        ) : null}
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   input: {
     flex: 1,
+    minHeight: 48,
+    maxHeight: 124,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,

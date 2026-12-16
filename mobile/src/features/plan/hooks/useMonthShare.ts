@@ -3,13 +3,13 @@ import {
   phoneSharer,
   type ShareCard,
   type ShareReport,
-  type Sharer,
+  type Sharer as FileSharer,
 } from '../../../core/share';
 import type { Strings } from '../../../i18n';
 import { formatRupees } from '../../../ui';
 import type { MonthEndReview } from './useMonthEnd';
 
-export type { Sharer } from '../../../core/share';
+export type Sharer = Pick<FileSharer, 'card' | 'pdf'>;
 
 /** One goal line: its name and when it is ready, before → after the month. */
 export interface ShareGoal {

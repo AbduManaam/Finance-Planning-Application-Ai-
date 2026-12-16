@@ -3,8 +3,8 @@ import { TurboModuleRegistry } from 'react-native';
 
 /**
  * Native binding to the phone's own speech (FR-26, FR-59): speech
- * recognition (preferring Android 12+ on-device recognition with fallback to
- * standard Android speech recognition when needed) and text-to-speech for the
+ * recognition (using the system service for auto mode before Android 14,
+ * and preferring on-device switching where supported) and text-to-speech for the
  * reply. Implemented in Kotlin by PayPlanSpeechModule.
  */
 export interface Spec extends TurboModule {

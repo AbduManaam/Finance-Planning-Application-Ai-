@@ -44,10 +44,10 @@ test.each([
   });
 });
 
-test('without the native module Google sign-in falls back to the wrapped gateway', async () => {
+test('without a native picker Google cannot create a preview session', async () => {
   await expect(
     withGoogleSignIn(devPreviewGateway).signInWithGoogle(),
-  ).resolves.toEqual({ ok: true, value: { method: 'google' } });
+  ).resolves.toEqual({ ok: false, reason: 'unavailable' });
 });
 
 test('phone sign-in is unchanged', async () => {
@@ -55,5 +55,13 @@ test('phone sign-in is unchanged', async () => {
   await expect(gateway.verifyOtp('dev', '123456')).resolves.toEqual({
     ok: true,
     value: { method: 'phone' },
+  });
+});
+
+test('a missing Google token cannot complete sign-in', async () => {
+  const { gateway } = gatewayReturning(result({ idToken: '' }));
+  await expect(gateway.signInWithGoogle()).resolves.toEqual({
+    ok: false,
+    reason: 'google_failed',
   });
 });

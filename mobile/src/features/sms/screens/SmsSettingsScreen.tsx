@@ -10,16 +10,19 @@ import {
   spacing,
   useColors,
 } from '../../../ui';
+import { SmsHistoryCard } from '../components/SmsHistoryCard';
 import { useSmsSetup } from '../hooks/useSmsSetup';
 
 /** Settings → Bank SMS tracking: on or off, which accounts, who is ignored (app-spec §5A). */
 export function SmsSettingsScreen({
   onTurnOn,
+  onReview,
   onBack,
   onOpenPhoneSettings,
 }: {
   /** Opens the disclosure; tracking is never turned on without it. */
   onTurnOn: () => void;
+  onReview?: () => void;
   onBack: () => void;
   onOpenPhoneSettings: () => void;
 }): React.JSX.Element {
@@ -59,6 +62,10 @@ export function SmsSettingsScreen({
       <AppText variant="labelMedium" color="onSurfaceVariant">
         {s.sms.privacy}
       </AppText>
+
+      {setup.active ? (
+        <SmsHistoryCard onReview={onReview} onImported={setup.reload} />
+      ) : null}
 
       <AppText variant="titleMedium" accessibilityRole="header">
         {s.sms.accountsTitle}

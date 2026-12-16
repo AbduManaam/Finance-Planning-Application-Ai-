@@ -1,11 +1,10 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { radius, useColors } from '../theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { useColors } from '../theme';
 
-/** Placeholder app mark (a pie with one slice) until the real logo lands. */
+/** Mint monogram. The adjacent app name supplies the accessible label. */
 export function AppMark({ size = 56 }: { size?: number }): React.JSX.Element {
   const colors = useColors();
-  const inner = size * 0.56;
   return (
     <View
       accessibilityElementsHidden
@@ -16,26 +15,24 @@ export function AppMark({ size = 56 }: { size?: number }): React.JSX.Element {
           width: size,
           height: size,
           backgroundColor: colors.primary,
-          borderRadius: radius.lg,
+          borderRadius: size * 0.3,
         },
       ]}
     >
-      <View
+      <Text
+        allowFontScaling={false}
         style={[
-          styles.slice,
-          {
-            width: inner,
-            height: inner,
-            borderRadius: inner / 2,
-            backgroundColor: colors.bucketSave,
-          },
+          styles.letter,
+          { fontSize: size * 0.7, color: colors.onPrimary },
         ]}
-      />
+      >
+        P
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center' },
-  slice: { borderTopRightRadius: 0 },
+  letter: { fontFamily: 'Inter', fontWeight: '700', includeFontPadding: false },
 });

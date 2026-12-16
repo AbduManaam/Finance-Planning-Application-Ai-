@@ -1,12 +1,12 @@
 # PayPlan — Engineering Master Plan
 
-**Version:** 1.1-reviewed-draft | **Date:** 8 December 2026 | **Owner:** Founder / engineering lead
+**Version:** 1.1-reviewed-draft | **Date:** 8 December 2026 (status note added 14 December 2026) | **Owner:** Founder / engineering lead
 
 **Repository:** [AbduManaam/Finance-Planning-Application-Ai-](https://github.com/AbduManaam/Finance-Planning-Application-Ai-)
 
-**Baseline:** `1e748486e619307165fbc309fab6763da6a3320e` (main)
+**Historical Audit Baseline (§§1–23):** `1e748486e619307165fbc309fab6763da6a3320e` (main, 8 December 2026)
 
-**Status:** Proposed for review; not an approved architecture change or release authorization.
+**Status:** Historical 8 December 2026 baseline preserved verbatim below; superseded for phone UI architecture by [ADR-0007](adr/0007-react-native-app.md) (`mobile/` React Native) and [ADR-0008](adr/0008-repository-structure.md), and for current feature/schema status by [traceability.md](traceability.md), [journal.md](journal.md), and [CHANGELOG.md](../CHANGELOG.md). Through `main` at `ca49426` (PR #79, 14 December 2026, Room schema v15), merged phone work now includes `FR-17`/`FR-18`, `FR-25`–`FR-31`, `FR-33`–`FR-40` (full "No income" mode deferred), `FR-42`–`FR-60`, `FR-68`–`FR-70` (`ADR-0010`), `FR-78`–`FR-79`, and `FR-83`–`FR-85`; backend/infra, billing/packs, and M15–M19 remain pending or in progress.
 
 ## 1. Purpose and governance
 
@@ -334,4 +334,4 @@ These requirements were missing or insufficiently precise in the attachment. The
 
 Outstanding founder/design decisions: reconcile AI quota ADRs and stale mandatory-login/per-source milestone text (F25); resolve IST/device-zone semantics without silently overriding ADR-0003; approve financial activation/cycle/history/V01 design; decide Q-F recovery and selective-pack backup; validate commercial identity/trial feasibility and decide D-7/D-9 when due; approve any hosting deviation/tool additions/stretch SLOs after cost review; assign owners and re-estimate the roadmap. No such decision is approved by this review.
 
-Revision history: 8 December 2026 — v1.1-reviewed-draft, repository validation of uploaded v1.0-draft against the pinned main baseline; documentation PR for founder review.
+Revision history: 8 December 2026 — v1.1-reviewed-draft, repository validation of uploaded v1.0-draft against the pinned main baseline; documentation PR for founder review. 14 December 2026 — added top status note referencing `ADR-0007`/`ADR-0008`/`ADR-0010` and merged `main` progress through `ca49426` (#79, Room v15) without altering the 8 December baseline sections.

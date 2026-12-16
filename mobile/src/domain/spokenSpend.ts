@@ -62,7 +62,12 @@ const FILLER =
 
 /** Reads a spoken spend: "Spent 200 on tea by UPI", "ചായയ്ക്ക് 30 രൂപ". */
 export function parseSpokenSpend(text: string): SpokenSpend {
-  const q = text.toLowerCase().replace(/\s+/g, ' ').trim();
+  const q = text
+    .normalize('NFC')
+    .replace(/[൦-൯]/g, d => String(d.charCodeAt(0) - 0x0d66))
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
   const amountPaise = amountIn(q);
   const category = CATEGORY_WORDS.find(([, re]) => re.test(q))?.[0] ?? null;
   const bucket = /\bfrom (my )?(save|savings)\b/.test(q)

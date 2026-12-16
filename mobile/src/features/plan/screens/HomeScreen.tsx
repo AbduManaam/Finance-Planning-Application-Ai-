@@ -1,23 +1,28 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { type ScrollView, StyleSheet, View } from 'react-native';
 import { useLanguage, useStrings } from '../../../i18n';
 import {
   AppText,
   Button,
   Card,
   Chip,
+  MintBottomNav,
+  MintHeader,
+  MintRow,
   Screen,
   Sheet,
   TextField,
   formatRupees,
   parseRupees,
-  radius,
   spacing,
-  useColors,
 } from '../../../ui';
 import { BucketList } from '../components/BucketList';
 import { GoalCheckCard } from '../components/GoalCheckCard';
 import { GoalDates } from '../components/GoalDates';
+import { GoalRoadmapSheet } from '../components/GoalRoadmapSheet';
+import { HomeActions } from '../components/HomeActions';
+import { HomeCalendar } from '../components/HomeCalendar';
+import { HomeOverview } from '../components/HomeOverview';
 import { PlanProblem } from '../components/PlanProblem';
 import { SalaryConfirmSheet } from '../components/SalaryConfirmSheet';
 import { VoiceListeningSheet } from '../components/VoiceListeningSheet';
@@ -38,10 +43,12 @@ import {
   type SpokenSpend,
 } from '../hooks/useVoiceSpend';
 import {
+  INVEST_COUNTS,
   usePlan,
   versionRule,
   type Afford,
   type Allocation,
+  type GoalSimulation,
   type PlanVersion,
 } from '../hooks/usePlan';
 
@@ -80,6 +87,17 @@ export function HomeScreen({
   onReview,
   onAsk,
   onScanPay,
+  onReceipts,
+  onInsights,
+  onNotifications,
+  onMore,
+  onActivity,
+  onOpenSpend,
+  onCalendar,
+  onBills,
+  onStreak,
+  onNavPlan,
+  onNavGoals,
   setup = [],
   onFinish,
   sms,
@@ -89,6 +107,24 @@ export function HomeScreen({
 }: {
   /** Shows a Settings button at the top when given. */
   onSettings?: () => void;
+  /** Opens Notification / Alert preferences from the Mint header bell. */
+  onNotifications?: () => void;
+  /** Opens More tools hub from the Mint header overflow button. */
+  onMore?: () => void;
+  /** Opens full Mint Activity screen (#13). */
+  onActivity?: () => void;
+  /** Opens Mint Transaction detail (#14) when tapping a spend. */
+  onOpenSpend?: (spend: Spend) => void;
+  /** Opens Mint Cash-flow calendar (#19). */
+  onCalendar?: () => void;
+  /** Opens Mint Bills & EMIs (#20). */
+  onBills?: () => void;
+  /** Opens Mint Budget streak (#21). */
+  onStreak?: () => void;
+  /** Opens Mint Plan overview (#22). */
+  onNavPlan?: () => void;
+  /** Opens Mint Goals overview (#36). */
+  onNavGoals?: () => void;
   /** Opens the rule list to change the plan (FR-45). */
   onChangePlan?: () => void;
   /** Opens Change plan directly to a suggested rule (FR-17). */
@@ -107,6 +143,15 @@ export function HomeScreen({
   onAsk?: () => void;
   /** Opens Scan & Pay (FR-68). */
   onScanPay?: () => void;
+  /** Opens Bills & receipts vault, optionally linked to one spend (FR-106, M13). */
+  onReceipts?: (opts?: {
+    spendId?: number;
+    prefillTitle?: string;
+    prefillAmountPaise?: number;
+    prefillCategory?: string | null;
+  }) => void;
+  /** Opens Insights & forecast (M15). */
+  onInsights?: () => void;
   /** Skipped onboarding steps to finish (FR-79). */
   setup?: SetupItem[];
   onFinish?: (item: SetupItem) => void;
@@ -120,14 +165,13 @@ export function HomeScreen({
   onState?: (home: HomeState) => void;
 } = {}): React.JSX.Element {
   const s = useStrings();
-  const colors = useColors();
-  const language = useLanguage();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const anchors = useRef({ plan: 0, activity: 0, goals: 0 });
   const plan = usePlan();
   const home = useHome();
   const goalCheck = useGoalCheck(
     home.rule && home.rule.id !== 'zero' ? home.rule : null,
   );
-  const voice = useVoiceSpend(speech);
   const [adding, setAdding] = useState(false);
   // What was heard; a new one opens a fresh, filled-in sheet (FR-26).
   const [heard, setHeard] = useState<{ n: number; spend: SpokenSpend } | null>(
@@ -135,10 +179,38 @@ export function HomeScreen({
   );
   const [last, setLast] = useState<Afford | null>(null);
   const [salaryMode, setSalaryMode] = useState<'start' | 'adjust' | null>(null);
+  const [roadmapIndex, setRoadmapIndex] = useState<number | null>(null);
+  const [roadmapSim, setRoadmapSim] = useState<GoalSimulation | null>(null);
+  const [roadmapLoading, setRoadmapLoading] = useState(false);
+  const [roadmapFailed, setRoadmapFailed] = useState(false);
   const [savingsFailed, setSavingsFailed] = useState(false);
   const [cancelNote, setCancelNote] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const { reload } = home;
+  const { reload, loadGoalRoadmap } = home;
+  const roadmapOpen = roadmapIndex !== null;
+  useEffect(() => {
+    if (!roadmapOpen) {
+      return;
+    }
+    let alive = true;
+    setRoadmapLoading(true);
+    setRoadmapFailed(false);
+    loadGoalRoadmap().then(res => {
+      if (!alive) {
+        return;
+      }
+      setRoadmapLoading(false);
+      if (res === null) {
+        setRoadmapSim(null);
+        setRoadmapFailed(true);
+      } else {
+        setRoadmapSim(res);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [roadmapOpen, loadGoalRoadmap]);
   useEffect(() => {
     if (refresh > 0) {
       reload();
@@ -252,67 +324,74 @@ export function HomeScreen({
     return rule ? ruleName(s, rule) : v.rule;
   };
 
+  const jumpTo = (y: number) => scroll.current?.scrollTo({ y, animated: true });
+  const dates = home.cycle
+    ? `${dayLabel(home.cycle.start)} – ${dayLabel(home.cycle.end)}`
+    : month;
   return (
     <Screen
       testID="home"
-      title={s.home.hello}
-      subtitle={`${month} · ${ruleName(s, home.rule)}`}
+      scrollRef={scroll}
+      flushFooter
+      header={
+        <MintHeader
+          brand
+          title={s.appName}
+          onNotifications={onNotifications}
+          onMore={onMore}
+        />
+      }
+      footer={
+        <MintBottomNav
+          active="home"
+          onHome={() => jumpTo(0)}
+          onPlan={onNavPlan ?? (() => jumpTo(anchors.current.plan))}
+          onAsk={onAsk}
+          onGoals={
+            onNavGoals ??
+            (home.goalDates.length
+              ? () => jumpTo(anchors.current.goals)
+              : onEditGoal)
+          }
+          labels={{
+            home: s.home.dashboard,
+            plan: s.home.planTab,
+            ask: s.ask.open,
+            goals: s.home.goalsTab,
+          }}
+          testIDs={{
+            home: 'home-top',
+            plan: 'home-plan',
+            ask: 'open-ask',
+            goals: 'home-goals',
+          }}
+        />
+      }
     >
       {onSettings ? (
-        <Button
-          testID="open-settings"
-          variant="text"
-          label={`⚙ ${s.home.settings}`}
-          onPress={onSettings}
-          style={styles.settings}
-        />
-      ) : null}
-      {onFinish && setup.length > 0 ? (
-        <Card testID="finish-setup" style={styles.setup}>
-          <AppText variant="titleMedium" accessibilityRole="header">
-            {s.home.finishSetup}
-          </AppText>
-          {setup.map(item => (
-            <Button
-              key={item}
-              testID={`finish-${item}`}
-              variant="secondary"
-              label={s.home.setupItems[item]}
-              onPress={() => onFinish(item)}
-            />
-          ))}
-        </Card>
-      ) : null}
-      {onReview && home.reviewDue ? (
-        <Card testID="review-due" style={styles.setup}>
-          <AppText variant="titleMedium">
-            {s.monthEnd.reviewReady(
-              s.goal.monthsLong[Number(home.reviewDue.split('-')[1]) - 1],
-            )}
-          </AppText>
+        <View style={styles.brandRow}>
+          <View />
           <Button
-            testID="open-review"
-            variant="secondary"
-            label={s.monthEnd.openReview}
-            onPress={onReview}
+            testID="open-settings"
+            variant="text"
+            label={s.home.settings}
+            onPress={onSettings}
+            style={styles.settings}
           />
-        </Card>
+        </View>
       ) : null}
-      {home.salary !== 'none' && home.nextPayDay ? (
-        <Card testID="salary-card" style={styles.setup}>
-          <AppText variant="bodyLarge">
-            {home.salary === 'late'
-              ? s.home.salaryLate(dayLabel(home.nextPayDay))
-              : s.home.salaryEarly(dayLabel(home.nextPayDay))}
-          </AppText>
-          <Button
-            testID="start-month"
-            variant="secondary"
-            label={s.home.startMonth}
-            onPress={() => setSalaryMode('start')}
-          />
-        </Card>
-      ) : null}
+      <View style={styles.intro}>
+        <AppText
+          variant="headlineMedium"
+          accessibilityRole="header"
+          style={styles.greeting}
+        >
+          {s.home.hello}
+        </AppText>
+        <AppText variant="bodyMedium" color="onSurfaceVariant">
+          {dates} · {ruleName(s, home.rule)}
+        </AppText>
+      </View>
       {shortfallGap > 0 ? (
         <Card testID="home-shortfall-banner" style={styles.setup}>
           <AppText variant="titleMedium" color="error">
@@ -341,47 +420,32 @@ export function HomeScreen({
           </View>
         </Card>
       ) : null}
-      {sms && sms.pending > 0 ? (
-        <Card testID="sms-to-sort" style={styles.setup}>
-          <AppText variant="titleMedium">{s.sms.toSort(sms.pending)}</AppText>
-          <Button
-            testID="open-sms"
-            variant="secondary"
-            label={s.sms.sortNow}
-            onPress={sms.onOpen}
-          />
-        </Card>
-      ) : sms?.offerSetup ? (
-        <Card testID="sms-offer" style={styles.setup}>
-          <AppText variant="titleMedium">{s.sms.setupTitle}</AppText>
-          <AppText variant="bodyMedium" color="onSurfaceVariant">
-            {s.sms.homeCardBody}
-          </AppText>
-          <Button
-            testID="sms-set-up"
-            variant="secondary"
-            label={s.sms.setUp}
-            onPress={sms.onSetUp}
-          />
-        </Card>
-      ) : null}
-      <View style={[styles.hero, { backgroundColor: colors.primary }]}>
-        <AppText variant="labelMedium" color="onPrimary">
-          {s.home.safeToday}
-        </AppText>
-        <AppText testID="home-daily" variant="displaySmall" color="onPrimary">
-          {formatRupees(home.daily)}
-        </AppText>
-        <AppText testID="home-left" variant="bodyMedium" color="onPrimary">
-          {s.home.spendLeft(
-            formatRupees(home.spendLeft),
-            formatRupees(home.spendMonth),
-          )}
-        </AppText>
-        <AppText variant="labelMedium" color="onPrimary">
-          {s.home.daysLeft(home.daysLeft)}
-        </AppText>
-      </View>
+      <HomeOverview home={home} />
+      <HomeActions
+        items={[
+          {
+            icon: 'add',
+            label: s.home.addSpend,
+            id: 'add-spend',
+            onPress: () => {
+              setHeard(null);
+              setAdding(true);
+            },
+          },
+          {
+            icon: 'activity',
+            label: s.home.activity,
+            id: 'open-activity',
+            onPress: onActivity ?? (() => jumpTo(anchors.current.activity)),
+          },
+          {
+            icon: 'ask',
+            label: s.home.affordCheck,
+            id: 'open-afford',
+            onPress: onAsk,
+          },
+        ]}
+      />
       {last ? (
         <Card style={styles.card}>
           <AppText
@@ -433,81 +497,207 @@ export function HomeScreen({
           />
         </Card>
       ) : null}
-      <Button
-        testID="add-spend"
-        label={`+ ${s.home.addSpend}`}
-        onPress={() => {
-          setHeard(null);
+      <View
+        style={styles.brandRow}
+        onLayout={e => {
+          anchors.current.plan = e.nativeEvent.layout.y;
+        }}
+      >
+        <AppText variant="titleMedium" accessibilityRole="header">
+          {s.home.buckets}
+        </AppText>
+        {onChangePlan ? (
+          <Button
+            variant="text"
+            label={s.home.planTab + ' ›'}
+            onPress={onChangePlan}
+            testID="bucket-plan"
+          />
+        ) : null}
+      </View>
+      <BucketList
+        buckets={home.buckets}
+        rule={home.rule.id === 'zero' ? undefined : home.rule}
+      />
+      <VoiceEntry
+        speech={speech}
+        onDraft={spend => {
+          setHeard(h => ({ n: (h?.n ?? 0) + 1, spend }));
           setAdding(true);
         }}
       />
-      {voice.canListen ? (
-        <Button
-          testID="add-by-voice"
-          variant="secondary"
-          label={voice.listening ? s.home.listening : s.home.addByVoice}
-          disabled={voice.listening}
-          onPress={async () => {
-            const spend = await voice.listen(language);
-            if (spend !== null) {
-              setHeard(h => ({ n: (h?.n ?? 0) + 1, spend }));
-              setAdding(true);
-            }
-          }}
-        />
-      ) : null}
-      {voice.problem ? (
-        <View style={styles.card}>
-          <AppText
-            testID="voice-missed"
-            variant="bodyMedium"
-            color="onSurfaceVariant"
-          >
-            {s.home.voiceErrors[voice.problem]}
+      {onFinish && setup.length > 0 ? (
+        <Card testID="finish-setup" style={styles.setup}>
+          <AppText variant="titleMedium" accessibilityRole="header">
+            {s.home.finishSetup}
           </AppText>
-          {voice.problem === 'permission_denied' ? (
+          {setup.map(item => (
             <Button
-              testID="voice-open-settings"
+              key={item}
+              testID={`finish-${item}`}
               variant="secondary"
-              label={s.home.voiceOpenSettings}
-              onPress={voice.openSettings}
+              label={s.home.setupItems[item]}
+              onPress={() => onFinish(item)}
+            />
+          ))}
+        </Card>
+      ) : null}
+      {onReview && home.reviewDue ? (
+        <Card testID="review-due" style={styles.setup}>
+          <AppText variant="titleMedium">
+            {s.monthEnd.reviewReady(
+              s.goal.monthsLong[Number(home.reviewDue.split('-')[1]) - 1],
+            )}
+          </AppText>
+          <Button
+            testID="open-review"
+            variant="secondary"
+            label={s.monthEnd.openReview}
+            onPress={onReview}
+          />
+        </Card>
+      ) : null}
+      {home.salary !== 'none' && home.nextPayDay ? (
+        <Card testID="salary-card" style={styles.setup}>
+          <AppText variant="bodyLarge">
+            {home.salary === 'late'
+              ? s.home.salaryLate(dayLabel(home.nextPayDay))
+              : s.home.salaryEarly(dayLabel(home.nextPayDay))}
+          </AppText>
+          <Button
+            testID="start-month"
+            variant="secondary"
+            label={s.home.startMonth}
+            onPress={() => setSalaryMode('start')}
+          />
+        </Card>
+      ) : null}
+      {sms && sms.pending > 0 ? (
+        <Card testID="sms-to-sort" style={styles.setup}>
+          <AppText variant="titleMedium">{s.sms.toSort(sms.pending)}</AppText>
+          <Button
+            testID="open-sms"
+            variant="secondary"
+            label={s.sms.sortNow}
+            onPress={sms.onOpen}
+          />
+        </Card>
+      ) : sms?.offerSetup ? (
+        <Card testID="sms-offer" style={styles.setup}>
+          <AppText variant="titleMedium">{s.sms.setupTitle}</AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.sms.homeCardBody}
+          </AppText>
+          <Button
+            testID="sms-set-up"
+            variant="secondary"
+            label={s.sms.setUp}
+            onPress={sms.onSetUp}
+          />
+        </Card>
+      ) : null}
+      <HomeCalendar home={home} />
+      {onCalendar || onBills || onStreak ? (
+        <Card style={styles.card}>
+          {onCalendar ? (
+            <MintRow
+              testID="home-open-calendar"
+              icon="calendar"
+              label={s.mint.calendarScreen.title}
+              detail={s.mint.moreTools.calendarSub}
+              onPress={onCalendar}
+              divider={Boolean(onBills || onStreak)}
             />
           ) : null}
-        </View>
+          {onBills ? (
+            <MintRow
+              testID="home-open-bills"
+              icon="list"
+              label={s.mint.billsScreen.title}
+              detail={s.mint.billsScreen.subtitle}
+              amount={formatRupees(home.monthlyFixed ?? 0)}
+              onPress={onBills}
+              divider={Boolean(onStreak)}
+            />
+          ) : null}
+          {onStreak ? (
+            <MintRow
+              testID="home-open-streak"
+              icon="check"
+              label={s.mint.streakScreen.title}
+              detail={s.mint.streakScreen.subtitle}
+              onPress={onStreak}
+              divider={false}
+            />
+          ) : null}
+        </Card>
       ) : null}
-      {onAsk ? (
-        <Button
-          testID="open-ask"
-          variant="secondary"
-          label={s.ask.open}
-          onPress={onAsk}
-        />
-      ) : null}
-      {onScanPay ? (
-        <Button
-          testID="open-scan-pay"
-          variant="secondary"
-          label={s.scanPay.open}
-          onPress={onScanPay}
-        />
-      ) : null}
-      <AppText variant="titleMedium">{s.home.recent}</AppText>
+      <View style={styles.tools}>
+        {onScanPay ? (
+          <Button
+            testID="open-scan-pay"
+            style={styles.tool}
+            variant="secondary"
+            label={s.scanPay.open}
+            onPress={onScanPay}
+          />
+        ) : null}
+        {onReceipts ? (
+          <Button
+            testID="open-receipts"
+            style={styles.tool}
+            variant="secondary"
+            label={s.receipts.open}
+            onPress={() => onReceipts()}
+          />
+        ) : null}
+        {onInsights ? (
+          <Button
+            testID="open-insights"
+            style={styles.tool}
+            variant="secondary"
+            label={s.insights.open}
+            onPress={onInsights}
+          />
+        ) : null}
+      </View>
+      <View
+        onLayout={e => {
+          anchors.current.activity = e.nativeEvent.layout.y;
+        }}
+      >
+        <AppText variant="titleMedium" accessibilityRole="header">
+          {s.home.recent}
+        </AppText>
+      </View>
       {home.spends.length === 0 ? (
         <AppText variant="bodyMedium" color="onSurfaceVariant">
           {s.home.noSpends}
         </AppText>
       ) : (
-        <Card style={styles.card}>
+        <View style={styles.card}>
           {home.spends.map(sp => (
-            <SpendRow key={sp.id} spend={sp} onRemove={home.remove} />
+            <SpendRow
+              key={sp.id}
+              spend={sp}
+              dateLabel={dayLabel(sp.spentOn)}
+              onOpen={onOpenSpend ? () => onOpenSpend(sp) : undefined}
+              onRemove={home.remove}
+              onAttachReceipt={
+                onReceipts
+                  ? () =>
+                      onReceipts({
+                        spendId: sp.id,
+                        prefillTitle: sp.note ?? sp.category ?? sp.bucketName,
+                        prefillAmountPaise: sp.amountPaise,
+                        prefillCategory: sp.category,
+                      })
+                  : undefined
+              }
+            />
           ))}
-        </Card>
+        </View>
       )}
-      <AppText variant="titleMedium">{s.home.yourPlan}</AppText>
-      <BucketList
-        buckets={home.buckets}
-        rule={home.rule.id === 'zero' ? undefined : home.rule}
-      />
       {plan.scheduled ? (
         <Card testID="scheduled-change" style={styles.setup}>
           <AppText variant="titleMedium">{s.change.scheduledTitle}</AppText>
@@ -572,14 +762,22 @@ export function HomeScreen({
         />
       ) : null}
       {home.goalDates.length > 0 ? (
-        <>
+        <View
+          style={styles.card}
+          onLayout={e => {
+            anchors.current.goals = e.nativeEvent.layout.y;
+          }}
+        >
           <GoalDates
             goals={plan.goals.map(g => ({
+              id: g.id,
               name: g.name,
               targetPaise: g.targetPaise,
+              savedPaise: g.savedPaise,
             }))}
             dates={home.goalDates}
             perMonth={home.goalsPerMonth}
+            onSelectGoal={index => setRoadmapIndex(index)}
           />
           <GoalCheckCard
             checks={goalCheck.checks}
@@ -599,7 +797,7 @@ export function HomeScreen({
             onEditCustom={onCustom}
             onEditGoal={onEditGoal}
           />
-        </>
+        </View>
       ) : null}
       {plan.history.length > 1 ? (
         <>
@@ -641,15 +839,6 @@ export function HomeScreen({
           return ok;
         }}
       />
-      {voice.listening ? (
-        <VoiceListeningSheet
-          visible
-          hint={s.home.listening}
-          partial={voice.partial}
-          onStop={voice.stop}
-          onCancel={voice.cancel}
-        />
-      ) : null}
       <SalaryConfirmSheet
         visible={salaryMode !== null}
         title={
@@ -686,6 +875,25 @@ export function HomeScreen({
         onEditFixedCosts={onEditFixedCosts}
         onEditIncome={onEditIncome}
       />
+      <GoalRoadmapSheet
+        visible={roadmapIndex !== null}
+        goals={plan.goals.map(g => ({
+          id: g.id,
+          name: g.name,
+          targetPaise: g.targetPaise,
+          savedPaise: g.savedPaise,
+        }))}
+        dates={home.goalDates}
+        selectedIndex={roadmapIndex ?? 0}
+        onSelectIndex={index => setRoadmapIndex(index)}
+        simulation={roadmapSim}
+        loading={roadmapLoading}
+        failed={roadmapFailed}
+        schedule={home.goalSchedule?.schedule ?? []}
+        fullFirstCycleAssumed={home.goalSchedule?.fullFirstCycleAssumed ?? true}
+        investCounts={INVEST_COUNTS}
+        onClose={() => setRoadmapIndex(null)}
+      />
     </Screen>
   );
 }
@@ -693,10 +901,16 @@ export function HomeScreen({
 /** What a saved spend shows: the note, else its category, else its bucket. */
 function SpendRow({
   spend,
+  dateLabel,
+  onOpen,
   onRemove,
+  onAttachReceipt,
 }: {
   spend: Spend;
+  dateLabel: string;
+  onOpen?: () => void;
   onRemove: (id: number) => Promise<void>;
+  onAttachReceipt?: () => void;
 }): React.JSX.Element {
   const s = useStrings();
   const category = isCategory(spend.category)
@@ -708,30 +922,55 @@ function SpendRow({
   const what = spend.note ?? category ?? spend.bucketName;
   const amount = formatRupees(spend.amountPaise);
   const details = [
-    spend.bucketName,
+    dateLabel,
+    what === spend.bucketName ? null : spend.bucketName,
     category && spend.note ? category : null,
     method,
   ]
     .filter(Boolean)
     .join(' · ');
   return (
-    <View testID={`spend-${spend.id}`} style={styles.row}>
-      <View style={styles.rowText}>
-        <AppText variant="bodyLarge">{what}</AppText>
-        <AppText variant="labelMedium" color="onSurfaceVariant">
-          {details}
+    <Card testID={`spend-${spend.id}`} style={styles.spendEntry}>
+      <View testID={`spend-heading-${spend.id}`} style={styles.spendHeading}>
+        <AppText variant="titleMedium" style={styles.spendTitle}>
+          {what}
+        </AppText>
+        <AppText variant="titleMedium" style={styles.spendAmount}>
+          − {amount}
         </AppText>
       </View>
-      <AppText variant="bodyLarge">− {amount}</AppText>
-      <Button
-        testID={`remove-spend-${spend.id}`}
-        variant="text"
-        label="✕"
-        accessibilityLabel={s.home.removeLabel(what, amount)}
-        onPress={() => onRemove(spend.id)}
-        style={styles.remove}
-      />
-    </View>
+      <AppText variant="bodyMedium" color="onSurfaceVariant">
+        {details}
+      </AppText>
+      <View style={styles.spendActions}>
+        {onOpen ? (
+          <Button
+            testID={`open-spend-${spend.id}`}
+            variant="text"
+            label={s.home.activity}
+            onPress={onOpen}
+            style={styles.spendAction}
+          />
+        ) : null}
+        {onAttachReceipt ? (
+          <Button
+            testID={`attach-receipt-${spend.id}`}
+            variant="secondary"
+            label={s.receipts.attachHint}
+            onPress={onAttachReceipt}
+            style={styles.spendAction}
+          />
+        ) : null}
+        <Button
+          testID={`remove-spend-${spend.id}`}
+          variant="text"
+          label={s.home.remove}
+          accessibilityLabel={s.home.removeLabel(what, amount)}
+          onPress={() => onRemove(spend.id)}
+          style={styles.spendAction}
+        />
+      </View>
+    </Card>
   );
 }
 
@@ -926,22 +1165,110 @@ function SpendSheet({
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  setup: { gap: spacing.sm },
-  hero: {
-    borderRadius: radius.lg,
-    padding: spacing.xl,
-    gap: spacing.xs,
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    alignItems: 'center',
   },
-  card: { gap: spacing.sm },
-  row: {
+  setup: { gap: spacing.sm },
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brandText: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5 },
+  intro: { gap: spacing.xs, marginBottom: spacing.xs },
+  greeting: {
+    fontSize: 26,
+    lineHeight: 33,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tool: { flexGrow: 1, flexBasis: 145 },
+  card: { gap: spacing.sm },
+  spendEntry: { gap: spacing.xs },
+  spendHeading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
     gap: spacing.sm,
   },
-  rowText: { flex: 1 },
-  remove: { minHeight: 32 },
+  spendTitle: { flexGrow: 1, flexBasis: 138, flexShrink: 1 },
+  spendAmount: { marginLeft: 'auto', flexShrink: 1, textAlign: 'right' },
+  spendActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  spendAction: { minHeight: 44, paddingHorizontal: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   preview: { gap: spacing.xs },
   settings: { alignSelf: 'flex-end', minHeight: 32 },
 });
+
+// Keep partial speech updates local instead of rerendering Home and its ledger.
+function VoiceEntry({
+  speech,
+  onDraft,
+}: {
+  speech?: Speech;
+  onDraft: (spend: SpokenSpend) => void;
+}) {
+  const voice = useVoiceSpend(speech);
+  const language = useLanguage();
+  const s = useStrings();
+  if (!voice.canListen) return null;
+  return (
+    <View style={styles.card}>
+      <Button
+        testID="add-by-voice"
+        variant="secondary"
+        label={voice.listening ? s.home.listening : s.home.addByVoice}
+        disabled={voice.listening}
+        onPress={async () => {
+          const spend = await voice.listen(
+            language === 'ml' ? 'auto-ml' : 'auto-en',
+          );
+          if (spend !== null) {
+            onDraft(spend);
+          }
+        }}
+      />
+      {voice.problem ? (
+        <View style={styles.card}>
+          <AppText
+            testID="voice-missed"
+            variant="bodyMedium"
+            color="onSurfaceVariant"
+          >
+            {s.home.voiceErrors[voice.problem]}
+          </AppText>
+          {voice.problem === 'permission_denied' ? (
+            <Button
+              testID="voice-open-settings"
+              variant="secondary"
+              label={s.home.voiceOpenSettings}
+              onPress={voice.openSettings}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {voice.listening ? (
+        <VoiceListeningSheet
+          visible
+          hint={s.home.voiceExample}
+          partial={voice.partial}
+          onStop={voice.stop}
+          onCancel={voice.cancel}
+        />
+      ) : null}
+    </View>
+  );
+}

@@ -26,9 +26,17 @@ import {
   type Allocation,
   type CycleIncomeResult,
   type GoalDate,
+  type GoalSimulation,
   type Kind,
   type Rule,
 } from './usePlan';
+
+/** Forecast schedule used to explain per-month goal allocations. */
+export interface GoalSchedulePlan {
+  start: string;
+  schedule: { from: string; amount: number }[];
+  fullFirstCycleAssumed: boolean;
+}
 
 /** What the Add spend sheet sends (FR-25, FR-26). Money is integer paise. */
 export interface NewSpend {
@@ -68,10 +76,16 @@ export interface HomeState {
   cashWallet: CashWallet | null;
   goalDates: GoalDate[];
   goalsPerMonth: number;
+  /** Exact schedule and first-cycle assumption behind `goalDates`. */
+  goalSchedule: GoalSchedulePlan | null;
+  /** Loads projected per-month goal allocations from the Go engine without modifying saved balances. */
+  loadGoalRoadmap(): Promise<GoalSimulation | null>;
   /** Days in the whole pay month, from its pay date (a change right now). */
   daysInCycle: number;
   /** Expected monthly income from `income_sources` (never overwritten by cycle actuals). */
   expectedSalary: number;
+  /** Monthly reserve supplied by the same engine result as the active plan. */
+  monthlyFixed: number | null;
   /** Fixed-cost shortfall covered on this cycle via "Use your own savings" (FR-40). */
   shortfall: number;
   /** This cycle's saved spends, newest first. */
@@ -122,6 +136,7 @@ export function useHome(): HomeState {
       | 'startMonth'
       | 'adjustCycleIncome'
       | 'previewCycleIncome'
+      | 'loadGoalRoadmap'
       | 'reload'
     >
   >({
@@ -137,9 +152,11 @@ export function useHome(): HomeState {
     cashWallet: null,
     daysInCycle: plan.days,
     expectedSalary: 0,
+    monthlyFixed: null,
     shortfall: 0,
     goalDates: [],
     goalsPerMonth: 0,
+    goalSchedule: null,
     spends: [],
     cycle: null,
     nextPayDay: null,
@@ -255,7 +272,9 @@ export function useHome(): HomeState {
       let spendMonth = 0;
       let goalDates: GoalDate[] = [];
       let goalsPerMonth = 0;
+      let goalSchedule: GoalSchedulePlan | null = null;
       let shortfall = 0;
+      let monthlyFixed = base?.monthlyFixed ?? null;
       let rule: Rule;
       if (saved.kind === 'rule') {
         if (hasCycleIncomeAdjustment) {
@@ -277,6 +296,7 @@ export function useHome(): HomeState {
           spendMonth = adj.value.totals.spend;
           goalsPerMonth = adj.value.goalsPerMonth;
           shortfall = adj.value.shortfall;
+          monthlyFixed = adj.value.monthlyFixed;
           if (goals.length > 0 && base !== null) {
             const usual = await math.summary(
               base.toPlan,
@@ -289,20 +309,31 @@ export function useHome(): HomeState {
             }
             if (usual.value.goalsPerMonth === goalsPerMonth) {
               goalDates = usual.value.goals;
+              goalSchedule = {
+                start: monthAfter(day, 0),
+                schedule: [{ from: monthAfter(day, 0), amount: goalsPerMonth }],
+                fullFirstCycleAssumed: false,
+              };
             } else {
+              const schedule = [
+                { from: monthAfter(day, 0), amount: goalsPerMonth },
+                {
+                  from: monthAfter(day, 1),
+                  amount: usual.value.goalsPerMonth,
+                },
+              ];
               const sim = await math.simulateGoals(
                 monthAfter(day, 0),
-                [
-                  { from: monthAfter(day, 0), amount: goalsPerMonth },
-                  {
-                    from: monthAfter(day, 1),
-                    amount: usual.value.goalsPerMonth,
-                  },
-                ],
+                schedule,
                 goals,
               );
               if (sim !== null) {
                 goalDates = sim;
+                goalSchedule = {
+                  start: monthAfter(day, 0),
+                  schedule,
+                  fullFirstCycleAssumed: false,
+                };
               }
             }
           }
@@ -316,6 +347,13 @@ export function useHome(): HomeState {
           spendMonth = r.value.totals.spend;
           goalDates = r.value.goals;
           goalsPerMonth = r.value.goalsPerMonth;
+          if (goals.length > 0) {
+            goalSchedule = {
+              start: monthAfter(day, 0),
+              schedule: [{ from: monthAfter(day, 0), amount: goalsPerMonth }],
+              fullFirstCycleAssumed: true,
+            };
+          }
         }
       } else {
         if (base === null && planError?.kind === 'shortfall') {
@@ -419,9 +457,11 @@ export function useHome(): HomeState {
           cashWallet,
           daysInCycle,
           expectedSalary: expectedIncome,
+          monthlyFixed,
           shortfall,
           goalDates,
           goalsPerMonth,
+          goalSchedule,
           spends,
           cycle,
           nextPayDay,
@@ -608,6 +648,18 @@ export function useHome(): HomeState {
     ],
   );
 
+  const loadGoalRoadmap =
+    useCallback(async (): Promise<GoalSimulation | null> => {
+      if (!state.goalSchedule || goals.length === 0) {
+        return null;
+      }
+      return math.simulateGoalsBreakdown(
+        state.goalSchedule.start,
+        state.goalSchedule.schedule,
+        goals,
+      );
+    }, [state.goalSchedule, goals, math]);
+
   const reload = useCallback(() => setVersion(v => v + 1), []);
 
   // One object per change of figures, so listeners (alerts) run only then.
@@ -620,6 +672,7 @@ export function useHome(): HomeState {
       startMonth,
       adjustCycleIncome,
       previewCycleIncome,
+      loadGoalRoadmap,
       reload,
     }),
     [
@@ -630,6 +683,7 @@ export function useHome(): HomeState {
       startMonth,
       adjustCycleIncome,
       previewCycleIncome,
+      loadGoalRoadmap,
       reload,
     ],
   );

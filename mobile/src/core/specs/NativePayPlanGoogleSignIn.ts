@@ -20,8 +20,9 @@ export interface GoogleSignInResult {
  * PayPlanGoogleSignInModule.
  */
 export interface Spec extends TurboModule {
+  isPreview(): boolean;
   signIn(serverClientId: string): Promise<GoogleSignInResult>;
 }
 
-// Not enforcing: tests and hosts without the module fall back to the gateway they wrap.
+// The picker is unavailable on hosts without this module.
 export default TurboModuleRegistry.get<Spec>('PayPlanGoogleSignIn');

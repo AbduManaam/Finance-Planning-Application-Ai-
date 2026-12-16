@@ -9,8 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import app.payplan.core.data.db.DatabaseHolder
 import app.payplan.core.data.profile.LocalProfileRepository
 import app.payplan.core.data.sms.SmsDirection
@@ -110,7 +110,7 @@ class SmsNotifier(
             PendingIntent.getActivity(
                 context,
                 0,
-                Intent(Intent.ACTION_VIEW, Uri.parse(REVIEW_URL)).setPackage(context.packageName),
+                Intent(Intent.ACTION_VIEW, REVIEW_URL.toUri()).setPackage(context.packageName),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         return Notification

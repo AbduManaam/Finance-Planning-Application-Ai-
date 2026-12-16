@@ -13,7 +13,7 @@
     <string name="sms_reversal_title">%1$s payment reversed</string>
     <string name="sms_reversal_text">Remove the spend you added for it?</string>
     <string name="sms_action_dont_track">Don\'t track</string>
-    <string name="sms_summary_title">%1$d bank SMS to sort</string>
+    <string name="sms_summary_title">Bank messages to sort (%1$d)</string>
     <string name="sms_summary_text">Tap to add them to your plan</string>
     <string name="sms_public_title">PayPlan: a bank SMS to sort</string>
 </resources>
