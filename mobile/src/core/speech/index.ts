@@ -2,7 +2,9 @@ import { Linking, PermissionsAndroid } from 'react-native';
 import NativePayPlanSpeech from '../specs/NativePayPlanSpeech';
 import type { Language } from '../store';
 
+export type SpeechLanguage = Language | 'auto-en' | 'auto-ml';
 export type SpeechProblem =
+  | 'language'
   | 'permission_denied'
   | 'no_speech'
   | 'network'
@@ -22,7 +24,7 @@ export interface Speech {
    * Asks for microphone permission first. Resolves to recognised text, or
    * null when cancelled. Throws [SpeechError] on permission/mic/network failures.
    */
-  listen(language: Language): Promise<string | null>;
+  listen(language: SpeechLanguage): Promise<string | null>;
   stopListening(): void;
   cancelListening?(): void;
   onPartial?(listener: (text: string) => void): () => void;
@@ -32,8 +34,10 @@ export interface Speech {
 }
 
 const native = NativePayPlanSpeech;
+let requestId = 0;
 
 const PROBLEMS: readonly SpeechProblem[] = [
+  'language',
   'permission_denied',
   'no_speech',
   'network',
@@ -53,9 +57,12 @@ export const speech: Speech = {
     if (native == null) {
       throw new SpeechError('unavailable');
     }
+    const id = ++requestId;
     const granted = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-    );
+    ).catch(() => PermissionsAndroid.RESULTS.DENIED);
+    // A cancelled permission prompt must never start a microphone later.
+    if (id !== requestId) return null;
     if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
       throw new SpeechError('permission_denied');
     }
@@ -65,8 +72,14 @@ export const speech: Speech = {
       throw new SpeechError(toProblem((e as { code?: unknown } | null)?.code));
     }
   },
-  stopListening: () => native?.stopListening(),
-  cancelListening: () => native?.cancelListening(),
+  stopListening: () => {
+    requestId++;
+    native?.stopListening();
+  },
+  cancelListening: () => {
+    requestId++;
+    native?.cancelListening();
+  },
   onPartial: listener => {
     const sub = native?.onPartial?.(listener);
     return () => sub?.remove();

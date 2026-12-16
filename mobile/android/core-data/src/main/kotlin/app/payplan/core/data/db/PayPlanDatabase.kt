@@ -202,5 +202,28 @@ abstract class PayPlanDatabase : RoomDatabase() {
                 wrapper = KeystoreKeyWrapper(),
                 databaseFile = context.getDatabasePath(fileName),
             )
+
+        /** Closes the DB, deletes SQLCipher files and removes the Keystore KEK (FR-5, DPDP Act). */
+        @WorkerThread
+        fun wipeAll(context: Context) {
+            val appContext = context.applicationContext
+            synchronized(this) {
+                val previous = instance
+                instance = null
+                previous?.close()
+                val database = appContext.getDatabasePath(FILE_NAME)
+                if (database.exists()) check(appContext.deleteDatabase(FILE_NAME))
+                check(!database.exists())
+                for (suffix in listOf("-wal", "-shm", "-journal")) {
+                    val sidecar = File(database.path + suffix)
+                    check(!sidecar.exists() || sidecar.delete())
+                }
+                for (suffix in listOf(".key.tmp", ".key")) {
+                    val key = File(appContext.noBackupFilesDir, FILE_NAME + suffix)
+                    check(!key.exists() || key.delete())
+                }
+                KeystoreKeyWrapper.deleteAlias()
+            }
+        }
     }
 }

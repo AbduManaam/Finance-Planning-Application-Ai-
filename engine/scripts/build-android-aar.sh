@@ -12,8 +12,10 @@ OUT="$REPO_DIR/app/payplan/payplan-engine/$VERSION"
 
 mkdir -p "$OUT"
 cd "$ENGINE_DIR"
+# NDK r27 defaults to 4 KB. Align the native library for 16 KB Android devices too.
 gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 26 \
-  -javapkg app.payplan.engine -trimpath -ldflags="-s -w" \
+  -javapkg app.payplan.engine -trimpath \
+  -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384,-z,common-page-size=16384" \
   -o "$OUT/payplan-engine-$VERSION.aar" ./mobile
 
 cat > "$OUT/payplan-engine-$VERSION.pom" <<POM

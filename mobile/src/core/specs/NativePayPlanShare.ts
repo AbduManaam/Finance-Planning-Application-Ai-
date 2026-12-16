@@ -16,6 +16,17 @@ export interface Spec extends TurboModule {
     fileName: string,
     chooserTitle: string,
   ): Promise<boolean>;
+  /** Writes a UTF-8 CSV export (FR-5) to cache and shares it via FileProvider. */
+  shareWorkbook(
+    workbookJson: string,
+    fileName: string,
+    chooserTitle: string,
+  ): Promise<boolean>;
+  shareCsv(
+    csvText: string,
+    fileName: string,
+    chooserTitle: string,
+  ): Promise<boolean>;
 }
 
 /** Null where the module is not built in (tests, older app builds). */

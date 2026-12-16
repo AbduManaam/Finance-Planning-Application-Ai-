@@ -1,13 +1,15 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useStrings } from '../../../i18n';
-import { AppText, Card, formatRupees, spacing } from '../../../ui';
+import { AppText, Button, Card, formatRupees, spacing } from '../../../ui';
 import type { GoalDate } from '../hooks/usePlan';
 import { monthLabel } from './text';
 
 export interface GoalLine {
+  id?: number;
   name: string;
   targetPaise: number;
+  savedPaise?: number;
 }
 
 /** Where savings go, in priority order, and when each goal is ready (FR-20). */
@@ -15,10 +17,12 @@ export function GoalDates({
   goals,
   dates,
   perMonth,
+  onSelectGoal,
 }: {
   goals: GoalLine[];
   dates: GoalDate[];
   perMonth: number;
+  onSelectGoal?: (goalIndex: number) => void;
 }): React.JSX.Element | null {
   const s = useStrings();
   if (goals.length === 0) {
@@ -40,8 +44,8 @@ export function GoalDates({
             : d.reachable
             ? monthLabel(s, d.readyBy)
             : s.plan.notWithinYears;
-          return (
-            <View key={`${g.name}-${i}`} style={styles.row}>
+          const rowContent = (
+            <View style={styles.row}>
               <AppText variant="labelLarge" color="onSurfaceVariant">
                 {i + 1}
               </AppText>
@@ -65,7 +69,29 @@ export function GoalDates({
               </View>
             </View>
           );
+          if (!onSelectGoal) {
+            return <View key={`${g.id ?? g.name}-${i}`}>{rowContent}</View>;
+          }
+          return (
+            <Pressable
+              key={`${g.id ?? g.name}-${i}`}
+              testID={`goal-roadmap-row-${i}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${g.name}, ${when}`}
+              onPress={() => onSelectGoal(i)}
+            >
+              {rowContent}
+            </Pressable>
+          );
         })}
+        {onSelectGoal ? (
+          <Button
+            testID="goal-roadmap-open"
+            variant="text"
+            label={s.goalRoadmap.openButton}
+            onPress={() => onSelectGoal(0)}
+          />
+        ) : null}
       </Card>
     </View>
   );

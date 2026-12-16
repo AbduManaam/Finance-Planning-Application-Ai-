@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useStrings } from '../../../i18n';
-import { AppText, Button, Card, Screen, spacing } from '../../../ui';
+import {
+  AppText,
+  Button,
+  Card,
+  MintBottomNav,
+  MintHeader,
+  Screen,
+  spacing,
+} from '../../../ui';
 import {
   SmsItemCard,
   useDayLabel,
@@ -28,6 +36,12 @@ export function SmsReviewScreen({
   onStartMonth,
   onConfirmSalary,
   onBack,
+  onNotifications,
+  onMore,
+  onNavHome,
+  onNavPlan,
+  onNavAsk,
+  onNavGoals,
 }: {
   /** The plan's buckets as Home shows them. */
   buckets: SmsBucket[];
@@ -37,6 +51,12 @@ export function SmsReviewScreen({
   onStartMonth: () => Promise<boolean>;
   onConfirmSalary?: (amountPaise: number, clear: () => void) => void;
   onBack: () => void;
+  onNotifications?: () => void;
+  onMore?: () => void;
+  onNavHome?: () => void;
+  onNavPlan?: () => void;
+  onNavAsk?: () => void;
+  onNavGoals?: () => void;
 }): React.JSX.Element {
   const s = useStrings();
   const inbox = useSmsInbox();
@@ -54,6 +74,7 @@ export function SmsReviewScreen({
       if (
         ok &&
         a.kind === 'income' &&
+        (inbox.monthStart === null || item.sentOn >= inbox.monthStart) &&
         incomes.find(i => i.id === a.incomeSourceId)?.salary
       ) {
         setSalaryIn(item.amountPaise);
@@ -64,7 +85,36 @@ export function SmsReviewScreen({
   };
 
   return (
-    <Screen testID="sms-review" title={s.sms.reviewTitle} onBack={onBack}>
+    <Screen
+      testID="sms-review"
+      header={
+        <MintHeader
+          title={s.appName}
+          onBack={onBack}
+          onNotifications={onNotifications}
+          onMore={onMore}
+        />
+      }
+      title={s.sms.reviewTitle}
+      flushFooter
+      footer={
+        onNavHome ? (
+          <MintBottomNav
+            active="home"
+            onHome={onNavHome}
+            onPlan={onNavPlan}
+            onAsk={onNavAsk}
+            onGoals={onNavGoals}
+            labels={{
+              home: s.home.dashboard,
+              plan: s.home.planTab,
+              ask: s.ask.open,
+              goals: s.home.goalsTab,
+            }}
+          />
+        ) : undefined
+      }
+    >
       {salaryIn !== null && salaryDue ? (
         <Card testID="sms-salary" style={styles.card}>
           <AppText variant="bodyLarge">{s.sms.salaryIn}</AppText>

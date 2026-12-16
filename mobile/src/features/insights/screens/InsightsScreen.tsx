@@ -140,6 +140,9 @@ export function InsightsScreen({
                         {formatRupees(cat.current)} ({cat.sharePct}%)
                       </AppText>
                     </View>
+                    <AppText variant="bodyMedium" color="onSurfaceVariant">
+                      {s.insights.previous(formatRupees(cat.previous))}
+                    </AppText>
                     <View
                       style={[
                         styles.track,
@@ -152,7 +155,7 @@ export function InsightsScreen({
                           {
                             width: `${Math.min(
                               100,
-                              Math.max(2, cat.sharePct),
+                              Math.max(0, cat.sharePct),
                             )}%`,
                             backgroundColor: colors.primary,
                           },
@@ -194,6 +197,10 @@ export function InsightsScreen({
 
           <Card testID="insights-forecast" style={styles.card}>
             <AppText variant="titleMedium">{s.insights.forecastTitle}</AppText>
+            <AppText variant="bodyMedium">{s.insights.planned}</AppText>
+            {r.forecast.some(pt => pt.atPreviousPace !== undefined) ? (
+              <AppText variant="bodyMedium">{s.insights.scenario}</AppText>
+            ) : null}
             {r.forecast.map(pt => (
               <View
                 key={pt.month}
@@ -206,6 +213,11 @@ export function InsightsScreen({
                     {formatRupees(pt.projectedSavings)}
                   </AppText>
                 </View>
+                {pt.atPreviousPace !== undefined ? (
+                  <AppText testID={`pace-${pt.month}`} variant="bodyMedium">
+                    {s.insights.pace(formatRupees(pt.atPreviousPace))}
+                  </AppText>
+                ) : null}
                 <View
                   style={[
                     styles.track,
@@ -216,7 +228,7 @@ export function InsightsScreen({
                     style={[
                       styles.fill,
                       {
-                        width: `${Math.min(100, Math.max(4, pt.progressPct))}%`,
+                        width: `${Math.min(100, Math.max(0, pt.progressPct))}%`,
                         backgroundColor: colors.primary,
                       },
                     ]}

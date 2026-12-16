@@ -61,5 +61,11 @@ class KeystoreKeyWrapper(
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
         private const val KEY_BITS = 256
+
+        fun deleteAlias(alias: String = DEFAULT_ALIAS) {
+            val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (store.containsAlias(alias)) store.deleteEntry(alias)
+            check(!store.containsAlias(alias))
+        }
     }
 }

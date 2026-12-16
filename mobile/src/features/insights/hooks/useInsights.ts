@@ -81,6 +81,11 @@ export function useInsights(
         spendBudget: planContext.spendBudget,
         currentSpends: curSpends,
         previousSpends: prevSpends,
+        previousCycleComplete:
+          !!prevCycle &&
+          !prevCycle.partial &&
+          prevEnd === addDays(start, -1) &&
+          !cycle?.partial,
         forecastMonths: 6,
         goals,
       });

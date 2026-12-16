@@ -19,6 +19,7 @@ import {
   useColors,
   type FontChoice,
 } from '../../../ui';
+import { LocalDataActions } from './LocalDataActions';
 import { DEFAULT_DAILY_FLOOR_PAISE, useSettings } from '../hooks/useSettings';
 
 export interface SettingsScreenProps {
@@ -37,6 +38,25 @@ export interface SettingsScreenProps {
   onSms?: () => void;
   /** Opens Alerts and quiet hours (FR-44). */
   onAlerts?: () => void;
+  /** Opens Mint Daily floor screen (#66). */
+  onFloorScreen?: () => void;
+  /** Opens Mint Ignored SMS rules screen (#68). */
+  onIgnoredRules?: () => void;
+  /** Opens Mint Widget preview screen (#69). */
+  onWidget?: () => void;
+  /** Opens Mint App lock settings screen (#70). */
+  onAppLock?: () => void;
+  /** Opens Mint Backup status screen (#72). */
+  onBackup?: () => void;
+  /** Opens Mint Privacy & data controls (#73). */
+  onPrivacyData?: () => void;
+  /** Opens Mint Erase phone data screen (#74). */
+  onDeleteAccount?: () => void;
+  /** Opens Mint Support screen (#75). */
+  onSupport?: () => void;
+  /** Opens DEV-only 75-screen Mint reviewer. */
+  onDebugScreens?: () => void;
+  onErased?: () => void;
 }
 
 /** Settings: language (FR-4), font, plan inputs, app lock (FR-3), alerts (FR-44) and bank SMS tracking (FR-27). */
@@ -49,6 +69,16 @@ export function SettingsScreen({
   onGoals,
   onSms,
   onAlerts,
+  onFloorScreen,
+  onIgnoredRules,
+  onWidget,
+  onAppLock,
+  onBackup,
+  onPrivacyData,
+  onDeleteAccount,
+  onSupport,
+  onDebugScreens,
+  onErased,
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -205,6 +235,82 @@ export function SettingsScreen({
         />
       ) : null}
 
+      {onFloorScreen ? (
+        <NavRow
+          testID="open-floor-screen"
+          title={s.mint.floorScreen.title}
+          body={s.mint.floorScreen.subtitle}
+          onPress={onFloorScreen}
+        />
+      ) : null}
+      {onIgnoredRules ? (
+        <NavRow
+          testID="open-ignored-rules"
+          title={s.mint.ignoredScreen.title}
+          body={s.mint.ignoredScreen.subtitle}
+          onPress={onIgnoredRules}
+        />
+      ) : null}
+      {onWidget ? (
+        <NavRow
+          testID="open-widget-preview"
+          title={s.mint.widgetScreen.title}
+          body={s.mint.widgetScreen.subtitle}
+          onPress={onWidget}
+        />
+      ) : null}
+      {onAppLock ? (
+        <NavRow
+          testID="open-app-lock-screen"
+          title={s.mint.lockScreen.title}
+          body={s.mint.lockScreen.subtitle}
+          onPress={onAppLock}
+        />
+      ) : null}
+      {onBackup ? (
+        <NavRow
+          testID="open-backup-screen"
+          title={s.mint.backupScreen.title}
+          body={s.mint.backupScreen.subtitle}
+          onPress={onBackup}
+        />
+      ) : null}
+      {onPrivacyData ? (
+        <NavRow
+          testID="open-privacy-data"
+          title={s.mint.privacyScreen.title}
+          body={s.mint.privacyScreen.subtitle}
+          onPress={onPrivacyData}
+        />
+      ) : null}
+      {onDeleteAccount ? (
+        <NavRow
+          testID="open-delete-account"
+          title={s.mint.deleteScreen.title}
+          body={s.mint.deleteScreen.subtitle}
+          onPress={onDeleteAccount}
+        />
+      ) : null}
+      {onSupport ? (
+        <NavRow
+          testID="open-support"
+          title={s.mint.supportScreen.title}
+          body={s.mint.supportScreen.subtitle}
+          onPress={onSupport}
+        />
+      ) : null}
+      {__DEV__ && onDebugScreens ? (
+        <NavRow
+          testID="open-debug-screens"
+          title={s.mint.debugScreen.title}
+          body={s.mint.debugScreen.subtitle}
+          onPress={onDebugScreens}
+        />
+      ) : null}
+
+      {onErased && settings.loaded && !settings.busy ? (
+        <LocalDataActions onErased={onErased} />
+      ) : null}
       {settings.failed ? (
         <AppText variant="bodyMedium" color="error">
           {s.common.somethingWrong}

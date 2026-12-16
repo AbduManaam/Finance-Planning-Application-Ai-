@@ -36,22 +36,27 @@ import {
 } from '../../../domain/plan';
 
 export type { PlanVersion } from '../../../core/store';
-export type {
-  Afford,
-  Allocation,
-  BonusChoice,
-  CycleIncomeKind,
-  CycleIncomeResult,
-  GoalDate,
-  Kind,
-  Period,
-  PlanBase,
-  PlanError,
-  Rule,
-  RuleId,
-  RuleSummary,
-  SpendStatus,
-  Verdict,
+export {
+  INVEST_COUNTS,
+  monthOf,
+  type Afford,
+  type Allocation,
+  type BonusChoice,
+  type CycleIncomeKind,
+  type CycleIncomeResult,
+  type GoalDate,
+  type GoalMonthAllocation,
+  type GoalSimMonth,
+  type GoalSimulation,
+  type Kind,
+  type Period,
+  type PlanBase,
+  type PlanError,
+  type Rule,
+  type RuleId,
+  type RuleSummary,
+  type SpendStatus,
+  type Verdict,
 } from '../../../domain/plan';
 
 /** One rule card on the list. Every amount comes from the engine. */

@@ -168,6 +168,7 @@ test('renders Go engine spending trends, recurring charges and 6-month forecast'
 
   expect(has(tree, 'insights-summary')).toBe(true);
   expect(has(tree, 'insights-delta')).toBe(true);
+  expect(has(tree, 'pace-2027-06')).toBe(true);
   expect(has(tree, 'insight-cat-food')).toBe(true);
   expect(has(tree, 'insight-rec-Netflix')).toBe(true);
   expect(has(tree, 'insight-forecast-2027-01')).toBe(true);

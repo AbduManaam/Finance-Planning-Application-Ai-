@@ -46,3 +46,34 @@ export const smsDevice: SmsDevice = {
   catchUp: () => NativePayPlanSms.catchUp(),
   clearNotifications: () => NativePayPlanSms.clearNotifications(),
 };
+
+export type HistoryDays = 30 | 60 | 90;
+
+export interface BankHistoryItem {
+  id: string;
+  date: string;
+  amountPaise: number;
+  direction: 'debit' | 'credit';
+  atm: boolean;
+  who: string;
+  account: string;
+}
+
+export interface BankHistory {
+  scanned: number;
+  other: number;
+  ignored: number;
+  duplicates: number;
+  items: BankHistoryItem[];
+}
+
+export async function previewHistory(days: HistoryDays): Promise<BankHistory> {
+  return JSON.parse(await NativePayPlanSms.previewHistory(days));
+}
+
+export function confirmHistory(
+  days: HistoryDays,
+  ids: string[],
+): Promise<number> {
+  return NativePayPlanSms.confirmHistory(days, JSON.stringify(ids));
+}

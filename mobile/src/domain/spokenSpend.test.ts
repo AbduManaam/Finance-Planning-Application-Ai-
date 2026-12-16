@@ -85,3 +85,10 @@ test('nothing is guessed: no amount stays empty, an unknown item has no category
     paymentMethod: null,
   });
 });
+
+test('native Malayalam digits are recognised without transliterating the note', () => {
+  expect(parseSpokenSpend('ചായയ്ക്ക് ൩൦ രൂപ')).toMatchObject({
+    amountPaise: 3000,
+    note: 'ചായയ്ക്ക്',
+  });
+});

@@ -25,6 +25,7 @@ export interface RecurringSpend {
 export interface ForecastPoint {
   month: string;
   projectedSavings: number;
+  atPreviousPace?: number;
   progressPct: number;
 }
 
@@ -55,12 +56,14 @@ export interface InsightsQuery {
   spendBudget: number;
   currentSpends: Spend[];
   previousSpends: Spend[];
+  previousCycleComplete: boolean;
   forecastMonths?: number;
   goals: Goal[];
 }
 
 function toEngineSpends(spends: Spend[]): Json {
   return spends.map(s => ({
+    ...(s.bucketKind === 'spend' ? {} : { outsideSpend: true }),
     amount: s.amountPaise,
     category: s.category ?? 'other',
     merchant: s.note ?? '',
@@ -79,6 +82,7 @@ export async function fetchInsights(
     spendBudget: query.spendBudget,
     currentSpends: toEngineSpends(query.currentSpends),
     previousSpends: toEngineSpends(query.previousSpends),
+    previousCycleComplete: query.previousCycleComplete,
     forecastMonths: query.forecastMonths ?? 6,
     goals: query.goals.map(g => ({
       name: g.name,

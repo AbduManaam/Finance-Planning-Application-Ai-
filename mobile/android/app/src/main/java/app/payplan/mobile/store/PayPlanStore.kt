@@ -58,6 +58,7 @@ class PayPlanStore(
     private val scans: ScanPayments,
     private val receipts: ReceiptRepository,
     private val zone: ZoneId,
+    private val wipeAccount: suspend () -> Unit,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     suspend fun call(
@@ -363,6 +364,11 @@ class PayPlanStore(
             "sms.deleteRule" to h { r ->
                 sms.deleteRule(r.requiredLong("id"))
                 null
+            },
+            // In-app Delete Account / Erase All Data (FR-5, DPDP Act)
+            "account.deleteAll" to h { _ ->
+                wipeAccount()
+                true
             },
             // Receipts & bills (FR-106, M13)
             "receipts.list" to h { r ->

@@ -6,6 +6,8 @@ import { radius, sizes, spacing, useColors } from '../theme';
 import { AppText } from './AppText';
 
 export interface ScreenProps {
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
+  header?: React.ReactNode;
   title?: string;
   subtitle?: string;
   /** Shows "Step n of total" and a progress bar. */
@@ -13,17 +15,21 @@ export interface ScreenProps {
   onBack?: () => void;
   /** Pinned under the scrolling content, e.g. the Next button. */
   footer?: React.ReactNode;
+  flushFooter?: boolean;
   children?: React.ReactNode;
   testID?: string;
 }
 
-/** Page frame: safe area, back arrow, step progress, title, scroll body, footer. */
+/** Page frame: safe area, sticky header, step progress, scroll body, footer. */
 export function Screen({
+  scrollRef,
+  header,
   title,
   subtitle,
   step,
   onBack,
   footer,
+  flushFooter = false,
   children,
   testID,
 }: ScreenProps): React.JSX.Element {
@@ -34,7 +40,8 @@ export function Screen({
       testID={testID}
       style={[styles.fill, { backgroundColor: colors.background }]}
     >
-      {onBack || step ? (
+      {header}
+      {!header && (onBack || step) ? (
         <View style={styles.top}>
           {onBack ? (
             <Pressable
@@ -75,6 +82,7 @@ export function Screen({
         </View>
       ) : null}
       <ScrollView
+        ref={scrollRef}
         style={styles.fill}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}
@@ -91,7 +99,11 @@ export function Screen({
         ) : null}
         <View style={styles.content}>{children}</View>
       </ScrollView>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? (
+        <View style={flushFooter ? styles.flushFooter : styles.footer}>
+          {footer}
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -114,11 +126,18 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   bar: { borderRadius: radius.pill },
-  body: { padding: spacing.xl, gap: spacing.sm },
+  body: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.sm,
+  },
   content: { marginTop: spacing.lg, gap: spacing.md },
   footer: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
     gap: spacing.sm,
+  },
+  flushFooter: {
+    paddingBottom: spacing.xs,
   },
 });

@@ -26,6 +26,16 @@ export interface Sharer {
     fileName: string,
     chooserTitle: string,
   ): Promise<boolean>;
+  workbook(
+    workbookJson: string,
+    fileName: string,
+    chooserTitle: string,
+  ): Promise<boolean>;
+  csv(
+    csvText: string,
+    fileName: string,
+    chooserTitle: string,
+  ): Promise<boolean>;
 }
 
 /** The phone's share sheet. */
@@ -40,4 +50,12 @@ export const phoneSharer: Sharer = {
       : native
           .sharePdf(JSON.stringify(report), fileName, chooserTitle)
           .catch(() => false),
+  workbook: (json, file, title) =>
+    native == null
+      ? Promise.resolve(false)
+      : native.shareWorkbook(json, file, title).catch(() => false),
+  csv: (csvText, fileName, chooserTitle) =>
+    native == null
+      ? Promise.resolve(false)
+      : native.shareCsv(csvText, fileName, chooserTitle).catch(() => false),
 };

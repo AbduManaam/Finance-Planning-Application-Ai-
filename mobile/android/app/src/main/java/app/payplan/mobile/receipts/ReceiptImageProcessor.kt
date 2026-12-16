@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import androidx.core.graphics.scale
+import app.payplan.core.data.receipts.NewReceipt
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -73,22 +75,33 @@ internal object ReceiptImageProcessor {
         destDir: File = receiptsDir(context),
     ): StoredReceiptFile {
         destDir.mkdirs()
-        val bitmap = decodeScaledBitmap(context, uri)
+        var bitmap = decodeScaledBitmap(context, uri)
+        val out = File(destDir, "receipt-${UUID.randomUUID()}.jpg")
+        var saved = false
         try {
-            val outFile = File(destDir, "receipt-${UUID.randomUUID()}.jpg")
-            outFile.outputStream().use { stream ->
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, stream)) {
-                    throw IOException("could not compress receipt photo")
+            while (true) {
+                for (quality in listOf(JPEG_QUALITY, 68, 55)) {
+                    out.outputStream().use { stream ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)) {
+                            throw IOException("could not compress receipt photo")
+                        }
+                    }
+                    val size = out.length()
+                    if (size in 1L..NewReceipt.MAX_BYTES) {
+                        saved = true
+                        return StoredReceiptFile(out.absolutePath, size, bitmap.width, bitmap.height)
+                    }
                 }
+                val edge = max(bitmap.width, bitmap.height)
+                if (edge <= 480) throw IOException("receipt exceeds size limit")
+                val (w, h) = scaledSize(bitmap.width, bitmap.height, max(480, edge * 3 / 4))
+                val smaller = bitmap.scale(w, h, filter = true)
+                bitmap.recycle()
+                bitmap = smaller
             }
-            return StoredReceiptFile(
-                filePath = outFile.absolutePath,
-                fileSizeBytes = outFile.length(),
-                width = bitmap.width,
-                height = bitmap.height,
-            )
         } finally {
             bitmap.recycle()
+            if (!saved) out.delete()
         }
     }
 
@@ -122,7 +135,7 @@ internal object ReceiptImageProcessor {
             return sampled
         }
         val exact = scaledSize(sampled.width, sampled.height)
-        val scaled = Bitmap.createScaledBitmap(sampled, exact.first, exact.second, true)
+        val scaled = sampled.scale(exact.first, exact.second, filter = true)
         if (scaled !== sampled) sampled.recycle()
         return scaled
     }

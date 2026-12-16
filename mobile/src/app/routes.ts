@@ -6,9 +6,18 @@ import type {
 import type { OtpRequest } from '../features/auth/hooks/useSignIn';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 import type { PlanChoice } from '../features/plan/hooks/useChangePlan';
+import type { DatedGoalCheck } from '../features/plan/hooks/useGoalCheck';
+import type {
+  NewSpend,
+  PaymentMethod,
+  Spend,
+} from '../features/plan/hooks/useHome';
+import type { Afford } from '../features/plan/hooks/usePlan';
+import type { TimingChoice } from '../features/plan/screens/ChangeTimingScreen';
 
 /** Every screen the app can show, with its parameters. */
 export type Route =
+  | { name: 'welcome' }
   | { name: 'signIn' }
   | { name: 'otp'; phone: string; request: OtpRequest }
   | { name: 'language' }
@@ -19,6 +28,7 @@ export type Route =
   | { name: 'fixed' }
   | { name: 'goal' }
   | { name: 'payer' }
+  | { name: 'permissions' }
   | { name: 'settings' }
   | { name: 'setupAge' }
   | { name: 'setupOccupation' }
@@ -28,21 +38,36 @@ export type Route =
   | { name: 'smsSetup' }
   | { name: 'smsSettings' }
   | { name: 'alerts' }
+  | { name: 'floor' }
+  | { name: 'ignoredRules' }
+  | { name: 'widget' }
+  | { name: 'appLock' }
+  | { name: 'lockPreview' }
+  | { name: 'backup' }
+  | { name: 'privacyData' }
+  | { name: 'deleteAccount' }
+  | { name: 'support' }
+  | { name: 'debugScreens' }
   | PlanRoute;
 
 /** The plan screens, which share one PlanProvider. */
 export type PlanRoute =
+  | { name: 'ruleSetup' }
   | { name: 'rules' }
   | { name: 'ruleDetail'; key: string }
   | { name: 'custom'; shares?: [number, number, number] }
   | { name: 'zero' }
   | { name: 'planReady'; chosen: ChosenPlan }
-  | { name: 'changePlan'; choice: PlanChoice }
+  | { name: 'changePlan'; choice: PlanChoice; timing?: TimingChoice }
+  | { name: 'changeTiming' }
+  | { name: 'planOverview' }
+  | { name: 'planHistory' }
   | { name: 'monthEnd' }
   | { name: 'smsReview' }
   | { name: 'ask' }
+  | { name: 'affordResult'; pricePaise: number; afford: Afford }
   | { name: 'scanPay' }
-  | { name: 'insights' }
+  | { name: 'scanCheck' }
   | {
       name: 'receipts';
       spendId?: number;
@@ -50,6 +75,42 @@ export type PlanRoute =
       prefillAmountPaise?: number;
       prefillCategory?: string | null;
     }
+  | { name: 'insights' }
+  | { name: 'forecast' }
+  | { name: 'subscriptions' }
+  | { name: 'activity' }
+  | { name: 'transactionDetail'; spend: Spend }
+  | {
+      name: 'addExpense';
+      initialAmountPaise?: number | null;
+      initialNote?: string | null;
+      initialCategory?: string | null;
+      initialMethod?: PaymentMethod | null;
+    }
+  | { name: 'voiceEntry' }
+  | { name: 'expenseConfirm'; spend: NewSpend; preview: Afford | null }
+  | { name: 'calendar' }
+  | { name: 'bills' }
+  | { name: 'streak' }
+  | { name: 'goalsOverview' }
+  | { name: 'goalDetail'; goalId?: number }
+  | { name: 'goalCheck' }
+  | { name: 'goalPreview'; check?: DatedGoalCheck | null }
+  | { name: 'moreTools' }
+  | { name: 'reports' }
+  | { name: 'reportDetail'; monthLabel?: string }
+  | { name: 'splitBills' }
+  | { name: 'packs' }
+  | { name: 'packDetail' }
+  | { name: 'packBudget' }
+  | { name: 'packPayments' }
+  | { name: 'packVendors' }
+  | { name: 'packContributions' }
+  | { name: 'packChecklist' }
+  | { name: 'packWhatIf' }
+  | { name: 'pricing' }
+  | { name: 'plusDetails' }
+  | { name: 'quickAsk' }
   | { name: 'home' };
 
 export type OnboardingStepName =
@@ -119,18 +180,53 @@ export type RootStackParamList = {
 } & { plan: NavigatorScreenParams<PlanStackParamList> | undefined };
 
 const PLAN_ROUTES: ReadonlySet<string> = new Set<PlanRoute['name']>([
+  'ruleSetup',
   'rules',
   'ruleDetail',
   'custom',
   'zero',
   'planReady',
   'changePlan',
+  'changeTiming',
+  'planOverview',
+  'planHistory',
   'monthEnd',
   'smsReview',
   'ask',
+  'affordResult',
   'scanPay',
-  'insights',
+  'scanCheck',
   'receipts',
+  'insights',
+  'forecast',
+  'subscriptions',
+  'activity',
+  'transactionDetail',
+  'addExpense',
+  'voiceEntry',
+  'expenseConfirm',
+  'calendar',
+  'bills',
+  'streak',
+  'goalsOverview',
+  'goalDetail',
+  'goalCheck',
+  'goalPreview',
+  'moreTools',
+  'reports',
+  'reportDetail',
+  'splitBills',
+  'packs',
+  'packDetail',
+  'packBudget',
+  'packPayments',
+  'packVendors',
+  'packContributions',
+  'packChecklist',
+  'packWhatIf',
+  'pricing',
+  'plusDetails',
+  'quickAsk',
   'home',
 ]);
 

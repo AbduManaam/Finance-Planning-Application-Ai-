@@ -21,8 +21,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
 import { onStoreChanged, store, StoreError } from '../core/store';
 import { OtpScreen } from '../features/auth/screens/OtpScreen';
+import { Alert } from 'react-native';
 import { SignInScreen } from '../features/auth/screens/SignInScreen';
 import { useAppLock } from '../features/lock';
+import { AppLockScreen } from '../features/lock/screens/AppLockScreen';
 import { LockScreen } from '../features/lock/screens/LockScreen';
 import {
   OnboardingProvider,
@@ -37,28 +39,78 @@ import { FontScreen } from '../features/onboarding/screens/FontScreen';
 import { LanguageScreen } from '../features/onboarding/screens/LanguageScreen';
 import { OccupationScreen } from '../features/onboarding/screens/OccupationScreen';
 import { PayerScreen } from '../features/onboarding/screens/PayerScreen';
+import { PermissionsScreen } from '../features/onboarding/screens/PermissionsScreen';
+import { WelcomeScreen } from '../features/onboarding/screens/WelcomeScreen';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 import { SalaryConfirmSheet } from '../features/plan/components/SalaryConfirmSheet';
 import { useFinishSetup } from '../features/plan/hooks/useFinishSetup';
 import { PlanProvider } from '../features/plan/hooks/usePlan';
+import { ActivityScreen } from '../features/plan/screens/ActivityScreen';
+import { AddExpenseScreen } from '../features/plan/screens/AddExpenseScreen';
+import { AffordResultScreen } from '../features/plan/screens/AffordResultScreen';
+import { BillsScreen } from '../features/plan/screens/BillsScreen';
+import { CalendarScreen } from '../features/plan/screens/CalendarScreen';
 import { ChangePlanScreen } from '../features/plan/screens/ChangePlanScreen';
+import { ChangeTimingScreen } from '../features/plan/screens/ChangeTimingScreen';
 import { CustomSplitScreen } from '../features/plan/screens/CustomSplitScreen';
+import { ExpenseConfirmScreen } from '../features/plan/screens/ExpenseConfirmScreen';
+import { GoalCheckScreen } from '../features/plan/screens/GoalCheckScreen';
+import { GoalDetailScreen } from '../features/plan/screens/GoalDetailScreen';
+import { GoalPreviewScreen } from '../features/plan/screens/GoalPreviewScreen';
+import { GoalsOverviewScreen } from '../features/plan/screens/GoalsOverviewScreen';
 import { HomeScreen } from '../features/plan/screens/HomeScreen';
 import { AskScreen } from '../features/plan/screens/AskScreen';
 import { MonthEndScreen } from '../features/plan/screens/MonthEndScreen';
+import { PlanHistoryScreen } from '../features/plan/screens/PlanHistoryScreen';
+import { PlanOverviewScreen } from '../features/plan/screens/PlanOverviewScreen';
 import { PlanReadyScreen } from '../features/plan/screens/PlanReadyScreen';
 import { RuleDetailScreen } from '../features/plan/screens/RuleDetailScreen';
 import { RuleListScreen } from '../features/plan/screens/RuleListScreen';
+import { RuleSetupScreen } from '../features/plan/screens/RuleSetupScreen';
+import { StreakScreen } from '../features/plan/screens/StreakScreen';
+import { TransactionDetailScreen } from '../features/plan/screens/TransactionDetailScreen';
+import { VoiceEntryScreen } from '../features/plan/screens/VoiceEntryScreen';
 import { ZeroBasedScreen } from '../features/plan/screens/ZeroBasedScreen';
+import { ScanCheckScreen } from '../features/scanpay/screens/ScanCheckScreen';
 import { ScanPayScreen } from '../features/scanpay/screens/ScanPayScreen';
-import { InsightsScreen } from '../features/insights/screens/InsightsScreen';
 import { ReceiptsScreen } from '../features/receipts/screens/ReceiptsScreen';
+import { ForecastScreen } from '../features/insights/screens/ForecastScreen';
+import { InsightsScreen } from '../features/insights/screens/InsightsScreen';
+import { SubscriptionsScreen } from '../features/insights/screens/SubscriptionsScreen';
+import { DeleteAccountScreen } from '../features/settings/screens/DeleteAccountScreen';
+import { FloorScreen } from '../features/settings/screens/FloorScreen';
+import { PrivacyDataScreen } from '../features/settings/screens/PrivacyDataScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
+import { WidgetPreviewScreen } from '../features/settings/screens/WidgetPreviewScreen';
+import { useAlertSettings } from '../features/alerts/hooks/useAlertSettings';
 import { AlertsScreen } from '../features/alerts/screens/AlertsScreen';
+import { IgnoredRulesScreen } from '../features/sms/screens/IgnoredRulesScreen';
+import { useSmsSetup } from '../features/sms/hooks/useSmsSetup';
 import { SmsReviewScreen } from '../features/sms/screens/SmsReviewScreen';
 import { SmsSettingsScreen } from '../features/sms/screens/SmsSettingsScreen';
 import { SmsSetupScreen } from '../features/sms/screens/SmsSetupScreen';
-import { useHome } from '../features/plan/hooks/useHome';
+import { BackupScreen } from '../features/tools/screens/BackupScreen';
+import { MoreToolsScreen } from '../features/tools/screens/MoreToolsScreen';
+import { PackBudgetScreen } from '../features/tools/screens/PackBudgetScreen';
+import { PackChecklistScreen } from '../features/tools/screens/PackChecklistScreen';
+import { PackContributionsScreen } from '../features/tools/screens/PackContributionsScreen';
+import { PackDetailScreen } from '../features/tools/screens/PackDetailScreen';
+import { PackPaymentsScreen } from '../features/tools/screens/PackPaymentsScreen';
+import { PacksScreen } from '../features/tools/screens/PacksScreen';
+import { PackVendorsScreen } from '../features/tools/screens/PackVendorsScreen';
+import { PackWhatIfScreen } from '../features/tools/screens/PackWhatIfScreen';
+import { PlusDetailsScreen } from '../features/tools/screens/PlusDetailsScreen';
+import { PricingScreen } from '../features/tools/screens/PricingScreen';
+import { QuickAskScreen } from '../features/tools/screens/QuickAskScreen';
+import { ReportDetailScreen } from '../features/tools/screens/ReportDetailScreen';
+import { ReportsScreen } from '../features/tools/screens/ReportsScreen';
+import { SplitBillsScreen } from '../features/tools/screens/SplitBillsScreen';
+import { SupportScreen } from '../features/tools/screens/SupportScreen';
+import { lock } from '../core/lock';
+import { DebugScreens } from './DebugScreens';
+import { homeWidget, syncHomeWidget } from '../core/widget';
+import { formatRupees } from '../ui';
+import { useHome, type HomeState } from '../features/plan/hooks/useHome';
 import { usePlan } from '../features/plan/hooks/usePlan';
 import { I18nProvider, en, useStrings, type Language } from '../i18n';
 import {
@@ -121,6 +173,8 @@ async function loadBoot(): Promise<Boot> {
   };
 }
 
+const AppData = React.createContext({ locked: true, reload: () => {} });
+
 function AppRoot(): React.JSX.Element {
   const engineOk = useMemo(() => {
     try {
@@ -157,6 +211,13 @@ function AppRoot(): React.JSX.Element {
       });
   }, []);
   useEffect(load, [load]);
+  const appData = useMemo(
+    () => ({ locked: appLockEnabled, reload: load }),
+    [appLockEnabled, load],
+  );
+  useEffect(() => {
+    if (appLockEnabled || boot === 'unavailable') homeWidget.clear();
+  }, [appLockEnabled, boot]);
 
   // The lock setting can change from Settings; follow it.
   useEffect(
@@ -207,69 +268,112 @@ function AppRoot(): React.JSX.Element {
             <DataUnavailable onRetry={load} />
           ) : (
             <Locked enabled={appLockEnabled}>
-              <OnboardingProvider>
-                <LanguageSetter.Provider value={setLanguage}>
-                  <FontSetter.Provider value={setFont}>
-                    <NavigationContainer
-                      ref={navigationRef}
-                      initialState={navigationState(boot.stack)}
-                    >
-                      <Root.Navigator screenOptions={{ headerShown: false }}>
-                        <Root.Screen name="signIn" component={SignInRoute} />
-                        <Root.Screen name="otp" component={OtpRoute} />
-                        <Root.Screen
-                          name="language"
-                          component={LanguageRoute}
-                        />
-                        <Root.Screen name="font" component={FontRoute} />
-                        <Root.Screen name="age" component={AgeRoute} />
-                        <Root.Screen
-                          name="occupation"
-                          component={OccupationRoute}
-                        />
-                        <Root.Screen name="income" component={IncomeRoute} />
-                        <Root.Screen name="fixed" component={FixedRoute} />
-                        <Root.Screen name="goal" component={GoalRoute} />
-                        <Root.Screen name="payer" component={PayerRoute} />
-                        <Root.Screen name="plan" component={PlanRoutes} />
-                        <Root.Screen
-                          name="settings"
-                          component={SettingsRoute}
-                        />
-                        <Root.Screen
-                          name="setupAge"
-                          component={SetupAgeRoute}
-                        />
-                        <Root.Screen
-                          name="setupOccupation"
-                          component={SetupOccupationRoute}
-                        />
-                        <Root.Screen
-                          name="setupIncome"
-                          component={SetupIncomeRoute}
-                        />
-                        <Root.Screen
-                          name="setupFixed"
-                          component={SetupFixedRoute}
-                        />
-                        <Root.Screen
-                          name="setupGoal"
-                          component={SetupGoalRoute}
-                        />
-                        <Root.Screen
-                          name="smsSetup"
-                          component={SmsSetupRoute}
-                        />
-                        <Root.Screen
-                          name="smsSettings"
-                          component={SmsSettingsRoute}
-                        />
-                        <Root.Screen name="alerts" component={AlertsRoute} />
-                      </Root.Navigator>
-                    </NavigationContainer>
-                  </FontSetter.Provider>
-                </LanguageSetter.Provider>
-              </OnboardingProvider>
+              <AppData.Provider value={appData}>
+                <OnboardingProvider>
+                  <LanguageSetter.Provider value={setLanguage}>
+                    <FontSetter.Provider value={setFont}>
+                      <NavigationContainer
+                        ref={navigationRef}
+                        initialState={navigationState(boot.stack)}
+                      >
+                        <Root.Navigator screenOptions={{ headerShown: false }}>
+                          <Root.Screen
+                            name="welcome"
+                            component={WelcomeRoute}
+                          />
+                          <Root.Screen name="signIn" component={SignInRoute} />
+                          <Root.Screen name="otp" component={OtpRoute} />
+                          <Root.Screen
+                            name="language"
+                            component={LanguageRoute}
+                          />
+                          <Root.Screen name="font" component={FontRoute} />
+                          <Root.Screen name="age" component={AgeRoute} />
+                          <Root.Screen
+                            name="occupation"
+                            component={OccupationRoute}
+                          />
+                          <Root.Screen name="income" component={IncomeRoute} />
+                          <Root.Screen name="fixed" component={FixedRoute} />
+                          <Root.Screen name="goal" component={GoalRoute} />
+                          <Root.Screen name="payer" component={PayerRoute} />
+                          <Root.Screen
+                            name="permissions"
+                            component={PermissionsRoute}
+                          />
+                          <Root.Screen name="plan" component={PlanRoutes} />
+                          <Root.Screen
+                            name="settings"
+                            component={SettingsRoute}
+                          />
+                          <Root.Screen name="floor" component={FloorRoute} />
+                          <Root.Screen
+                            name="ignoredRules"
+                            component={IgnoredRulesRoute}
+                          />
+                          <Root.Screen name="widget" component={WidgetRoute} />
+                          <Root.Screen
+                            name="appLock"
+                            component={AppLockRoute}
+                          />
+                          <Root.Screen
+                            name="lockPreview"
+                            component={LockPreviewRoute}
+                          />
+                          <Root.Screen name="backup" component={BackupRoute} />
+                          <Root.Screen
+                            name="privacyData"
+                            component={PrivacyDataRoute}
+                          />
+                          <Root.Screen
+                            name="deleteAccount"
+                            component={DeleteAccountRoute}
+                          />
+                          <Root.Screen
+                            name="support"
+                            component={SupportRoute}
+                          />
+                          {__DEV__ ? (
+                            <Root.Screen
+                              name="debugScreens"
+                              component={DebugScreensRoute}
+                            />
+                          ) : null}
+                          <Root.Screen
+                            name="setupAge"
+                            component={SetupAgeRoute}
+                          />
+                          <Root.Screen
+                            name="setupOccupation"
+                            component={SetupOccupationRoute}
+                          />
+                          <Root.Screen
+                            name="setupIncome"
+                            component={SetupIncomeRoute}
+                          />
+                          <Root.Screen
+                            name="setupFixed"
+                            component={SetupFixedRoute}
+                          />
+                          <Root.Screen
+                            name="setupGoal"
+                            component={SetupGoalRoute}
+                          />
+                          <Root.Screen
+                            name="smsSetup"
+                            component={SmsSetupRoute}
+                          />
+                          <Root.Screen
+                            name="smsSettings"
+                            component={SmsSettingsRoute}
+                          />
+                          <Root.Screen name="alerts" component={AlertsRoute} />
+                        </Root.Navigator>
+                      </NavigationContainer>
+                    </FontSetter.Provider>
+                  </LanguageSetter.Provider>
+                </OnboardingProvider>
+              </AppData.Provider>
             </Locked>
           )}
         </FontProvider>
@@ -328,6 +432,59 @@ function resetTo(
   name: 'language',
 ): void {
   navigation.reset({ index: 0, routes: [{ name }] });
+}
+
+function WelcomeRoute({ navigation }: RootProps<'welcome'>): React.JSX.Element {
+  return (
+    <WelcomeScreen
+      onGetStarted={() => navigation.push('language')}
+      onHaveAccount={() => navigation.push('signIn')}
+    />
+  );
+}
+
+function PermissionsRoute({
+  navigation,
+}: RootProps<'permissions'>): React.JSX.Element {
+  const sms = useSmsSetup();
+  const alerts = useAlertSettings(replanAlerts);
+  const { locked, reload } = React.useContext(AppData);
+  const s = useStrings();
+  const appLock = useAppLock(locked);
+  const toRules = useToRules(navigation);
+  const [lockOn, setLockOn] = useState(locked);
+
+  return (
+    <PermissionsScreen
+      smsEnabled={sms.enabled}
+      onToggleSms={next => {
+        if (next) {
+          sms.allow();
+        } else {
+          sms.turnOff();
+        }
+      }}
+      billsEnabled={alerts.settings.bills}
+      onToggleBills={() => alerts.toggle('bills')}
+      lockEnabled={lockOn}
+      lockAvailable={lock.isAvailable()}
+      onToggleLock={async next => {
+        if (next) {
+          const res = await appLock.enable(s.settings.confirmTitle);
+          if (res === 'enabled') {
+            setLockOn(true);
+            reload();
+          }
+        } else {
+          await appLock.disable();
+          setLockOn(false);
+          reload();
+        }
+      }}
+      onBack={navigation.goBack}
+      onContinue={toRules}
+    />
+  );
 }
 
 function SignInRoute({ navigation }: RootProps<'signIn'>): React.JSX.Element {
@@ -424,6 +581,7 @@ function SettingsRoute({
   const setFont = React.useContext(FontSetter);
   return (
     <SettingsScreen
+      onErased={React.useContext(AppData).reload}
       onLanguage={setLanguage}
       onFont={setFont}
       onBack={navigation.goBack}
@@ -432,8 +590,298 @@ function SettingsRoute({
       onGoals={() => navigation.push('setupGoal')}
       onSms={() => navigation.push('smsSettings')}
       onAlerts={() => navigation.push('alerts')}
+      onFloorScreen={() => navigation.push('floor')}
+      onIgnoredRules={() => navigation.push('ignoredRules')}
+      onWidget={() => navigation.push('widget')}
+      onAppLock={() => navigation.push('appLock')}
+      onBackup={() => navigation.push('backup')}
+      onPrivacyData={() => navigation.push('privacyData')}
+      onDeleteAccount={() => navigation.push('deleteAccount')}
+      onSupport={() => navigation.push('support')}
+      onDebugScreens={
+        __DEV__ ? () => navigation.push('debugScreens') : undefined
+      }
     />
   );
+}
+
+function FloorRoute({ navigation }: RootProps<'floor'>): React.JSX.Element {
+  return (
+    <FloorScreen
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function IgnoredRulesRoute({
+  navigation,
+}: RootProps<'ignoredRules'>): React.JSX.Element {
+  return (
+    <IgnoredRulesScreen
+      onReviewSms={() => navigation.navigate('plan', { screen: 'smsReview' })}
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function WidgetRoute({ navigation }: RootProps<'widget'>): React.JSX.Element {
+  return (
+    <WidgetPreviewScreen
+      dailyPaise={106500}
+      spendLeftPaise={2025000}
+      daysLeft={19}
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function AppLockRoute({ navigation }: RootProps<'appLock'>): React.JSX.Element {
+  const { locked, reload } = React.useContext(AppData);
+  return (
+    <AppLockScreen
+      lockEnabled={locked}
+      onLockChanged={() => reload()}
+      onPreviewLockScreen={() => navigation.push('lockPreview')}
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function LockPreviewRoute({
+  navigation,
+}: RootProps<'lockPreview'>): React.JSX.Element {
+  return <LockScreen onUnlock={navigation.goBack} />;
+}
+
+function BackupRoute({ navigation }: RootProps<'backup'>): React.JSX.Element {
+  return (
+    <BackupScreen
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function PrivacyDataRoute({
+  navigation,
+}: RootProps<'privacyData'>): React.JSX.Element {
+  return (
+    <PrivacyDataScreen
+      onExport={() => navigation.navigate('plan', { screen: 'reports' })}
+      onDelete={() => navigation.push('deleteAccount')}
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function DeleteAccountRoute({
+  navigation,
+}: RootProps<'deleteAccount'>): React.JSX.Element {
+  return (
+    <DeleteAccountScreen
+      onErased={React.useContext(AppData).reload}
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function SupportRoute({ navigation }: RootProps<'support'>): React.JSX.Element {
+  return (
+    <SupportScreen
+      onSmsReview={() => navigation.navigate('plan', { screen: 'smsReview' })}
+      onBackup={() => navigation.push('backup')}
+      onPrivacy={() => navigation.push('privacyData')}
+      onBack={navigation.goBack}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
+    />
+  );
+}
+
+function DebugScreensRoute({
+  navigation,
+}: RootProps<'debugScreens'>): React.JSX.Element {
+  const sampleSpend = {
+    id: 1,
+    amountPaise: 24000,
+    bucketName: 'Spend',
+    bucketKind: 'spend' as const,
+    category: 'food',
+    note: 'Masala dosa',
+    spentOn: '2026-12-16',
+    source: 'manual' as const,
+    paymentMethod: 'upi' as const,
+  };
+  const sampleAfford = {
+    verdict: 'ok' as const,
+    spendLeftAfter: 1785000,
+    dailyBefore: 106500,
+    dailyAfter: 94000,
+  };
+  const sampleNewSpend = {
+    amount: 24000,
+    bucket: {
+      name: 'Spend',
+      kind: 'spend' as const,
+    },
+    category: 'food',
+    note: 'Tea & snacks',
+    paymentMethod: 'upi' as const,
+  };
+  const open = (id: string) => {
+    switch (id) {
+      case 'welcome':
+      case 'signIn':
+      case 'language':
+      case 'font':
+      case 'age':
+      case 'occupation':
+      case 'income':
+      case 'fixed':
+      case 'goal':
+      case 'payer':
+      case 'permissions':
+      case 'settings':
+      case 'alerts':
+      case 'smsSettings':
+      case 'floor':
+      case 'ignoredRules':
+      case 'widget':
+      case 'appLock':
+      case 'lockPreview':
+      case 'backup':
+      case 'privacyData':
+      case 'deleteAccount':
+      case 'support':
+        navigation.navigate(id);
+        return;
+      case 'otp':
+        navigation.navigate('otp', {
+          phone: '9876543210',
+          request: { kind: 'verify' } as never,
+        });
+        return;
+      case 'incomesList':
+      case 'incomeEdit':
+        navigation.navigate('setupIncome');
+        return;
+      case 'fixedList':
+      case 'fixedEdit':
+        navigation.navigate('setupFixed');
+        return;
+      case 'goalEdit':
+        navigation.navigate('setupGoal');
+        return;
+      case 'ruleDetail':
+        navigation.navigate('plan', {
+          screen: 'ruleDetail',
+          params: { key: 'r75' },
+        });
+        return;
+      case 'setupReview':
+        navigation.navigate('plan', {
+          screen: 'planReady',
+          params: {
+            chosen: {
+              name: '75 / 15 / 10',
+              spend: { day: 106500, week: 745500, month: 2025000 },
+              goals: [],
+            },
+          },
+        });
+        return;
+      case 'changePlan':
+        navigation.navigate('plan', {
+          screen: 'changePlan',
+          params: {
+            choice: {
+              rule: { id: 'r75' },
+              name: '75 / 15 / 10',
+              splitJson: JSON.stringify({ id: 'r75' }),
+            },
+          },
+        });
+        return;
+      case 'transactionDetail':
+        navigation.navigate('plan', {
+          screen: 'transactionDetail',
+          params: { spend: sampleSpend },
+        });
+        return;
+      case 'expenseConfirm':
+        navigation.navigate('plan', {
+          screen: 'expenseConfirm',
+          params: { spend: sampleNewSpend, preview: sampleAfford },
+        });
+        return;
+      case 'affordResult':
+        navigation.navigate('plan', {
+          screen: 'affordResult',
+          params: { pricePaise: 240000, afford: sampleAfford },
+        });
+        return;
+      case 'goalDetail':
+      case 'goalPreview':
+      case 'addExpense':
+      case 'receipts':
+      case 'reportDetail':
+      case 'ruleSetup':
+      case 'home':
+      case 'activity':
+      case 'voiceEntry':
+      case 'smsReview':
+      case 'calendar':
+      case 'bills':
+      case 'streak':
+      case 'planOverview':
+      case 'rules':
+      case 'custom':
+      case 'zero':
+      case 'changeTiming':
+      case 'planHistory':
+      case 'monthEnd':
+      case 'goalsOverview':
+      case 'goalCheck':
+      case 'ask':
+      case 'moreTools':
+      case 'reports':
+      case 'insights':
+      case 'forecast':
+      case 'subscriptions':
+      case 'splitBills':
+      case 'packs':
+      case 'packDetail':
+      case 'packBudget':
+      case 'packPayments':
+      case 'packVendors':
+      case 'packContributions':
+      case 'packChecklist':
+      case 'packWhatIf':
+      case 'pricing':
+      case 'plusDetails':
+      case 'scanPay':
+      case 'scanCheck':
+      case 'quickAsk':
+        navigation.navigate('plan', { screen: id as never });
+        return;
+      default:
+        Alert.alert('Screen', id);
+    }
+  };
+  return <DebugScreens onOpen={open} onBack={navigation.goBack} />;
 }
 
 function AlertsRoute({ navigation }: RootProps<'alerts'>): React.JSX.Element {
@@ -460,10 +908,19 @@ function SmsSetupRoute({
 function SmsSettingsRoute({
   navigation,
 }: RootProps<'smsSettings'>): React.JSX.Element {
+  // Returning from the SMS disclosure must refresh permission and enable the import card.
+  const [revision, setRevision] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setRevision(value => value + 1);
+    }, []),
+  );
   return (
     <SmsSettingsScreen
+      key={revision}
       onBack={navigation.goBack}
       onTurnOn={() => navigation.push('smsSetup')}
+      onReview={() => navigation.navigate('plan', { screen: 'smsReview' })}
       onOpenPhoneSettings={openAppSettings}
     />
   );
@@ -563,21 +1020,628 @@ function PlanRoutes(): React.JSX.Element {
   return (
     <PlanProvider>
       <Plan.Navigator screenOptions={{ headerShown: false }}>
+        <Plan.Screen name="ruleSetup" component={RuleSetupRoute} />
         <Plan.Screen name="rules" component={RulesRoute} />
         <Plan.Screen name="ruleDetail" component={RuleDetailRoute} />
         <Plan.Screen name="custom" component={CustomRoute} />
         <Plan.Screen name="zero" component={ZeroRoute} />
         <Plan.Screen name="planReady" component={PlanReadyRoute} />
+        <Plan.Screen name="changeTiming" component={ChangeTimingRoute} />
         <Plan.Screen name="changePlan" component={ChangePlanRoute} />
+        <Plan.Screen name="planOverview" component={PlanOverviewRoute} />
+        <Plan.Screen name="planHistory" component={PlanHistoryRoute} />
         <Plan.Screen name="monthEnd" component={MonthEndRoute} />
         <Plan.Screen name="smsReview" component={SmsReviewRoute} />
         <Plan.Screen name="ask" component={AskRoute} />
+        <Plan.Screen name="affordResult" component={AffordResultRoute} />
         <Plan.Screen name="scanPay" component={ScanPayRoute} />
-        <Plan.Screen name="insights" component={InsightsRoute} />
+        <Plan.Screen name="scanCheck" component={ScanCheckRoute} />
         <Plan.Screen name="receipts" component={ReceiptsRoute} />
+        <Plan.Screen name="insights" component={InsightsRoute} />
+        <Plan.Screen name="forecast" component={ForecastRoute} />
+        <Plan.Screen name="subscriptions" component={SubscriptionsRoute} />
+        <Plan.Screen name="activity" component={ActivityRoute} />
+        <Plan.Screen
+          name="transactionDetail"
+          component={TransactionDetailRoute}
+        />
+        <Plan.Screen name="addExpense" component={AddExpenseRoute} />
+        <Plan.Screen name="voiceEntry" component={VoiceEntryRoute} />
+        <Plan.Screen name="expenseConfirm" component={ExpenseConfirmRoute} />
+        <Plan.Screen name="calendar" component={CalendarRoute} />
+        <Plan.Screen name="bills" component={BillsRoute} />
+        <Plan.Screen name="streak" component={StreakRoute} />
+        <Plan.Screen name="goalsOverview" component={GoalsOverviewRoute} />
+        <Plan.Screen name="goalDetail" component={GoalDetailRoute} />
+        <Plan.Screen name="goalCheck" component={GoalCheckRoute} />
+        <Plan.Screen name="goalPreview" component={GoalPreviewRoute} />
+        <Plan.Screen name="moreTools" component={MoreToolsRoute} />
+        <Plan.Screen name="reports" component={ReportsRoute} />
+        <Plan.Screen name="reportDetail" component={ReportDetailRoute} />
+        <Plan.Screen name="splitBills" component={SplitBillsRoute} />
+        <Plan.Screen name="packs" component={PacksRoute} />
+        <Plan.Screen name="packDetail" component={PackDetailRoute} />
+        <Plan.Screen name="packBudget" component={PackBudgetRoute} />
+        <Plan.Screen name="packPayments" component={PackPaymentsRoute} />
+        <Plan.Screen name="packVendors" component={PackVendorsRoute} />
+        <Plan.Screen
+          name="packContributions"
+          component={PackContributionsRoute}
+        />
+        <Plan.Screen name="packChecklist" component={PackChecklistRoute} />
+        <Plan.Screen name="packWhatIf" component={PackWhatIfRoute} />
+        <Plan.Screen name="pricing" component={PricingRoute} />
+        <Plan.Screen name="plusDetails" component={PlusDetailsRoute} />
+        <Plan.Screen name="quickAsk" component={QuickAskRoute} />
         <Plan.Screen name="home" component={HomeRoute} />
       </Plan.Navigator>
     </PlanProvider>
+  );
+}
+
+function useMintNav(
+  navigation: PlanProps<keyof PlanStackParamList>['navigation'],
+) {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  return {
+    onNotifications: parent ? () => parent.navigate('alerts') : undefined,
+    onMore: () => navigation.navigate('moreTools'),
+    onNavHome: () => navigation.navigate('home'),
+    onNavPlan: () => navigation.navigate('planOverview'),
+    onNavAsk: () => navigation.navigate('ask'),
+    onNavGoals: () => navigation.navigate('goalsOverview'),
+  };
+}
+
+function RuleSetupRoute({
+  navigation,
+}: PlanProps<'ruleSetup'>): React.JSX.Element {
+  return (
+    <RuleSetupScreen
+      onChosen={useChosen(navigation)}
+      onCompareAll={() => navigation.push('rules')}
+      onBack={navigation.canGoBack() ? navigation.goBack : undefined}
+    />
+  );
+}
+
+function ActivityRoute({
+  navigation,
+}: PlanProps<'activity'>): React.JSX.Element {
+  const sms = useSmsHome();
+  const nav = useMintNav(navigation);
+  return (
+    <ActivityScreen
+      smsPending={sms.pending}
+      onAddExpense={() => navigation.push('addExpense', {})}
+      onSmsReview={() => navigation.push('smsReview')}
+      onOpenSpend={spend => navigation.push('transactionDetail', { spend })}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function TransactionDetailRoute({
+  navigation,
+  route,
+}: PlanProps<'transactionDetail'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  const sp = route.params.spend;
+  return (
+    <TransactionDetailScreen
+      spend={sp}
+      onAttachReceipt={spend =>
+        navigation.push('receipts', {
+          spendId: spend.id,
+          prefillTitle: spend.note ?? spend.category ?? spend.bucketName,
+          prefillAmountPaise: spend.amountPaise,
+          prefillCategory: spend.category,
+        })
+      }
+      onRemoved={navigation.goBack}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function AddExpenseRoute({
+  navigation,
+  route,
+}: PlanProps<'addExpense'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  const p = route.params ?? {};
+  return (
+    <AddExpenseScreen
+      initialAmountPaise={p.initialAmountPaise}
+      initialNote={p.initialNote}
+      initialCategory={p.initialCategory}
+      initialMethod={p.initialMethod}
+      onReview={(spend, preview) =>
+        navigation.push('expenseConfirm', { spend, preview })
+      }
+      onVoice={() => navigation.push('voiceEntry')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function VoiceEntryRoute({
+  navigation,
+}: PlanProps<'voiceEntry'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <VoiceEntryScreen
+      onParsed={(spend, preview) =>
+        navigation.push('expenseConfirm', { spend, preview })
+      }
+      onManual={() => navigation.push('addExpense', {})}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function ExpenseConfirmRoute({
+  navigation,
+  route,
+}: PlanProps<'expenseConfirm'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <ExpenseConfirmScreen
+      spend={route.params.spend}
+      preview={route.params.preview}
+      onEdit={navigation.goBack}
+      onSaved={() => navigation.navigate('home')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function CalendarRoute({
+  navigation,
+}: PlanProps<'calendar'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <CalendarScreen
+      onBills={() => navigation.push('bills')}
+      onAlerts={parent ? () => parent.navigate('alerts') : undefined}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function BillsRoute({ navigation }: PlanProps<'bills'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <BillsScreen
+      onAddCost={() => parent?.navigate('setupFixed')}
+      onAlerts={() => parent?.navigate('alerts')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function StreakRoute({ navigation }: PlanProps<'streak'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return <StreakScreen onBack={navigation.goBack} {...nav} />;
+}
+
+function PlanOverviewRoute({
+  navigation,
+}: PlanProps<'planOverview'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <PlanOverviewScreen
+      onChangePlan={() => navigation.push('rules')}
+      onChangeTiming={() => navigation.push('changeTiming')}
+      onManageInputs={() => parent?.navigate('setupIncome')}
+      onRules={() => navigation.push('rules')}
+      onHistory={() => navigation.push('planHistory')}
+      onMonthEnd={() => navigation.push('monthEnd')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function ChangeTimingRoute({
+  navigation,
+}: PlanProps<'changeTiming'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <ChangeTimingScreen
+      onChooseRule={() => navigation.push('rules')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function PlanHistoryRoute({
+  navigation,
+}: PlanProps<'planHistory'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PlanHistoryScreen
+      onChangePlan={() => navigation.push('rules')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function GoalsOverviewRoute({
+  navigation,
+}: PlanProps<'goalsOverview'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <GoalsOverviewScreen
+      onOpenGoal={goalId => navigation.push('goalDetail', { goalId })}
+      onCheckDate={() => navigation.push('goalCheck')}
+      onAddGoal={() => parent?.navigate('setupGoal')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function GoalDetailRoute({
+  navigation,
+  route,
+}: PlanProps<'goalDetail'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <GoalDetailScreen
+      goalId={route.params?.goalId}
+      onCheckDate={() => navigation.push('goalCheck')}
+      onEditGoal={() => parent?.navigate('setupGoal')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function GoalCheckRoute({
+  navigation,
+}: PlanProps<'goalCheck'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <GoalCheckScreen
+      onPreview={check => navigation.push('goalPreview', { check })}
+      onEditGoal={() => parent?.navigate('setupGoal')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function GoalPreviewRoute({
+  navigation,
+  route,
+}: PlanProps<'goalPreview'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <GoalPreviewScreen
+      check={route.params?.check}
+      onApplyRule={(rule, name) =>
+        navigation.push('changePlan', {
+          choice: { rule, name, splitJson: JSON.stringify(rule) },
+        })
+      }
+      onEditCustom={shares => navigation.push('custom', { shares })}
+      onEditGoal={() => parent?.navigate('setupGoal')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function AffordResultRoute({
+  navigation,
+  route,
+}: PlanProps<'affordResult'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <AffordResultScreen
+      pricePaise={route.params.pricePaise}
+      afford={route.params.afford}
+      onAskAnother={() => navigation.navigate('ask')}
+      onBackHome={() => navigation.navigate('home')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function MoreToolsRoute({
+  navigation,
+}: PlanProps<'moreTools'>): React.JSX.Element {
+  const parent = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const nav = useMintNav(navigation);
+  return (
+    <MoreToolsScreen
+      onActivity={() => navigation.push('activity')}
+      onCalendar={() => navigation.push('calendar')}
+      onStreak={() => navigation.push('streak')}
+      onReports={() => navigation.push('reports')}
+      onPacks={() => navigation.push('packs')}
+      onInsights={() => navigation.push('insights')}
+      onForecast={() => navigation.push('forecast')}
+      onSubscriptions={() => navigation.push('subscriptions')}
+      onSplitBills={() => navigation.push('splitBills')}
+      onReceipts={() => navigation.push('receipts')}
+      onScanPay={() => navigation.push('scanPay')}
+      onQuickAsk={() => navigation.push('quickAsk')}
+      onPricing={() => navigation.push('pricing')}
+      onSettings={() => parent?.navigate('settings')}
+      onSupport={() => parent?.navigate('support')}
+      onDebugScreens={
+        __DEV__ ? () => parent?.navigate('debugScreens') : undefined
+      }
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function ReportsRoute({ navigation }: PlanProps<'reports'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <ReportsScreen
+      onOpenReport={monthLabel =>
+        navigation.push('reportDetail', { monthLabel })
+      }
+      onMonthEnd={() => navigation.push('monthEnd')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function ReportDetailRoute({
+  navigation,
+  route,
+}: PlanProps<'reportDetail'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <ReportDetailScreen
+      monthLabel={route.params?.monthLabel}
+      onMonthEnd={() => navigation.push('monthEnd')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function ForecastRoute({
+  navigation,
+}: PlanProps<'forecast'>): React.JSX.Element {
+  const plan = usePlan();
+  const home = useHome();
+  const nav = useMintNav(navigation);
+  return (
+    <ForecastScreen
+      planContext={{
+        monthlyIncome: plan.base?.income ?? 0,
+        goalsPerMonth: home.goalsPerMonth,
+        spendBudget: home.spendMonth,
+      }}
+      onCalendar={() => navigation.push('calendar')}
+      onPricing={() => navigation.push('pricing')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function SubscriptionsRoute({
+  navigation,
+}: PlanProps<'subscriptions'>): React.JSX.Element {
+  const plan = usePlan();
+  const home = useHome();
+  const nav = useMintNav(navigation);
+  return (
+    <SubscriptionsScreen
+      planContext={{
+        monthlyIncome: plan.base?.income ?? 0,
+        goalsPerMonth: home.goalsPerMonth,
+        spendBudget: home.spendMonth,
+      }}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function ScanCheckRoute({
+  navigation,
+}: PlanProps<'scanCheck'>): React.JSX.Element {
+  const home = useHome();
+  const nav = useMintNav(navigation);
+  return (
+    <ScanCheckScreen
+      spendLeft={home.spendLeft}
+      onOpenScanner={() => navigation.push('scanPay')}
+      onBack={navigation.goBack}
+      {...nav}
+    />
+  );
+}
+
+function SplitBillsRoute({
+  navigation,
+}: PlanProps<'splitBills'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <SplitBillsScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PacksRoute({ navigation }: PlanProps<'packs'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PacksScreen
+      onOpenWedding={() => navigation.push('packDetail')}
+      onComparePlus={() => navigation.push('plusDetails')}
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackDetailRoute({
+  navigation,
+}: PlanProps<'packDetail'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackDetailScreen
+      onBudget={() => navigation.push('packBudget')}
+      onPayments={() => navigation.push('packPayments')}
+      onVendors={() => navigation.push('packVendors')}
+      onContributions={() => navigation.push('packContributions')}
+      onChecklist={() => navigation.push('packChecklist')}
+      onWhatIf={() => navigation.push('packWhatIf')}
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackBudgetRoute({
+  navigation,
+}: PlanProps<'packBudget'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackBudgetScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackPaymentsRoute({
+  navigation,
+}: PlanProps<'packPayments'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackPaymentsScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackVendorsRoute({
+  navigation,
+}: PlanProps<'packVendors'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackVendorsScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackContributionsRoute({
+  navigation,
+}: PlanProps<'packContributions'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackContributionsScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackChecklistRoute({
+  navigation,
+}: PlanProps<'packChecklist'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackChecklistScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PackWhatIfRoute({
+  navigation,
+}: PlanProps<'packWhatIf'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PackWhatIfScreen
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PricingRoute({ navigation }: PlanProps<'pricing'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PricingScreen
+      onBrowsePacks={() => navigation.push('packs')}
+      onPlusDetails={() => navigation.push('plusDetails')}
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function PlusDetailsRoute({
+  navigation,
+}: PlanProps<'plusDetails'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <PlusDetailsScreen
+      onBrowsePacks={() => navigation.push('packs')}
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
+  );
+}
+
+function QuickAskRoute({
+  navigation,
+}: PlanProps<'quickAsk'>): React.JSX.Element {
+  const nav = useMintNav(navigation);
+  return (
+    <QuickAskScreen
+      onOpenAsk={() => navigation.navigate('ask')}
+      onBack={navigation.goBack}
+      onNotifications={nav.onNotifications}
+      onMore={nav.onMore}
+    />
   );
 }
 
@@ -798,6 +1862,22 @@ function ScanPayRoute({ navigation }: PlanProps<'scanPay'>): React.JSX.Element {
   );
 }
 
+function ReceiptsRoute({
+  navigation,
+  route,
+}: PlanProps<'receipts'>): React.JSX.Element {
+  const p = route.params;
+  return (
+    <ReceiptsScreen
+      onBack={navigation.goBack}
+      spendId={p?.spendId}
+      prefillTitle={p?.prefillTitle}
+      prefillAmountPaise={p?.prefillAmountPaise}
+      prefillCategory={p?.prefillCategory}
+    />
+  );
+}
+
 function InsightsRoute({
   navigation,
 }: PlanProps<'insights'>): React.JSX.Element {
@@ -815,28 +1895,33 @@ function InsightsRoute({
   );
 }
 
-function ReceiptsRoute({
-  navigation,
-  route,
-}: PlanProps<'receipts'>): React.JSX.Element {
-  const p = route.params;
-  return (
-    <ReceiptsScreen
-      onBack={navigation.goBack}
-      spendId={p?.spendId}
-      prefillTitle={p?.prefillTitle}
-      prefillAmountPaise={p?.prefillAmountPaise}
-      prefillCategory={p?.prefillCategory}
-    />
-  );
-}
-
 function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
   const setup = useFinishSetup();
   const sms = useSmsHome();
-  const { math } = usePlan();
+  const { math, today } = usePlan();
   // Money alerts follow Home's figures (FR-42 to FR-44).
-  const onState = useAlertsSync(math);
+  const syncAlerts = useAlertsSync(math);
+  const { locked } = React.useContext(AppData);
+  const { home: labels } = useStrings();
+  const onState = useCallback(
+    (home: HomeState) => {
+      syncAlerts(home);
+      const ready =
+        !home.failed &&
+        !!home.rule &&
+        !!home.cycle &&
+        !home.loading &&
+        today.toDateString() === new Date().toDateString();
+      syncHomeWidget(
+        locked,
+        ready,
+        labels.safeToday,
+        formatRupees(home.daily),
+        labels.daysLeft(home.daysLeft),
+      );
+    },
+    [syncAlerts, locked, labels, today],
+  );
   // Spends may have changed on another screen (bank SMS answers).
   const [refresh, setRefresh] = useState(0);
   useFocusEffect(useCallback(() => setRefresh(r => r + 1), []));
@@ -863,8 +1948,17 @@ function HomeRoute({ navigation }: PlanProps<'home'>): React.JSX.Element {
       onReview={() => navigation.push('monthEnd')}
       onAsk={() => navigation.push('ask')}
       onScanPay={() => navigation.push('scanPay')}
-      onInsights={() => navigation.push('insights')}
       onReceipts={opts => navigation.push('receipts', opts)}
+      onInsights={() => navigation.push('insights')}
+      onNotifications={() => navigation.navigate('alerts')}
+      onMore={() => navigation.push('moreTools')}
+      onActivity={() => navigation.push('activity')}
+      onOpenSpend={spend => navigation.push('transactionDetail', { spend })}
+      onCalendar={() => navigation.push('calendar')}
+      onBills={() => navigation.push('bills')}
+      onStreak={() => navigation.push('streak')}
+      onNavPlan={() => navigation.push('planOverview')}
+      onNavGoals={() => navigation.push('goalsOverview')}
       setup={setup}
       onFinish={item =>
         navigation.navigate(item === 'about_you' ? 'setupAge' : 'setupGoal')

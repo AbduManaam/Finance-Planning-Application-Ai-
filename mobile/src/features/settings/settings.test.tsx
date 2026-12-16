@@ -1,5 +1,7 @@
 import React from 'react';
 import ReactTestRenderer, { act as rtlAct } from 'react-test-renderer';
+import { store } from '../../core/store';
+import { phoneSharer } from '../../core/share';
 import type { LockTransport } from '../../core/lock';
 import type { Font, Language } from '../../core/store';
 import { I18nProvider } from '../../i18n';
@@ -49,7 +51,7 @@ function fakes(opts: {
     onLockChanged: () => ({ remove: () => {} }),
   };
   let failNext = false;
-  const store = {
+  const fakeStore = {
     profile: async () =>
       ({ language: 'ml', appLockEnabled: opts.lockOn ?? false } as never),
     setLanguage: async (l: Language) => {
@@ -77,7 +79,7 @@ function fakes(opts: {
   };
   const deps: SettingsDeps = {
     lock,
-    store,
+    store: fakeStore,
     openSecuritySettings: async () => {
       calls.push('security');
     },
@@ -230,3 +232,103 @@ test('daily spend floor saves and resets to default ₹200 (FR-18)', async () =>
   expect(calls).toEqual(['floor:35000']);
   expect(get().dailyFloorPaise).toBe(35000);
 });
+
+test('local erasure requires confirmation, reports failure, and reloads only on success', async () => {
+  const erase = jest
+    .spyOn(store, 'deleteAllData')
+    .mockRejectedValueOnce(new Error('disk unavailable'))
+    .mockResolvedValue(true);
+  const reload = jest.fn();
+  const { tree, tap } = await dataSettings(reload);
+  await tap('erase-data');
+  await tap('dialog-cancel');
+  expect(erase).not.toHaveBeenCalled();
+  await tap('erase-data');
+  await tap('dialog-confirm');
+  expect(reload).not.toHaveBeenCalled();
+  expect(tree.root.findByProps({ testID: 'data-failed' })).toBeTruthy();
+  await tap('erase-data');
+  await tap('dialog-confirm');
+  expect(erase).toHaveBeenCalledTimes(2);
+  expect(reload).toHaveBeenCalledTimes(1);
+  jest.restoreAllMocks();
+});
+
+test('CSV includes expenses across all dates, only after permission to share', async () => {
+  jest.spyOn(store, 'incomes').mockResolvedValue([]);
+  jest.spyOn(store, 'goals').mockResolvedValue([]);
+  jest.spyOn(store, 'fixedCosts').mockResolvedValue([]);
+  jest.spyOn(store, 'currentCycle').mockResolvedValue(null);
+  jest.spyOn(store, 'scanPayments').mockResolvedValue([]);
+  const spends = jest.spyOn(store, 'spends').mockResolvedValue([
+    {
+      id: 7,
+      amountPaise: 12345,
+      bucketName: 'Spend',
+      bucketKind: 'spend',
+      category: 'food',
+      note: 'Tea',
+      spentOn: '2020-02-29',
+      source: 'manual',
+    },
+  ]);
+  const csv = jest.spyOn(phoneSharer, 'csv').mockResolvedValue(false);
+  const { tree, tap } = await dataSettings(jest.fn());
+  await tap('export-data');
+  await tap('dialog-cancel');
+  expect(spends).not.toHaveBeenCalled();
+  expect(csv).not.toHaveBeenCalled();
+  await tap('export-data');
+  await tap('dialog-confirm');
+  expect(spends).toHaveBeenCalledWith('0001-01-01', '9999-12-31');
+  expect(csv.mock.calls[0][0]).toContain('2020-02-29');
+  expect(csv.mock.calls[0][0]).toContain('123.45');
+  expect(tree.root.findByProps({ testID: 'data-failed' })).toBeTruthy();
+  const excel = jest.spyOn(phoneSharer, 'workbook').mockResolvedValue(true);
+  await tap('export-excel');
+  await tap('dialog-cancel');
+  expect(excel).not.toHaveBeenCalled();
+  await tap('export-excel');
+  await tap('dialog-confirm');
+  const [json, filename] = excel.mock.calls[0];
+  expect(filename.endsWith('.xlsx')).toBe(true);
+  const tables = JSON.parse(json);
+  expect(tables.map((tab: { name: string }) => tab.name)).toEqual([
+    'Expenses',
+    'Income',
+    'Fixed costs',
+    'Goals',
+    'Current cycle',
+    'Recent scans',
+  ]);
+  expect(tables[0].rows[0].slice(0, 3)).toEqual([
+    '2020-02-29',
+    'Tea',
+    '123.45',
+  ]);
+  expect(tables[0].currency).toEqual([2]);
+  expect(csv).toHaveBeenCalledTimes(1);
+  jest.restoreAllMocks();
+});
+
+async function dataSettings(onErased: () => void) {
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await rtlAct(async () => {
+    tree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <SettingsScreen
+          onErased={onErased}
+          onLanguage={jest.fn()}
+          onBack={jest.fn()}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(tree);
+  });
+  const tap = async (id: string) => {
+    await rtlAct(async () => {
+      await tree.root.findByProps({ testID: id }).props.onPress();
+    });
+  };
+  return { tree, tap };
+}

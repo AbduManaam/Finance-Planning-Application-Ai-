@@ -199,6 +199,13 @@ class QrScannerActivity : AppCompatActivity() {
                     }
             }
         centerArea.addView(reticle)
+        centerArea.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            // Keep the guide fully visible between the controls in landscape and split screen.
+            val size = minOf(dp(240), right - left, bottom - top)
+            if (reticle.layoutParams.width != size) {
+                reticle.layoutParams = FrameLayout.LayoutParams(size, size, Gravity.CENTER)
+            }
+        }
 
         val bottomBar =
             LinearLayout(this).apply {
@@ -349,6 +356,7 @@ class QrScannerActivity : AppCompatActivity() {
     }
 
     private fun finishWithQr(qr: String) {
+        if (isFinishing || isDestroyed) return
         cameraProvider?.unbindAll()
         setResult(
             Activity.RESULT_OK,
@@ -374,6 +382,7 @@ class QrScannerActivity : AppCompatActivity() {
             ).toInt()
 
     override fun onDestroy() {
+        delivered.set(true)
         cameraProvider?.unbindAll()
         camera = null
         scanner?.close()

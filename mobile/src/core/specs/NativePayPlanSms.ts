@@ -9,6 +9,8 @@ import { TurboModuleRegistry } from 'react-native';
 export interface Spec extends TurboModule {
   /** Reads bank SMS the receiver missed; resolves to how many new items wait. */
   catchUp(): Promise<number>;
+  previewHistory(days: number): Promise<string>;
+  confirmHistory(days: number, hashes: string): Promise<number>;
   /** Clears the "which bucket?" notifications once the review list is open. */
   clearNotifications(): void;
 }

@@ -13,23 +13,25 @@ const maxRecurringInsights = 10
 // InsightsSpend is one spend passed to ComputeInsights for trend comparison
 // and recurring charge detection (M15).
 type InsightsSpend struct {
-	Amount   Paise  `json:"amount"`
-	Category string `json:"category"`
-	Merchant string `json:"merchant"`
-	SpentOn  string `json:"spentOn"`
+	OutsideSpend bool   `json:"outsideSpend,omitempty"`
+	Amount       Paise  `json:"amount"`
+	Category     string `json:"category"`
+	Merchant     string `json:"merchant"`
+	SpentOn      string `json:"spentOn"`
 }
 
 // InsightsInput holds the current and previous cycle spends plus active
 // income, goal contribution, and goal list for multi-month forecasting.
 type InsightsInput struct {
-	Start          YearMonth       `json:"start"`
-	MonthlyIncome  Paise           `json:"monthlyIncome"`
-	GoalsPerMonth  Paise           `json:"goalsPerMonth"`
-	SpendBudget    Paise           `json:"spendBudget"`
-	CurrentSpends  []InsightsSpend `json:"currentSpends"`
-	PreviousSpends []InsightsSpend `json:"previousSpends"`
-	ForecastMonths int             `json:"forecastMonths"`
-	Goals          []Goal          `json:"goals"`
+	PreviousCycleComplete bool            `json:"previousCycleComplete,omitempty"`
+	Start                 YearMonth       `json:"start"`
+	MonthlyIncome         Paise           `json:"monthlyIncome"`
+	GoalsPerMonth         Paise           `json:"goalsPerMonth"`
+	SpendBudget           Paise           `json:"spendBudget"`
+	CurrentSpends         []InsightsSpend `json:"currentSpends"`
+	PreviousSpends        []InsightsSpend `json:"previousSpends"`
+	ForecastMonths        int             `json:"forecastMonths"`
+	Goals                 []Goal          `json:"goals"`
 }
 
 // CategoryTrend compares spending in one category across current and previous cycles.
@@ -53,6 +55,7 @@ type RecurringSpend struct {
 
 // ForecastPoint projects cumulative goal savings for one upcoming month.
 type ForecastPoint struct {
+	AtPreviousPace   *Paise    `json:"atPreviousPace,omitempty"`
 	Month            YearMonth `json:"month"`
 	ProjectedSavings Paise     `json:"projectedSavings"`
 	ProgressPct      int       `json:"progressPct"`
@@ -98,7 +101,7 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 
 	curCats := map[string]Paise{}
 	prevCats := map[string]Paise{}
-	var curTotal, prevTotal Paise
+	var curTotal, prevTotal, previousVariable Paise
 
 	for _, s := range in.CurrentSpends {
 		if err := validateInsightSpend(s); err != nil {
@@ -113,6 +116,9 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 			return InsightsReport{}, err
 		}
 		prevTotal += s.Amount
+		if !s.OutsideSpend {
+			previousVariable += s.Amount
+		}
 		cat := normalizedCategory(s.Category)
 		prevCats[cat] += s.Amount
 	}
@@ -140,6 +146,20 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 	forecast, err := buildForecast(in.Start, in.GoalsPerMonth, months)
 	if err != nil {
 		return InsightsReport{}, err
+	}
+
+	// Compare like buckets only. This scenario assumes any unused Spend
+	// joins savings and any overspend reduces contributions, down to zero.
+	// An empty history cannot distinguish no spending from missing entries.
+	if in.PreviousCycleComplete && previousVariable > 0 {
+		monthly := max(Paise(0), in.GoalsPerMonth+in.SpendBudget-previousVariable)
+		for i := range forecast {
+			projected := monthly * Paise(i+1)
+			if !InRange(projected) {
+				return InsightsReport{}, ErrOutOfRange
+			}
+			forecast[i].AtPreviousPace = &projected
+		}
 	}
 
 	goals := []GoalDate{}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   entitlement,
   type EntitlementSource,
@@ -28,6 +28,8 @@ export type ReceiptUiProblem =
   | 'titleRequired'
   | 'invalidWarranty'
   | 'invalidAmount'
+  | 'deleteFailed'
+  | 'shareFailed'
   | 'saveFailed';
 
 export interface ReceiptStore {
@@ -70,7 +72,7 @@ export function isValidIsoDate(value: string): boolean {
   );
 }
 
-/** Manages encrypted receipt storage & compressed on-device photos (FR-106, M13). */
+/** Manages encrypted receipt metadata & compressed on-device photos (FR-106, M13). */
 export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
   const ent = deps.entitlement ?? entitlement;
   const device = deps.device ?? receiptDevice;
@@ -86,34 +88,50 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
   const [problem, setProblem] = useState<ReceiptUiProblem | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const request = useRef(0);
   const loadList = useCallback(
     async (q: string) => {
+      const latest = ++request.current;
       const trimmed = q.trim();
-      const rows = trimmed
-        ? await repo.searchReceipts(trimmed)
-        : initialSpendId !== undefined
-        ? await repo.receiptsForSpend(initialSpendId)
-        : await repo.receipts();
-      setItems(rows);
+      try {
+        const rows =
+          initialSpendId !== undefined
+            ? await repo.receiptsForSpend(initialSpendId)
+            : trimmed
+            ? await repo.searchReceipts(trimmed)
+            : await repo.receipts();
+        if (latest !== request.current) return;
+        const needle = trimmed.toLowerCase();
+        setItems(
+          initialSpendId !== undefined && needle
+            ? rows.filter(row =>
+                [row.title, row.category, row.merchant, row.note].some(v =>
+                  v?.toLowerCase().includes(needle),
+                ),
+              )
+            : rows,
+        );
+      } catch {
+        if (latest === request.current) setProblem('unavailable');
+      }
     },
     [repo, initialSpendId],
   );
 
   useEffect(() => {
     let live = true;
-    ent.tier().then(async t => {
-      if (!live) {
-        return;
-      }
-      setTier(t);
-      if (t !== 'free') {
-        await loadList('');
-      }
-    });
+    ent
+      .tier()
+      .then(t => {
+        if (live) setTier(t);
+      })
+      .catch(() => {
+        if (live) setTier('free');
+      });
     return () => {
       live = false;
     };
-  }, [ent, loadList]);
+  }, [ent]);
 
   useEffect(() => {
     if (tier === 'loading' || tier === 'free') {
@@ -128,6 +146,7 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
     });
     return () => {
       live = false;
+      request.current += 1;
       unsub();
     };
   }, [tier, query, loadList, subscribe]);
@@ -225,7 +244,14 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
 
   const shareItem = useCallback(
     async (item: Receipt, chooserTitle: string) => {
-      await device.shareReceipt(item.filePath, chooserTitle);
+      setProblem(null);
+      if (
+        !(await device
+          .shareReceipt(item.filePath, chooserTitle)
+          .catch(() => false))
+      ) {
+        setProblem('shareFailed');
+      }
     },
     [device],
   );
@@ -235,10 +261,18 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
       setBusy(true);
       try {
         const res = await repo.deleteReceipt(id);
-        if (res.deleted && res.filePath) {
-          await device.deleteFile(res.filePath).catch(() => false);
+        if (
+          !res.deleted ||
+          !res.filePath ||
+          !(await device.deleteFile(res.filePath).catch(() => false))
+        ) {
+          setProblem('deleteFailed');
+        } else {
+          setProblem(null);
         }
         await loadList(query);
+      } catch {
+        setProblem('deleteFailed');
       } finally {
         setBusy(false);
       }

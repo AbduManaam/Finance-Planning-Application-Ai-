@@ -1,0 +1,106 @@
+{
+  "method": "simulateGoalsBreakdown",
+  "request": {
+    "start": "2026-12",
+    "schedule": [
+      {
+        "from": "2026-12",
+        "amount": 950000
+      }
+    ],
+    "goals": [
+      {
+        "id": 101,
+        "name": "Emergency",
+        "target": 750000,
+        "saved": 0
+      },
+      {
+        "id": 102,
+        "name": "Trip",
+        "target": 500000,
+        "saved": 0
+      }
+    ]
+  },
+  "response": {
+    "result": {
+      "version": 1,
+      "start": "2026-12",
+      "horizonMonths": 600,
+      "horizonReached": false,
+      "goals": [
+        {
+          "name": "Emergency",
+          "readyBy": "2026-12",
+          "alreadyReached": false,
+          "reachable": true
+        },
+        {
+          "name": "Trip",
+          "readyBy": "2027-01",
+          "alreadyReached": false,
+          "reachable": true
+        }
+      ],
+      "months": [
+        {
+          "month": "2026-12",
+          "pool": 950000,
+          "allocated": 950000,
+          "unallocatedPool": 0,
+          "allocations": [
+            {
+              "goalIndex": 0,
+              "goalId": 101,
+              "goalName": "Emergency",
+              "openingSaved": 0,
+              "plannedContribution": 750000,
+              "projectedClosing": 750000,
+              "remaining": 0,
+              "completed": true
+            },
+            {
+              "goalIndex": 1,
+              "goalId": 102,
+              "goalName": "Trip",
+              "openingSaved": 0,
+              "plannedContribution": 200000,
+              "projectedClosing": 200000,
+              "remaining": 300000,
+              "completed": false
+            }
+          ]
+        },
+        {
+          "month": "2027-01",
+          "pool": 950000,
+          "allocated": 300000,
+          "unallocatedPool": 650000,
+          "allocations": [
+            {
+              "goalIndex": 0,
+              "goalId": 101,
+              "goalName": "Emergency",
+              "openingSaved": 750000,
+              "plannedContribution": 0,
+              "projectedClosing": 750000,
+              "remaining": 0,
+              "completed": true
+            },
+            {
+              "goalIndex": 1,
+              "goalId": 102,
+              "goalName": "Trip",
+              "openingSaved": 200000,
+              "plannedContribution": 300000,
+              "projectedClosing": 500000,
+              "remaining": 0,
+              "completed": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

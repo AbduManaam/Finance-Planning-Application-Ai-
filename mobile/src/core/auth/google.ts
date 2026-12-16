@@ -14,7 +14,7 @@ export const GOOGLE_WEB_CLIENT_ID =
 /**
  * Real "Sign in with Google" through Android Credential Manager. Phone sign-in
  * stays with `base`. Without the native module (tests, other hosts) Google
- * sign-in falls back to `base` too.
+ * sign-in is unavailable.
  */
 export function withGoogleSignIn(
   base: AuthGateway,
@@ -24,9 +24,12 @@ export function withGoogleSignIn(
     ...base,
     signInWithGoogle: async (): Promise<AuthResult<Session>> => {
       if (native == null) {
-        return base.signInWithGoogle();
+        return { ok: false, reason: 'unavailable' };
       }
-      const r = await native.signIn(GOOGLE_WEB_CLIENT_ID);
+      const r = await native.signIn(GOOGLE_WEB_CLIENT_ID).catch(() => null);
+      if (!r || (r.status === 'ok' && !r.idToken?.trim())) {
+        return { ok: false, reason: 'google_failed' };
+      }
       switch (r.status) {
         case 'ok':
           return {

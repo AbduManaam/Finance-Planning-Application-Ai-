@@ -43,6 +43,8 @@ class PayPlanSpeechModule(
             activeCancelAction?.invoke()
             val startMode =
                 when {
+                    language.startsWith("auto-") && Build.VERSION.SDK_INT < 34 && standardAvailable() ->
+                        SpeechRecognitionSupport.Mode.STANDARD
                     onDeviceAvailable() -> SpeechRecognitionSupport.Mode.ON_DEVICE
                     standardAvailable() -> SpeechRecognitionSupport.Mode.STANDARD
                     else -> {
@@ -94,7 +96,7 @@ class PayPlanSpeechModule(
         var lastPartial: String? = null
 
         fun cleanup() {
-            r.destroy()
+            runCatching { r.destroy() }
             if (recognizer === r) {
                 recognizer = null
                 activeStopAction = null
@@ -122,10 +124,15 @@ class PayPlanSpeechModule(
         activeStopAction = {
             if (!settled) {
                 stoppedByUser = true
-                try {
-                    r.stopListening()
-                } catch (_: Throwable) {
+                if (lastPartial != null) {
+                    // The user explicitly accepted the visible text. Do not wait for another round trip.
                     resolveOnce(lastPartial)
+                } else {
+                    try {
+                        r.stopListening()
+                    } catch (_: Throwable) {
+                        resolveOnce(lastPartial)
+                    }
                 }
             }
         }
@@ -143,14 +150,33 @@ class PayPlanSpeechModule(
 
         r.setRecognitionListener(
             object : RecognitionListener {
-                override fun onResults(results: Bundle) {
-                    if (cancelled) {
-                        resolveOnce(null)
-                        return
+                private var transcriptLanguage = language
+
+                override fun onLanguageDetection(results: Bundle) {
+                    if (Build.VERSION.SDK_INT < 34 || !language.startsWith("auto-") || settled || cancelled) return
+                    val confidence = results.getInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL)
+                    if (confidence < SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT) return
+                    val detected = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.substringBefore('-')
+                    if (detected == "ml" || detected == "en") {
+                        transcriptLanguage = detected
+                        // Do not accept a stale Latin guess when the service subsequently detects Malayalam.
+                        if (detected == "ml" && lastPartial != null &&
+                            SpeechRecognitionSupport.chooseTranscript(listOfNotNull(lastPartial), detected) == null
+                        ) {
+                            lastPartial = null
+                            emitOnPartial("")
+                        }
                     }
-                    val final = SpeechRecognitionSupport.extractTranscript(results) ?: lastPartial
+                }
+
+                override fun onResults(results: Bundle) {
+                    if (settled || cancelled) return
+                    val final = SpeechRecognitionSupport.extractTranscript(results, transcriptLanguage)
+                        ?: lastPartial?.let { SpeechRecognitionSupport.chooseTranscript(listOf(it), transcriptLanguage) }
                     if (final != null) {
                         resolveOnce(final)
+                    } else if (transcriptLanguage == "ml" && !results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).isNullOrEmpty()) {
+                        rejectOnce(SpeechRecognitionSupport.ErrorCode.LANGUAGE, "Malayalam transcript unavailable")
                     } else {
                         rejectOnce(SpeechRecognitionSupport.ErrorCode.NO_SPEECH, "nothing heard")
                     }
@@ -158,7 +184,8 @@ class PayPlanSpeechModule(
 
                 override fun onPartialResults(partialResults: Bundle?) {
                     if (settled || cancelled) return
-                    val partial = SpeechRecognitionSupport.extractTranscript(partialResults) ?: return
+                    val partial = SpeechRecognitionSupport.extractTranscript(partialResults, transcriptLanguage) ?: return
+                    if (partial == lastPartial) return
                     lastPartial = partial
                     emitOnPartial(partial)
                 }
@@ -169,7 +196,7 @@ class PayPlanSpeechModule(
                         resolveOnce(null)
                         return
                     }
-                    if (stoppedByUser && lastPartial != null) {
+                    if (lastPartial != null) {
                         val mapped = SpeechRecognitionSupport.mapError(error)
                         if (mapped == SpeechRecognitionSupport.ErrorCode.NO_SPEECH) {
                             resolveOnce(lastPartial)
@@ -177,7 +204,7 @@ class PayPlanSpeechModule(
                         }
                     }
                     if (
-                        SpeechRecognitionSupport.shouldFallbackToStandard(
+                        !stoppedByUser && SpeechRecognitionSupport.shouldFallbackToStandard(
                             mode = mode,
                             androidError = error,
                             hasPartialOrSpeech = lastPartial != null,

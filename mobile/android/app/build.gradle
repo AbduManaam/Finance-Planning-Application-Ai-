@@ -85,6 +85,12 @@ android {
         versionCode project.property("payplan.versionCode").toInteger()
         versionName project.property("payplan.versionName")
     }
+    // Notification language follows the user's in-app choice, even while offline.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     signingConfigs {
         // A shared, non-secret key for debug and preview (demo) builds only, so
         // their SHA-1 stays the same on every machine and Google sign-in can be
@@ -119,6 +125,18 @@ android {
     }
 }
 
+androidComponents {
+    finalizeDsl { config ->
+        // React Native adds the local Metro address to every build. Only debug uses Metro.
+        def defaults = config.defaultConfig.resValues
+        def metro = defaults.findAll { key, field ->
+            field.name in ["react_native_dev_server_ip", "react_native_dev_server_port"]
+        }
+        config.buildTypes.debug.resValues.putAll(metro)
+        defaults.keySet().removeAll(metro.keySet())
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
@@ -130,13 +148,14 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:${rootProject.ext.coroutinesVersion}")
     // App lock (FR-3): the phone's own unlock prompt, and the process going to the background.
     implementation("androidx.biometric:biometric:1.4.0")
-    implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
     // Sign in with Google through Credential Manager (FR-1, ADR-0006).
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    // Google ID 1.2.1 uses Kotlin 2.4 metadata. Revisit with the next Kotlin toolchain upgrade.
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     // Scan & Pay (FR-68): on-device CameraX + bundled ML Kit QR scanner (ADR-0010).
-    def cameraxVersion = "1.4.2"
+    def cameraxVersion = "1.7.0"
     implementation("androidx.camera:camera-core:${cameraxVersion}")
     implementation("androidx.camera:camera-camera2:${cameraxVersion}")
     implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
@@ -145,7 +164,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${rootProject.ext.coroutinesVersion}")
     // Android's org.json is a stub in JVM unit tests; this is the real one.
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

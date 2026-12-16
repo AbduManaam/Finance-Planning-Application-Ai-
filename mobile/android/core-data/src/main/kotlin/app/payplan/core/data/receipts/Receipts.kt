@@ -42,13 +42,14 @@ data class NewReceipt(
                 if (amountPaise <= 0) add(ReceiptProblem.AmountNotPositive)
                 if (amountPaise > Spend.MAX_AMOUNT_PAISE) add(ReceiptProblem.AmountTooLarge)
             }
-            if (filePath.isBlank() || fileSizeBytes <= 0L) {
+            if (filePath.isBlank() || fileSizeBytes !in 1L..MAX_BYTES) {
                 add(ReceiptProblem.FileMissing)
             }
         }
 
     companion object {
         const val MAX_TITLE = 80
+        const val MAX_BYTES = 199_999L
     }
 }
 

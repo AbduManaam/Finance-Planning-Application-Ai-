@@ -17,9 +17,11 @@ import app.payplan.mobile.specs.NativePayPlanShareSpec
 import app.payplan.mobile.specs.NativePayPlanSmsSpec
 import app.payplan.mobile.specs.NativePayPlanSpeechSpec
 import app.payplan.mobile.specs.NativePayPlanStoreSpec
+import app.payplan.mobile.specs.NativePayPlanWidgetSpec
 import app.payplan.mobile.sms.PayPlanSmsModule
 import app.payplan.mobile.speech.PayPlanSpeechModule
 import app.payplan.mobile.store.PayPlanStoreModule
+import app.payplan.mobile.widget.PayPlanWidgetModule
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
@@ -42,6 +44,7 @@ class PayPlanPackage : BaseReactPackage() {
             NativePayPlanShareSpec.NAME -> PayPlanShareModule(reactContext)
             NativePayPlanAlertsSpec.NAME -> PayPlanAlertsModule(reactContext)
             NativePayPlanScanPaySpec.NAME -> PayPlanScanPayModule(reactContext)
+            NativePayPlanWidgetSpec.NAME -> PayPlanWidgetModule(reactContext)
             NativePayPlanReceiptSpec.NAME -> PayPlanReceiptModule(reactContext)
             else -> null
         }
@@ -58,6 +61,7 @@ class PayPlanPackage : BaseReactPackage() {
                 NativePayPlanShareSpec.NAME to PayPlanShareModule::class.java.name,
                 NativePayPlanAlertsSpec.NAME to PayPlanAlertsModule::class.java.name,
                 NativePayPlanScanPaySpec.NAME to PayPlanScanPayModule::class.java.name,
+                NativePayPlanWidgetSpec.NAME to PayPlanWidgetModule::class.java.name,
                 NativePayPlanReceiptSpec.NAME to PayPlanReceiptModule::class.java.name,
             ).mapValues { (name, className) ->
                 ReactModuleInfo(

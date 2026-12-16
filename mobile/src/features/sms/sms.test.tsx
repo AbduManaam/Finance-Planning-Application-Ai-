@@ -186,6 +186,9 @@ jest.mock('../../core/specs/NativePayPlanStore', () => ({
   },
 }));
 
+const mockPreviewHistory = jest.fn();
+const mockConfirmHistory = jest.fn();
+
 jest.mock('../../core/specs/NativePayPlanSms', () => ({
   __esModule: true,
   default: {
@@ -194,6 +197,9 @@ jest.mock('../../core/specs/NativePayPlanSms', () => ({
       return 0;
     },
     clearNotifications: () => {},
+    previewHistory: (days: number) => mockPreviewHistory(days),
+    confirmHistory: (days: number, ids: string) =>
+      mockConfirmHistory(days, ids),
   },
 }));
 
@@ -401,6 +407,14 @@ describe('bank SMS review (UC-2, FR-27–FR-31)', () => {
     expect(mockDb.spends).toEqual([]);
   });
 
+  test('an old salary cannot prompt a new month', async () => {
+    mockDb.cycleStart = '2026-12-01';
+    mockDb.items = [item({ direction: 'credit', sentOn: '2026-11-02' })];
+    const tree = await render(review({ salaryDue: true }));
+    await press(tree, 'sms-item-1-income-1');
+    expect(has(tree, 'sms-salary')).toBe(false);
+  });
+
   test('a salary credit near pay day offers to start the new month (FR-37, FR-83)', async () => {
     mockDb.items = [
       item({ direction: 'credit', counterparty: 'ACME', amountPaise: 4500000 }),
@@ -595,6 +609,88 @@ describe('SMS settings (app-spec §5A)', () => {
     jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
   });
   afterEach(() => jest.restoreAllMocks());
+
+  const settings = () => (
+    <SmsSettingsScreen
+      onTurnOn={() => {}}
+      onBack={() => {}}
+      onOpenPhoneSettings={() => {}}
+    />
+  );
+  test('manual history requires permission and tracking', async () => {
+    mockDb.enabled = false;
+    expect(has(await render(settings()), 'sms-history')).toBe(false);
+    mockDb.enabled = true;
+    jest.mocked(PermissionsAndroid.check).mockResolvedValue(false);
+    expect(has(await render(settings()), 'sms-history')).toBe(false);
+  });
+  test('history only commits selected hashes after explicit confirmation, then rescans', async () => {
+    mockPreviewHistory.mockReset();
+    mockConfirmHistory.mockReset();
+    const alert = {
+      id: 'first',
+      amountPaise: 12000,
+      account: '1234',
+      who: 'STORE',
+      direction: 'debit',
+      date: '2026-11-01',
+      atm: false,
+    };
+    mockPreviewHistory.mockResolvedValue(
+      JSON.stringify({
+        scanned: 12,
+        other: 2,
+        ignored: 5,
+        duplicates: 3,
+        items: [alert, { ...alert, id: 'second', atm: true }],
+      }),
+    );
+    mockConfirmHistory.mockResolvedValue(1);
+    const tree = await render(settings());
+    expect(mockPreviewHistory).not.toHaveBeenCalled();
+    await press(tree, 'history-scan');
+    expect(mockPreviewHistory).toHaveBeenCalledWith(30);
+    expect(text(tree)).toContain('Duplicates 3');
+    expect(text(tree)).toContain('Ignored 5');
+    expect(text(tree)).toContain('Other SMS 2');
+    await press(tree, 'history-item-0');
+    await press(tree, 'history-cancel');
+    expect(mockConfirmHistory).not.toHaveBeenCalled();
+    await press(tree, 'history-days-60');
+    await press(tree, 'history-scan');
+    expect(mockPreviewHistory).toHaveBeenLastCalledWith(60);
+    await press(tree, 'history-days-90');
+    expect(has(tree, 'history-confirm')).toBe(false);
+    await press(tree, 'history-scan');
+    await press(tree, 'history-item-1');
+    await press(tree, 'history-confirm');
+    expect(mockConfirmHistory).toHaveBeenCalledWith(
+      90,
+      JSON.stringify(['second']),
+    );
+    expect(mockDb.spends).toEqual([]);
+    expect(text(tree)).toContain('Scan again');
+    mockPreviewHistory.mockResolvedValueOnce(
+      JSON.stringify({
+        scanned: 12,
+        other: 2,
+        ignored: 5,
+        duplicates: 5,
+        items: [],
+      }),
+    );
+    await press(tree, 'history-scan');
+    expect(has(tree, 'history-confirm')).toBe(false);
+    expect(text(tree)).toContain('Duplicates 5');
+  });
+
+  test('a denied scan can be retried and does not show stale data', async () => {
+    mockPreviewHistory.mockRejectedValueOnce(new Error('permission'));
+    const tree = await render(settings());
+    await press(tree, 'history-scan');
+    expect(text(tree)).toContain('Check SMS permission');
+    expect(has(tree, 'history-confirm')).toBe(false);
+  });
 
   test('accounts can be left out, ignored senders forgiven, and tracking turned off', async () => {
     mockDb.accounts = [

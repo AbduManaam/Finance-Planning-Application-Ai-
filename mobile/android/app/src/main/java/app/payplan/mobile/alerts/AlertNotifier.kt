@@ -8,8 +8,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import app.payplan.mobile.MainActivity
 import app.payplan.mobile.R
 
@@ -38,7 +38,7 @@ class AlertNotifier(
     private fun build(alert: ScheduledAlert): Notification {
         val target =
             if (alert.kind == Alerts.KIND_SMS_UNSORTED) {
-                Intent(Intent.ACTION_VIEW, Uri.parse("payplan://sms"))
+                Intent(Intent.ACTION_VIEW, "payplan://sms".toUri())
                     .setPackage(context.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             } else {

@@ -212,6 +212,9 @@ export class PayPlanStore {
     this.run('scan.confirm', { id, paid });
   scanPayments = (): Promise<ScanPayment[]> => this.run('scan.recent');
 
+  // Account wipe / DPDP deletion (FR-5)
+  deleteAllData = (): Promise<boolean> => this.run('account.deleteAll');
+
   // Bill & receipt photo storage (FR-106, M13)
   receipts = (limit?: number): Promise<Receipt[]> =>
     this.run('receipts.list', limit !== undefined ? { limit } : {});

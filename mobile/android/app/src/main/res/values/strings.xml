@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">PayPlan</string>
+    <string name="app_name" translatable="false">PayPlan</string>
+    <string name="widget_safe_today">Safe to spend today</string>
+    <string name="widget_open_plan">Tap to open your plan</string>
 </resources>

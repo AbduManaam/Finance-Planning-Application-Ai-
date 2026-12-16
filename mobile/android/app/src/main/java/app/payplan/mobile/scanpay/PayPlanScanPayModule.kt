@@ -5,8 +5,8 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import app.payplan.mobile.specs.NativePayPlanScanPaySpec
 import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
@@ -150,7 +150,7 @@ class PayPlanScanPayModule(
     }
 
     override fun hasUpiApp(promise: Promise) {
-        val probe = Intent(Intent.ACTION_VIEW, Uri.parse(PROBE))
+        val probe = Intent(Intent.ACTION_VIEW, PROBE.toUri())
         promise.resolve(context.packageManager.queryIntentActivities(probe, 0).isNotEmpty())
     }
 
@@ -169,7 +169,7 @@ class PayPlanScanPayModule(
                 promise.reject(UNAVAILABLE, "a payment is already open")
                 return@runOnUiThread
             }
-            val pay = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+            val pay = Intent(Intent.ACTION_VIEW, uri.toUri())
             if (context.packageManager.queryIntentActivities(pay, 0).isEmpty()) {
                 promise.resolve(UpiHandOff.STATUS_NO_APP)
                 return@runOnUiThread

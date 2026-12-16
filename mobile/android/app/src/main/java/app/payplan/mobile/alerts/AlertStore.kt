@@ -1,9 +1,11 @@
 package app.payplan.mobile.alerts
 
 import android.content.Context
+import androidx.core.content.edit
 import app.payplan.core.data.security.KeyWrapper
 import app.payplan.core.data.security.KeystoreKeyWrapper
 import app.payplan.core.data.security.WrappedKey
+import app.payplan.mobile.clearAndCheckCommit
 import java.io.File
 
 /**
@@ -22,7 +24,7 @@ class AlertStore(
     fun readState(): String? = prefs.getString(STATE, null)
 
     fun writeState(json: String) {
-        prefs.edit().putString(STATE, json).apply()
+        prefs.edit { putString(STATE, json) }
     }
 
     @Synchronized
@@ -58,6 +60,15 @@ class AlertStore(
     fun remove(id: String) {
         val left = schedule().filterNot { it.id == id }
         saveSchedule(left)
+    }
+
+    @Synchronized
+    fun clearAll() {
+        prefs.clearAndCheckCommit()
+        for (target in listOf(file, File(file.parentFile, "$FILE.tmp"))) {
+            check(!target.exists() || target.delete())
+        }
+        KeystoreKeyWrapper.deleteAlias(KEY_ALIAS)
     }
 
     companion object {

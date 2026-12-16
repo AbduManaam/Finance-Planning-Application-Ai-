@@ -22,6 +22,8 @@ class ReceiptsValidationTest {
                 fileSizeBytes = 142_000L,
             )
         assertTrue(valid.validate().isEmpty())
+        assertTrue(valid.copy(fileSizeBytes = 199_999L).validate().isEmpty())
+        assertTrue(ReceiptProblem.FileMissing in valid.copy(fileSizeBytes = 200_000L).validate())
     }
 
     @Test

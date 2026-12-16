@@ -7,6 +7,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import app.payplan.mobile.BuildConfig
 import app.payplan.mobile.specs.NativePayPlanGoogleSignInSpec
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -33,6 +34,8 @@ class PayPlanGoogleSignInModule(
 ) : NativePayPlanGoogleSignInSpec(context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var busy = false
+
+    override fun isPreview(): Boolean = BuildConfig.BUILD_TYPE == "preview"
 
     override fun signIn(
         serverClientId: String,

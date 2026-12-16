@@ -387,6 +387,49 @@ export const en = {
     kinds: { spend: 'Spending', invest: 'Investing', save: 'Saving' },
   },
 
+  goalRoadmap: {
+    openButton: 'See monthly roadmap',
+    title: 'Goal savings roadmap',
+    subtitle: (target: string, actualSaved: string) =>
+      `Target ${target} · Actual saved ${actualSaved} (unchanged)`,
+    projectedBadge:
+      'Projected forecast only — actual saved balances stay unchanged and PayPlan does not move money.',
+    priorityFirst:
+      'Priority #1: receives available monthly goal savings first.',
+    priorityOrder: (rank: number, higherNames: string) =>
+      `Priority #${rank}: savings go to higher-priority goals (${higherNames}) first before contributing here.`,
+    assumptionsTitle: 'Forecast assumptions',
+    assumptionRate: (rate: string) => `Planned pool: ${rate} a month.`,
+    assumptionVaryingRate: (first: string, later: string) =>
+      `Planned pool: ${first} this month, then ${later} a month.`,
+    assumptionInvestCounts:
+      'Includes both Save and Invest buckets toward goals.',
+    assumptionSaveOnly: 'Includes the Save bucket only.',
+    assumptionFirstCycleFull:
+      'Full first-cycle savings is assumed when partial-cycle capacity is unknown.',
+    assumptionCycleAdjusted:
+      'Month 1 uses your confirmed salary amount for this cycle.',
+    assumptionTargetRule:
+      'Ready-by is the month whose contribution completes the goal (50-year max horizon).',
+    loading: 'Loading projected monthly roadmap…',
+    failed: 'Could not calculate the goal roadmap right now.',
+    alreadyDone:
+      'Already reached in your actual saved amount — ₹0 more needed.',
+    noSavingsNote:
+      'Planned goal contribution is ₹0 a month, so no completion month is projected within 50 years.',
+    horizonNote: (shown: number, total: number) =>
+      `Showing first ${shown} of ${total} simulated months (50-year horizon limit reached).`,
+    showingMonths: (shown: number, total: number) =>
+      `Showing first ${shown} of ${total} projected months.`,
+    showAllMonths: 'Show all projected months',
+    monthPool: (pool: string) => `Pool ${pool}`,
+    opening: (amount: string) => `Projected opening: ${amount}`,
+    contribution: (amount: string) => `Planned contribution: +${amount}`,
+    closing: (amount: string) => `Projected closing: ${amount}`,
+    remaining: (amount: string) => `Remaining: ${amount}`,
+    unallocated: (amount: string) => `Unallocated pool: ${amount}`,
+    filledHigher: '₹0 here — pool went to higher-priority goal(s) first.',
+  },
   goalCheck: {
     title: 'Goal date check',
     onTrack: (goal: string, target: string, ready: string) =>
@@ -793,8 +836,24 @@ export const en = {
     openReview: 'See the review',
   },
 
+  calendar: {
+    title: 'Bills and paydays',
+    streak: (days: number) =>
+      `Logging streak this cycle · ${days} ${days === 1 ? 'day' : 'days'}`,
+    previous: 'Previous month',
+    next: 'Next month',
+    payday: 'Payday',
+    bill: 'Bill due',
+    empty: 'No bills or paydays scheduled this month.',
+  },
   home: {
     hello: 'Hello',
+    dashboard: 'Home',
+    planTab: 'Plan',
+    goalsTab: 'Goals',
+    buckets: 'Your buckets',
+    activity: 'Activity',
+    affordCheck: 'Afford check',
     safeToday: 'Safe to spend today',
     spendLeft: (left: string, total: string) =>
       `${left} left of ${total} to spend`,
@@ -806,7 +865,10 @@ export const en = {
     voiceSpeakNow: 'Speak now…',
     voiceDone: 'Use what I said',
     voiceMissed: 'Didn’t catch that. Try again, or add it by typing.',
+    voiceExample: 'Try “Spent 200 on tea” or “ചായയ്ക്ക് 30 രൂപ”.',
     voiceErrors: {
+      language:
+        'Your phone could not recognise the language. Check speech settings or type the spend.',
       permission_denied:
         'Microphone access is off for PayPlan. Allow microphone permission to speak.',
       no_speech: 'Didn’t catch that. Try again, or add it by typing.',
@@ -915,6 +977,23 @@ export const en = {
     retry: 'Try again',
   },
 
+  localData: {
+    excel: 'Export Excel workbook',
+    excelHint:
+      'Excel groups your records into six formatted tabs. CSV keeps everything in one plain table.',
+    title: 'Your data',
+    export: 'Export CSV',
+    privacy:
+      'This unencrypted file contains all logged expenses, income sources, fixed costs, goals, the current cycle and recent Scan & Pay records. Choose a trusted destination.',
+    share: 'Choose destination',
+    erase: 'Erase data on this phone',
+    warning:
+      'This permanently deletes your local plan, expenses, saved receipt photos, reminders and settings. Copies you shared, original gallery photos and any online account remain. This cannot be undone.',
+    confirmErase: 'Erase permanently',
+    exportFailed: 'Could not open the share sheet. Please try again.',
+    eraseFailed:
+      'Some data may remain. Retry erasing before using the app again.',
+  },
   settings: {
     title: 'Settings',
     open: 'Settings',
@@ -994,6 +1073,40 @@ export const en = {
   },
 
   sms: {
+    importTitle: 'Import previous SMS',
+    importHint:
+      'Choose how far back to scan this phone’s inbox. Only bank transactions you confirm go to review.',
+    historyDays: (n: number) => n + ' days',
+    scanMessages: 'Scan SMS',
+    scanAgain: 'Scan again',
+    scanningHistory: 'Scanning messages on this phone…',
+    importingHistory: 'Checking for duplicates and adding to review…',
+    scanSummary: (scanned: number, found: number) =>
+      'Scanned ' + scanned + ' · New transactions ' + found,
+    scanSkipped: (duplicates: number, ignored: number, other: number) =>
+      'Duplicates ' +
+      duplicates +
+      ' · Ignored ' +
+      ignored +
+      ' · Other SMS ' +
+      other,
+    historySkippedHint:
+      'Ignored bank alerts include unreadable messages, excluded accounts and payment adjustments. Already recorded transactions count as duplicates.',
+    historyConfirmHint:
+      'Select transactions to review. Nothing is added to spending until you sort it. Older spends keep their original dates.',
+    historyAtm: (amount: string) => amount + ' ATM withdrawal',
+    chooseHistory: (n: number) => 'Select first ' + n,
+    clearHistorySelection: 'Clear selection',
+    historyLimit: 'Import up to 200 at a time. Scan again for the rest.',
+    historyMore: 'Show more transactions',
+    confirmHistory: (n: number) => 'Confirm import (' + n + ')',
+    importedHistory: (n: number) =>
+      n === 0
+        ? 'No new transactions to add. Scan again to refresh.'
+        : 'Added to Bank SMS for review · ' + n,
+    reviewHistory: 'Review bank SMS',
+    historyError:
+      'Could not read the inbox. Check SMS permission and scan again.',
     setupTitle: 'Track spends from bank SMS',
     setupBody:
       'PayPlan can read the transaction SMS your bank sends, on this phone, to add each spend to your plan.',
@@ -1151,40 +1264,6 @@ export const en = {
     upgradeBody:
       'Scan a QR, check it against your plan, then pay in your own UPI app. Your free plan keeps everything else.',
   },
-  insights: {
-    open: 'Insights & forecast',
-    title: 'Insights & forecast',
-    intro:
-      'See how this month compares to last month, spot repeated charges, and project your goal savings.',
-    loading: 'Crunching your numbers…',
-    loadError: 'Could not load insights right now.',
-    retry: 'Try again',
-    summaryTitle: 'Spent this month',
-    previousSpent: (amount: string) => `Last month: ${amount}`,
-    deltaSame: 'Same spending as last month',
-    deltaUp: (diff: string, pct: number) =>
-      `${diff} more than last month (+${pct}%)`,
-    deltaDown: (diff: string, pct: number) =>
-      `${diff} less than last month (−${pct}%)`,
-    savingsRate: (pct: number) =>
-      `Setting aside ${pct}% of monthly income for goals`,
-    categoriesTitle: 'By category',
-    noCategories: 'Add a spend to see category trends.',
-    recurringTitle: 'Recurring & subscriptions',
-    noRecurring:
-      'No repeated bills or subscriptions spotted across recent spends.',
-    recurringDetail: (count: number, lastOn: string) =>
-      `${count} payments · last on ${lastOn}`,
-    forecastTitle: '6-month savings forecast',
-    projectedGoals: 'Projected goal dates',
-    goalReached: (name: string) => `${name}: already reached`,
-    goalReady: (name: string, date: string) => `${name}: ready by ${date}`,
-    goalUnreachable: (name: string) =>
-      `${name}: not reachable at current savings rate`,
-    upgradeTitle: 'Insights & forecasting are part of PayPlan Plus',
-    upgradeBody:
-      'Track category changes, spot recurring subscriptions, and forecast your next 6 months of savings. Your free plan keeps everything else.',
-  },
   receipts: {
     open: 'Bills & receipts',
     title: 'Bills & receipts',
@@ -1219,11 +1298,53 @@ export const en = {
       titleRequired: 'Add a short title for this bill.',
       invalidWarranty: 'Enter warranty date as YYYY-MM-DD.',
       invalidAmount: 'Enter a valid amount in rupees.',
+      deleteFailed: 'Could not confirm removal of the receipt and its photo.',
+      shareFailed: 'Could not share the photo.',
       saveFailed: 'Could not save this receipt right now.',
     },
     upgradeTitle: 'Bill & receipt storage is part of PayPlan Plus',
     upgradeBody:
       'Store compressed warranty bills and search receipts anytime. Your free plan keeps everything else.',
+  },
+  insights: {
+    open: 'Insights & forecast',
+    title: 'Insights & forecast',
+    intro:
+      'See how this month compares to last month, spot repeated charges, and project your goal savings.',
+    loading: 'Crunching your numbers…',
+    loadError: 'Could not load insights right now.',
+    retry: 'Try again',
+    summaryTitle: 'Spent this month',
+    previousSpent: (amount: string) => `Last month: ${amount}`,
+    deltaSame: 'Same spending as last month',
+    deltaUp: (diff: string, pct: number) =>
+      `${diff} more than last month (+${pct}%)`,
+    deltaDown: (diff: string, pct: number) =>
+      `${diff} less than last month (−${pct}%)`,
+    savingsRate: (pct: number) =>
+      `Setting aside ${pct}% of monthly income for goals`,
+    categoriesTitle: 'By category',
+    noCategories: 'Add a spend to see category trends.',
+    recurringTitle: 'Recurring & subscriptions',
+    noRecurring:
+      'No repeated bills or subscriptions spotted across recent spends.',
+    recurringDetail: (count: number, lastOn: string) =>
+      `${count} payments · last on ${lastOn}`,
+    planned:
+      'Bars show cumulative savings at your planned monthly contribution.',
+    scenario:
+      'If you repeat last cycle’s logged spending, any unused spending budget goes to savings. Overspending reduces savings to a minimum of zero.',
+    pace: (amount: string) => 'At last cycle’s pace · ' + amount,
+    previous: (amount: string) => 'Previous cycle · ' + amount,
+    forecastTitle: '6-month savings forecast',
+    projectedGoals: 'Projected goal dates',
+    goalReached: (name: string) => `${name}: already reached`,
+    goalReady: (name: string, date: string) => `${name}: ready by ${date}`,
+    goalUnreachable: (name: string) =>
+      `${name}: not reachable at current savings rate`,
+    upgradeTitle: 'Insights & forecasting are part of PayPlan Plus',
+    upgradeBody:
+      'Track category changes, spot recurring subscriptions, and forecast your next 6 months of savings. Your free plan keeps everything else.',
   },
   lock: {
     title: 'PayPlan is locked',
@@ -1256,6 +1377,431 @@ export const en = {
     SavedAboveTarget: 'Saved so far is more than the target.',
     TargetMonthInvalid: 'Pick a month from next month onward.',
     AmountInvalid: 'Enter an amount in rupees, like 12000.',
+  },
+
+  mint: {
+    welcome: {
+      badge: 'Plan smarter. Spend better.',
+      headline: 'Give every rupee a plan.',
+      subhead:
+        'Know what is safe to spend, stay on top of bills and make your goals real.',
+      point1Title: 'Plan before you spend',
+      point1Sub: 'Fixed costs first, then a rule',
+      point2Title: 'Track with confidence',
+      point2Sub: 'Your SMS stays on your phone',
+      point3Title: 'Reach your goals',
+      point3Sub: 'See a realistic ready-by date',
+      getStarted: 'Get started',
+      haveAccount: 'I already have an account',
+    },
+    permissions: {
+      title: 'Make it work for you',
+      subtitle: 'You can change these permissions later.',
+      smsTitle: 'Bank SMS tracking',
+      smsDetail: 'Optional · processed on this phone',
+      billsTitle: 'Bill reminders',
+      billsDetail: 'Get notified before due dates',
+      lockTitle: 'App lock',
+      lockDetail: 'Use device fingerprint, face or PIN',
+      callout: 'Manual and voice entry still work if SMS access is off.',
+      next: 'Continue',
+    },
+    ruleSetup: {
+      title: 'Give your money a job',
+      subtitle: 'Recommended for your profile.',
+      recommended: 'Recommended',
+      perDaySafe: (daily: string) => `${daily}/day safe to spend`,
+      useRule: 'Use this rule',
+      compareAll: 'Compare all rules',
+    },
+    activity: {
+      title: 'Activity',
+      filters: {
+        all: 'All',
+        spend: 'Spend',
+        income: 'Income',
+        unsorted: 'Unsorted',
+        ignored: 'Ignored',
+      },
+      noneCycle: 'No current-cycle expenses',
+      noneDetail: 'Start by adding a spend.',
+      unsortedTitle: 'Unsorted SMS',
+      unsortedDetail: (n: number) => `${n} items to review`,
+      previousSection: 'Previous cycle & fixed costs',
+      addExpense: '+ Add expense',
+      reviewSms: 'Review SMS',
+    },
+    transaction: {
+      manual: 'Recorded manually',
+      sms: 'Recorded from bank SMS',
+      scan: 'Confirmed via Scan & Pay',
+      category: 'Category',
+      bucket: 'Bucket',
+      status: 'Status',
+      recorded: 'Recorded',
+      date: 'Date',
+      method: 'Payment method',
+      source: 'Source',
+      attachBill: 'Attach bill / receipt',
+      remove: 'Remove transaction',
+      confirmRemove: 'Remove this spend from your cycle?',
+    },
+    addExpense: {
+      title: 'Add expense',
+      subtitle: 'Manual entry · record, not payment',
+      review: 'Review expense',
+      useVoice: 'Use voice instead',
+      invalidAmount: 'Enter a valid amount above ₹0.',
+    },
+    voiceScreen: {
+      title: 'Voice entry',
+      subtitle: 'Speak an amount and what it was for.',
+      example: '“Spent 200 on tea”',
+      hint: 'Tap Speak and say amount and item.',
+      speakNow: 'Speak',
+      listening: 'Listening…',
+      callout: 'Nothing is saved until you review the parsed details.',
+      reviewParsed: 'Review parsed expense',
+      enterManual: 'Enter manually',
+    },
+    expenseConfirm: {
+      title: 'Review expense',
+      subtitle: 'Check details before saving.',
+      amount: 'Amount',
+      item: 'Item',
+      bucket: 'Bucket',
+      method: 'Method',
+      dailyLabel: 'Safe to spend / day',
+      save: 'Save expense',
+      edit: 'Edit',
+    },
+    calendarScreen: {
+      title: 'Cash-flow calendar',
+      legendPlanned: 'Planned event',
+      legendToday: 'Today',
+      thisMonth: 'Scheduled events',
+      manageReminders: 'Manage reminders',
+      salaryEvent: 'Salary payday',
+    },
+    billsScreen: {
+      title: 'Bills & EMIs',
+      subtitle: 'Upcoming commitments and reminders.',
+      monthlyTotal: 'Monthly fixed costs',
+      addCost: '+ Add fixed cost',
+      prefs: 'Notification preferences',
+      none: 'No fixed costs added yet.',
+    },
+    streakScreen: {
+      title: 'Your spending habits',
+      subtitle: 'Build a habit without guilt.',
+      heroLabel: 'Budget streak',
+      days: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
+      withinAllowance: 'Within your daily allowance',
+      thisWeek: 'This cycle',
+      note: 'Budget streak ≠ no-spend day. Both are tracked separately.',
+      noSpendDays: 'No-spend days',
+      withinBudget: 'Within budget',
+      loggingDays: 'Logging streak',
+    },
+    planOverview: {
+      title: 'Your plan',
+      monthlyIncome: 'Monthly income',
+      fixedCosts: 'Fixed costs',
+      reservedFirst: 'Reserved first',
+      leftToPlan: 'Left to plan',
+      currentRule: 'Current rule',
+      activePill: 'Active',
+      changePlan: 'Change plan',
+      manageInputs: 'Manage incomes & costs',
+      morePlanning: 'More planning',
+      rulesRow: 'Rules library',
+      rulesSub: 'Compare and customize',
+      historyRow: 'Plan history',
+      historySub: 'Previous and scheduled versions',
+      monthEndRow: 'Month-end review',
+      monthEndSub: 'Review and rollover',
+    },
+    changeTiming: {
+      title: 'When should it start?',
+      subtitle: 'Your existing plan stays until you confirm.',
+      now: 'Right now',
+      nowSub: 'Re-plan only remaining money',
+      next: 'Next month',
+      nextSub: 'Keep this cycle unchanged',
+      future: 'Pick a future month',
+      futureSub: 'Up to 12 months ahead',
+      chooseRule: 'Choose new rule',
+      backPlan: 'Back to Plan',
+    },
+    historyScreen: {
+      title: 'Plan history',
+      subtitle: 'Your plan versions and scheduled changes.',
+      current: 'Current',
+      scheduled: 'Scheduled',
+      cancelScheduled: 'Cancel scheduled change',
+      changePlan: 'Change plan',
+      none: 'No plan history yet.',
+    },
+    goalsOverview: {
+      title: 'Your goals',
+      subtitle: 'Plan a future you can afford.',
+      totalTarget: 'Total target',
+      checkDate: 'Check a target date',
+      addGoal: '+ Add goal',
+      editGoals: 'Add / edit goal',
+      viewGoal: 'View goal',
+      noGoals: 'No goals added yet.',
+    },
+    goalDetail: {
+      title: 'Goal detail',
+      targetAmount: 'Target amount',
+      savedSoFar: 'Saved so far',
+      targetDate: 'Target date',
+      notSet: 'Not set',
+      priority: 'Priority',
+      checkEarlier: 'Check an earlier date',
+      editGoal: 'Edit goal',
+      noGoal: 'Select a goal from Goals overview.',
+    },
+    goalCheckScreen: {
+      title: 'Goal-date check',
+      subtitle: 'Check whether your current plan hits your target date.',
+      needed: 'Needed for goals',
+      current: 'Current goal contribution',
+      gap: 'Monthly gap',
+      onTrack: 'On track',
+      needsChange: 'Needs a change',
+      suggestedSplit: 'Suggested custom split',
+      dailyFloor: 'Daily floor',
+      met: 'Met',
+      previewFix: 'Review proposed split',
+      laterDate: 'Edit goal date',
+      noDatedGoals: 'Add a target month to any goal to run a date check.',
+    },
+    goalPreviewScreen: {
+      title: 'Review goal adjustment',
+      subtitle: 'Proposed split · nothing changes until you confirm.',
+      monthlyContribution: 'Monthly goal contribution',
+      dailyFloor: 'Daily floor',
+      callout:
+        'Nothing changes until you apply. Exact amounts come from the Go money engine.',
+      apply: 'Apply proposed plan',
+      keep: 'Keep current plan',
+    },
+    affordScreen: {
+      title: 'Purchase check',
+      price: 'Purchase price',
+      spendRemaining: 'Spend remaining',
+      shortfall: 'Shortfall',
+      askAnother: 'Ask another question',
+      backHome: 'Back to Home',
+    },
+    moreTools: {
+      title: 'More tools',
+      subtitle: 'All your planning tools, in one place.',
+      everyday: 'Everyday money',
+      planningPlus: 'Planning & Plus',
+      account: 'Account',
+      activity: 'Activity',
+      activitySub: 'Transactions and SMS review',
+      calendarBills: 'Calendar & bills',
+      calendarSub: 'Upcoming commitments',
+      streak: 'Budget streak',
+      streakSub: 'Build good habits',
+      reports: 'Reports & history',
+      reportsSub: 'Monthly summaries & CSV',
+      packs: 'Plan Packs (M11 preview)',
+      packsSub: 'Event and purchase planning',
+      insights: 'Spending insights',
+      insightsSub: 'Plus · Trial unlocked',
+      forecast: 'Cash-flow forecast',
+      forecastSub: 'Plus · 6-month trajectory',
+      subscriptions: 'Subscriptions',
+      subscriptionsSub: 'Plus · recurring detector',
+      splitBills: 'Split bills',
+      splitBillsSub: 'Dropped from v1 scope',
+      receipts: 'Bills & receipts',
+      receiptsSub: 'Plus · Photo storage (M13)',
+      scanPay: 'Scan & Pay',
+      scanPaySub: 'Plus · UPI QR hand-off (FR-68)',
+      quickAsk: 'Quick Ask bubble',
+      quickAskSub: 'V2 planned floating shortcut',
+      pricing: 'PayPlan Plus',
+      pricingSub: 'Plans & billing preview (M12)',
+      settings: 'Settings',
+      settingsSub: 'Privacy, language, lock',
+      support: 'Help & support',
+      supportSub: 'How PayPlan works offline',
+      debugScreens: 'Debug: All 75 Mint screens',
+      debugSub: 'DEV-only visual QA browser',
+    },
+    reports: {
+      title: 'Reports',
+      subtitle: 'Review and export your financial history.',
+      csvTitle: 'CSV export (all phone records)',
+      excelTitle: 'Excel workbook (.xlsx)',
+      pdfTitle: 'Monthly review summary',
+      openPdf: 'Open month-end summary',
+      detailTitle: 'Monthly report',
+      allocation: 'Planned allocation',
+    },
+    forecastScreen: {
+      title: 'Cash-flow forecast',
+      subtitle: 'Plus · illustrative 6-month projection from your engine',
+      projectedTitle: 'Projected savings (6 months)',
+      callout:
+        'Forecasts change whenever income, fixed costs, or logged spends change.',
+      viewCalendar: 'Cash-flow calendar',
+      explorePlus: 'Plans & pricing',
+    },
+    subscriptionsScreen: {
+      title: 'Subscriptions',
+      subtitle: 'Plus · likely recurring payments from your spends',
+      totalLabel: 'Estimated recurring total / month',
+      none: 'No repeated spends detected yet.',
+      callout:
+        'Detected from on-device spends and parsed messages. Review for accuracy.',
+    },
+    splitBillsScreen: {
+      title: 'Split bills',
+      subtitle: 'Dropped from v1 scope per PayPlan SRS v2.3',
+      body: 'Shared expense splitting with friends was deliberately excluded from PayPlan v1 to focus on personal daily budgeting. No money transfer is initiated here.',
+      backTools: 'Back to More tools',
+    },
+    packs: {
+      title: 'Plan Packs',
+      subtitle: 'M11 Preview · Plan big moments with one-time tools.',
+      heroEyebrow: 'Your next milestone',
+      heroHeadline: 'Make big plans feel manageable.',
+      heroSub: 'One-time purchase (₹49–₹99 / 1 year) or included with Plus.',
+      comparePlus: 'Compare with Plus',
+      dashboardTitle: 'Wedding plan',
+      dashboardSub: 'M11 Preview · ₹99 one-time · illustrative sample',
+      eventBudget: 'Event budget',
+      paid: 'Paid',
+      remaining: 'Remaining',
+      budgetTitle: 'Wedding budget',
+      paymentsTitle: 'Payment timeline',
+      vendorsTitle: 'Vendors',
+      contributionsTitle: 'Contributions',
+      checklistTitle: 'Milestones',
+      whatIfTitle: 'Try a different plan',
+      backToPack: 'Back to pack',
+    },
+    pricing: {
+      title: 'Choose what fits',
+      subtitle: 'M12 Billing Preview · Google Play Billing not yet wired.',
+      freeTitle: 'Free',
+      freePrice: '₹0',
+      freeBody:
+        'Daily planner, SMS tracking, 1 goal + emergency fund, reminders, 2 months editable history, local Ask assistant.',
+      continueFree: 'Continue free',
+      packsTitle: 'Plan Packs',
+      packsPrice: '₹49–₹99',
+      packsBody:
+        'One-time event planning (1 year active, then read-only), vendors, contributions and pack backup.',
+      browsePacks: 'Browse packs (M11)',
+      plusTitle: 'PayPlan Plus',
+      plusPrice: '₹499/year',
+      plusAlt: 'or ₹59/month',
+      plusBody:
+        'All packs, encrypted backup, unlimited goals/history, insights, forecasts, receipts and Scan & Pay (30-day trial active in dev builds).',
+      reviewPlus: 'Review Plus details',
+      callout:
+        'Billing (M12) is pending Play Console product setup; your phone currently runs in trial mode.',
+      plusDetailsTitle: 'PayPlan Plus',
+      plusDetailsSub: 'Review before subscribing (M12 preview).',
+    },
+    quickAsk: {
+      title: 'Quick Ask',
+      subtitle: 'V2 planned · floating voice shortcut',
+      toggleTitle: 'Enable floating bubble',
+      toggleDetail: 'Off by default (planned for PayPlan v2)',
+      callout:
+        'Will require Android display-over-other-apps permission in v2. Today you can ask all 30 questions inside Ask PayPlan.',
+      openAsk: 'Open Ask PayPlan',
+    },
+    floorScreen: {
+      title: 'Daily spending floor',
+      subtitle: 'Protect a minimum amount in rule suggestions.',
+      label: 'Minimum per day (₹)',
+      callout:
+        'If a suggested split goes below your floor, PayPlan suggests a later date, smaller target, or keeping your plan.',
+      save: 'Save floor',
+    },
+    ignoredScreen: {
+      title: 'Ignore rules',
+      subtitle: 'Ignored senders never affect your plan.',
+      none: 'No "Always ignore" rules saved yet.',
+      remove: 'Remove rule',
+      reviewSms: 'Review SMS',
+    },
+    widgetScreen: {
+      title: 'Daily widget',
+      subtitle: 'Preview the home-screen safe-to-spend widget.',
+      heroEyebrow: 'PayPlan · Safe to spend',
+      callout:
+        'Add the widget from Android’s home-screen widget picker. App lock hides the amount when locked.',
+      refresh: 'Refresh widget snapshot',
+      refreshed: 'Widget snapshot updated.',
+    },
+    lockScreen: {
+      title: 'App lock',
+      subtitle: 'Keep your financial information private.',
+      toggleLabel: 'Require device unlock',
+      toggleDetail: 'Fingerprint, face or phone PIN',
+      callout:
+        'If no screen lock is configured, set one in Android security settings first. No separate PayPlan PIN.',
+      openDeviceSettings: 'Open device security settings',
+      previewLocked: 'Preview locked screen',
+    },
+    backupScreen: {
+      title: 'Backup & restore',
+      subtitle: 'M10 Server Planned · end-to-end encrypted data',
+      cloudLabel: 'Cloud backup',
+      cloudStatus: 'Not connected yet (M10 backend on hold)',
+      offPill: 'Off',
+      callout:
+        'Backups will be encrypted on your phone before upload so the server and admins can never read your money data.',
+    },
+    privacyScreen: {
+      title: 'Privacy & data',
+      subtitle: 'You control your information.',
+      localLabel: 'On-device money data',
+      localDetail: 'Encrypted SQLCipher database with Keystore key',
+      exportLabel: 'Export my data',
+      exportDetail: 'Share CSV or Excel records',
+      deleteLabel: 'Erase phone data / Delete',
+      deleteDetail: 'Clear all PayPlan data stored on this phone',
+      callout:
+        'PayPlan never sells your data or exposes your financial records to admins.',
+    },
+    deleteScreen: {
+      title: 'Delete your data?',
+      subtitle: 'This erases all PayPlan records stored on this phone.',
+      warning:
+        'Your encrypted local database, spends, plans, and keys on this phone will be permanently wiped. Cloud server deletion (M10) is separate once accounts launch.',
+      typeHint: 'Type DELETE to confirm',
+      confirmBtn: 'Erase all phone data',
+      cancelBtn: 'Cancel',
+    },
+    supportScreen: {
+      title: 'How can we help?',
+      subtitle: 'Find answers or jump straight to key tools.',
+      howSafe: 'How safe-to-spend works',
+      howSafeSub: 'Spend remaining ÷ days remaining in your cycle',
+      howSms: 'How SMS tracking works',
+      howSmsSub: 'On-device bank SMS parsing, optional permission',
+      reportSms: 'Review unsorted SMS',
+      reportSmsSub: 'Fix or classify waiting transactions',
+      backupRow: 'Backup and restore status',
+      backupSub: 'End-to-end encrypted backup plan (M10)',
+    },
+    debugScreen: {
+      title: '01 · Mint 75-Screen QA',
+      subtitle:
+        'DEV-only reviewer covering all 75 screens in the Mint library.',
+    },
   },
 };
 

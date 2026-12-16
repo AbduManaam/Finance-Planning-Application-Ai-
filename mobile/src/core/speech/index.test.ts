@@ -48,6 +48,16 @@ describe('speech', () => {
     expect(mockNative.listen).not.toHaveBeenCalled();
   });
 
+  it('does not start recognition after the permission request is cancelled', async () => {
+    jest
+      .spyOn(PermissionsAndroid, 'request')
+      .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+    const heard = speech.listen('ml');
+    speech.cancelListening?.();
+    await expect(heard).resolves.toBeNull();
+    expect(mockNative.listen).not.toHaveBeenCalled();
+  });
+
   it('maps native rejection codes into typed SpeechError', async () => {
     jest
       .spyOn(PermissionsAndroid, 'request')
@@ -55,6 +65,7 @@ describe('speech', () => {
 
     for (const code of [
       'permission_denied',
+      'language',
       'no_speech',
       'network',
       'unavailable',

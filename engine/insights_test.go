@@ -56,3 +56,33 @@ func TestComputeInsights(t *testing.T) {
 		t.Fatalf("goals = %+v, expected ready date", got.Goals)
 	}
 }
+
+func TestPreviousPaceForecast(t *testing.T) {
+	in := InsightsInput{
+		Start:       YearMonth{Year: 2026, Month: time.December},
+		SpendBudget: 10000, GoalsPerMonth: 2500,
+		PreviousSpends: []InsightsSpend{{Amount: 9000}, {Amount: 5000, OutsideSpend: true}},
+	}
+	check := func(want Paise) {
+		t.Helper()
+		r, err := ComputeInsights(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := r.Forecast[5].AtPreviousPace
+		if want == -1 {
+			if got != nil {
+				t.Fatal("missing or partial history must not project")
+			}
+		} else if got == nil || *got != want {
+			t.Fatalf("unexpected six-month projection: %v, want %d", got, want)
+		}
+	}
+	check(-1)
+	in.PreviousCycleComplete = true
+	check(21000)
+	in.PreviousSpends[0].Amount = 14500
+	check(0)
+	in.PreviousSpends = nil
+	check(-1)
+}

@@ -67,7 +67,20 @@ class PayPlanStoreTest {
     private val sms = FakeSms()
     private val scans = FakeScans()
     private val receipts = FakeReceipts()
-    private val store = PayPlanStore(profiles, inputs, plans, spends, cycles, sms, scans, receipts, ZoneId.of("Asia/Kolkata"))
+    private var wiped = false
+    private val store =
+        PayPlanStore(
+            profiles,
+            inputs,
+            plans,
+            spends,
+            cycles,
+            sms,
+            scans,
+            receipts,
+            ZoneId.of("Asia/Kolkata"),
+            wipeAccount = { wiped = true },
+        )
 
     private suspend fun call(
         method: String,
@@ -437,6 +450,13 @@ class PayPlanStoreTest {
                 """{"spend":{"amountPaise":20000,"bucketName":"Spend","bucketKind":"spend","category":null,"note":"tea","spentOn":"2026-12-10","source":"manual"}}"""
             call("ledger.addSpend", spend)
             assertEquals(1, sms.mergedCalls.size)
+        }
+
+    @Test
+    fun `account deleteAll invokes wipeAccount callback`() =
+        runTest {
+            assertTrue(call("account.deleteAll").getBoolean("result"))
+            assertTrue(wiped)
         }
 
     @Test

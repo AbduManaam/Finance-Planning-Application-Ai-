@@ -10,6 +10,8 @@ import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import org.json.JSONObject
 import java.io.OutputStream
 
@@ -93,10 +95,10 @@ private fun Canvas.drawWrapped(
     width: Int,
 ): Float {
     val layout = StaticLayout.Builder.obtain(text, 0, text.length, p, width).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
-    save()
-    translate(x, y)
-    layout.draw(this)
-    restore()
+    withSave {
+        translate(x, y)
+        layout.draw(this)
+    }
     return layout.height.toFloat()
 }
 
@@ -104,7 +106,7 @@ private fun Canvas.drawWrapped(
 internal fun drawCard(card: CardContent): Bitmap {
     val w = 1080
     val h = 1350
-    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bitmap)
     c.drawColor(BACKGROUND)
     val margin = 72f

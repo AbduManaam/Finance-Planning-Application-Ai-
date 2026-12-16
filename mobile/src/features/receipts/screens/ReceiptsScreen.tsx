@@ -225,7 +225,7 @@ export function ReceiptsScreen({
         visible={receipts.pendingFile !== null}
         title={s.receipts.formTitle}
         onClose={() => {
-          receipts.discardPending();
+          if (!receipts.busy) receipts.discardPending();
         }}
         footer={
           <Button
@@ -341,10 +341,16 @@ export function ReceiptsScreen({
             ) : null}
             <Button
               testID="receipt-share"
+              disabled={receipts.busy}
               variant="secondary"
               label={s.receipts.share}
               onPress={() => receipts.shareItem(selected, selected.title)}
             />
+            {receipts.problem === 'shareFailed' ? (
+              <AppText color="error" variant="bodyMedium">
+                {s.receipts.problems.shareFailed}
+              </AppText>
+            ) : null}
             {!confirmDelete ? (
               <Button
                 testID="receipt-delete"
@@ -360,6 +366,7 @@ export function ReceiptsScreen({
                 <View style={styles.actions}>
                   <Button
                     testID="receipt-delete-confirm"
+                    disabled={receipts.busy}
                     label={s.receipts.deleteYes}
                     onPress={async () => {
                       const targetId = selected.id;

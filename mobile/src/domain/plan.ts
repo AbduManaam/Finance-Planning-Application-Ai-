@@ -60,6 +60,37 @@ export interface GoalDate {
   reachable: boolean;
 }
 
+/** One goal's projected slice in one simulated month (`simulateGoalsBreakdown`). */
+export interface GoalMonthAllocation {
+  goalIndex: number;
+  goalId?: number;
+  goalName: string;
+  openingSaved: number;
+  plannedContribution: number;
+  projectedClosing: number;
+  remaining: number;
+  completed: boolean;
+}
+
+/** One month of priority-ordered projected savings (`simulateGoalsBreakdown`). */
+export interface GoalSimMonth {
+  month: string;
+  pool: number;
+  allocated: number;
+  unallocatedPool: number;
+  allocations: GoalMonthAllocation[];
+}
+
+/** Additive versioned simulation breakdown from Go (`simulateGoalsBreakdown`). */
+export interface GoalSimulation {
+  version: number;
+  start: string;
+  horizonMonths: number;
+  horizonReached: boolean;
+  goals: GoalDate[];
+  months: GoalSimMonth[];
+}
+
 export interface RuleSummary {
   buckets: Allocation[];
   totals: KindTotals;
@@ -533,6 +564,49 @@ export class PlanMath {
       })),
     });
     return r.ok ? (r.result as unknown as { goals: GoalDate[] }).goals : null;
+  }
+
+  /**
+   * Priority-ordered monthly allocations for the projected goal roadmap
+   * (FR-16, additive contract). Never alters actual saved balances.
+   */
+  async simulateGoalsBreakdown(
+    start: string,
+    schedule: { from: string; amount: number }[],
+    goals: Goal[],
+    horizonMonths?: number,
+  ): Promise<GoalSimulation | null> {
+    const req: {
+      start: string;
+      schedule: { from: string; amount: number }[];
+      goals: Json;
+      horizonMonths?: number;
+    } = {
+      start,
+      schedule,
+      goals: goals.map(g =>
+        g.id > 0
+          ? {
+              id: g.id,
+              name: g.name,
+              target: g.targetPaise,
+              saved: g.savedPaise,
+            }
+          : {
+              name: g.name,
+              target: g.targetPaise,
+              saved: g.savedPaise,
+            },
+      ) as unknown as Json,
+    };
+    if (horizonMonths !== undefined) {
+      req.horizonMonths = horizonMonths;
+    }
+    const r = await this.engine.call(
+      'simulateGoalsBreakdown',
+      req as unknown as Json,
+    );
+    return r.ok ? (r.result as unknown as GoalSimulation) : null;
   }
 
   /**

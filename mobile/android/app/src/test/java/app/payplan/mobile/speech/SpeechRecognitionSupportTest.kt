@@ -82,4 +82,14 @@ class SpeechRecognitionSupportTest {
             ),
         )
     }
+
+    @Test
+    fun `Malayalam selection uses Malayalam alternatives or asks for a retry`() {
+        val candidates = listOf("chaya 30", "ചായ 30 രൂപ")
+        assertEquals("ചായ 30 രൂപ", SpeechRecognitionSupport.chooseTranscript(candidates, "ml"))
+        assertEquals(null, SpeechRecognitionSupport.chooseTranscript(listOf("chaya 30"), "ml"))
+        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(candidates, "en"))
+        assertEquals("ചായ", SpeechRecognitionSupport.chooseTranscript(listOf("ചായ"), "auto-en"))
+        assertEquals("ml-IN", SpeechRecognitionSupport.locale("auto-ml").toLanguageTag())
+    }
 }
