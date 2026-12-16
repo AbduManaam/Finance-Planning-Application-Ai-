@@ -10,20 +10,29 @@ type Action = 'excel' | 'export' | 'erase';
 
 async function shareData(title: string, excel: boolean) {
   const day = isoDay(new Date());
-  const [incomes, fixedCosts, goals, spends, currentCycle, scanPayments] =
-    await Promise.all([
-      store.incomes(),
-      store.fixedCosts(),
-      store.goals(),
-      store.spends('0001-01-01', '9999-12-31'),
-      store.currentCycle(),
-      store.scanPayments(),
-    ]);
+  const [
+    incomes,
+    fixedCosts,
+    goals,
+    goalContributions,
+    spends,
+    currentCycle,
+    scanPayments,
+  ] = await Promise.all([
+    store.incomes(),
+    store.fixedCosts(),
+    store.goals(),
+    store.goalContributions(undefined, 500),
+    store.spends('0001-01-01', '9999-12-31'),
+    store.currentCycle(),
+    store.scanPayments(),
+  ]);
   const snapshot = {
     exportedOn: day,
     incomes,
     fixedCosts,
     goals,
+    goalContributions,
     spends,
     currentCycle,
     scanPayments,

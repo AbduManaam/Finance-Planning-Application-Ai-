@@ -210,7 +210,7 @@ export function HomeScreen({
     return () => {
       alive = false;
     };
-  }, [roadmapOpen, loadGoalRoadmap]);
+  }, [roadmapOpen, loadGoalRoadmap, plan.goals]);
   useEffect(() => {
     if (refresh > 0) {
       reload();
@@ -883,6 +883,7 @@ export function HomeScreen({
           targetPaise: g.targetPaise,
           savedPaise: g.savedPaise,
         }))}
+        fullGoals={plan.goals}
         dates={home.goalDates}
         selectedIndex={roadmapIndex ?? 0}
         onSelectIndex={index => setRoadmapIndex(index)}

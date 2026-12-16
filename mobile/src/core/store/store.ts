@@ -10,6 +10,10 @@ import type {
   DeleteReceiptResult,
   FixedCost,
   Goal,
+  GoalContribution,
+  GoalCycleSummary,
+  GoalDeleteResult,
+  GoalLedgerResult,
   IncomeSource,
   Language,
   MonthCloseResult,
@@ -98,9 +102,52 @@ export class PayPlanStore {
     this.run('inputs.saveGoal', { goal: goal as unknown as Json });
   saveGoalFirst = (goal: Goal): Promise<SaveResult> =>
     this.run('inputs.saveGoalFirst', { goal: goal as unknown as Json });
-  deleteGoal = (id: number) => this.run<null>('inputs.deleteGoal', { id });
+  deleteGoal = (id: number): Promise<GoalDeleteResult> =>
+    this.run('inputs.deleteGoal', { id });
   setGoalOrder = (ids: number[]) =>
     this.run<null>('inputs.setGoalOrder', { ids });
+
+  // Authoritative goal savings ledger (Task 04)
+  goalContributions = (
+    goalId?: number,
+    limit?: number,
+  ): Promise<GoalContribution[]> =>
+    this.run('goals.contributions', {
+      ...(goalId !== undefined ? { goalId } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+    });
+  currentCycleGoalSaved = (
+    goalId?: number,
+    cycleId?: number,
+  ): Promise<GoalCycleSummary | null> =>
+    this.run('goals.currentCycleSaved', {
+      ...(goalId !== undefined ? { goalId } : {}),
+      ...(cycleId !== undefined ? { cycleId } : {}),
+    });
+  recordGoalSaving = (input: {
+    goalId: number;
+    amountPaise: number;
+    cycleId?: number | null;
+    occurredAtEpochMs?: number | null;
+    note?: string | null;
+    idempotencyKey?: string | null;
+  }): Promise<GoalLedgerResult> =>
+    this.run('goals.recordSaving', input as unknown as Json);
+  recordGoalWithdrawal = (input: {
+    goalId: number;
+    amountPaise: number;
+    cycleId?: number | null;
+    occurredAtEpochMs?: number | null;
+    note?: string | null;
+    idempotencyKey?: string | null;
+  }): Promise<GoalLedgerResult> =>
+    this.run('goals.recordWithdrawal', input as unknown as Json);
+  reverseGoalContribution = (input: {
+    entryId: number;
+    note?: string | null;
+    idempotencyKey?: string | null;
+  }): Promise<GoalLedgerResult> =>
+    this.run('goals.reverseContribution', input as unknown as Json);
 
   // The plan
   planId = async (): Promise<number> =>

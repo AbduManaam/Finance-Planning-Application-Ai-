@@ -279,14 +279,28 @@ export function GoalScreen({
             onChangeText={setTarget}
             keyboardType="decimal-pad"
           />
-          <TextField
-            testID="goal-saved"
-            label={s.goal.saved}
-            prefix={s.common.rupee}
-            value={saved}
-            onChangeText={setSaved}
-            keyboardType="decimal-pad"
-          />
+          {changing === null ? (
+            <TextField
+              testID="goal-saved"
+              label={s.goal.saved}
+              prefix={s.common.rupee}
+              value={saved}
+              onChangeText={setSaved}
+              keyboardType="decimal-pad"
+            />
+          ) : (
+            <View
+              testID="goal-saved-readonly"
+              style={[styles.note, { backgroundColor: colors.surfaceVariant }]}
+            >
+              <AppText variant="titleMedium">
+                {s.goal.savedOf(formatRupees(changing.savedPaise))}
+              </AppText>
+              <AppText variant="bodyMedium" color="onSurfaceVariant">
+                {s.goal.savedReadOnlyNote}
+              </AppText>
+            </View>
+          )}
           <AppText variant="labelMedium" color="onSurfaceVariant">
             {s.goal.targetDate}
           </AppText>

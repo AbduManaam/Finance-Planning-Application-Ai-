@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import app.payplan.core.data.db.CycleEntity
 import app.payplan.core.data.db.MonthReviewEntity
 import app.payplan.core.data.db.PayPlanDatabase
+import app.payplan.core.data.plan.GoalLedgerProblem
+import app.payplan.core.data.plan.GoalLedgerResult
+import app.payplan.core.data.plan.GoalSavingsLedger
 import java.time.Clock
 import java.time.LocalDate
 
@@ -74,6 +77,7 @@ data class MonthReview(
     val toSavePaise: Long,
     val toNextSpendPaise: Long,
     val goalId: Long? = null,
+    val rolloverConfirmed: Boolean = false,
 )
 
 /** What happened when a month was closed. */
@@ -85,6 +89,11 @@ sealed interface MonthClose {
     /** The month was already closed: nothing changed, the first review stands. */
     data class AlreadyClosed(
         val review: MonthReview,
+    ) : MonthClose
+
+    /** Confirmed rollover savings failed ledger validation (e.g. above target). */
+    data class Rejected(
+        val problem: GoalLedgerProblem,
     ) : MonthClose
 }
 
@@ -121,9 +130,9 @@ interface CycleRepository {
     ): Cycle?
 
     /**
-     * Closes a month once (FR-52). With [goalSavedAfter], the goal's saved
-     * amount is set to it in the same transaction, so the rollover is never
-     * added twice.
+     * Closes a month once (FR-52). When [MonthReview.rolloverConfirmed] is true
+     * and a Save rollover targets a goal, an idempotent `rollover` ledger entry
+     * is written and [goals.savedPaise] is incremented atomically in the same transaction.
      */
     suspend fun close(
         review: MonthReview,
@@ -199,7 +208,11 @@ class LocalCycleRepository(
         goalSavedAfter: Long?,
     ): MonthClose {
         require(review.toSavePaise >= 0 && review.toNextSpendPaise >= 0) { "rollover amounts are never negative" }
-        require((review.goalId == null) == (goalSavedAfter == null)) { "a goal needs its new saved amount" }
+        val shouldCredit =
+            review.rolloverConfirmed &&
+                review.rolloverTo == RolloverTo.Save &&
+                review.toSavePaise > 0L &&
+                review.goalId != null
         val db = database()
         return db.withTransaction {
             val reviews = db.monthReviewDao()
@@ -207,6 +220,20 @@ class LocalCycleRepository(
             if (existing != null) {
                 MonthClose.AlreadyClosed(existing.toModel())
             } else {
+                if (shouldCredit) {
+                    val result =
+                        GoalSavingsLedger.recordRolloverInTx(
+                            db = db,
+                            clock = clock,
+                            cycleId = review.cycleId,
+                            goalId = review.goalId!!,
+                            amountPaise = review.toSavePaise,
+                        )
+                    if (result is GoalLedgerResult.Rejected) {
+                        return@withTransaction MonthClose.Rejected(result.problem)
+                    }
+                }
+                val persistedGoalId = if (shouldCredit) review.goalId else null
                 val row =
                     MonthReviewEntity(
                         cycleId = review.cycleId,
@@ -214,13 +241,11 @@ class LocalCycleRepository(
                         rolloverTo = review.rolloverTo.key,
                         toSavePaise = review.toSavePaise,
                         toNextSpendPaise = review.toNextSpendPaise,
-                        goalId = review.goalId,
+                        goalId = persistedGoalId,
                         createdAtEpochMs = clock.millis(),
+                        rolloverConfirmed = shouldCredit,
                     )
                 val id = reviews.insert(row)
-                if (review.goalId != null && goalSavedAfter != null) {
-                    db.goalDao().setSaved(review.goalId, goalSavedAfter)
-                }
                 MonthClose.Closed(row.copy(id = id).toModel())
             }
         }
@@ -236,6 +261,7 @@ private fun MonthReviewEntity.toModel() =
         toSavePaise = toSavePaise,
         toNextSpendPaise = toNextSpendPaise,
         goalId = goalId,
+        rolloverConfirmed = rolloverConfirmed,
     )
 
 private fun CycleEntity.toModel() =

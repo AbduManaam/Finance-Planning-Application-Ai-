@@ -242,13 +242,51 @@ export function MonthEndScreen({
             />
           </View>
           {rollover ? (
-            <AppText testID="rollover-effect" variant="bodyMedium">
-              {rollover.toNextSpend > 0
-                ? s.monthEnd.toNext(formatRupees(rollover.toNextSpend))
-                : goal
-                ? s.monthEnd.toGoal(formatRupees(rollover.toSave), goal.name)
-                : s.monthEnd.toSaveOnly(formatRupees(rollover.toSave))}
-            </AppText>
+            <>
+              <AppText testID="rollover-effect" variant="bodyMedium">
+                {rollover.toNextSpend > 0
+                  ? s.monthEnd.toNext(formatRupees(rollover.toNextSpend))
+                  : goal && month.rolloverConfirmed && month.canCreditRollover
+                  ? s.monthEnd.toGoal(formatRupees(rollover.toSave), goal.name)
+                  : goal && month.canCreditRollover
+                  ? s.monthEnd.savedAfterConfirm(
+                      formatRupees(rollover.toSave),
+                      goal.name,
+                    )
+                  : s.monthEnd.toSaveOnly(formatRupees(rollover.toSave))}
+              </AppText>
+              {month.rolloverTo === 'save' && rollover.toSave > 0 && goal ? (
+                month.canCreditRollover ? (
+                  <>
+                    <Chip
+                      testID="rollover-confirm-saved"
+                      label={s.monthEnd.confirmSetAside(
+                        formatRupees(rollover.toSave),
+                        goal.name,
+                      )}
+                      selected={month.rolloverConfirmed}
+                      onPress={() =>
+                        month.setRolloverConfirmed(!month.rolloverConfirmed)
+                      }
+                    />
+                    <AppText variant="bodyMedium" color="onSurfaceVariant">
+                      {s.monthEnd.confirmHint}
+                    </AppText>
+                  </>
+                ) : (
+                  <AppText
+                    testID="rollover-over-target-note"
+                    variant="bodyMedium"
+                    color="onSurfaceVariant"
+                  >
+                    {s.monthEnd.overTargetNote(
+                      formatRupees(rollover.toSave),
+                      goal.name,
+                    )}
+                  </AppText>
+                )
+              ) : null}
+            </>
           ) : null}
         </>
       )}

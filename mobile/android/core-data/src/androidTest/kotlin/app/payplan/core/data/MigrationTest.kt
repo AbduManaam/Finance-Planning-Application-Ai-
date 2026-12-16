@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.payplan.core.data.db.MIGRATION_16_17
 import app.payplan.core.data.db.MIGRATION_4_5
 import app.payplan.core.data.db.PayPlanDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -564,6 +565,64 @@ class MigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(dbName, 16, true, MIGRATION_4_5).close()
+    }
+
+    @Test
+    fun v16ToV17PreservesSavedAmountsReconcilesRolloversAndLeavesMigratedDatesNull() {
+        helper.createDatabase(dbName, 16).apply {
+            execSQL(
+                "INSERT INTO goals (id, preset, name, targetPaise, savedPaise, priority, status) " +
+                    "VALUES (1, 'emergency_fund', 'Emergency', 5400000, 250000, 1, 'active')",
+            )
+            execSQL(
+                "INSERT INTO goals (id, preset, name, targetPaise, savedPaise, priority, status) " +
+                    "VALUES (2, 'trip', 'Manali', 4000000, 131000, 2, 'active')",
+            )
+            execSQL(
+                "INSERT INTO cycles (id, scheduledEpochDay, startEpochDay, endEpochDay, partial, createdAtEpochMs) " +
+                    "VALUES (1, 20000, 20000, 20029, 0, 1700000000000)",
+            )
+            execSQL(
+                "INSERT INTO month_reviews (id, cycleId, unspentPaise, rolloverTo, toSavePaise, toNextSpendPaise, goalId, createdAtEpochMs) " +
+                    "VALUES (1, 1, 31000, 'save', 31000, 0, 2, 1700000005000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 17, true, MIGRATION_4_5, MIGRATION_16_17)
+
+        db.query("SELECT savedPaise FROM goals WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(250_000L, c.getLong(0))
+        }
+        db.query("SELECT type, source, deltaPaise, occurredAtEpochMs FROM goal_contributions WHERE goalId = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("opening", c.getString(0))
+            assertEquals("migration", c.getString(1))
+            assertEquals(250_000L, c.getLong(2))
+            assertTrue("migrated opening entry must not invent a historical date", c.isNull(3))
+        }
+        db.query("SELECT SUM(deltaPaise) FROM goal_contributions WHERE goalId = 2").use { c ->
+            c.moveToFirst()
+            assertEquals(131_000L, c.getLong(0))
+        }
+        db.query("SELECT rolloverConfirmed FROM month_reviews WHERE cycleId = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV17RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 17, true, MIGRATION_4_5, MIGRATION_16_17).close()
     }
 
     @Test

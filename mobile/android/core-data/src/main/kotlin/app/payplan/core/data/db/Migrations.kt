@@ -34,3 +34,126 @@ val MIGRATION_4_5 =
             )
         }
     }
+
+/**
+ * Schema 16 -> 17: introduces `goal_contributions` as the authoritative audit
+ * ledger for [GoalEntity.savedPaise] and `month_reviews.rolloverConfirmed`.
+ *
+ * Forward-only data preservation:
+ * - Every existing goal retains its exact `savedPaise` balance (zero loss).
+ * - Any prior `month_reviews` row with `rolloverTo = 'save' AND toSavePaise > 0`
+ *   credited to an existing goal is reconciled once into a `rollover` ledger entry
+ *   with `rolloverConfirmed = 1` (using `createdAtEpochMs`, never double-credited later).
+ * - Any remaining positive `savedPaise` receives one explicit `opening` (`source = 'migration'`)
+ *   entry with `occurredAtEpochMs = NULL` so no fake historical date is ever invented.
+ */
+val MIGRATION_16_17 =
+    object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE month_reviews ADD COLUMN rolloverConfirmed INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `goal_contributions` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`goalId` INTEGER NOT NULL, " +
+                    "`cycleId` INTEGER, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`source` TEXT NOT NULL, " +
+                    "`deltaPaise` INTEGER NOT NULL, " +
+                    "`balanceAfterPaise` INTEGER NOT NULL, " +
+                    "`occurredAtEpochMs` INTEGER, " +
+                    "`recordedAtEpochMs` INTEGER NOT NULL, " +
+                    "`note` TEXT, " +
+                    "`idempotencyKey` TEXT, " +
+                    "`sourceRef` TEXT, " +
+                    "`reversedEntryId` INTEGER, " +
+                    "FOREIGN KEY(`goalId`) REFERENCES `goals`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                    "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_contributions_goalId` ON `goal_contributions` (`goalId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_contributions_cycleId` ON `goal_contributions` (`cycleId`)")
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_goal_contributions_idempotencyKey` ON `goal_contributions` (`idempotencyKey`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_goal_contributions_reversedEntryId` ON `goal_contributions` (`reversedEntryId`)",
+            )
+
+            val nowMs = System.currentTimeMillis()
+            val goals = mutableListOf<Pair<Long, Long>>()
+            db.query("SELECT id, savedPaise FROM goals ORDER BY id").use { c ->
+                while (c.moveToNext()) {
+                    goals += c.getLong(0) to c.getLong(1)
+                }
+            }
+
+            for ((goalId, savedPaise) in goals) {
+                var running = 0L
+                val reviews = mutableListOf<Triple<Long, Long, Long>>()
+                db.query(
+                    "SELECT cycleId, toSavePaise, createdAtEpochMs FROM month_reviews " +
+                        "WHERE goalId = ? AND rolloverTo = 'save' AND toSavePaise > 0 " +
+                        "ORDER BY createdAtEpochMs, id",
+                    arrayOf(goalId),
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        reviews += Triple(c.getLong(0), c.getLong(1), c.getLong(2))
+                    }
+                }
+
+                // Reconcile prior Save rollovers against existing savedPaise without inventing dates.
+                val reconciledCycles = mutableListOf<Pair<Long, Triple<Long, Long, Long>>>()
+                var available = savedPaise
+                for (rev in reviews.asReversed()) {
+                    val amt = rev.second
+                    if (amt > 0L && amt <= available) {
+                        available -= amt
+                        reconciledCycles += 0L to rev
+                    }
+                }
+                val openingPaise = available
+                if (openingPaise > 0L) {
+                    running += openingPaise
+                    db.execSQL(
+                        "INSERT INTO goal_contributions " +
+                            "(goalId, cycleId, type, source, deltaPaise, balanceAfterPaise, occurredAtEpochMs, " +
+                            "recordedAtEpochMs, note, idempotencyKey, sourceRef, reversedEntryId) " +
+                            "VALUES (?, NULL, 'opening', 'migration', ?, ?, NULL, ?, ?, ?, ?, NULL)",
+                        arrayOf<Any>(
+                            goalId,
+                            openingPaise,
+                            running,
+                            nowMs,
+                            "Migrated saved balance",
+                            "migration_opening_goal_$goalId",
+                            "migration:v16",
+                        ),
+                    )
+                }
+                for ((_, rev) in reconciledCycles.asReversed()) {
+                    val (cycleId, amount, createdMs) = rev
+                    running += amount
+                    db.execSQL(
+                        "INSERT INTO goal_contributions " +
+                            "(goalId, cycleId, type, source, deltaPaise, balanceAfterPaise, occurredAtEpochMs, " +
+                            "recordedAtEpochMs, note, idempotencyKey, sourceRef, reversedEntryId) " +
+                            "VALUES (?, ?, 'rollover', 'migration', ?, ?, ?, ?, ?, ?, ?, NULL)",
+                        arrayOf<Any>(
+                            goalId,
+                            cycleId,
+                            amount,
+                            running,
+                            createdMs,
+                            nowMs,
+                            "Month-end rollover (migrated)",
+                            "rollover_cycle_$cycleId",
+                            "cycle:$cycleId",
+                        ),
+                    )
+                    db.execSQL(
+                        "UPDATE month_reviews SET rolloverConfirmed = 1 WHERE cycleId = ?",
+                        arrayOf<Any>(cycleId),
+                    )
+                }
+            }
+        }
+    }

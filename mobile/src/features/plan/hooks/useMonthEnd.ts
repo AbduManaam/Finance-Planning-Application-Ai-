@@ -51,11 +51,16 @@ export interface MonthEndState {
   ended: MonthEndReview | null;
   rolloverTo: RolloverTo;
   setRolloverTo(to: RolloverTo): void;
+  /** True only when user explicitly confirms setting aside the Save rollover externally. */
+  rolloverConfirmed: boolean;
+  setRolloverConfirmed(confirmed: boolean): void;
+  /** False if adding rollover.toSave would exceed the goal's remaining target. */
+  canCreditRollover: boolean;
   /** The engine's split of what was left, for the chosen target. */
   rollover: { toSave: number; toNextSpend: number } | null;
   /** The goal a Save rollover goes to, or null. */
   goal: Goal | null;
-  /** Saves the review and the rollover once (FR-52). */
+  /** Saves the review and (only if explicitly confirmed) credits rollover once (FR-52). */
   close(): Promise<boolean>;
 }
 
@@ -72,6 +77,8 @@ export function useMonthEnd(): MonthEndState {
     review: MonthEndReview | null;
   }>({ loading: true, failed: false, none: false, closed: null, review: null });
   const [rolloverTo, setRolloverTo] = useState<RolloverTo>('save');
+  const [rolloverConfirmed, setRolloverConfirmed] = useState(false);
+  const [canCreditRollover, setCanCreditRollover] = useState(false);
   const [rollover, setRollover] = useState<{
     toSave: number;
     toNextSpend: number;
@@ -210,7 +217,7 @@ export function useMonthEnd(): MonthEndState {
     };
   }, [loading, base, current, history, goals, math, store, today]);
 
-  // The rollover and goal dates follow the user's choice (FR-52).
+  // The rollover and goal dates follow the user's choice and explicit confirmation (FR-52, Task 04).
   const review = state.closed === null ? state.review : null;
   useEffect(() => {
     if (review === null) {
@@ -219,30 +226,36 @@ export function useMonthEnd(): MonthEndState {
     let live = true;
     setRollover(null);
     setGoalsAfter(null);
+    setCanCreditRollover(false);
     (async () => {
       const r = await math.rollover(review.unspent, rolloverTo);
       if (r === null || !live) {
         return;
       }
       let dates = review.goalsBefore;
+      let canCredit = false;
       if (goal !== null && r.toSave > 0) {
         const saved = await math.sum([goal.savedPaise, r.toSave]);
-        const month = monthOf(today);
-        const after =
-          saved === null
-            ? null
-            : await math.simulateGoals(
-                month,
-                [{ from: month, amount: review.toGoals }],
-                goals.map(g =>
-                  g.id === goal.id ? { ...g, savedPaise: saved } : g,
-                ),
-              );
-        if (after !== null) {
-          dates = after;
+        canCredit = saved !== null && saved <= goal.targetPaise;
+        if (canCredit && rolloverConfirmed && saved !== null) {
+          const month = monthOf(today);
+          const after = await math.simulateGoals(
+            month,
+            [{ from: month, amount: review.toGoals }],
+            goals.map(g =>
+              g.id === goal.id ? { ...g, savedPaise: saved } : g,
+            ),
+          );
+          if (after !== null) {
+            dates = after;
+          }
         }
       }
       if (live) {
+        setCanCreditRollover(canCredit);
+        if (!canCredit && rolloverConfirmed) {
+          setRolloverConfirmed(false);
+        }
         setRollover(r);
         setGoalsAfter(dates);
       }
@@ -250,37 +263,51 @@ export function useMonthEnd(): MonthEndState {
     return () => {
       live = false;
     };
-  }, [review, rolloverTo, goal, goals, math, today]);
+  }, [review, rolloverTo, rolloverConfirmed, goal, goals, math, today]);
 
   const close = useCallback(async () => {
     if (review === null || rollover === null) {
       return false;
     }
-    const toGoal = goal !== null && rollover.toSave > 0 ? goal : null;
-    try {
-      const savedAfter = toGoal
-        ? await math.sum([toGoal.savedPaise, rollover.toSave])
+    const creditGoal =
+      rolloverTo === 'save' &&
+      rollover.toSave > 0 &&
+      goal !== null &&
+      rolloverConfirmed &&
+      canCreditRollover
+        ? goal
         : null;
-      if (toGoal && savedAfter === null) {
-        return false;
-      }
-      await store.closeMonth(
+    try {
+      const res = await store.closeMonth(
         {
           cycleId: review.cycle.id,
           unspentPaise: review.unspent,
           rolloverTo,
           toSavePaise: rollover.toSave,
           toNextSpendPaise: rollover.toNextSpend,
-          goalId: toGoal?.id ?? null,
+          goalId: creditGoal?.id ?? null,
+          rolloverConfirmed: creditGoal !== null,
         },
-        savedAfter,
+        null,
       );
+      if ('rejected' in res) {
+        return false;
+      }
     } catch {
       return false;
     }
     await reload();
     return true;
-  }, [review, rollover, goal, math, store, rolloverTo, reload]);
+  }, [
+    review,
+    rollover,
+    goal,
+    rolloverConfirmed,
+    canCreditRollover,
+    store,
+    rolloverTo,
+    reload,
+  ]);
 
   return {
     ...state,
@@ -291,6 +318,9 @@ export function useMonthEnd(): MonthEndState {
         : { ...review, goalsAfter: goalsAfter ?? review.goalsBefore },
     rolloverTo,
     setRolloverTo,
+    rolloverConfirmed,
+    setRolloverConfirmed,
+    canCreditRollover,
     rollover,
     goal,
     close,

@@ -7,6 +7,7 @@ import type {
   Cycle,
   FixedCost,
   Goal,
+  GoalContribution,
   IncomeSource,
   ScanPayment,
   Spend,
@@ -17,6 +18,7 @@ export interface ExportSnapshot {
   incomes: IncomeSource[];
   fixedCosts: FixedCost[];
   goals: Goal[];
+  goalContributions?: GoalContribution[];
   spends: Spend[];
   currentCycle: Cycle | null;
   scanPayments: ScanPayment[];
@@ -109,6 +111,21 @@ export function buildExportCsv(data: ExportSnapshot): string {
         `saved=${paiseToDecimal(g.savedPaise)}`,
         paiseToDecimal(g.targetPaise),
         `priority=${g.priority}`,
+      ]),
+    );
+  }
+
+  for (const gc of data.goalContributions ?? []) {
+    lines.push(
+      row([
+        'goal_contribution',
+        gc.id,
+        gc.occurredOn ?? `recorded:${gc.recordedOn}`,
+        gc.note ?? gc.goalName,
+        `${gc.type}/${gc.source}`,
+        `balance=${paiseToDecimal(gc.balanceAfterPaise)}`,
+        paiseToDecimal(gc.deltaPaise),
+        [gc.goalName, gc.sourceRef].filter(Boolean).join(' · '),
       ]),
     );
   }

@@ -6,6 +6,10 @@ import type { StoreTransport } from '../core/store';
 import type {
   FixedCost,
   Goal,
+  GoalContribution,
+  GoalContributionSource,
+  GoalContributionType,
+  GoalLedgerResult,
   IncomeSource,
   Cycle,
   MonthReview,
@@ -18,6 +22,7 @@ interface Seed {
   incomes: IncomeSource[];
   fixedCosts: FixedCost[];
   goals: Goal[];
+  goalContributions?: GoalContribution[];
   plans?: SavedPlan[];
   spends?: Spend[];
   cycles?: Cycle[];
@@ -115,7 +120,10 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let profile: Profile | null = seed.profile ?? null;
   let incomes: IncomeSource[] = seed.incomes ?? [];
   let fixedCosts: FixedCost[] = seed.fixedCosts ?? [];
-  let goals: Goal[] = seed.goals ?? [];
+  let goals: Goal[] = (seed.goals ?? []).map(g => ({
+    ...g,
+    status: g.status ?? 'active',
+  }));
   let plans: SavedPlan[] = seed.plans ?? [];
   let spends: Spend[] = seed.spends ?? [];
   let cycles: Cycle[] = seed.cycles ?? [];
@@ -126,6 +134,100 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       null,
     );
   let nextId = 100;
+  let goalContributions: GoalContribution[] =
+    seed.goalContributions ??
+    goals
+      .filter(g => g.savedPaise > 0)
+      .map(g => ({
+        id: nextId++,
+        goalId: g.id,
+        goalName: g.name,
+        cycleId: null,
+        type: 'opening' as GoalContributionType,
+        source: 'onboarding' as GoalContributionSource,
+        deltaPaise: g.savedPaise,
+        balanceAfterPaise: g.savedPaise,
+        occurredOn: '2026-11-15',
+        occurredAtEpochMs: 1763164800000,
+        recordedOn: '2026-11-15',
+        recordedAtEpochMs: 1763164800000,
+        note: null,
+        sourceRef: `goal:${g.id}`,
+        reversedEntryId: null,
+      }));
+  const idempotencyKeys = new Map<string, number>();
+
+  const activeGoals = () => goals.filter(g => g.status !== 'archived');
+
+  const recordGoalDelta = (
+    goalId: number,
+    amountPaise: number,
+    withdrawal: boolean,
+    opts: {
+      cycleId?: number | null;
+      occurredAtEpochMs?: number | null;
+      note?: string | null;
+      idempotencyKey?: string | null;
+      typeOverride?: GoalContributionType;
+      sourceOverride?: GoalContributionSource;
+      sourceRef?: string | null;
+    } = {},
+  ): GoalLedgerResult => {
+    const key = opts.idempotencyKey?.trim() || null;
+    const type: GoalContributionType =
+      opts.typeOverride ?? (withdrawal ? 'withdrawal' : 'contribution');
+    const source: GoalContributionSource = opts.sourceOverride ?? 'manual';
+    if (amountPaise <= 0) return { problem: 'AmountNotPositive' };
+    if (amountPaise > 1_000_000_000_000) return { problem: 'AmountTooLarge' };
+    const cleanNote = opts.note?.trim() || null;
+    if (cleanNote && cleanNote.length > 160) return { problem: 'NoteTooLong' };
+    const delta = withdrawal ? -amountPaise : amountPaise;
+
+    if (key && idempotencyKeys.has(key)) {
+      const existing = goalContributions.find(
+        e => e.id === idempotencyKeys.get(key),
+      )!;
+      if (
+        existing.goalId !== goalId ||
+        existing.type !== type ||
+        existing.deltaPaise !== delta
+      ) {
+        return { problem: 'IdempotencyConflict' };
+      }
+      const g = goals.find(x => x.id === goalId)!;
+      return { duplicate: existing, goal: g };
+    }
+    const goal = goals.find(g => g.id === goalId);
+    if (!goal) return { problem: 'GoalNotFound' };
+    if (goal.status === 'archived') return { problem: 'GoalArchived' };
+
+    const after = goal.savedPaise + delta;
+    if (after < 0) return { problem: 'InsufficientSaved' };
+    if (after > goal.targetPaise) return { problem: 'SavedAboveTarget' };
+
+    const updated = { ...goal, savedPaise: after };
+    goals = goals.map(g => (g.id === goal.id ? updated : g));
+    const entry: GoalContribution = {
+      id: nextId++,
+      goalId: goal.id,
+      goalName: goal.name,
+      cycleId: opts.cycleId ?? latestCycle()?.id ?? null,
+      type,
+      source,
+      deltaPaise: delta,
+      balanceAfterPaise: after,
+      occurredOn: '2026-12-10',
+      occurredAtEpochMs: opts.occurredAtEpochMs ?? 1765324800000,
+      recordedOn: '2026-12-10',
+      recordedAtEpochMs: 1765324800000,
+      note: cleanNote,
+      sourceRef: opts.sourceRef ?? null,
+      reversedEntryId: null,
+    };
+    goalContributions = [...goalContributions, entry];
+    if (key) idempotencyKeys.set(key, entry.id);
+    return { recorded: entry, goal: updated };
+  };
 
   const ensureProfile = (): Profile => {
     profile ??= {
@@ -213,13 +315,43 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'inputs.deleteFixedCost': r => {
       fixedCosts = fixedCosts.filter(c => c.id !== r.id);
     },
-    'inputs.goals': () => goals,
+    'inputs.goals': () => activeGoals(),
     'inputs.saveGoalFirst': r => {
       const id = nextId++;
+      const created: Goal = {
+        ...r.goal,
+        id,
+        priority: 1,
+        status: 'active',
+      };
       goals = [
-        { ...r.goal, id, priority: 1 },
-        ...goals.map(g => ({ ...g, priority: g.priority + 1 })),
+        created,
+        ...goals.map(g =>
+          g.status === 'archived' ? g : { ...g, priority: g.priority + 1 },
+        ),
       ];
+      if (created.savedPaise > 0) {
+        goalContributions = [
+          ...goalContributions,
+          {
+            id: nextId++,
+            goalId: id,
+            goalName: created.name,
+            cycleId: null,
+            type: 'opening',
+            source: 'onboarding',
+            deltaPaise: created.savedPaise,
+            balanceAfterPaise: created.savedPaise,
+            occurredOn: '2026-12-10',
+            occurredAtEpochMs: 1765324800000,
+            recordedOn: '2026-12-10',
+            recordedAtEpochMs: 1765324800000,
+            note: null,
+            sourceRef: `goal:${id}`,
+            reversedEntryId: null,
+          },
+        ];
+      }
       return { id };
     },
     'plan.id': () => ({ planId: 1 }),
@@ -259,19 +391,168 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       };
     },
     'inputs.saveGoal': r => {
-      if (r.goal.savedPaise > r.goal.targetPaise) {
+      if (r.goal.id === 0) {
+        if (r.goal.savedPaise < 0) return { problems: ['SavedNegative'] };
+        if (r.goal.savedPaise > r.goal.targetPaise) {
+          return { problems: ['SavedAboveTarget'] };
+        }
+        const id = nextId++;
+        const created: Goal = { ...r.goal, id, status: 'active' };
+        goals = [...goals, created];
+        if (created.savedPaise > 0) {
+          goalContributions = [
+            ...goalContributions,
+            {
+              id: nextId++,
+              goalId: id,
+              goalName: created.name,
+              cycleId: null,
+              type: 'opening',
+              source: 'onboarding',
+              deltaPaise: created.savedPaise,
+              balanceAfterPaise: created.savedPaise,
+              occurredOn: '2026-12-10',
+              occurredAtEpochMs: 1765324800000,
+              recordedOn: '2026-12-10',
+              recordedAtEpochMs: 1765324800000,
+              note: null,
+              sourceRef: `goal:${id}`,
+              reversedEntryId: null,
+            },
+          ];
+        }
+        return { id };
+      }
+      const existing = goals.find(g => g.id === r.goal.id);
+      if (existing && existing.status === 'archived') {
+        return { problems: ['GoalArchived'] };
+      }
+      const preservedSaved = existing ? existing.savedPaise : r.goal.savedPaise;
+      if (preservedSaved > r.goal.targetPaise) {
         return { problems: ['SavedAboveTarget'] };
       }
-      if (r.goal.id !== 0) {
-        goals = goals.map(g => (g.id === r.goal.id ? r.goal : g));
-        return { id: r.goal.id };
-      }
-      const id = nextId++;
-      goals = [...goals, { ...r.goal, id }];
-      return { id };
+      goals = goals.map(g =>
+        g.id === r.goal.id
+          ? {
+              ...r.goal,
+              savedPaise: preservedSaved,
+              status: existing?.status ?? 'active',
+            }
+          : g,
+      );
+      return { id: r.goal.id };
     },
     'inputs.deleteGoal': r => {
+      const existing = goals.find(g => g.id === r.id);
+      if (!existing) return { outcome: 'not_found' };
+      const hasHistory =
+        existing.savedPaise > 0 ||
+        goalContributions.some(c => c.goalId === r.id) ||
+        reviews.some(v => v.goalId === r.id);
+      if (hasHistory) {
+        goals = goals.map(g =>
+          g.id === r.id ? { ...g, status: 'archived' } : g,
+        );
+        return { outcome: 'archived' };
+      }
       goals = goals.filter(g => g.id !== r.id);
+      return { outcome: 'deleted' };
+    },
+    'goals.contributions': r => {
+      const limit = r.limit ?? 100;
+      return [...goalContributions]
+        .filter(c => r.goalId === undefined || c.goalId === r.goalId)
+        .sort((a, b) =>
+          b.recordedAtEpochMs === a.recordedAtEpochMs
+            ? b.id - a.id
+            : b.recordedAtEpochMs - a.recordedAtEpochMs,
+        )
+        .slice(0, limit);
+    },
+    'goals.currentCycleSaved': r => {
+      const cId = r.cycleId ?? latestCycle()?.id ?? null;
+      if (cId === null) return null;
+      const entries = goalContributions.filter(
+        c =>
+          c.cycleId === cId &&
+          (r.goalId === undefined || c.goalId === r.goalId),
+      );
+      return {
+        cycleId: cId,
+        goalId: r.goalId ?? null,
+        netPaise: entries.reduce((acc, e) => acc + e.deltaPaise, 0),
+        contributedPaise: entries
+          .filter(e => e.deltaPaise > 0)
+          .reduce((acc, e) => acc + e.deltaPaise, 0),
+        withdrawnPaise: entries
+          .filter(e => e.deltaPaise < 0)
+          .reduce((acc, e) => acc - e.deltaPaise, 0),
+      };
+    },
+    'goals.recordSaving': r =>
+      recordGoalDelta(r.goalId, r.amountPaise, false, {
+        cycleId: r.cycleId,
+        occurredAtEpochMs: r.occurredAtEpochMs,
+        note: r.note,
+        idempotencyKey: r.idempotencyKey,
+      }),
+    'goals.recordWithdrawal': r =>
+      recordGoalDelta(r.goalId, r.amountPaise, true, {
+        cycleId: r.cycleId,
+        occurredAtEpochMs: r.occurredAtEpochMs,
+        note: r.note,
+        idempotencyKey: r.idempotencyKey,
+      }),
+    'goals.reverseContribution': r => {
+      const key = r.idempotencyKey?.trim() || null;
+      if (key && idempotencyKeys.has(key)) {
+        const prev = goalContributions.find(
+          e => e.id === idempotencyKeys.get(key),
+        )!;
+        if (prev.reversedEntryId !== r.entryId || prev.type !== 'correction') {
+          return { problem: 'IdempotencyConflict' };
+        }
+        return {
+          duplicate: prev,
+          goal: goals.find(g => g.id === prev.goalId)!,
+        };
+      }
+      const target = goalContributions.find(c => c.id === r.entryId);
+      if (!target) return { problem: 'EntryNotFound' };
+      if (
+        target.source === 'reversal' ||
+        goalContributions.some(c => c.reversedEntryId === r.entryId)
+      ) {
+        return { problem: 'AlreadyReversed' };
+      }
+      const goal = goals.find(g => g.id === target.goalId);
+      if (!goal) return { problem: 'GoalNotFound' };
+      if (goal.status === 'archived') return { problem: 'GoalArchived' };
+      const after = goal.savedPaise - target.deltaPaise;
+      if (after < 0) return { problem: 'InsufficientSaved' };
+      if (after > goal.targetPaise) return { problem: 'SavedAboveTarget' };
+      const updated = { ...goal, savedPaise: after };
+      goals = goals.map(g => (g.id === goal.id ? updated : g));
+      const revEntry: GoalContribution = {
+        id: nextId++,
+        goalId: goal.id,
+        goalName: goal.name,
+        cycleId: latestCycle()?.id ?? target.cycleId,
+        type: 'correction',
+        source: 'reversal',
+        deltaPaise: -target.deltaPaise,
+        balanceAfterPaise: after,
+        occurredOn: '2026-12-10',
+        occurredAtEpochMs: 1765324800000,
+        recordedOn: '2026-12-10',
+        recordedAtEpochMs: 1765324800000,
+        note: r.note?.trim() || null,
+        sourceRef: `entry:${target.id}`,
+        reversedEntryId: target.id,
+      };
+      goalContributions = [...goalContributions, revEntry];
+      if (key) idempotencyKeys.set(key, revEntry.id);
+      return { recorded: revEntry, goal: updated };
     },
     'cycle.current': () => latestCycle(),
     'cycle.start': r => {
@@ -322,13 +603,35 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       if (existing) {
         return { alreadyClosed: existing };
       }
-      reviews = [...reviews, r.review];
-      if (r.review.goalId !== null) {
-        goals = goals.map(g =>
-          g.id === r.review.goalId ? { ...g, savedPaise: r.goalSavedAfter } : g,
+      const shouldCredit =
+        Boolean(r.review.rolloverConfirmed) &&
+        r.review.rolloverTo === 'save' &&
+        r.review.toSavePaise > 0 &&
+        r.review.goalId !== null;
+      if (shouldCredit) {
+        const res = recordGoalDelta(
+          r.review.goalId,
+          r.review.toSavePaise,
+          false,
+          {
+            cycleId: r.review.cycleId,
+            typeOverride: 'rollover',
+            sourceOverride: 'month_end',
+            idempotencyKey: `rollover_cycle_${r.review.cycleId}`,
+            sourceRef: `cycle:${r.review.cycleId}`,
+          },
         );
+        if ('problem' in res) {
+          return { rejected: res.problem };
+        }
       }
-      return { closed: r.review };
+      const savedReview: MonthReview = {
+        ...r.review,
+        goalId: shouldCredit ? r.review.goalId : null,
+        rolloverConfirmed: shouldCredit,
+      };
+      reviews = [...reviews, savedReview];
+      return { closed: savedReview };
     },
     'ledger.spends': r =>
       spends
@@ -390,6 +693,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
         incomes,
         fixedCosts,
         goals,
+        goalContributions,
         plans,
         spends,
         cycles,

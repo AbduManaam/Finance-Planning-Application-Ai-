@@ -209,6 +209,8 @@ export const ml: Strings = {
       'PayPlan v1-ൽ എമർജൻസി ഫണ്ടിനൊപ്പം 1 ലക്ഷ്യം മാത്രമേ അനുവദിക്കൂ (v2-ൽ 5 വരെ). മാറ്റാൻ അത് എഡിറ്റ് ചെയ്യുകയോ നീക്കം ചെയ്യുകയോ ചെയ്യൂ.',
     yourOwn: 'സ്വന്തം',
     saved: 'ഇതുവരെ സേവ് ചെയ്തത് (ഐച്ഛികം)',
+    savedReadOnlyNote:
+      'രേഖപ്പെടുത്തിയ സമ്പാദ്യം Goal details-ലാണ് സൂക്ഷിക്കുന്നത്. അത് മാറ്റാൻ അവിടെ നിന്ന് Record savings അല്ലെങ്കിൽ Withdraw ഉപയോഗിക്കൂ.',
     saveGoal: 'ലക്ഷ്യം ചേർക്കൂ',
     moveUp: (name: string) => `${name} മുകളിലേക്ക്`,
     moveDown: (name: string) => `${name} താഴേക്ക്`,
@@ -809,6 +811,14 @@ export const ml: Strings = {
     toGoal: (amount: string, goal: string) =>
       `${amount} ${goal}-ലേക്ക് ചേർക്കും.`,
     toSaveOnly: (amount: string) => `${amount} Save-ലേക്ക് പോകും.`,
+    savedAfterConfirm: (amount: string, goal: string) =>
+      `മാറ്റിവെച്ചതായി സ്ഥിരീകരിച്ചാൽ ${amount} ${goal}-ലേക്ക് ചേർക്കും.`,
+    confirmSetAside: (amount: string, goal: string) =>
+      `${goal}-നായി ${amount} ഞാൻ പുറത്ത് മാറ്റിവെച്ചു`,
+    confirmHint:
+      'PayPlan കണക്ക് മാത്രമേ സൂക്ഷിക്കൂ — നിങ്ങളുടെ ബാങ്ക്/UPI ആപ്പിൽ ഈ തുക മാറ്റിയെങ്കിൽ മാത്രം ഇത് ടിക്ക് ചെയ്യൂ. അല്ലെങ്കിൽ രേഖപ്പെടുത്തിയ ലക്ഷ്യ ബാലൻസ് മാറാതെ മാസം അവസാനിക്കും.',
+    overTargetNote: (amount: string, goal: string) =>
+      `${amount}, ${goal} ലക്ഷ്യത്തിൽ ബാക്കിയുള്ളതിനേക്കാൾ കൂടുതലാണ്. ഇവിടെ സ്ഥിരീകരിക്കാതെ ക്ലോസ് ചെയ്ത് Goal details-ൽ നിന്ന് അനുവദനീയമായ തുക ചേർക്കാം.`,
     toNext: (amount: string) => `അടുത്ത മാസത്തെ ചെലവ് ${amount} കൂടും.`,
     nothingToRoll: 'ഒന്നും ബാക്കിയില്ല, അതിനാൽ ഒന്നും മാറ്റാനില്ല.',
     close: 'മാസം അവസാനിപ്പിക്കൂ',
@@ -1392,8 +1402,57 @@ export const ml: Strings = {
     RepeatNotSupported: 'എത്ര ഇടവിട്ട് ആവർത്തിക്കുന്നു എന്ന് തിരഞ്ഞെടുക്കൂ.',
     SavedNegative: 'ഇതുവരെ സേവ് ചെയ്തത് ₹0-ൽ താഴെയാകരുത്.',
     SavedAboveTarget: 'ഇതുവരെ സേവ് ചെയ്തത് ലക്ഷ്യത്തേക്കാൾ കൂടുതലാണ്.',
+    GoalArchived: 'ഈ ലക്ഷ്യം ആർക്കൈവ് ചെയ്തതിനാൽ മാറ്റാനാകില്ല.',
     TargetMonthInvalid: 'അടുത്ത മാസം മുതലുള്ള ഒരു മാസം തിരഞ്ഞെടുക്കൂ.',
     AmountInvalid: 'രൂപയിൽ തുക നൽകൂ, ഉദാ. 12000.',
+  },
+
+  goalLedger: {
+    openButton: 'സമ്പാദ്യം രേഖപ്പെടുത്തലും ചരിത്രവും',
+    title: 'രേഖപ്പെടുത്തിയ ലക്ഷ്യ സമ്പാദ്യം',
+    instruction:
+      'PayPlan ഒരിക്കലും പണം മാറ്റുകയോ സൂക്ഷിക്കുകയോ ഇല്ല. നിങ്ങളുടെ ബാങ്ക്/UPI ആപ്പിൽ പണം മാറ്റിവെച്ച ശേഷം മാത്രം ഇവിടെ രേഖപ്പെടുത്തുക.',
+    cycleRecorded: (net: string, inAmt: string, outAmt: string) =>
+      `ഈ മാസം രേഖപ്പെടുത്തിയത്: ${net} (+${inAmt} ചേർത്തു / -${outAmt} പിൻവലിച്ചു)`,
+    noCycleActivity:
+      'ഈ മാസത്തിൽ ഇതുവരെ സമ്പാദ്യമോ പിൻവലിക്കലോ രേഖപ്പെടുത്തിയിട്ടില്ല.',
+    recordTab: 'സമ്പാദ്യം ചേർക്കൂ',
+    withdrawTab: 'പിൻവലിക്കൂ',
+    amountLabel: 'തുക',
+    noteLabel: 'കുറിപ്പ് (ഐച്ഛികം)',
+    recordButton: 'സമ്പാദ്യം രേഖപ്പെടുത്തൂ',
+    withdrawButton: 'പിൻവലിക്കൽ രേഖപ്പെടുത്തൂ',
+    historyTitle: 'ലഡ്ജർ ചരിത്രം',
+    noHistory: 'ഇതുവരെ രേഖപ്പെടുത്തിയ ചരിത്രമൊന്നുമില്ല.',
+    duplicateIgnored:
+      'ഈ എൻട്രി ഇതിനകം രേഖപ്പെടുത്തിയിട്ടുണ്ട് — ബാലൻസ് വീണ്ടും മാറ്റിയില്ല.',
+    migratedDateUnknown: 'അപ്‌ഗ്രേഡ് സമയത്തെ ആരംഭ ബാലൻസ് (പഴയ തീയതി ലഭ്യമല്ല)',
+    undo: 'തിരുത്തൂ',
+    reversed: 'തിരുത്തി',
+    entryLine: (typeLabel: string, amount: string, balanceAfter: string) =>
+      `${typeLabel}: ${amount} → ബാലൻസ് ${balanceAfter}`,
+    types: {
+      opening: 'ആരംഭ ബാലൻസ്',
+      contribution: 'സേവ് ചെയ്തു',
+      withdrawal: 'പിൻവലിച്ചു',
+      correction: 'തിരുത്തൽ',
+      rollover: 'മാസാവസാന റോൾഓവർ',
+    },
+    problems: {
+      AmountNotPositive: '₹0-ൽ കൂടുതൽ തുക നൽകൂ.',
+      AmountTooLarge: 'ഈ തുക PayPlan അനുവദിക്കുന്നതിനേക്കാൾ വലുതാണ്.',
+      NoteTooLong: 'കുറിപ്പ് 160 അക്ഷരത്തിൽ കുറവായിരിക്കണം.',
+      GoalNotFound: 'ആ ലക്ഷ്യം കണ്ടെത്താനായില്ല.',
+      GoalArchived: 'ആർക്കൈവ് ചെയ്ത ലക്ഷ്യത്തിൽ മാറ്റം വരുത്താനാകില്ല.',
+      SavedAboveTarget:
+        'ഈ തുക ലക്ഷ്യത്തേക്കാൾ കൂടുതലാകും. ലക്ഷ്യ തുക കൂട്ടുകയോ കുറഞ്ഞ തുക നൽകുകയോ ചെയ്യൂ.',
+      InsufficientSaved:
+        'പിൻവലിക്കാൻ ആവശ്യമായ രേഖപ്പെടുത്തിയ സമ്പാദ്യം ഇല്ല. ബാലൻസ് ₹0-ൽ താഴെയാകില്ല.',
+      EntryNotFound: 'ആ ചരിത്ര എൻട്രി കണ്ടെത്താനായില്ല.',
+      AlreadyReversed: 'ഈ എൻട്രി ഇതിനകം തിരുത്തിക്കഴിഞ്ഞു.',
+      IdempotencyConflict: 'ഈ അഭ്യർത്ഥന പഴയ എൻട്രിയുമായി പൊരുത്തപ്പെടുന്നില്ല.',
+      AmountInvalid: 'ശരിയായ തുക നൽകൂ, ഉദാ. 1000.',
+    },
   },
 
   mint: {

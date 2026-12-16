@@ -13,6 +13,14 @@ import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.Goal
+import app.payplan.core.data.plan.GoalContribution
+import app.payplan.core.data.plan.GoalContributionSource
+import app.payplan.core.data.plan.GoalContributionType
+import app.payplan.core.data.plan.GoalCycleSummary
+import app.payplan.core.data.plan.GoalDeleteOutcome
+import app.payplan.core.data.plan.GoalLedgerProblem
+import app.payplan.core.data.plan.GoalLedgerResult
+import app.payplan.core.data.plan.GoalSaveOutcome
 import app.payplan.core.data.plan.IncomeSource
 import app.payplan.core.data.plan.Occupation
 import app.payplan.core.data.plan.PlanChangeReason
@@ -365,22 +373,91 @@ class PayPlanStoreTest {
         }
 
     @Test
-    fun `a month is closed once, and a goal rollover needs its new saved amount`() =
+    fun `a month is closed once, and confirmed goal rollover records once`() =
         runTest {
             val review =
                 """{"review":{"cycleId":1,"unspentPaise":31000,"rolloverTo":"save",""" +
-                    """"toSavePaise":31000,"toNextSpendPaise":0,"goalId":2},"goalSavedAfter":31000}"""
+                    """"toSavePaise":31000,"toNextSpendPaise":0,"goalId":2,"rolloverConfirmed":true}}"""
             assertTrue(call("review.get", """{"cycleId":1}""").isNull("result"))
             val closed = call("review.close", review).getJSONObject("result").getJSONObject("closed")
             assertEquals(31000L, closed.getLong("toSavePaise"))
-            assertEquals(31000L, cycles.goalSaved)
+            assertTrue(closed.getBoolean("rolloverConfirmed"))
+            assertTrue(cycles.lastConfirmed)
             assertTrue(call("review.close", review).getJSONObject("result").has("alreadyClosed"))
             assertEquals("save", call("review.get", """{"cycleId":1}""").getJSONObject("result").getString("rolloverTo"))
-            val noAmount = review.replace(""","goalSavedAfter":31000""", "").replace(""""cycleId":1""", """"cycleId":2""")
-            assertEquals("bad_request", errorCode(call("review.close", noAmount)))
             val elsewhere = review.replace("\"save\"", "\"elsewhere\"").replace(""""cycleId":1""", """"cycleId":3""")
             assertEquals("bad_request", errorCode(call("review.close", elsewhere)))
             assertTrue(call("cycle.previous").isNull("result"))
+        }
+
+    @Test
+    fun `goal savings ledger records, withdraws, reverses, deduplicates and rejects overdrafts`() =
+        runTest {
+            val goalId =
+                call(
+                    "inputs.saveGoal",
+                    """{"goal":{"preset":"emergency_fund","name":"Emergency","targetPaise":500000,"savedPaise":250000}}""",
+                ).getJSONObject("result").getLong("id")
+
+            val rec =
+                call(
+                    "goals.recordSaving",
+                    """{"goalId":$goalId,"amountPaise":100000,"note":"Bonus","idempotencyKey":"k1"}""",
+                ).getJSONObject("result")
+            assertEquals(350000L, rec.getJSONObject("goal").getLong("savedPaise"))
+            val entryId = rec.getJSONObject("recorded").getLong("id")
+
+            // Replay returns duplicate without changing saved total.
+            val dup =
+                call(
+                    "goals.recordSaving",
+                    """{"goalId":$goalId,"amountPaise":100000,"note":"Bonus","idempotencyKey":"k1"}""",
+                ).getJSONObject("result")
+            assertEquals(350000L, dup.getJSONObject("goal").getLong("savedPaise"))
+            assertTrue(dup.has("duplicate"))
+
+            // Over-target rejected.
+            val over =
+                call(
+                    "goals.recordSaving",
+                    """{"goalId":$goalId,"amountPaise":200000,"idempotencyKey":"k2"}""",
+                ).getJSONObject("result")
+            assertEquals("SavedAboveTarget", over.getString("problem"))
+
+            // Withdraw 500 -> 3000.
+            val w =
+                call(
+                    "goals.recordWithdrawal",
+                    """{"goalId":$goalId,"amountPaise":50000,"idempotencyKey":"w1"}""",
+                ).getJSONObject("result")
+            assertEquals(300000L, w.getJSONObject("goal").getLong("savedPaise"))
+
+            // Insufficient withdrawal rejected.
+            val badW =
+                call(
+                    "goals.recordWithdrawal",
+                    """{"goalId":$goalId,"amountPaise":350000,"idempotencyKey":"w2"}""",
+                ).getJSONObject("result")
+            assertEquals("InsufficientSaved", badW.getString("problem"))
+
+            // Reverse contribution +1000 -> 2000, second reverse rejected.
+            val rev =
+                call(
+                    "goals.reverseContribution",
+                    """{"entryId":$entryId,"note":"typo","idempotencyKey":"r1"}""",
+                ).getJSONObject("result")
+            assertEquals(200000L, rev.getJSONObject("goal").getLong("savedPaise"))
+            val revAgain =
+                call(
+                    "goals.reverseContribution",
+                    """{"entryId":$entryId,"idempotencyKey":"r2"}""",
+                ).getJSONObject("result")
+            assertEquals("AlreadyReversed", revAgain.getString("problem"))
+
+            val summary = call("goals.currentCycleSaved", """{"goalId":$goalId}""").getJSONObject("result")
+            assertEquals(-50000L, summary.getLong("netPaise"))
+            val history = call("goals.contributions", """{"goalId":$goalId}""").getJSONArray("result")
+            assertEquals(4, history.length())
         }
 
     @Test
@@ -643,6 +720,8 @@ private class FakeInputs : PlanInputsRepository {
     val incomes = MutableStateFlow<List<IncomeSource>>(emptyList())
     val costs = MutableStateFlow<List<FixedCost>>(emptyList())
     val goalList = MutableStateFlow<List<Goal>>(emptyList())
+    private val ledger = mutableListOf<GoalContribution>()
+    private val keys = mutableMapOf<String, Long>()
     private var nextId = 1L
 
     override fun incomes(): Flow<List<IncomeSource>> = incomes
@@ -667,16 +746,165 @@ private class FakeInputs : PlanInputsRepository {
         costs.value = costs.value.filterNot { it.id == id }
     }
 
-    override suspend fun saveGoal(goal: Goal): Long = (nextId++).also { goalList.value += goal.copy(id = it) }
+    override suspend fun saveGoal(goal: Goal): Long = (saveGoalChecked(goal) as GoalSaveOutcome.Saved).id
+
+    override suspend fun saveGoalChecked(goal: Goal): GoalSaveOutcome {
+        val problems = goal.validate()
+        if (problems.isNotEmpty()) return GoalSaveOutcome.Rejected(problems)
+        val id = if (goal.id != 0L) goal.id else nextId++
+        val saved = goal.copy(id = id)
+        goalList.value = if (goal.id != 0L) goalList.value.map { if (it.id == id) saved else it } else goalList.value + saved
+        if (goal.id == 0L && saved.savedPaise > 0L) {
+            val eid = nextId++
+            ledger +=
+                GoalContribution(
+                    id = eid,
+                    goalId = id,
+                    goalName = saved.name,
+                    cycleId = null,
+                    type = GoalContributionType.Opening,
+                    source = GoalContributionSource.Onboarding,
+                    deltaPaise = saved.savedPaise,
+                    balanceAfterPaise = saved.savedPaise,
+                    occurredAtEpochMs = 1000L,
+                    recordedAtEpochMs = 1000L,
+                )
+        }
+        return GoalSaveOutcome.Saved(id)
+    }
 
     override suspend fun deleteGoal(id: Long) {
+        removeGoal(id)
+    }
+
+    override suspend fun removeGoal(id: Long): GoalDeleteOutcome {
         goalList.value = goalList.value.filterNot { it.id == id }
+        return if (ledger.any { it.goalId == id }) GoalDeleteOutcome.Archived else GoalDeleteOutcome.Deleted
     }
 
     override suspend fun saveGoalFirst(goal: Goal): Long = (nextId++).also { goalList.value = listOf(goal.copy(id = it)) + goalList.value }
 
     override suspend fun setGoalOrder(ids: List<Long>) {
         goalList.value = goalList.value.sortedBy { ids.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+    }
+
+    override suspend fun goalContributions(
+        goalId: Long?,
+        limit: Int,
+    ): List<GoalContribution> =
+        ledger.filter { goalId == null || it.goalId == goalId }.reversed().take(limit)
+
+    override suspend fun currentCycleGoalSummary(
+        goalId: Long?,
+        cycleId: Long?,
+    ): GoalCycleSummary? {
+        val cId = cycleId ?: 1L
+        val entries = ledger.filter { it.cycleId == cId && (goalId == null || it.goalId == goalId) }
+        return GoalCycleSummary(
+            cycleId = cId,
+            goalId = goalId,
+            netPaise = entries.sumOf { it.deltaPaise },
+            contributedPaise = entries.filter { it.deltaPaise > 0 }.sumOf { it.deltaPaise },
+            withdrawnPaise = entries.filter { it.deltaPaise < 0 }.sumOf { -it.deltaPaise },
+        )
+    }
+
+    override suspend fun recordGoalSaving(
+        goalId: Long,
+        amountPaise: Long,
+        cycleId: Long?,
+        occurredAtEpochMs: Long?,
+        note: String?,
+        idempotencyKey: String?,
+    ): GoalLedgerResult = recordDelta(goalId, amountPaise, false, cycleId, occurredAtEpochMs, note, idempotencyKey)
+
+    override suspend fun recordGoalWithdrawal(
+        goalId: Long,
+        amountPaise: Long,
+        cycleId: Long?,
+        occurredAtEpochMs: Long?,
+        note: String?,
+        idempotencyKey: String?,
+    ): GoalLedgerResult = recordDelta(goalId, amountPaise, true, cycleId, occurredAtEpochMs, note, idempotencyKey)
+
+    override suspend fun reverseGoalContribution(
+        entryId: Long,
+        note: String?,
+        idempotencyKey: String?,
+    ): GoalLedgerResult {
+        if (idempotencyKey != null && keys.containsKey(idempotencyKey)) {
+            val prev = ledger.first { it.id == keys[idempotencyKey] }
+            val g = goalList.value.first { it.id == prev.goalId }
+            return GoalLedgerResult.Duplicate(prev, g)
+        }
+        val target = ledger.firstOrNull { it.id == entryId } ?: return GoalLedgerResult.Rejected(GoalLedgerProblem.EntryNotFound)
+        if (ledger.any { it.reversedEntryId == entryId }) return GoalLedgerResult.Rejected(GoalLedgerProblem.AlreadyReversed)
+        val goal = goalList.value.firstOrNull { it.id == target.goalId } ?: return GoalLedgerResult.Rejected(GoalLedgerProblem.GoalNotFound)
+        val after = goal.savedPaise - target.deltaPaise
+        if (after < 0L) return GoalLedgerResult.Rejected(GoalLedgerProblem.InsufficientSaved)
+        if (after > goal.targetPaise) return GoalLedgerResult.Rejected(GoalLedgerProblem.SavedAboveTarget)
+        val id = nextId++
+        val entry =
+            GoalContribution(
+                id = id,
+                goalId = goal.id,
+                goalName = goal.name,
+                cycleId = 1L,
+                type = GoalContributionType.Correction,
+                source = GoalContributionSource.Reversal,
+                deltaPaise = -target.deltaPaise,
+                balanceAfterPaise = after,
+                occurredAtEpochMs = 2000L,
+                recordedAtEpochMs = 2000L,
+                note = note,
+                reversedEntryId = entryId,
+            )
+        ledger += entry
+        if (idempotencyKey != null) keys[idempotencyKey] = id
+        val updated = goal.copy(savedPaise = after)
+        goalList.value = goalList.value.map { if (it.id == goal.id) updated else it }
+        return GoalLedgerResult.Recorded(entry, updated)
+    }
+
+    private fun recordDelta(
+        goalId: Long,
+        amountPaise: Long,
+        withdrawal: Boolean,
+        cycleId: Long?,
+        occurredAtEpochMs: Long?,
+        note: String?,
+        idempotencyKey: String?,
+    ): GoalLedgerResult {
+        if (idempotencyKey != null && keys.containsKey(idempotencyKey)) {
+            val prev = ledger.first { it.id == keys[idempotencyKey] }
+            val g = goalList.value.first { it.id == prev.goalId }
+            return GoalLedgerResult.Duplicate(prev, g)
+        }
+        val goal = goalList.value.firstOrNull { it.id == goalId } ?: return GoalLedgerResult.Rejected(GoalLedgerProblem.GoalNotFound)
+        val delta = if (withdrawal) -amountPaise else amountPaise
+        val after = goal.savedPaise + delta
+        if (after < 0L) return GoalLedgerResult.Rejected(GoalLedgerProblem.InsufficientSaved)
+        if (after > goal.targetPaise) return GoalLedgerResult.Rejected(GoalLedgerProblem.SavedAboveTarget)
+        val id = nextId++
+        val entry =
+            GoalContribution(
+                id = id,
+                goalId = goal.id,
+                goalName = goal.name,
+                cycleId = cycleId ?: 1L,
+                type = if (withdrawal) GoalContributionType.Withdrawal else GoalContributionType.Contribution,
+                source = GoalContributionSource.Manual,
+                deltaPaise = delta,
+                balanceAfterPaise = after,
+                occurredAtEpochMs = occurredAtEpochMs ?: 2000L,
+                recordedAtEpochMs = 2000L,
+                note = note,
+            )
+        ledger += entry
+        if (idempotencyKey != null) keys[idempotencyKey] = id
+        val updated = goal.copy(savedPaise = after)
+        goalList.value = goalList.value.map { if (it.id == goal.id) updated else it }
+        return GoalLedgerResult.Recorded(entry, updated)
     }
 }
 
@@ -754,6 +982,7 @@ private class FakeCycles : CycleRepository {
 
     val reviews = mutableMapOf<Long, MonthReview>()
     var goalSaved: Long? = null
+    var lastConfirmed: Boolean = false
 
     override suspend fun previous(before: LocalDate?): Cycle? = null
 
@@ -765,6 +994,7 @@ private class FakeCycles : CycleRepository {
     ): MonthClose {
         reviews[review.cycleId]?.let { return MonthClose.AlreadyClosed(it) }
         goalSaved = goalSavedAfter
+        lastConfirmed = review.rolloverConfirmed
         return MonthClose.Closed(review.also { reviews[review.cycleId] = it })
     }
 }

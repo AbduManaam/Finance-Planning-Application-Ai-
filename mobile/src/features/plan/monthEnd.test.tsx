@@ -147,33 +147,71 @@ test('month end: November shows spent vs plan, where it went and a tip (FR-51)',
   expect(shown(tree, 'category-travel')).toBe('₹4,940');
   expect(shown(tree, 'category-other')).toBe('₹3,000');
   expect(shown(tree, 'month-tip')).toBe('Right on plan. Keep it going.');
-  // Save is the default; the ₹310 goes to the first goal not yet reached.
+  // Save is selected, and explicit confirmation is required before crediting real goal savings.
   expect(shown(tree, 'rollover-effect')).toBe(
-    '₹310 will be added to Emergency fund.',
+    '₹310 goes to Emergency fund once you confirm it was set aside.',
   );
+  expect(has(tree, 'rollover-confirm-saved')).toBe(true);
 });
 
-test('month end: closing rolls ₹310 to Save once, into the first goal (FR-52)', async () => {
+test('month end: unconfirmed Save closes review without altering recorded goal balance', async () => {
   const onDone = jest.fn();
   const { tree, fake } = await render(
     <MonthEndScreen onBack={jest.fn()} onDone={onDone} />,
     NOVEMBER_DONE,
   );
-  // Nothing is saved before Close.
-  expect(fake.state.reviews).toHaveLength(0);
   await press(tree, 'close-month');
   expect(onDone).toHaveBeenCalled();
   expect(fake.state.reviews).toEqual([
-    {
+    expect.objectContaining({
+      cycleId: 1,
+      unspentPaise: 31000,
+      rolloverTo: 'save',
+      toSavePaise: 31000,
+      toNextSpendPaise: 0,
+      goalId: null,
+      rolloverConfirmed: false,
+    }),
+  ]);
+  expect(fake.state.goals[0].savedPaise).toBe(0);
+  expect(fake.state.goalContributions).toHaveLength(0);
+});
+
+test('month end: confirming Save rolls ₹310 once into the first goal via ledger (FR-52)', async () => {
+  const onDone = jest.fn();
+  const { tree, fake } = await render(
+    <MonthEndScreen onBack={jest.fn()} onDone={onDone} />,
+    NOVEMBER_DONE,
+  );
+  // Nothing is saved before Confirm + Close.
+  expect(fake.state.reviews).toHaveLength(0);
+  await press(tree, 'rollover-confirm-saved');
+  expect(shown(tree, 'rollover-effect')).toBe(
+    '₹310 will be added to Emergency fund.',
+  );
+  await press(tree, 'close-month');
+  expect(onDone).toHaveBeenCalled();
+  expect(fake.state.reviews).toEqual([
+    expect.objectContaining({
       cycleId: 1,
       unspentPaise: 31000,
       rolloverTo: 'save',
       toSavePaise: 31000,
       toNextSpendPaise: 0,
       goalId: fake.state.goals[0].id,
-    },
+      rolloverConfirmed: true,
+    }),
   ]);
   expect(fake.state.goals[0].savedPaise).toBe(31000);
+  expect(fake.state.goalContributions).toEqual([
+    expect.objectContaining({
+      goalId: fake.state.goals[0].id,
+      type: 'rollover',
+      source: 'month_end',
+      deltaPaise: 31000,
+      balanceAfterPaise: 31000,
+    }),
+  ]);
 
   const again = await render(
     <MonthEndScreen onBack={jest.fn()} onDone={jest.fn()} />,

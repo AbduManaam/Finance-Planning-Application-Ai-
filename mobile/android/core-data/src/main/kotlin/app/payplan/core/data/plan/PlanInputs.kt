@@ -86,6 +86,125 @@ enum class InputProblem {
     SavedNegative,
     SavedAboveTarget,
     TargetMonthInvalid,
+    GoalArchived,
+}
+
+/** Active goals appear in plans/projections; archived goals keep ledger history read-only. */
+enum class GoalStatus(
+    val key: String,
+) {
+    Active("active"),
+    Archived("archived"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): GoalStatus = entries.firstOrNull { it.key == key } ?: Active
+    }
+}
+
+/** Type of entry in the authoritative goal savings ledger (`goal_contributions`). */
+enum class GoalContributionType(
+    val key: String,
+) {
+    Opening("opening"),
+    Contribution("contribution"),
+    Withdrawal("withdrawal"),
+    Correction("correction"),
+    Rollover("rollover"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): GoalContributionType? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** Origin of a goal savings ledger entry. */
+enum class GoalContributionSource(
+    val key: String,
+) {
+    Onboarding("onboarding"),
+    Manual("manual"),
+    MonthEnd("month_end"),
+    Migration("migration"),
+    Reversal("reversal"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): GoalContributionSource? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** Deterministic rejection codes for goal ledger writes. */
+enum class GoalLedgerProblem {
+    AmountNotPositive,
+    AmountTooLarge,
+    NoteTooLong,
+    GoalNotFound,
+    GoalArchived,
+    SavedAboveTarget,
+    InsufficientSaved,
+    EntryNotFound,
+    AlreadyReversed,
+    IdempotencyConflict,
+}
+
+data class GoalContribution(
+    val id: Long = 0,
+    val goalId: Long,
+    val goalName: String = "",
+    val cycleId: Long? = null,
+    val type: GoalContributionType,
+    val source: GoalContributionSource,
+    val deltaPaise: Long,
+    val balanceAfterPaise: Long,
+    val occurredAtEpochMs: Long? = null,
+    val recordedAtEpochMs: Long = 0,
+    val note: String? = null,
+    val idempotencyKey: String? = null,
+    val sourceRef: String? = null,
+    val reversedEntryId: Long? = null,
+)
+
+data class GoalCycleSummary(
+    val cycleId: Long,
+    val goalId: Long?,
+    val netPaise: Long,
+    val contributedPaise: Long,
+    val withdrawnPaise: Long,
+)
+
+sealed interface GoalLedgerResult {
+    data class Recorded(
+        val entry: GoalContribution,
+        val goal: Goal,
+    ) : GoalLedgerResult
+
+    data class Duplicate(
+        val entry: GoalContribution,
+        val goal: Goal,
+    ) : GoalLedgerResult
+
+    data class Rejected(
+        val problem: GoalLedgerProblem,
+    ) : GoalLedgerResult
+}
+
+sealed interface GoalDeleteOutcome {
+    data object Deleted : GoalDeleteOutcome
+
+    data object Archived : GoalDeleteOutcome
+
+    data object NotFound : GoalDeleteOutcome
+}
+
+sealed interface GoalSaveOutcome {
+    data class Saved(
+        val id: Long,
+    ) : GoalSaveOutcome
+
+    data class Rejected(
+        val problems: List<InputProblem>,
+    ) : GoalSaveOutcome
 }
 
 /**
@@ -211,13 +330,14 @@ data class Goal(
     val savedPaise: Long = 0,
     val targetYearMonth: Int? = null,
     val priority: Int = 0,
+    val status: GoalStatus = GoalStatus.Active,
 ) {
     fun validate(): List<InputProblem> =
         buildList {
             if (name.isBlank()) add(InputProblem.NameMissing)
             addAll(amountProblems(targetPaise))
-            if (savedPaise < 0) add(InputProblem.SavedNegative)
-            if (savedPaise > targetPaise) add(InputProblem.SavedAboveTarget)
+            if (id == 0L && savedPaise < 0) add(InputProblem.SavedNegative)
+            if (id == 0L && savedPaise > targetPaise) add(InputProblem.SavedAboveTarget)
             if (targetYearMonth != null && !isValidYearMonth(targetYearMonth)) add(InputProblem.TargetMonthInvalid)
         }
 }

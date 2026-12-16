@@ -14,6 +14,7 @@ import {
   spacing,
 } from '../../../ui';
 import { useDailyMint } from '../hooks/useDailyMint';
+import { GoalSavingsPanel } from '../components/GoalSavingsPanel';
 
 function formatYm(ym: number | null): string | null {
   if (!ym) return null;
@@ -139,6 +140,8 @@ export function GoalDetailScreen({
               divider={false}
             />
           </Card>
+
+          <GoalSavingsPanel goal={goal} />
 
           <View style={styles.actions}>
             <Button

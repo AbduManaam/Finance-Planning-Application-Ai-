@@ -10,8 +10,10 @@ import {
   formatRupees,
   spacing,
 } from '../../../ui';
+import type { Goal } from '../../../core/store';
 import type { GoalDate, GoalSimulation } from '../hooks/usePlan';
 import type { GoalLine } from './GoalDates';
+import { GoalSavingsPanel } from './GoalSavingsPanel';
 import { monthLabel } from './text';
 
 const DEFAULT_VISIBLE_MONTHS = 24;
@@ -19,6 +21,7 @@ const DEFAULT_VISIBLE_MONTHS = 24;
 export interface GoalRoadmapSheetProps {
   visible: boolean;
   goals: GoalLine[];
+  fullGoals?: Goal[];
   dates: GoalDate[];
   selectedIndex: number;
   onSelectIndex: (index: number) => void;
@@ -40,6 +43,7 @@ export interface GoalRoadmapSheetProps {
 export function GoalRoadmapSheet({
   visible,
   goals,
+  fullGoals,
   dates,
   selectedIndex,
   onSelectIndex,
@@ -53,16 +57,19 @@ export function GoalRoadmapSheet({
 }: GoalRoadmapSheetProps): React.JSX.Element {
   const s = useStrings();
   const [showAll, setShowAll] = useState(false);
+  const [showLedger, setShowLedger] = useState(false);
 
   useEffect(() => {
     if (visible) {
       setShowAll(false);
+      setShowLedger(false);
     }
   }, [visible, selectedIndex]);
 
   const safeIndex =
     selectedIndex >= 0 && selectedIndex < goals.length ? selectedIndex : 0;
   const goal = goals[safeIndex];
+  const fullGoal = fullGoals?.[safeIndex] ?? null;
   const date = dates[safeIndex];
   const actualSaved = goal?.savedPaise ?? 0;
 
@@ -122,6 +129,18 @@ export function GoalRoadmapSheet({
       >
         {s.goalRoadmap.projectedBadge}
       </AppText>
+
+      {fullGoal ? (
+        <View style={styles.moreWrap}>
+          <Button
+            testID="roadmap-open-ledger"
+            variant="secondary"
+            label={s.goalLedger.openButton}
+            onPress={() => setShowLedger(v => !v)}
+          />
+          {showLedger ? <GoalSavingsPanel goal={fullGoal} /> : null}
+        </View>
+      ) : null}
 
       <AppText testID="roadmap-priority-note" variant="bodyMedium">
         {safeIndex === 0

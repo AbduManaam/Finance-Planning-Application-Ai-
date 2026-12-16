@@ -218,3 +218,88 @@ test('saves, searches, lists by spend, and deletes receipts through the store', 
     request: { id: 9 },
   });
 });
+
+test('records goal savings, withdrawals, reversals, cycle summary, and history via store', async () => {
+  const { store: recStore, calls: recCalls } = answering({
+    result: {
+      recorded: {
+        id: 11,
+        goalId: 5,
+        goalName: 'Emergency',
+        cycleId: 2,
+        type: 'contribution',
+        source: 'manual',
+        deltaPaise: 100000,
+        balanceAfterPaise: 350000,
+        occurredOn: '2026-12-16',
+        occurredAtEpochMs: 1765843200000,
+        recordedOn: '2026-12-16',
+        recordedAtEpochMs: 1765843200000,
+        note: 'Bonus',
+        sourceRef: null,
+        reversedEntryId: null,
+      },
+      goal: {
+        id: 5,
+        preset: 'emergency_fund',
+        name: 'Emergency',
+        targetPaise: 5400000,
+        savedPaise: 350000,
+        targetYearMonth: null,
+        priority: 1,
+        status: 'active',
+      },
+    },
+  });
+  await recStore.recordGoalSaving({
+    goalId: 5,
+    amountPaise: 100000,
+    note: 'Bonus',
+    idempotencyKey: 'k-1',
+  });
+  expect(recCalls[0]).toEqual({
+    method: 'goals.recordSaving',
+    request: {
+      goalId: 5,
+      amountPaise: 100000,
+      note: 'Bonus',
+      idempotencyKey: 'k-1',
+    },
+  });
+
+  const { store: wdStore, calls: wdCalls } = answering({
+    result: { problem: 'InsufficientSaved' },
+  });
+  expect(
+    await wdStore.recordGoalWithdrawal({ goalId: 5, amountPaise: 500000 }),
+  ).toEqual({ problem: 'InsufficientSaved' });
+  expect(wdCalls[0]).toEqual({
+    method: 'goals.recordWithdrawal',
+    request: { goalId: 5, amountPaise: 500000 },
+  });
+
+  const { store: revStore, calls: revCalls } = answering({
+    result: { problem: 'AlreadyReversed' },
+  });
+  expect(
+    await revStore.reverseGoalContribution({ entryId: 11, note: 'Undo' }),
+  ).toEqual({ problem: 'AlreadyReversed' });
+  expect(revCalls[0]).toEqual({
+    method: 'goals.reverseContribution',
+    request: { entryId: 11, note: 'Undo' },
+  });
+
+  const { store: histStore, calls: histCalls } = answering({ result: [] });
+  await histStore.goalContributions(5, 25);
+  expect(histCalls[0]).toEqual({
+    method: 'goals.contributions',
+    request: { goalId: 5, limit: 25 },
+  });
+
+  const { store: cycStore, calls: cycCalls } = answering({ result: null });
+  await cycStore.currentCycleGoalSaved(5);
+  expect(cycCalls[0]).toEqual({
+    method: 'goals.currentCycleSaved',
+    request: { goalId: 5 },
+  });
+});

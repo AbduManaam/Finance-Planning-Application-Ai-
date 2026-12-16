@@ -8,6 +8,9 @@ import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.SpendRepository
+import app.payplan.core.data.plan.GoalDeleteOutcome
+import app.payplan.core.data.plan.GoalSaveOutcome
+import app.payplan.core.data.plan.GoalSavingsLedger
 import app.payplan.core.data.plan.PlanChangeReason
 import app.payplan.core.data.plan.PlanChangeResult
 import app.payplan.core.data.plan.PlanInputsRepository
@@ -158,19 +161,61 @@ class PayPlanStore(
             "inputs.goals" to h { _ -> inputs.goals().first().toJsonArray { it.toJson() } },
             "inputs.saveGoal" to h { r ->
                 val goal = r.requiredObject("goal").toGoal()
-                saved(goal.validate()) { inputs.saveGoal(goal) }
+                when (val outcome = inputs.saveGoalChecked(goal)) {
+                    is GoalSaveOutcome.Saved -> JSONObject().put("id", outcome.id)
+                    is GoalSaveOutcome.Rejected -> JSONObject().put("problems", JSONArray(outcome.problems.map { it.name }))
+                }
             },
             "inputs.saveGoalFirst" to h { r ->
                 val goal = r.requiredObject("goal").toGoal()
                 saved(goal.validate()) { inputs.saveGoalFirst(goal) }
             },
             "inputs.deleteGoal" to h { r ->
-                inputs.deleteGoal(r.requiredLong("id"))
-                null
+                when (inputs.removeGoal(r.requiredLong("id"))) {
+                    GoalDeleteOutcome.Deleted -> JSONObject().put("outcome", "deleted")
+                    GoalDeleteOutcome.Archived -> JSONObject().put("outcome", "archived")
+                    GoalDeleteOutcome.NotFound -> JSONObject().put("outcome", "not_found")
+                }
             },
             "inputs.setGoalOrder" to h { r ->
                 inputs.setGoalOrder(r.requiredLongList("ids"))
                 null
+            },
+            // Authoritative goal savings ledger (Task 04)
+            "goals.contributions" to h { r ->
+                val goalId = r.optionalLong("goalId")
+                val limit = r.optionalInt("limit") ?: GoalSavingsLedger.DEFAULT_HISTORY_LIMIT
+                inputs.goalContributions(goalId, limit).toJsonArray { it.toJson(zone) }
+            },
+            "goals.currentCycleSaved" to h { r ->
+                inputs.currentCycleGoalSummary(r.optionalLong("goalId"), r.optionalLong("cycleId"))?.toJson()
+            },
+            "goals.recordSaving" to h { r ->
+                inputs.recordGoalSaving(
+                    goalId = r.requiredLong("goalId"),
+                    amountPaise = r.requiredLong("amountPaise"),
+                    cycleId = r.optionalLong("cycleId"),
+                    occurredAtEpochMs = r.optionalLong("occurredAtEpochMs"),
+                    note = r.optionalString("note"),
+                    idempotencyKey = r.optionalString("idempotencyKey"),
+                ).toJson(zone)
+            },
+            "goals.recordWithdrawal" to h { r ->
+                inputs.recordGoalWithdrawal(
+                    goalId = r.requiredLong("goalId"),
+                    amountPaise = r.requiredLong("amountPaise"),
+                    cycleId = r.optionalLong("cycleId"),
+                    occurredAtEpochMs = r.optionalLong("occurredAtEpochMs"),
+                    note = r.optionalString("note"),
+                    idempotencyKey = r.optionalString("idempotencyKey"),
+                ).toJson(zone)
+            },
+            "goals.reverseContribution" to h { r ->
+                inputs.reverseGoalContribution(
+                    entryId = r.requiredLong("entryId"),
+                    note = r.optionalString("note"),
+                    idempotencyKey = r.optionalString("idempotencyKey"),
+                ).toJson(zone)
             },
             // The plan: rule choices are append-only versions (FR-77).
             "plan.id" to h { _ -> JSONObject().put("planId", plans.planId()) },
@@ -269,10 +314,10 @@ class PayPlanStore(
                 val review = r.requiredObject("review").toMonthReview()
                 val goalSavedAfter = r.optionalLong("goalSavedAfter")
                 if (review.toSavePaise < 0 || review.toNextSpendPaise < 0) throw BadRequest("rollover amounts are never negative")
-                if ((review.goalId == null) != (goalSavedAfter == null)) throw BadRequest("goalId needs goalSavedAfter")
                 when (val result = cycles.close(review, goalSavedAfter)) {
                     is MonthClose.Closed -> JSONObject().put("closed", result.review.toJson())
                     is MonthClose.AlreadyClosed -> JSONObject().put("alreadyClosed", result.review.toJson())
+                    is MonthClose.Rejected -> JSONObject().put("rejected", result.problem.name)
                 }
             },
             // Bank SMS (FR-27–FR-31): only the user's answers change the plan.
@@ -427,6 +472,7 @@ class PayPlanStore(
                 "income_sources" to "inputs",
                 "fixed_costs" to "inputs",
                 "goals" to "inputs",
+                "goal_contributions" to "ledger",
                 "plans" to "plan",
                 "plan_versions" to "plan",
                 "spends" to "ledger",
