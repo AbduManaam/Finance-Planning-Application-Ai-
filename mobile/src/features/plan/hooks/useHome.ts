@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type {
-  BonusChoice,
-  Cycle,
-  PaymentMethod,
-  Spend,
+import {
+  onStoreChanged,
+  store as appStore,
+  type BalanceSnapshot,
+  type BonusChoice,
+  type Cycle,
+  type GoalContribution,
+  type NewBalanceSnapshot,
+  type PaymentMethod,
+  type SmsItem,
+  type Spend,
 } from '../../../core/store';
+import {
+  computeCycleAccounting,
+  type SnapshotFreshness,
+} from '../../../domain/cycleAccounting';
 import {
   EARLY_SALARY_DAYS,
   addDays,
@@ -15,11 +25,24 @@ import {
   payDateOfMonth,
   payDayOf,
 } from '../../../domain/cycle';
-import { monthSpend, monthVersions } from '../../../domain/monthBudget';
-import { INVEST_COUNTS } from '../../../domain/plan';
+import { monthVersions } from '../../../domain/monthBudget';
+import { INVEST_COUNTS, type FundedCycleResult } from '../../../domain/plan';
 import { readSplit } from '../../../domain/planVersions';
 
-export type { BonusChoice, PaymentMethod, Spend } from '../../../core/store';
+export type {
+  BalanceScope,
+  BalanceSnapshot,
+  BonusChoice,
+  FixedCost,
+  GoalCashImpact,
+  NewBalanceSnapshot,
+  PaymentMethod,
+  SnapshotGoalCommitmentState,
+  SnapshotIncomeState,
+  SnapshotSource,
+  Spend,
+} from '../../../core/store';
+export type { SnapshotFreshness } from '../../../domain/cycleAccounting';
 import {
   usePlan,
   type Afford,
@@ -45,6 +68,8 @@ export interface NewSpend {
   category: string | null;
   note: string | null;
   paymentMethod?: PaymentMethod | null;
+  spentOn?: string;
+  includedInSnapshotId?: number | null;
 }
 
 export interface CashWallet {
@@ -57,6 +82,7 @@ export interface CycleSalaryOptions {
   actualIncomePaise?: number | null;
   bonusChoice?: BonusChoice | null;
   coverShortfallFromSavings?: boolean;
+  waitingForRest?: boolean;
 }
 
 export interface HomeState {
@@ -102,6 +128,27 @@ export interface HomeState {
   salary: 'none' | 'early' | 'late';
   /** The month before this one ended and has no review yet (FR-51). */
   reviewDue: string | null;
+  /** Active user-reported balance snapshot, or null when in Estimated mode (ADR-0011). */
+  snapshot: BalanceSnapshot | null;
+  /** Go-calculated cycle reconciliation state (Estimated vs Funded, deductions, cushions). */
+  accounting: FundedCycleResult | null;
+  /** Freshness and uncertainty metadata for the reported balance snapshot. */
+  freshness: SnapshotFreshness | null;
+  /** Count of unpaid bills still tracked on the active snapshot. */
+  unpaidBillCount: number;
+  /** Saves a new available-money snapshot (or balance refresh). */
+  saveSnapshot(snapshot: NewBalanceSnapshot): Promise<boolean>;
+  /** Clears the active snapshot back to Estimated mode without losing history. */
+  clearSnapshot(): Promise<boolean>;
+  /** Marks an unpaid snapshot bill item as paid after the snapshot. */
+  markBillPaid(
+    billItemId: number,
+    settledSpendId?: number | null,
+  ): Promise<boolean>;
+  /** Previews before -> after safe-to-spend from Go before persisting a snapshot. */
+  previewAvailableMoney(
+    snapshot: NewBalanceSnapshot,
+  ): Promise<FundedCycleResult | null>;
   /** Starts the next month from today, once the salary is in (FR-37, FR-39). */
   startMonth(options?: CycleSalaryOptions): Promise<boolean>;
   /** Updates the running cycle's actual salary, bonus choice, or shortfall cover (FR-39, FR-40). */
@@ -137,6 +184,10 @@ export function useHome(): HomeState {
       | 'adjustCycleIncome'
       | 'previewCycleIncome'
       | 'loadGoalRoadmap'
+      | 'saveSnapshot'
+      | 'clearSnapshot'
+      | 'markBillPaid'
+      | 'previewAvailableMoney'
       | 'reload'
     >
   >({
@@ -159,12 +210,33 @@ export function useHome(): HomeState {
     goalSchedule: null,
     spends: [],
     cycle: null,
+    snapshot: null,
+    accounting: null,
+    freshness: null,
+    unpaidBillCount: 0,
     nextPayDay: null,
     salary: 'none',
     reviewDue: null,
   });
-  /** Bumped after a spend is saved or removed, to read the spends again. */
+  /** Bumped after a spend, snapshot, or goal ledger entry changes. */
   const [version, setVersion] = useState(0);
+  /** Bumped silently inside compute so previewAvailableMoney reads the same inputs. */
+  const [previewCtx, setPreviewCtx] = useState<{
+    cycle: Cycle;
+    fullMonthSpend: number;
+    changes: ReturnType<typeof monthVersions>['changes'];
+    carriedIn: number;
+    shortfall: number;
+    spends: Spend[];
+    daysLeft: number;
+    day: string;
+    plannedGoalPool: number;
+    cycleNetSaved: number;
+    cashWithdrawals: SmsItem[];
+    smsWaiting: SmsItem[];
+    smsAnswered: SmsItem[];
+    goalContributions: GoalContribution[];
+  } | null>(null);
   const {
     math,
     store,
@@ -205,7 +277,16 @@ export function useHome(): HomeState {
       // (part-way through a pay month, its amount shared by the days left).
       let cycle: Cycle | null;
       let spends: Spend[];
-      let wallet: { deposits: number[]; cashSpends: number[] };
+      let wallet: {
+        deposits: number[];
+        cashSpends: number[];
+        withdrawals?: SmsItem[];
+      };
+      let snapshot: BalanceSnapshot | null = null;
+      let cycleNetSaved = 0;
+      let goalContributions: GoalContribution[] = [];
+      let smsWaiting: SmsItem[] = [];
+      let smsAnswered: SmsItem[] = [];
       try {
         cycle = await store.currentCycle();
         if (cycle === null) {
@@ -229,12 +310,41 @@ export function useHome(): HomeState {
           });
           cycle = 'started' in r ? r.started : r.alreadyStarted;
         }
-        [spends, wallet] = await Promise.all([
-          store.spends(cycle.start, day),
-          store.cashWallet
-            ? store.cashWallet()
-            : Promise.resolve({ deposits: [], cashSpends: [] }),
-        ]);
+        const [sp, wl, snap, gSum, gHist, waiting, answered] =
+          await Promise.all([
+            store.spends(cycle.start, day),
+            store.cashWallet
+              ? store.cashWallet()
+              : Promise.resolve({
+                  deposits: [],
+                  cashSpends: [],
+                  withdrawals: [],
+                }),
+            store.cycleSnapshot
+              ? store.cycleSnapshot().catch(() => null)
+              : Promise.resolve(null),
+            store.currentCycleGoalSaved
+              ? store
+                  .currentCycleGoalSaved(undefined, cycle.id)
+                  .catch(() => null)
+              : Promise.resolve(null),
+            store.goalContributions
+              ? store.goalContributions(undefined, 100).catch(() => [])
+              : Promise.resolve([]),
+            store.smsWaiting
+              ? store.smsWaiting().catch(() => [])
+              : Promise.resolve([]),
+            store.smsAnswered
+              ? store.smsAnswered().catch(() => [])
+              : Promise.resolve([]),
+          ]);
+        spends = sp;
+        wallet = wl;
+        snapshot = snap;
+        cycleNetSaved = gSum?.netPaise ?? 0;
+        goalContributions = gHist;
+        smsWaiting = waiting;
+        smsAnswered = answered;
       } catch {
         return fail();
       }
@@ -405,24 +515,67 @@ export function useHome(): HomeState {
         : daysFrom(day, nextPayDay) <= EARLY_SALARY_DAYS
         ? 'early'
         : 'none';
-      const budget =
-        shortfall > 0
-          ? 0
-          : await monthSpend(math, cycle, spendMonth, changes, carriedIn);
-      if (budget === null) {
-        return fail();
-      }
-      spendMonth = budget;
-      const status = await math.spendStatus(
-        spendMonth,
-        spends
-          .filter(sp => sp.bucketKind === 'spend')
-          .map(sp => sp.amountPaise),
+      const fullMonthSpend = spendMonth;
+      const usualSummary =
+        base !== null && saved.kind === 'rule'
+          ? await math.summary(base.toPlan, saved.rule, [], today)
+          : null;
+      const usualGoalsPerMonth =
+        usualSummary !== null && usualSummary.ok
+          ? usualSummary.value.goalsPerMonth
+          : goalsPerMonth;
+
+      const accountingResult = await computeCycleAccounting({
+        math,
+        cycle,
+        fullMonthSpend,
+        changes,
+        carriedIn,
+        shortfall,
+        spends,
         daysLeft,
-      );
-      if (status === null) {
+        todayIso: day,
+        plannedGoalPool: goalsPerMonth,
+        cycleNetSaved,
+        snapshot,
+        cashWithdrawals: wallet.withdrawals ?? [],
+        smsWaiting,
+        smsAnswered,
+        goalContributions,
+      });
+      if (accountingResult === null) {
         return fail();
       }
+      spendMonth = accountingResult.spendMonth;
+      const status = accountingResult.status;
+
+      // In Funded mode, Month 0 goal schedule uses only the affordable remaining
+      // commitment above recorded Goal.savedPaise (never double-counting savedPaise).
+      if (
+        status.mode === 'funded' &&
+        goals.length > 0 &&
+        saved.kind === 'rule'
+      ) {
+        const month0Pool = status.affordableGoalCommitment;
+        const schedule = [
+          { from: monthAfter(day, 0), amount: month0Pool },
+          { from: monthAfter(day, 1), amount: usualGoalsPerMonth },
+        ];
+        const sim = await math.simulateGoals(
+          monthAfter(day, 0),
+          schedule,
+          goals,
+        );
+        if (sim !== null) {
+          goalDates = sim;
+          goalSchedule = {
+            start: monthAfter(day, 0),
+            schedule,
+            fullFirstCycleAssumed: false,
+          };
+        }
+      }
+
       let cashWallet: CashWallet | null = null;
       if (wallet.deposits.length > 0) {
         const deposited = await math.spendStatus(0, wallet.deposits, 1);
@@ -444,14 +597,30 @@ export function useHome(): HomeState {
         };
       }
       if (live) {
+        setPreviewCtx({
+          cycle,
+          fullMonthSpend,
+          changes,
+          carriedIn,
+          shortfall,
+          spends,
+          daysLeft,
+          day,
+          plannedGoalPool: goalsPerMonth,
+          cycleNetSaved,
+          cashWithdrawals: wallet.withdrawals ?? [],
+          smsWaiting,
+          smsAnswered,
+          goalContributions,
+        });
         setState({
           loading: false,
           failed: false,
           rule,
           buckets,
           spendMonth,
-          spent: status.spent,
-          spendLeft: status.spendLeft,
+          spent: status.spentTotal,
+          spendLeft: status.effectiveSpendLeft,
           daily: status.daily,
           daysLeft,
           cashWallet,
@@ -464,6 +633,10 @@ export function useHome(): HomeState {
           goalSchedule,
           spends,
           cycle,
+          snapshot,
+          accounting: status,
+          freshness: accountingResult.freshness,
+          unpaidBillCount: accountingResult.unpaidBillCount,
           nextPayDay,
           salary,
           reviewDue,
@@ -489,6 +662,17 @@ export function useHome(): HomeState {
     version,
   ]);
 
+  useEffect(() => {
+    if (store !== appStore) {
+      return undefined;
+    }
+    return onStoreChanged(area => {
+      if (area === 'ledger' || area === 'sms') {
+        setVersion(v => v + 1);
+      }
+    });
+  }, [store]);
+
   const check = useCallback(
     (price: number) =>
       math.afford(price, state.spendLeft, state.daysLeft, plan.dailyFloor),
@@ -505,9 +689,12 @@ export function useHome(): HomeState {
           bucketKind: spend.bucket.kind,
           category: spend.category,
           note: spend.note,
-          spentOn: isoDay(today),
+          spentOn: spend.spentOn ?? isoDay(today),
           source: 'manual',
           paymentMethod: spend.paymentMethod ?? null,
+          ...(spend.includedInSnapshotId !== undefined
+            ? { includedInSnapshotId: spend.includedInSnapshotId }
+            : {}),
         });
         if ('problems' in saved) {
           return false;
@@ -559,6 +746,9 @@ export function useHome(): HomeState {
           ...(options?.coverShortfallFromSavings !== undefined
             ? { coverShortfallFromSavings: options.coverShortfallFromSavings }
             : {}),
+          ...(options?.waitingForRest !== undefined
+            ? { waitingForRest: options.waitingForRest }
+            : {}),
         });
       } catch {
         return false;
@@ -580,6 +770,7 @@ export function useHome(): HomeState {
           options.actualIncomePaise ?? null,
           options.bonusChoice ?? null,
           Boolean(options.coverShortfallFromSavings),
+          Boolean(options.waitingForRest),
         );
       } catch {
         return false;
@@ -588,6 +779,117 @@ export function useHome(): HomeState {
       return true;
     },
     [store, state.cycle],
+  );
+
+  const saveSnapshot = useCallback(
+    async (draft: NewBalanceSnapshot): Promise<boolean> => {
+      if (!store.saveBalanceSnapshot) {
+        return false;
+      }
+      try {
+        await store.saveBalanceSnapshot({
+          ...draft,
+          cycleId: draft.cycleId ?? state.cycle?.id ?? null,
+          asOfDate: draft.asOfDate ?? isoDay(today),
+          asOfEpochMs: draft.asOfEpochMs ?? today.getTime(),
+        });
+      } catch {
+        return false;
+      }
+      setVersion(v => v + 1);
+      return true;
+    },
+    [store, state.cycle?.id, today],
+  );
+
+  const clearSnapshot = useCallback(async (): Promise<boolean> => {
+    if (!store.clearBalanceSnapshot) {
+      return false;
+    }
+    try {
+      await store.clearBalanceSnapshot();
+    } catch {
+      return false;
+    }
+    setVersion(v => v + 1);
+    return true;
+  }, [store]);
+
+  const markBillPaid = useCallback(
+    async (
+      billItemId: number,
+      settledSpendId?: number | null,
+    ): Promise<boolean> => {
+      if (!store.markSnapshotBillPaid) {
+        return false;
+      }
+      try {
+        await store.markSnapshotBillPaid(billItemId, settledSpendId);
+      } catch {
+        return false;
+      }
+      setVersion(v => v + 1);
+      return true;
+    },
+    [store],
+  );
+
+  const previewAvailableMoney = useCallback(
+    async (draft: NewBalanceSnapshot): Promise<FundedCycleResult | null> => {
+      if (!previewCtx) {
+        return null;
+      }
+      const transient: BalanceSnapshot = {
+        id: -1,
+        cycleId: draft.cycleId ?? previewCtx.cycle.id,
+        status: 'active',
+        supersedesSnapshotId: state.snapshot?.id ?? null,
+        scope: draft.scope ?? 'bank_plus_cash',
+        reportedBalancePaise: draft.reportedBalancePaise,
+        asOfEpochMs: draft.asOfEpochMs ?? today.getTime(),
+        asOfDate: draft.asOfDate ?? previewCtx.day,
+        incomeState: draft.incomeState ?? 'received',
+        billsState: draft.billsState ?? 'all_paid',
+        unpaidBillsIncludedPaise: draft.unpaidBillsIncludedPaise ?? 0,
+        periodicReservesIncludedPaise: draft.periodicReservesIncludedPaise ?? 0,
+        savedInScopePaise: draft.savedInScopePaise ?? 0,
+        cycleGoalCommitmentState: draft.cycleGoalCommitmentState ?? 'included',
+        plannedGoalCommitmentPaise: draft.plannedGoalCommitmentPaise ?? null,
+        source: draft.source ?? 'refresh',
+        note: draft.note ?? null,
+        createdAtEpochMs: today.getTime(),
+        billItems: (draft.billItems ?? []).map((b, i) => ({
+          id: -(i + 1),
+          snapshotId: -1,
+          fixedCostId: b.fixedCostId ?? null,
+          nameSnapshot: b.nameSnapshot,
+          dueAmountPaise: b.dueAmountPaise,
+          status: b.status,
+          settledSpendId: null,
+          updatedAtEpochMs: today.getTime(),
+        })),
+      };
+      const res = await computeCycleAccounting({
+        math,
+        cycle: previewCtx.cycle,
+        fullMonthSpend: previewCtx.fullMonthSpend,
+        changes: previewCtx.changes,
+        carriedIn: previewCtx.carriedIn,
+        shortfall: previewCtx.shortfall,
+        spends: previewCtx.spends,
+        daysLeft: previewCtx.daysLeft,
+        todayIso: previewCtx.day,
+        plannedGoalPool: previewCtx.plannedGoalPool,
+        cycleNetSaved: previewCtx.cycleNetSaved,
+        snapshot: transient,
+        cashWithdrawals: previewCtx.cashWithdrawals,
+        smsWaiting: previewCtx.smsWaiting,
+        smsAnswered: previewCtx.smsAnswered,
+        goalContributions: previewCtx.goalContributions,
+      });
+      return res?.status ?? null;
+    },
+    [math, previewCtx, state.snapshot?.id, today],
   );
 
   const previewCycleIncome = useCallback(
@@ -673,6 +975,10 @@ export function useHome(): HomeState {
       adjustCycleIncome,
       previewCycleIncome,
       loadGoalRoadmap,
+      saveSnapshot,
+      clearSnapshot,
+      markBillPaid,
+      previewAvailableMoney,
       reload,
     }),
     [
@@ -684,6 +990,10 @@ export function useHome(): HomeState {
       adjustCycleIncome,
       previewCycleIncome,
       loadGoalRoadmap,
+      saveSnapshot,
+      clearSnapshot,
+      markBillPaid,
+      previewAvailableMoney,
       reload,
     ],
   );

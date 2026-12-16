@@ -134,6 +134,12 @@ export type GoalLedgerProblem =
   | 'AlreadyReversed'
   | 'IdempotencyConflict';
 
+export type GoalCashImpact =
+  | 'outside_scope'
+  | 'in_scope_earmark'
+  | 'returned_to_scope'
+  | 'none';
+
 export interface GoalContribution {
   id: number;
   goalId: number;
@@ -150,6 +156,7 @@ export interface GoalContribution {
   note: string | null;
   sourceRef: string | null;
   reversedEntryId: number | null;
+  cashImpact?: GoalCashImpact;
 }
 
 export interface GoalCycleSummary {
@@ -215,8 +222,8 @@ export type ChooseResult =
 /** A plan bucket kind (docs/srs.md §4.5). */
 export type BucketKind = 'spend' | 'invest' | 'save';
 
-/** How a spend was paid (FR-26): cash, UPI, or null when unspecified. */
-export type PaymentMethod = 'cash' | 'upi';
+/** How a spend was paid (FR-26): cash, UPI, credit card, or null when unspecified. */
+export type PaymentMethod = 'cash' | 'upi' | 'credit_card';
 
 /** A spend the user added (FR-25). Money is integer paise. */
 export interface Spend {
@@ -232,8 +239,10 @@ export interface Spend {
   spentOn: string;
   /** Typed (FR-25), added from a bank SMS (FR-27) or by Scan & Pay (FR-68). */
   source: 'manual' | 'sms' | 'scan';
-  /** Cash or UPI (FR-26), or null when not chosen. */
+  /** Cash, UPI or credit card (FR-26/FR-35), or null when not chosen. */
   paymentMethod?: PaymentMethod | null;
+  createdAtEpochMs?: number;
+  includedInSnapshotId?: number | null;
 }
 
 /** Validation problems for a spend (SpendProblem in core-data). */
@@ -250,6 +259,101 @@ export type SpendSaveResult = { id: number } | { problems: SpendProblem[] };
 export type BonusChoice = 'goals' | 'spend' | 'ignore';
 
 /** A plan month as the engine built it (FR-36). Dates are "YYYY-MM". */
+export type CycleState =
+  | 'awaiting_salary'
+  | 'partial_waiting'
+  | 'active_estimated'
+  | 'active_funded'
+  | 'shortfall'
+  | 'closed_pending_review'
+  | 'closed_reviewed';
+
+export type BalanceScope = 'bank_plus_cash' | 'bank_only' | 'cash_only';
+export type SnapshotStatus = 'active' | 'superseded' | 'expired' | 'cleared';
+export type SnapshotIncomeState =
+  | 'received'
+  | 'partial'
+  | 'unreceived'
+  | 'unknown';
+export type SnapshotBillsState =
+  | 'all_paid'
+  | 'some_unpaid'
+  | 'none_paid'
+  | 'unknown';
+export type SnapshotGoalCommitmentState =
+  | 'included'
+  | 'already_outside'
+  | 'none'
+  | 'unknown';
+export type SnapshotSource =
+  | 'onboarding'
+  | 'cycle_start'
+  | 'checkin'
+  | 'refresh';
+export type SnapshotBillStatus =
+  | 'paid_before_snapshot'
+  | 'unpaid_included'
+  | 'paid_after_snapshot'
+  | 'excluded_outside_scope';
+
+export interface SnapshotBillItem {
+  id: number;
+  snapshotId: number;
+  fixedCostId: number | null;
+  nameSnapshot: string;
+  dueAmountPaise: number;
+  status: SnapshotBillStatus;
+  settledSpendId: number | null;
+  updatedAtEpochMs: number;
+}
+
+export interface BalanceSnapshot {
+  id: number;
+  cycleId: number | null;
+  status: SnapshotStatus;
+  supersedesSnapshotId: number | null;
+  scope: BalanceScope;
+  reportedBalancePaise: number;
+  asOfEpochMs: number;
+  asOfDate: string;
+  incomeState: SnapshotIncomeState;
+  billsState: SnapshotBillsState;
+  unpaidBillsIncludedPaise: number;
+  periodicReservesIncludedPaise: number;
+  savedInScopePaise: number;
+  cycleGoalCommitmentState: SnapshotGoalCommitmentState;
+  plannedGoalCommitmentPaise: number | null;
+  source: SnapshotSource;
+  note: string | null;
+  createdAtEpochMs: number;
+  billItems: SnapshotBillItem[];
+}
+
+export interface NewSnapshotBillItem {
+  fixedCostId?: number | null;
+  nameSnapshot: string;
+  dueAmountPaise: number;
+  status: SnapshotBillStatus;
+}
+
+export interface NewBalanceSnapshot {
+  cycleId?: number | null;
+  scope?: BalanceScope;
+  reportedBalancePaise: number;
+  asOfEpochMs?: number | null;
+  asOfDate?: string | null;
+  incomeState?: SnapshotIncomeState;
+  billsState?: SnapshotBillsState;
+  unpaidBillsIncludedPaise?: number;
+  periodicReservesIncludedPaise?: number;
+  savedInScopePaise?: number;
+  cycleGoalCommitmentState?: SnapshotGoalCommitmentState;
+  plannedGoalCommitmentPaise?: number | null;
+  source?: SnapshotSource;
+  note?: string | null;
+  billItems?: NewSnapshotBillItem[];
+}
+
 export interface Cycle {
   id: number;
   /** The pay date this month belongs to. */
@@ -265,6 +369,8 @@ export interface Cycle {
   bonusChoice?: BonusChoice | null;
   /** FR-40: user confirmed covering a fixed-cost shortfall from their own savings. */
   coverShortfallFromSavings?: boolean;
+  cycleState?: CycleState;
+  waitingForRest?: boolean;
 }
 
 export type CycleStartResult = { started: Cycle } | { alreadyStarted: Cycle };
@@ -334,6 +440,7 @@ export interface SmsItem {
   incomeSourceId: number | null;
   /** Payment channel from the SMS parser (FR-35). */
   instrument?: SmsInstrument;
+  matchedId?: number | null;
 }
 
 /** Raw ATM deposit & Cash spend amounts for the Cash Wallet; Go engine adds/subtracts them (FR-35). */

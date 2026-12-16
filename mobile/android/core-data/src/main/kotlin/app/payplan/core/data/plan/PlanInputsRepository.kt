@@ -73,6 +73,7 @@ interface PlanInputsRepository {
         occurredAtEpochMs: Long? = null,
         note: String? = null,
         idempotencyKey: String? = null,
+        cashImpact: GoalCashImpact = GoalCashImpact.OutsideScope,
     ): GoalLedgerResult
 
     /** Records savings withdrawn externally by the user from [goalId]. */
@@ -83,6 +84,7 @@ interface PlanInputsRepository {
         occurredAtEpochMs: Long? = null,
         note: String? = null,
         idempotencyKey: String? = null,
+        cashImpact: GoalCashImpact = GoalCashImpact.OutsideScope,
     ): GoalLedgerResult
 
     /** Writes an immutable compensating correction reversing [entryId] without deleting history. */
@@ -285,6 +287,7 @@ class LocalPlanInputsRepository(
         occurredAtEpochMs: Long?,
         note: String?,
         idempotencyKey: String?,
+        cashImpact: GoalCashImpact,
     ): GoalLedgerResult =
         database().let { db ->
             db.withTransaction {
@@ -298,6 +301,7 @@ class LocalPlanInputsRepository(
                     occurredAtEpochMs = occurredAtEpochMs,
                     note = note,
                     idempotencyKey = idempotencyKey,
+                    cashImpact = cashImpact,
                 )
             }
         }
@@ -309,6 +313,7 @@ class LocalPlanInputsRepository(
         occurredAtEpochMs: Long?,
         note: String?,
         idempotencyKey: String?,
+        cashImpact: GoalCashImpact,
     ): GoalLedgerResult =
         database().let { db ->
             db.withTransaction {
@@ -322,6 +327,7 @@ class LocalPlanInputsRepository(
                     occurredAtEpochMs = occurredAtEpochMs,
                     note = note,
                     idempotencyKey = idempotencyKey,
+                    cashImpact = cashImpact,
                 )
             }
         }

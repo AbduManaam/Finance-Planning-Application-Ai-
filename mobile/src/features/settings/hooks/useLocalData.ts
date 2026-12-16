@@ -15,6 +15,7 @@ async function shareData(title: string, excel: boolean) {
     fixedCosts,
     goals,
     goalContributions,
+    balanceSnapshots,
     spends,
     currentCycle,
     scanPayments,
@@ -22,7 +23,10 @@ async function shareData(title: string, excel: boolean) {
     store.incomes(),
     store.fixedCosts(),
     store.goals(),
-    store.goalContributions(undefined, 500),
+    store.goalContributions
+      ? store.goalContributions(undefined, 500)
+      : Promise.resolve([]),
+    store.cycleSnapshots ? store.cycleSnapshots(100) : Promise.resolve([]),
     store.spends('0001-01-01', '9999-12-31'),
     store.currentCycle(),
     store.scanPayments(),
@@ -33,6 +37,7 @@ async function shareData(title: string, excel: boolean) {
     fixedCosts,
     goals,
     goalContributions,
+    balanceSnapshots,
     spends,
     currentCycle,
     scanPayments,

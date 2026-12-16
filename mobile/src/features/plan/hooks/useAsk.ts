@@ -186,6 +186,10 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
                         top: ended.categories[0] ?? null,
                       },
                 lastMonthSpends: extra?.lastMonthSpends ?? [],
+                fundedCapPaise:
+                  home.accounting?.binding === 'funded'
+                    ? home.accounting.fundedCapacity
+                    : null,
               });
         return push({ from: 'payplan', answer: a, chips: chipsFor(a, q) });
       } finally {

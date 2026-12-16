@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { BalanceSnapshot } from '../hooks/useHome';
 import { useStrings } from '../../../i18n';
 import {
   AppText,
@@ -13,6 +14,7 @@ import {
   spacing,
   useColors,
 } from '../../../ui';
+import { AvailableMoneySheet } from '../components/AvailableMoneySheet';
 import type { ChosenPlan } from '../components/ChooseRule';
 import { monthLabel } from '../components/text';
 import { usePlan } from '../hooks/usePlan';
@@ -30,6 +32,19 @@ export function PlanReadyScreen({
   const s = useStrings();
   const colors = useColors();
   const plan = usePlan();
+  const [availOpen, setAvailOpen] = useState(false);
+  const [onboardingSnap, setOnboardingSnap] = useState<BalanceSnapshot | null>(
+    null,
+  );
+  useEffect(() => {
+    let live = true;
+    plan.store.cycleSnapshot?.().then(snap => {
+      if (live) setOnboardingSnap(snap);
+    });
+    return () => {
+      live = false;
+    };
+  }, [plan.store]);
   const month = s.goal.monthsLong[plan.today.getMonth()];
   const days = new Date(
     plan.today.getFullYear(),
@@ -122,6 +137,62 @@ export function PlanReadyScreen({
           })}
         </Card>
       ) : null}
+
+      <Card testID="plan-ready-available-card" style={styles.availCard}>
+        <AppText variant="titleMedium">
+          {s.home.availableMoney.onboardingOffer}
+        </AppText>
+        <AppText variant="bodyMedium" color="onSurfaceVariant">
+          {onboardingSnap
+            ? s.home.availableMoney.provenance(
+                formatRupees(onboardingSnap.reportedBalancePaise),
+                s.home.availableMoney.scopes[onboardingSnap.scope],
+                onboardingSnap.asOfDate,
+              )
+            : s.home.availableMoney.onboardingNote}
+        </AppText>
+        <Button
+          testID="plan-ready-avail-btn"
+          variant="secondary"
+          label={
+            onboardingSnap
+              ? s.home.availableMoney.cta
+              : s.home.availableMoney.onboardingOffer
+          }
+          onPress={() => setAvailOpen(true)}
+        />
+      </Card>
+
+      <AvailableMoneySheet
+        visible={availOpen}
+        source="onboarding"
+        fixedCosts={plan.costs}
+        goalsPerMonth={0}
+        existingSnapshot={onboardingSnap}
+        currentDaily={chosen.spend.day}
+        currentSpendLeft={chosen.spend.month}
+        math={plan.math}
+        onApply={async draft => {
+          try {
+            const saved = await plan.store.saveBalanceSnapshot(draft);
+            setOnboardingSnap(saved);
+            return true;
+          } catch {
+            return false;
+          }
+        }}
+        onClear={
+          onboardingSnap && plan.store.clearBalanceSnapshot
+            ? async () => {
+                if (!plan.store.clearBalanceSnapshot) return false;
+                await plan.store.clearBalanceSnapshot();
+                setOnboardingSnap(null);
+                return true;
+              }
+            : undefined
+        }
+        onClose={() => setAvailOpen(false)}
+      />
     </Screen>
   );
 }
@@ -136,5 +207,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   card: { paddingVertical: spacing.xs },
+  availCard: { gap: spacing.sm },
   footer: { gap: spacing.sm },
 });

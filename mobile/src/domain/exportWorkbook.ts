@@ -199,5 +199,32 @@ export function buildWorkbook(data: ExportSnapshot): Table[] {
         entry.id,
       ]),
     },
+    {
+      name: 'Available money checks',
+      headers: [
+        'Date',
+        'Status',
+        'Scope',
+        'Reported (₹)',
+        'Unpaid bills (₹)',
+        'Saved in scope (₹)',
+        'Income state',
+        'Source',
+        'ID',
+      ],
+      widths: [16, 14, 18, 19, 19, 19, 16, 14, 10],
+      currency: [3, 4, 5],
+      rows: (data.balanceSnapshots ?? []).map(s => [
+        s.asOfDate,
+        label(s.status),
+        label(s.scope),
+        money(s.reportedBalancePaise),
+        money(s.unpaidBillsIncludedPaise),
+        money(s.savedInScopePaise),
+        label(s.incomeState),
+        label(s.source),
+        s.id,
+      ]),
+    },
   ];
 }

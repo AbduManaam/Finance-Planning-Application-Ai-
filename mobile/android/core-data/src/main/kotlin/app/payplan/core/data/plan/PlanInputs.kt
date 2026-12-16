@@ -148,6 +148,21 @@ enum class GoalLedgerProblem {
     IdempotencyConflict,
 }
 
+/** Cash boundary effect of a goal contribution/withdrawal against a balance snapshot (ADR-0011). */
+enum class GoalCashImpact(
+    val key: String,
+) {
+    OutsideScope("outside_scope"),
+    InScopeEarmark("in_scope_earmark"),
+    ReturnedToScope("returned_to_scope"),
+    None("none"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): GoalCashImpact? = entries.firstOrNull { it.key == key }
+    }
+}
+
 data class GoalContribution(
     val id: Long = 0,
     val goalId: Long,
@@ -163,6 +178,7 @@ data class GoalContribution(
     val idempotencyKey: String? = null,
     val sourceRef: String? = null,
     val reversedEntryId: Long? = null,
+    val cashImpact: GoalCashImpact = GoalCashImpact.OutsideScope,
 )
 
 data class GoalCycleSummary(

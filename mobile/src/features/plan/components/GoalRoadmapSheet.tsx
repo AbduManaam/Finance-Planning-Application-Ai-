@@ -30,6 +30,7 @@ export interface GoalRoadmapSheetProps {
   failed: boolean;
   schedule: { from: string; amount: number }[];
   fullFirstCycleAssumed: boolean;
+  isFundedMode?: boolean;
   investCounts: boolean;
   onClose: () => void;
 }
@@ -52,6 +53,7 @@ export function GoalRoadmapSheet({
   failed,
   schedule,
   fullFirstCycleAssumed,
+  isFundedMode = false,
   investCounts,
   onClose,
 }: GoalRoadmapSheetProps): React.JSX.Element {
@@ -170,6 +172,12 @@ export function GoalRoadmapSheet({
         <AppText variant="bodyMedium" color="onSurfaceVariant">
           {fullFirstCycleAssumed
             ? s.goalRoadmap.assumptionFirstCycleFull
+            : isFundedMode &&
+              schedule.length > 0 &&
+              schedule[0].amount !== schedule[1]?.amount
+            ? s.goalRoadmap.assumptionFirstCycleFunded(
+                formatRupees(schedule[0].amount),
+              )
             : s.goalRoadmap.assumptionCycleAdjusted}
         </AppText>
         <AppText variant="bodyMedium" color="onSurfaceVariant">

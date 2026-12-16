@@ -409,6 +409,8 @@ export const en = {
     assumptionSaveOnly: 'Includes the Save bucket only.',
     assumptionFirstCycleFull:
       'Full first-cycle savings is assumed when partial-cycle capacity is unknown.',
+    assumptionFirstCycleFunded: (amount: string) =>
+      `Current-cycle remaining goal commitment: ${amount} (based on your reported available funds above recorded savings).`,
     assumptionCycleAdjusted:
       'Month 1 uses your confirmed salary amount for this cycle.',
     assumptionTargetRule:
@@ -566,6 +568,8 @@ export const en = {
           ? `Safe for the next 7 days after it: ${amount}`
           : `Safe for the last ${days} days after it: ${amount}`,
       spendLeftAfter: (amount: string) => `Spend left after it: ${amount}`,
+      fundedLimitNote: (cap: string) =>
+        `Based on your reported available funds (${cap} left after bills & savings).`,
       overBy: (amount: string) => `It is ${amount} more than Spend left.`,
       fund: (perMonth: string, months: number) =>
         `Save for it instead: ${perMonth} a month for ${months} months, from your goal money.`,
@@ -898,6 +902,72 @@ export const en = {
     paymentMethods: {
       cash: 'Cash',
       upi: 'UPI',
+      credit_card: 'Credit card',
+    },
+    estimatedLabel: 'Estimated from your plan',
+    overspentBanner: (amount: string) =>
+      `Monthly Spend is overspent by ${amount} — safe to spend is ₹0.`,
+    availableMoney: {
+      cta: 'Update available money',
+      onboardingOffer: 'Check available money (optional)',
+      onboardingNote:
+        'Mid-month or know your bank & cash balance? Check what is safely left after unpaid bills and savings, or skip to use plan estimates.',
+      title: 'Update available money',
+      subtitle:
+        'User-reported snapshot (never live-verified). PayPlan never moves money.',
+      balanceLabel: 'Available balance right now (₹)',
+      balanceHint:
+        'Enter 0 if you checked and have ₹0 available. Tap Skip to stay in Estimated mode.',
+      scopeLabel: 'What this balance covers',
+      scopes: {
+        bank_plus_cash: 'Bank + cash',
+        bank_only: 'Bank only',
+        cash_only: 'Cash only',
+      },
+      incomeLabel: 'Cycle salary / income receipt',
+      incomeStates: {
+        received: 'Already in this balance',
+        partial: 'Part 1 in (rest coming)',
+        unreceived: 'Not received yet',
+      },
+      billsLabel: 'Fixed costs due this cycle',
+      billsHint:
+        'Select bills still unpaid out of this balance so they stay protected.',
+      unpaidLabel: 'Unpaid bills inside this balance (₹)',
+      periodicLabel: 'Periodic bill reserves held here (₹, optional)',
+      savedInScopeLabel: 'Prior goal savings inside this balance (₹, optional)',
+      goalCommitLabel: 'Protect this cycle’s remaining goal saving?',
+      goalCommitIncluded: 'Yes, include saving commitment',
+      goalCommitOutside: 'Already set aside outside',
+      goalCommitAmountLabel: 'Remaining saving commitment (₹)',
+      previewTitle: 'Before → after safe to spend',
+      previewEstimated: (daily: string, left: string) =>
+        `Plan estimate: ${daily}/day (${left} left)`,
+      previewFunded: (daily: string, left: string) =>
+        `With reported funds: ${daily}/day (${left} left)`,
+      apply: 'Apply balance check',
+      skip: 'Skip (use estimate)',
+      clear: 'Switch back to estimated',
+      invalidBalance: 'Enter a valid rupee amount (0 or more).',
+      saveFailed: 'Could not save this balance check. Please try again.',
+      provenance: (balance: string, scope: string, date: string) =>
+        `Based on your ${balance} check (${scope} · ${date}) — user-reported`,
+      cappedByFunded: (cap: string) =>
+        `Limited by available funds (${cap} left after bills & savings)`,
+      cappedByBudget: (budget: string) =>
+        `Limited by monthly Spend budget (${budget} left)`,
+      extraCushion: (cushion: string) =>
+        `${cushion} extra cash cushion in your account stays unallocated`,
+      staleAge: (days: number) =>
+        `Balance check is ${days} days old — update to keep daily limits accurate.`,
+      staleSms: (count: number) =>
+        `${count} unconfirmed bank SMS waiting — confirm so your balance check stays accurate.`,
+      unreceivedWarning:
+        'Salary not received yet — expected future pay is not counted as cash on hand.',
+      unpaidBillsTitle: (count: number, total: string) =>
+        `${count} unpaid bill(s) protected (${total})`,
+      markBillPaid: 'Mark paid',
+      alreadyInSnapshotToggle: 'Already spent before my last balance check',
     },
     category: 'Category',
     categories: {
@@ -1080,6 +1150,9 @@ export const en = {
     smsUnsortedTitle: 'Unsorted bank SMS waiting',
     smsUnsortedBody:
       'You have bank SMS waiting to sort or enter by hand so nothing is missed.',
+    lowFundedTitle: 'Available cash is tight for bills',
+    lowFundedBody: (unpaid: string) =>
+      `Reported available money does not cover all ${unpaid} of protected bills and savings.`,
   },
 
   sms: {

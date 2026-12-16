@@ -25,7 +25,7 @@ export function findOptionKey(
  * Checks all goals that have a target date against `rule` using Go engine
  * `checkGoalDate` (FR-17, FR-18). Supports keeping/dismissing a check card.
  */
-export function useGoalCheck(rule: Rule | null) {
+export function useGoalCheck(rule: Rule | null, firstMonthPool?: number) {
   const plan = usePlan();
   const [checks, setChecks] = useState<DatedGoalCheck[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,6 +58,7 @@ export function useGoalCheck(rule: Rule | null) {
       candidates: plan.options.map(o => o.rule),
       daysInCycle: plan.days,
       floor: plan.dailyFloor,
+      ...(firstMonthPool !== undefined ? { firstMonthPool } : {}),
     }).then(next => {
       if (live) {
         setChecks(next);
@@ -78,6 +79,7 @@ export function useGoalCheck(rule: Rule | null) {
     plan.days,
     plan.dailyFloor,
     plan.math,
+    firstMonthPool,
   ]);
 
   const keep = useCallback((goalId: number) => {

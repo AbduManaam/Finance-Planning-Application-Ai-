@@ -8,6 +8,7 @@ import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.SpendRepository
+import app.payplan.core.data.plan.GoalCashImpact
 import app.payplan.core.data.plan.GoalDeleteOutcome
 import app.payplan.core.data.plan.GoalSaveOutcome
 import app.payplan.core.data.plan.GoalSavingsLedger
@@ -198,6 +199,9 @@ class PayPlanStore(
                     occurredAtEpochMs = r.optionalLong("occurredAtEpochMs"),
                     note = r.optionalString("note"),
                     idempotencyKey = r.optionalString("idempotencyKey"),
+                    cashImpact =
+                        r.optionalString("cashImpact")?.let { key(it, "cash impact", GoalCashImpact::fromKey) }
+                            ?: GoalCashImpact.OutsideScope,
                 ).toJson(zone)
             },
             "goals.recordWithdrawal" to h { r ->
@@ -208,6 +212,9 @@ class PayPlanStore(
                     occurredAtEpochMs = r.optionalLong("occurredAtEpochMs"),
                     note = r.optionalString("note"),
                     idempotencyKey = r.optionalString("idempotencyKey"),
+                    cashImpact =
+                        r.optionalString("cashImpact")?.let { key(it, "cash impact", GoalCashImpact::fromKey) }
+                            ?: GoalCashImpact.OutsideScope,
                 ).toJson(zone)
             },
             "goals.reverseContribution" to h { r ->
@@ -259,6 +266,10 @@ class PayPlanStore(
                 spends.delete(id)
                 null
             },
+            "ledger.markSpendIncludedInSnapshot" to h { r ->
+                spends.markIncludedInSnapshot(r.requiredLong("id"), r.optionalLong("snapshotId"))
+                null
+            },
             // Plan months (FR-36–FR-38): dates as the engine built them.
             "cycle.current" to h { _ -> cycles.current()?.toJson() },
             "cycle.start" to h { r ->
@@ -274,6 +285,12 @@ class PayPlanStore(
                     } else {
                         false
                     }
+                val waitingForRest =
+                    if (r.has("waitingForRest") && !r.isNull("waitingForRest")) {
+                        r.requiredBoolean("waitingForRest")
+                    } else {
+                        false
+                    }
                 val cycle =
                     Cycle(
                         scheduled = date(r.requiredString("scheduled")),
@@ -283,6 +300,7 @@ class PayPlanStore(
                         actualIncomePaise = actualIncome,
                         bonusChoice = bonusChoice,
                         coverShortfallFromSavings = coverShortfall,
+                        waitingForRest = waitingForRest,
                     )
                 if (cycle.end.isBefore(cycle.start)) throw BadRequest("end is before start")
                 when (val result = cycles.start(cycle)) {
@@ -304,8 +322,29 @@ class PayPlanStore(
                     } else {
                         false
                     }
-                cycles.updateIncome(id, actualIncome, bonusChoice, coverShortfall)?.toJson()
+                val waitingForRest =
+                    if (r.has("waitingForRest") && !r.isNull("waitingForRest")) {
+                        r.requiredBoolean("waitingForRest")
+                    } else {
+                        false
+                    }
+                cycles.updateIncome(id, actualIncome, bonusChoice, coverShortfall, waitingForRest)?.toJson()
                     ?: throw BadRequest("no such cycle")
+            },
+            // User-reported available money snapshots (Task 06, ADR-0011)
+            "cycle.snapshot" to h { _ -> cycles.currentSnapshot()?.toJson() },
+            "cycle.snapshots" to h { r ->
+                cycles.snapshots(r.optionalInt("limit") ?: 50).toJsonArray { it.toJson() }
+            },
+            "cycle.saveSnapshot" to h { r ->
+                cycles.saveSnapshot(r.requiredObject("snapshot").toNewBalanceSnapshot()).toJson()
+            },
+            "cycle.clearSnapshot" to h { _ ->
+                JSONObject().put("cleared", cycles.clearActiveSnapshot())
+            },
+            "cycle.markBillPaid" to h { r ->
+                cycles.markSnapshotBillPaid(r.requiredLong("billItemId"), r.optionalLong("settledSpendId"))?.toJson()
+                    ?: throw BadRequest("no such snapshot bill item")
             },
             // Month end (FR-51, FR-52): amounts as the engine worked them out.
             "cycle.previous" to h { r -> cycles.previous(r.optionalString("before")?.let(::date))?.toJson() },
@@ -477,6 +516,8 @@ class PayPlanStore(
                 "plan_versions" to "plan",
                 "spends" to "ledger",
                 "cycles" to "ledger",
+                "balance_snapshots" to "ledger",
+                "snapshot_bill_items" to "ledger",
                 "month_reviews" to "ledger",
                 "sms_transactions" to "sms",
                 "sms_rules" to "sms",

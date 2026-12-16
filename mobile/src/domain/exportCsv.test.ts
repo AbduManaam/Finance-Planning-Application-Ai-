@@ -94,6 +94,29 @@ test('buildExportCsv serialises plan inputs, spends, cycles, and scan payments',
       end: '2026-12-31',
       partial: false,
     },
+    balanceSnapshots: [
+      {
+        id: 20,
+        cycleId: 5,
+        asOfEpochMs: 1765843200000,
+        asOfDate: '2026-12-16',
+        scope: 'bank_plus_cash',
+        reportedBalancePaise: 1_500_000,
+        incomeState: 'received',
+        billsState: 'some_unpaid',
+        unpaidBillsIncludedPaise: 250_000,
+        periodicReservesIncludedPaise: 0,
+        savedInScopePaise: 0,
+        cycleGoalCommitmentState: 'included',
+        plannedGoalCommitmentPaise: 500_000,
+        source: 'checkin',
+        status: 'active',
+        supersedesSnapshotId: null,
+        note: null,
+        createdAtEpochMs: 1765843200000,
+        billItems: [],
+      },
+    ],
     scanPayments: [],
   });
 
@@ -113,4 +136,7 @@ test('buildExportCsv serialises plan inputs, spends, cycles, and scan payments',
     '"spend","4","2026-12-10","Lunch","food","Spend (spend)","200.00","manual/upi"',
   );
   expect(csv).toContain('"cycle","5","2026-12-01..2026-12-31"');
+  expect(csv).toContain(
+    '"balance_snapshot","20","2026-12-16","checkin","bank_plus_cash/active","unpaid=2500.00","15000.00","income=received"',
+  );
 });

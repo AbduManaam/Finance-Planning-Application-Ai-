@@ -85,6 +85,7 @@ interface ProfileDao {
  * v15: `cycles.actualIncomePaise`, `cycles.bonusChoice`, `cycles.coverShortfallFromSavings` (FR-39, FR-40).
  * v16: `receipts` (bill & receipt photo metadata, FR-106, M13).
  * v17: `goal_contributions` ledger and `month_reviews.rolloverConfirmed` (authoritative goal savings ledger).
+ * v18: `balance_snapshots`, `snapshot_bill_items`, cycle state & spend/ledger snapshot reconciliation (ADR-0011).
  */
 @Database(
     entities = [
@@ -99,6 +100,8 @@ interface ProfileDao {
         PlanVersionEntity::class,
         SpendEntity::class,
         CycleEntity::class,
+        BalanceSnapshotEntity::class,
+        SnapshotBillItemEntity::class,
         MonthReviewEntity::class,
         SmsTransactionEntity::class,
         SmsRuleEntity::class,
@@ -107,7 +110,7 @@ interface ProfileDao {
         ScanPaymentEntity::class,
         ReceiptEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -148,6 +151,8 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun spendDao(): SpendDao
 
     abstract fun cycleDao(): CycleDao
+
+    abstract fun balanceSnapshotDao(): BalanceSnapshotDao
 
     abstract fun monthReviewDao(): MonthReviewDao
 
@@ -194,7 +199,7 @@ abstract class PayPlanDatabase : RoomDatabase() {
             Room
                 .databaseBuilder(context, PayPlanDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(keyProvider.getOrCreateKey()))
-                .addMigrations(MIGRATION_4_5, MIGRATION_16_17)
+                .addMigrations(MIGRATION_4_5, MIGRATION_16_17, MIGRATION_17_18)
                 .build()
 
         internal fun defaultKeyProvider(

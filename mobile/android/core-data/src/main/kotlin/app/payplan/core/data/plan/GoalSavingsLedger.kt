@@ -51,6 +51,7 @@ object GoalSavingsLedger {
         occurredAtEpochMs: Long?,
         note: String?,
         idempotencyKey: String?,
+        cashImpact: GoalCashImpact = GoalCashImpact.OutsideScope,
     ): GoalLedgerResult {
         val cleanNote = sanitizeNote(note)
         val amountProblem = validateAmount(amountPaise, cleanNote)
@@ -94,6 +95,7 @@ object GoalSavingsLedger {
                 idempotencyKey = idempotencyKey?.trim()?.takeIf { it.isNotEmpty() },
                 sourceRef = null,
                 reversedEntryId = null,
+                cashImpact = cashImpact.key,
             )
         val entryId = db.goalContributionDao().insert(row)
         db.goalDao().setSaved(goal.id, balanceAfter)
@@ -170,6 +172,7 @@ object GoalSavingsLedger {
                 idempotencyKey = trimmedKey,
                 sourceRef = "entry:${target.id}",
                 reversedEntryId = target.id,
+                cashImpact = target.cashImpact,
             )
         val id = db.goalContributionDao().insert(row)
         db.goalDao().setSaved(goal.id, balanceAfter)
@@ -285,6 +288,7 @@ internal fun GoalContributionEntity.toModel(goalName: String) =
         idempotencyKey = idempotencyKey,
         sourceRef = sourceRef,
         reversedEntryId = reversedEntryId,
+        cashImpact = GoalCashImpact.fromKey(cashImpact) ?: GoalCashImpact.OutsideScope,
     )
 
 internal fun GoalEntity.toGoalModel() =

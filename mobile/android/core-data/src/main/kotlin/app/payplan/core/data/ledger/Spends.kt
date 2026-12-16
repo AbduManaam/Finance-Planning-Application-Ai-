@@ -33,12 +33,13 @@ enum class SpendSource(
     }
 }
 
-/** How the spend was paid (FR-26): Cash, UPI, or null when unspecified. */
+/** How the spend was paid (FR-26): Cash, UPI, Credit Card, or null when unspecified. */
 enum class PaymentMethod(
     val key: String,
 ) {
     Cash("cash"),
     Upi("upi"),
+    CreditCard("credit_card"),
     ;
 
     companion object {
@@ -64,6 +65,8 @@ data class Spend(
     val spentOn: LocalDate,
     val source: SpendSource = SpendSource.Manual,
     val paymentMethod: PaymentMethod? = null,
+    val createdAtEpochMs: Long = 0L,
+    val includedInSnapshotId: Long? = null,
 ) {
     fun validate(): List<SpendProblem> =
         buildList {
@@ -98,6 +101,11 @@ interface SpendRepository {
     ): List<Spend>
 
     suspend fun delete(id: Long)
+
+    suspend fun markIncludedInSnapshot(
+        id: Long,
+        snapshotId: Long?,
+    )
 }
 
 class LocalSpendRepository(
@@ -117,6 +125,7 @@ class LocalSpendRepository(
                 source = spend.source.key,
                 createdAtEpochMs = clock.millis(),
                 paymentMethod = spend.paymentMethod?.key,
+                includedInSnapshotId = spend.includedInSnapshotId,
             ),
         )
     }
@@ -127,6 +136,11 @@ class LocalSpendRepository(
     ): List<Spend> = database().spendDao().between(from.toEpochDay(), to.toEpochDay()).map { it.toModel() }
 
     override suspend fun delete(id: Long) = database().spendDao().delete(id)
+
+    override suspend fun markIncludedInSnapshot(
+        id: Long,
+        snapshotId: Long?,
+    ) = database().spendDao().setIncludedInSnapshot(id, snapshotId)
 }
 
 /** Unknown keys from a newer app version read as the safest values. */
@@ -141,4 +155,6 @@ private fun SpendEntity.toModel() =
         spentOn = LocalDate.ofEpochDay(spentOnEpochDay),
         source = SpendSource.fromKey(source) ?: SpendSource.Manual,
         paymentMethod = paymentMethod?.let(PaymentMethod::fromKey),
+        createdAtEpochMs = createdAtEpochMs,
+        includedInSnapshotId = includedInSnapshotId,
     )

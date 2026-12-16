@@ -4,14 +4,24 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.payplan.core.data.db.PayPlanDatabase
+import app.payplan.core.data.ledger.BalanceScope
 import app.payplan.core.data.ledger.BonusChoice
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.CycleStart
+import app.payplan.core.data.ledger.CycleState
 import app.payplan.core.data.db.GoalEntity
 import app.payplan.core.data.ledger.LocalCycleRepository
 import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.NewBalanceSnapshot
+import app.payplan.core.data.ledger.NewSnapshotBillItem
 import app.payplan.core.data.ledger.RolloverTo
+import app.payplan.core.data.ledger.SnapshotBillStatus
+import app.payplan.core.data.ledger.SnapshotBillsState
+import app.payplan.core.data.ledger.SnapshotGoalCommitmentState
+import app.payplan.core.data.ledger.SnapshotIncomeState
+import app.payplan.core.data.ledger.SnapshotSource
+import app.payplan.core.data.ledger.SnapshotStatus
 import app.payplan.core.data.security.DatabaseKeyProvider
 import app.payplan.core.data.security.KeystoreKeyWrapper
 import kotlinx.coroutines.flow.first
@@ -179,5 +189,58 @@ class CycleRepositoryTest {
             assertEquals(5_000_000L, updated?.actualIncomePaise)
             assertEquals(BonusChoice.Goals, updated?.bonusChoice)
             assertEquals(5_000_000L, repo.current()?.actualIncomePaise)
+        }
+
+    @Test
+    fun balanceSnapshotLifecycleSaveClearExpireAndMarkBillPaid() =
+        runBlocking {
+            val dec = (repo.start(Cycle(scheduled = day(12, 1), start = day(12, 1), end = day(12, 31))) as CycleStart.Started).cycle
+            assertNull(repo.currentSnapshot())
+
+            val saved =
+                repo.saveSnapshot(
+                    NewBalanceSnapshot(
+                        cycleId = dec.id,
+                        scope = BalanceScope.BankPlusCash,
+                        reportedBalancePaise = 1_500_000L,
+                        incomeState = SnapshotIncomeState.Received,
+                        billsState = SnapshotBillsState.SomeUnpaid,
+                        unpaidBillsIncludedPaise = 250_000L,
+                        periodicReservesIncludedPaise = 0L,
+                        savedInScopePaise = 0L,
+                        cycleGoalCommitmentState = SnapshotGoalCommitmentState.Included,
+                        plannedGoalCommitmentPaise = 500_000L,
+                        source = SnapshotSource.Checkin,
+                        billItems =
+                            listOf(
+                                NewSnapshotBillItem(
+                                    nameSnapshot = "Power bill",
+                                    dueAmountPaise = 250_000L,
+                                    status = SnapshotBillStatus.UnpaidIncluded,
+                                ),
+                            ),
+                    ),
+                )
+            assertEquals(SnapshotStatus.Active, saved.status)
+            assertEquals(CycleState.ActiveFunded, repo.current()?.cycleState)
+            val afterBill = repo.markSnapshotBillPaid(saved.billItems.single().id, settledSpendId = 7L)
+            assertEquals(0L, afterBill?.unpaidBillsIncludedPaise)
+            assertEquals(SnapshotBillStatus.PaidAfterSnapshot, afterBill?.billItems?.single()?.status)
+
+            // Confirmed ₹0 supersedes without deleting history, and clearActiveSnapshot restores Estimated mode.
+            val zeroSnap =
+                repo.saveSnapshot(
+                    NewBalanceSnapshot(
+                        cycleId = dec.id,
+                        reportedBalancePaise = 0L,
+                        source = SnapshotSource.Refresh,
+                    ),
+                )
+            assertEquals(saved.id, zeroSnap.supersedesSnapshotId)
+            assertEquals(0L, repo.currentSnapshot()?.reportedBalancePaise)
+            assertTrue(repo.clearActiveSnapshot())
+            assertNull(repo.currentSnapshot())
+            assertEquals(CycleState.ActiveEstimated, repo.current()?.cycleState)
+            assertEquals(2, repo.snapshots(10).size)
         }
 }

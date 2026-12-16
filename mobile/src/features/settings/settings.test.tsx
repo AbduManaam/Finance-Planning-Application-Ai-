@@ -258,6 +258,7 @@ test('CSV includes expenses across all dates, only after permission to share', a
   jest.spyOn(store, 'incomes').mockResolvedValue([]);
   jest.spyOn(store, 'goals').mockResolvedValue([]);
   jest.spyOn(store, 'goalContributions').mockResolvedValue([]);
+  jest.spyOn(store, 'cycleSnapshots').mockResolvedValue([]);
   jest.spyOn(store, 'fixedCosts').mockResolvedValue([]);
   jest.spyOn(store, 'currentCycle').mockResolvedValue(null);
   jest.spyOn(store, 'scanPayments').mockResolvedValue([]);
@@ -302,6 +303,7 @@ test('CSV includes expenses across all dates, only after permission to share', a
     'Current cycle',
     'Recent scans',
     'Goal savings history',
+    'Available money checks',
   ]);
   expect(tables[0].rows[0].slice(0, 3)).toEqual([
     '2020-02-29',

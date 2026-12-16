@@ -53,7 +53,13 @@ export const EMPTY_MEMORY: AlertMemory = {
   asked: false,
 };
 
-export type AlertKind = 'limit' | 'salary' | 'bill' | 'weekly' | 'sms_unsorted';
+export type AlertKind =
+  | 'limit'
+  | 'salary'
+  | 'bill'
+  | 'weekly'
+  | 'sms_unsorted'
+  | 'low_funded';
 export type LimitLevel = 80 | 100;
 
 /** One notification, ready for the phone to show at `fireAt` (epoch ms). */
@@ -78,6 +84,8 @@ export interface AlertWords {
   weekly(spent: number, left: number, daily: number): [string, string];
   /** Weekly reminder when unsorted or pending bank SMS wait for review (FR-33). */
   smsUnsorted?(): [string, string];
+  /** Alert when user-reported funds do not cover all protected bills/savings (ADR-0011). */
+  lowFunded?(unpaid: number): [string, string];
 }
 
 /** Where the month stands, as Home worked it out (FR-41). */
@@ -92,6 +100,8 @@ export interface MonthState {
   spends: Spend[];
   /** The day after the month's last day. */
   nextPayDay: string;
+  /** Protected obligations that reported funds currently fail to cover (paise). */
+  fundedShortfall?: number;
 }
 
 /** Bill reminders go out the day before, at 9 AM. */
@@ -254,8 +264,10 @@ export async function planAlerts(input: {
   const today = isoDay(now);
   const memory: AlertMemory = {
     ...input.memory,
-    sent: input.memory.sent.filter(id =>
-      id.startsWith(limitPrefix(month.cycle)),
+    sent: input.memory.sent.filter(
+      id =>
+        id.startsWith(limitPrefix(month.cycle)) ||
+        id === `low_funded:${month.cycle.start}`,
     ),
   };
   const shown: PlannedAlert[] = [];
@@ -388,6 +400,32 @@ export async function planAlerts(input: {
         { id: `sms_unsorted:${sunday}`, kind: 'sms_unsorted', title, body },
         timeOn(sunday, WEEKLY_AT),
       );
+    }
+  }
+
+  // ADR-0011: warn once per cycle when reported available funds cannot cover protected obligations.
+  if (
+    settings.limits &&
+    month.fundedShortfall &&
+    month.fundedShortfall > 0 &&
+    words.lowFunded
+  ) {
+    const id = `low_funded:${month.cycle.start}`;
+    if (!memory.sent.includes(id)) {
+      memory.sent = [...memory.sent, id];
+      const [title, body] = words.lowFunded(month.fundedShortfall);
+      const at = afterQuiet(now, settings);
+      if (at.getTime() === nowMs) {
+        shown.push({ id, kind: 'low_funded', fireAt: nowMs, title, body });
+      } else {
+        scheduled.push({
+          id,
+          kind: 'low_funded',
+          fireAt: at.getTime(),
+          title,
+          body,
+        });
+      }
     }
   }
 

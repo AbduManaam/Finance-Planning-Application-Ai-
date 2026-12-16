@@ -1,9 +1,11 @@
 package app.payplan.core.data.ledger
 
 import androidx.room.withTransaction
+import app.payplan.core.data.db.BalanceSnapshotEntity
 import app.payplan.core.data.db.CycleEntity
 import app.payplan.core.data.db.MonthReviewEntity
 import app.payplan.core.data.db.PayPlanDatabase
+import app.payplan.core.data.db.SnapshotBillItemEntity
 import app.payplan.core.data.plan.GoalLedgerProblem
 import app.payplan.core.data.plan.GoalLedgerResult
 import app.payplan.core.data.plan.GoalSavingsLedger
@@ -24,6 +26,179 @@ enum class BonusChoice(
     }
 }
 
+/** Explicit cycle lifecycle states (ADR-0011 §6). */
+enum class CycleState(
+    val key: String,
+) {
+    AwaitingSalary("awaiting_salary"),
+    PartialWaiting("partial_waiting"),
+    ActiveEstimated("active_estimated"),
+    ActiveFunded("active_funded"),
+    Shortfall("shortfall"),
+    ClosedPendingReview("closed_pending_review"),
+    ClosedReviewed("closed_reviewed"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): CycleState? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class BalanceScope(
+    val key: String,
+) {
+    BankPlusCash("bank_plus_cash"),
+    BankOnly("bank_only"),
+    CashOnly("cash_only"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): BalanceScope? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class SnapshotStatus(
+    val key: String,
+) {
+    Active("active"),
+    Superseded("superseded"),
+    Expired("expired"),
+    Cleared("cleared"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): SnapshotStatus? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class SnapshotIncomeState(
+    val key: String,
+) {
+    Received("received"),
+    Partial("partial"),
+    Unreceived("unreceived"),
+    Unknown("unknown"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): SnapshotIncomeState? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class SnapshotBillsState(
+    val key: String,
+) {
+    AllPaid("all_paid"),
+    SomeUnpaid("some_unpaid"),
+    NonePaid("none_paid"),
+    Unknown("unknown"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): SnapshotBillsState? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class SnapshotGoalCommitmentState(
+    val key: String,
+) {
+    Included("included"),
+    AlreadyOutside("already_outside"),
+    None("none"),
+    Unknown("unknown"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): SnapshotGoalCommitmentState? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class SnapshotSource(
+    val key: String,
+) {
+    Onboarding("onboarding"),
+    CycleStart("cycle_start"),
+    Checkin("checkin"),
+    Refresh("refresh"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): SnapshotSource? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class SnapshotBillStatus(
+    val key: String,
+) {
+    PaidBeforeSnapshot("paid_before_snapshot"),
+    UnpaidIncluded("unpaid_included"),
+    PaidAfterSnapshot("paid_after_snapshot"),
+    ExcludedOutsideScope("excluded_outside_scope"),
+    ;
+
+    companion object {
+        fun fromKey(key: String): SnapshotBillStatus? = entries.firstOrNull { it.key == key }
+    }
+}
+
+data class SnapshotBillItem(
+    val id: Long = 0,
+    val snapshotId: Long = 0,
+    val fixedCostId: Long? = null,
+    val nameSnapshot: String,
+    val dueAmountPaise: Long,
+    val status: SnapshotBillStatus,
+    val settledSpendId: Long? = null,
+    val updatedAtEpochMs: Long = 0,
+)
+
+data class BalanceSnapshot(
+    val id: Long = 0,
+    val cycleId: Long? = null,
+    val status: SnapshotStatus,
+    val supersedesSnapshotId: Long? = null,
+    val scope: BalanceScope,
+    val reportedBalancePaise: Long,
+    val asOfEpochMs: Long,
+    val asOfDate: LocalDate,
+    val incomeState: SnapshotIncomeState,
+    val billsState: SnapshotBillsState,
+    val unpaidBillsIncludedPaise: Long,
+    val periodicReservesIncludedPaise: Long,
+    val savedInScopePaise: Long,
+    val cycleGoalCommitmentState: SnapshotGoalCommitmentState,
+    val plannedGoalCommitmentPaise: Long? = null,
+    val source: SnapshotSource,
+    val note: String? = null,
+    val createdAtEpochMs: Long = 0,
+    val billItems: List<SnapshotBillItem> = emptyList(),
+)
+
+data class NewSnapshotBillItem(
+    val fixedCostId: Long? = null,
+    val nameSnapshot: String,
+    val dueAmountPaise: Long,
+    val status: SnapshotBillStatus,
+)
+
+data class NewBalanceSnapshot(
+    val cycleId: Long? = null,
+    val scope: BalanceScope = BalanceScope.BankPlusCash,
+    val reportedBalancePaise: Long,
+    val asOfEpochMs: Long? = null,
+    val asOfDate: LocalDate? = null,
+    val incomeState: SnapshotIncomeState = SnapshotIncomeState.Received,
+    val billsState: SnapshotBillsState = SnapshotBillsState.AllPaid,
+    val unpaidBillsIncludedPaise: Long = 0L,
+    val periodicReservesIncludedPaise: Long = 0L,
+    val savedInScopePaise: Long = 0L,
+    val cycleGoalCommitmentState: SnapshotGoalCommitmentState = SnapshotGoalCommitmentState.Included,
+    val plannedGoalCommitmentPaise: Long? = null,
+    val source: SnapshotSource = SnapshotSource.Refresh,
+    val note: String? = null,
+    val billItems: List<NewSnapshotBillItem> = emptyList(),
+)
+
 /** One plan month as the engine built it (FR-36): [start] to [end], both included. */
 data class Cycle(
     val id: Long = 0,
@@ -37,6 +212,8 @@ data class Cycle(
     val bonusChoice: BonusChoice? = null,
     /** FR-40: user chose to cover a shortfall from their own savings outside PayPlan. */
     val coverShortfallFromSavings: Boolean = false,
+    val cycleState: CycleState = CycleState.ActiveEstimated,
+    val waitingForRest: Boolean = false,
 )
 
 /** What happened when a new month was started. */
@@ -127,7 +304,26 @@ interface CycleRepository {
         actualIncomePaise: Long?,
         bonusChoice: BonusChoice?,
         coverShortfallFromSavings: Boolean,
+        waitingForRest: Boolean = false,
     ): Cycle?
+
+    /** Returns the currently active reported balance snapshot, or null when in Estimated mode. */
+    suspend fun currentSnapshot(): BalanceSnapshot?
+
+    /** Returns recent snapshots (newest first) for history/audit/export. */
+    suspend fun snapshots(limit: Int = 50): List<BalanceSnapshot>
+
+    /** Saves a new active balance snapshot, superseding any earlier active snapshot atomically. */
+    suspend fun saveSnapshot(snapshot: NewBalanceSnapshot): BalanceSnapshot
+
+    /** Clears active snapshot back to Estimated mode without deleting financial history. */
+    suspend fun clearActiveSnapshot(): Boolean
+
+    /** Marks an unpaid snapshot bill item as paid after the snapshot, reducing unpaid obligations once. */
+    suspend fun markSnapshotBillPaid(
+        billItemId: Long,
+        settledSpendId: Long? = null,
+    ): BalanceSnapshot?
 
     /**
      * Closes a month once (FR-52). When [MonthReview.rolloverConfirmed] is true
@@ -160,6 +356,19 @@ class LocalCycleRepository(
                 if (running != null && running.endEpochDay > previousEnd) {
                     dao.setEnd(running.id, maxOf(previousEnd, running.startEpochDay))
                 }
+                val snaps = db.balanceSnapshotDao()
+                val existingActive = snaps.active()
+                // Starting a new cycle expires an earlier cycle's snapshot (Estimated fallback),
+                // while an onboarding snapshot (cycleId == null) attaches to the new cycle.
+                if (existingActive != null && existingActive.cycleId != null) {
+                    snaps.markAllActiveAs(SnapshotStatus.Expired.key)
+                }
+                val initialState =
+                    when {
+                        cycle.waitingForRest -> CycleState.PartialWaiting
+                        existingActive != null && existingActive.cycleId == null -> CycleState.ActiveFunded
+                        else -> cycle.cycleState
+                    }
                 val row =
                     CycleEntity(
                         scheduledEpochDay = cycle.scheduled.toEpochDay(),
@@ -170,8 +379,14 @@ class LocalCycleRepository(
                         actualIncomePaise = cycle.actualIncomePaise,
                         bonusChoice = cycle.bonusChoice?.key,
                         coverShortfallFromSavings = cycle.coverShortfallFromSavings,
+                        cycleState = initialState.key,
+                        waitingForRest = cycle.waitingForRest,
                     )
-                CycleStart.Started(row.copy(id = dao.insert(row)).toModel())
+                val newId = dao.insert(row)
+                if (existingActive != null && existingActive.cycleId == null) {
+                    snaps.attachCycle(existingActive.id, newId)
+                }
+                CycleStart.Started(row.copy(id = newId).toModel())
             }
         }
     }
@@ -181,17 +396,148 @@ class LocalCycleRepository(
         actualIncomePaise: Long?,
         bonusChoice: BonusChoice?,
         coverShortfallFromSavings: Boolean,
+        waitingForRest: Boolean,
     ): Cycle? {
         require(actualIncomePaise == null || actualIncomePaise >= 0) { "actual income is never negative" }
         val db = database()
         return db.withTransaction {
             val dao = db.cycleDao()
-            if (dao.byId(id) == null) {
-                null
-            } else {
-                dao.setIncomeAdjustment(id, actualIncomePaise, bonusChoice?.key, coverShortfallFromSavings)
-                dao.byId(id)?.toModel()
+            val existing = dao.byId(id) ?: return@withTransaction null
+            dao.setIncomeAdjustment(id, actualIncomePaise, bonusChoice?.key, coverShortfallFromSavings, waitingForRest)
+            val activeSnap = db.balanceSnapshotDao().active()
+            val nextState =
+                when {
+                    waitingForRest -> CycleState.PartialWaiting
+                    activeSnap != null && (activeSnap.cycleId == null || activeSnap.cycleId == id) -> CycleState.ActiveFunded
+                    else -> CycleState.ActiveEstimated
+                }
+            if (existing.cycleState != nextState.key) {
+                dao.setCycleState(id, nextState.key)
             }
+            dao.byId(id)?.toModel()
+        }
+    }
+
+    override suspend fun currentSnapshot(): BalanceSnapshot? {
+        val db = database()
+        val snap = db.balanceSnapshotDao().active() ?: return null
+        val latestCycle = db.cycleDao().latest()
+        if (snap.cycleId != null && latestCycle != null && snap.cycleId != latestCycle.id) {
+            return null
+        }
+        return snap.toModel(db.balanceSnapshotDao().billItems(snap.id))
+    }
+
+    override suspend fun snapshots(limit: Int): List<BalanceSnapshot> {
+        val db = database()
+        val dao = db.balanceSnapshotDao()
+        return dao.recent(limit.coerceIn(1, 200)).map { row ->
+            row.toModel(dao.billItems(row.id))
+        }
+    }
+
+    override suspend fun saveSnapshot(snapshot: NewBalanceSnapshot): BalanceSnapshot {
+        require(snapshot.reportedBalancePaise >= 0L) { "reported balance cannot be negative" }
+        require(snapshot.unpaidBillsIncludedPaise >= 0L) { "unpaid bills cannot be negative" }
+        require(snapshot.periodicReservesIncludedPaise >= 0L) { "periodic reserves cannot be negative" }
+        require(snapshot.savedInScopePaise >= 0L) { "saved in scope cannot be negative" }
+        require(snapshot.plannedGoalCommitmentPaise == null || snapshot.plannedGoalCommitmentPaise >= 0L) {
+            "planned goal commitment cannot be negative"
+        }
+        val now = clock.millis()
+        val asOfMs = snapshot.asOfEpochMs ?: now
+        val asOfDay = snapshot.asOfDate ?: LocalDate.now(clock)
+        val db = database()
+        return db.withTransaction {
+            val snaps = db.balanceSnapshotDao()
+            val prior = snaps.active()
+            val latestCycle = db.cycleDao().latest()
+            val resolvedCycleId = snapshot.cycleId ?: latestCycle?.id
+            snaps.markAllActiveAs(SnapshotStatus.Superseded.key)
+            val entity =
+                BalanceSnapshotEntity(
+                    cycleId = resolvedCycleId,
+                    status = SnapshotStatus.Active.key,
+                    supersedesSnapshotId = prior?.id,
+                    scope = snapshot.scope.key,
+                    reportedBalancePaise = snapshot.reportedBalancePaise,
+                    asOfEpochMs = asOfMs,
+                    asOfEpochDay = asOfDay.toEpochDay(),
+                    incomeState = snapshot.incomeState.key,
+                    billsState = snapshot.billsState.key,
+                    unpaidBillsIncludedPaise = snapshot.unpaidBillsIncludedPaise,
+                    periodicReservesIncludedPaise = snapshot.periodicReservesIncludedPaise,
+                    savedInScopePaise = snapshot.savedInScopePaise,
+                    cycleGoalCommitmentState = snapshot.cycleGoalCommitmentState.key,
+                    plannedGoalCommitmentPaise = snapshot.plannedGoalCommitmentPaise,
+                    source = snapshot.source.key,
+                    note = snapshot.note?.trim()?.ifEmpty { null },
+                    createdAtEpochMs = now,
+                )
+            val newId = snaps.insert(entity)
+            if (snapshot.billItems.isNotEmpty()) {
+                val items =
+                    snapshot.billItems.map { item ->
+                        SnapshotBillItemEntity(
+                            snapshotId = newId,
+                            fixedCostId = item.fixedCostId,
+                            nameSnapshot = item.nameSnapshot.trim(),
+                            dueAmountPaise = item.dueAmountPaise.coerceAtLeast(0L),
+                            status = item.status.key,
+                            settledSpendId = null,
+                            updatedAtEpochMs = now,
+                        )
+                    }
+                snaps.insertBillItems(items)
+            }
+            if (resolvedCycleId != null) {
+                val c = db.cycleDao().byId(resolvedCycleId)
+                if (c != null && !c.waitingForRest) {
+                    db.cycleDao().setCycleState(resolvedCycleId, CycleState.ActiveFunded.key)
+                }
+            }
+            entity.copy(id = newId).toModel(snaps.billItems(newId))
+        }
+    }
+
+    override suspend fun clearActiveSnapshot(): Boolean {
+        val db = database()
+        return db.withTransaction {
+            val snaps = db.balanceSnapshotDao()
+            val active = snaps.active() ?: return@withTransaction false
+            snaps.markAllActiveAs(SnapshotStatus.Cleared.key)
+            val cycleId = active.cycleId ?: db.cycleDao().latest()?.id
+            if (cycleId != null) {
+                val c = db.cycleDao().byId(cycleId)
+                if (c != null && !c.waitingForRest) {
+                    db.cycleDao().setCycleState(cycleId, CycleState.ActiveEstimated.key)
+                }
+            }
+            true
+        }
+    }
+
+    override suspend fun markSnapshotBillPaid(
+        billItemId: Long,
+        settledSpendId: Long?,
+    ): BalanceSnapshot? {
+        val now = clock.millis()
+        val db = database()
+        return db.withTransaction {
+            val snaps = db.balanceSnapshotDao()
+            val item = snaps.billItemById(billItemId) ?: return@withTransaction null
+            val snap = snaps.byId(item.snapshotId) ?: return@withTransaction null
+            if (item.status == SnapshotBillStatus.UnpaidIncluded.key) {
+                snaps.updateBillItemStatus(
+                    id = item.id,
+                    status = SnapshotBillStatus.PaidAfterSnapshot.key,
+                    settledSpendId = settledSpendId,
+                    updatedAtEpochMs = now,
+                )
+                val nextUnpaid = maxOf(0L, snap.unpaidBillsIncludedPaise - item.dueAmountPaise)
+                snaps.setUnpaidTotal(snap.id, nextUnpaid)
+            }
+            snaps.byId(snap.id)?.let { updated -> updated.toModel(snaps.billItems(updated.id)) }
         }
     }
 
@@ -274,4 +620,43 @@ private fun CycleEntity.toModel() =
         actualIncomePaise = actualIncomePaise,
         bonusChoice = bonusChoice?.let(BonusChoice::fromKey),
         coverShortfallFromSavings = coverShortfallFromSavings,
+        cycleState = CycleState.fromKey(cycleState) ?: CycleState.ActiveEstimated,
+        waitingForRest = waitingForRest,
+    )
+
+private fun BalanceSnapshotEntity.toModel(items: List<SnapshotBillItemEntity>) =
+    BalanceSnapshot(
+        id = id,
+        cycleId = cycleId,
+        status = SnapshotStatus.fromKey(status) ?: SnapshotStatus.Active,
+        supersedesSnapshotId = supersedesSnapshotId,
+        scope = BalanceScope.fromKey(scope) ?: BalanceScope.BankPlusCash,
+        reportedBalancePaise = reportedBalancePaise,
+        asOfEpochMs = asOfEpochMs,
+        asOfDate = LocalDate.ofEpochDay(asOfEpochDay),
+        incomeState = SnapshotIncomeState.fromKey(incomeState) ?: SnapshotIncomeState.Unknown,
+        billsState = SnapshotBillsState.fromKey(billsState) ?: SnapshotBillsState.Unknown,
+        unpaidBillsIncludedPaise = unpaidBillsIncludedPaise,
+        periodicReservesIncludedPaise = periodicReservesIncludedPaise,
+        savedInScopePaise = savedInScopePaise,
+        cycleGoalCommitmentState =
+            SnapshotGoalCommitmentState.fromKey(cycleGoalCommitmentState)
+                ?: SnapshotGoalCommitmentState.Unknown,
+        plannedGoalCommitmentPaise = plannedGoalCommitmentPaise,
+        source = SnapshotSource.fromKey(source) ?: SnapshotSource.Refresh,
+        note = note,
+        createdAtEpochMs = createdAtEpochMs,
+        billItems =
+            items.map { item ->
+                SnapshotBillItem(
+                    id = item.id,
+                    snapshotId = item.snapshotId,
+                    fixedCostId = item.fixedCostId,
+                    nameSnapshot = item.nameSnapshot,
+                    dueAmountPaise = item.dueAmountPaise,
+                    status = SnapshotBillStatus.fromKey(item.status) ?: SnapshotBillStatus.UnpaidIncluded,
+                    settledSpendId = item.settledSpendId,
+                    updatedAtEpochMs = item.updatedAtEpochMs,
+                )
+            },
     )

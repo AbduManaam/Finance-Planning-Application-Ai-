@@ -5,6 +5,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.payplan.core.data.db.MIGRATION_16_17
+import app.payplan.core.data.db.MIGRATION_17_18
 import app.payplan.core.data.db.MIGRATION_4_5
 import app.payplan.core.data.db.PayPlanDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -614,7 +615,42 @@ class MigrationTest {
     }
 
     @Test
-    fun v1ToV17RunsEveryMigration() {
+    fun v17ToV18PreservesAllDataWithoutAddingSnapshots() {
+        helper.createDatabase(dbName, 17).apply {
+            execSQL(
+                "INSERT INTO goals (id, preset, name, targetPaise, savedPaise, targetYearMonth, priority, status) " +
+                    "VALUES (1, 'emergency', 'Emergency fund', 5400000, 250000, NULL, 1, 'active')",
+            )
+            execSQL(
+                "INSERT INTO cycles (id, scheduledEpochDay, startEpochDay, endEpochDay, partial, createdAtEpochMs) " +
+                    "VALUES (1, 20000, 20000, 20029, 0, 1700000000000)",
+            )
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, createdAtEpochMs) " +
+                    "VALUES (1, 20000, 'Spend', 'spend', 'food', 'Tea', 20005, 'manual', 1700000100000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 18, true, MIGRATION_4_5, MIGRATION_16_17, MIGRATION_17_18)
+        db.query("SELECT COUNT(*) FROM balance_snapshots").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.query("SELECT cycleState, waitingForRest FROM cycles WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("active_estimated", c.getString(0))
+            assertEquals(0, c.getInt(1))
+        }
+        db.query("SELECT includedInSnapshotId FROM spends WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV18RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
@@ -622,7 +658,7 @@ class MigrationTest {
             )
             close()
         }
-        helper.runMigrationsAndValidate(dbName, 17, true, MIGRATION_4_5, MIGRATION_16_17).close()
+        helper.runMigrationsAndValidate(dbName, 18, true, MIGRATION_4_5, MIGRATION_16_17, MIGRATION_17_18).close()
     }
 
     @Test

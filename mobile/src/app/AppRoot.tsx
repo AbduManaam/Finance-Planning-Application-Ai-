@@ -1474,6 +1474,11 @@ function ScanCheckRoute({
   return (
     <ScanCheckScreen
       spendLeft={home.spendLeft}
+      fundedCapPaise={
+        home.accounting?.binding === 'funded'
+          ? home.accounting.fundedCapacity
+          : null
+      }
       onOpenScanner={() => navigation.push('scanPay')}
       onBack={navigation.goBack}
       {...nav}
@@ -1856,6 +1861,11 @@ function ScanPayRoute({ navigation }: PlanProps<'scanPay'>): React.JSX.Element {
     <ScanPayScreen
       buckets={home.buckets.map(b => ({ name: b.name, kind: b.kind }))}
       spendLeft={home.spendLeft}
+      fundedCapPaise={
+        home.accounting?.binding === 'funded'
+          ? home.accounting.fundedCapacity
+          : null
+      }
       check={home.check}
       onBack={navigation.goBack}
     />

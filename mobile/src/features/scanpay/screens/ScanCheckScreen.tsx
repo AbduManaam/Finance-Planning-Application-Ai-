@@ -23,6 +23,7 @@ import {
 
 export interface ScanCheckScreenProps {
   spendLeft: number;
+  fundedCapPaise?: number | null;
   payeeName?: string;
   upiId?: string;
   amountPaise?: number;
@@ -42,6 +43,7 @@ export interface ScanCheckScreenProps {
 /** #62 Tools & Plus · Scan & Pay pre-payment check (01 · Mint). */
 export function ScanCheckScreen({
   spendLeft,
+  fundedCapPaise = null,
   payeeName = 'Merchant UPI',
   upiId = 'merchant@upi',
   amountPaise = 42000,
@@ -103,6 +105,11 @@ export function ScanCheckScreen({
       <Card style={styles.card}>
         <MintRow
           label={s.ask.spendLeft(formatRupees(spendLeft))}
+          detail={
+            fundedCapPaise !== null
+              ? s.ask.afford.fundedLimitNote(formatRupees(fundedCapPaise))
+              : undefined
+          }
           amount={formatRupees(spendLeft)}
         />
         <MintRow

@@ -54,6 +54,7 @@ export async function checkDatedGoals(input: {
   candidates: Rule[];
   daysInCycle: number;
   floor: number;
+  firstMonthPool?: number;
 }): Promise<DatedGoalCheck[]> {
   if (input.current.id === 'zero' || input.toPlan <= 0) {
     return [];
@@ -84,6 +85,9 @@ export async function checkDatedGoals(input: {
         candidates: input.candidates,
         daysInCycle: input.daysInCycle,
         floor: input.floor,
+        ...(input.firstMonthPool !== undefined
+          ? { firstMonthPool: input.firstMonthPool }
+          : {}),
       });
       return check === null ? null : { goalIndex, goal, targetIso, check };
     }),
