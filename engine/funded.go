@@ -7,9 +7,12 @@ import "fmt"
 type FundScope string
 
 const (
+	// ScopeBankPlusCash includes combined bank accounts and cash-on-hand balances.
 	ScopeBankPlusCash FundScope = "bank_plus_cash"
-	ScopeBankOnly     FundScope = "bank_only"
-	ScopeCashOnly     FundScope = "cash_only"
+	// ScopeBankOnly includes only bank accounts, excluding cash on hand.
+	ScopeBankOnly FundScope = "bank_only"
+	// ScopeCashOnly includes only cash on hand, excluding bank accounts.
+	ScopeCashOnly FundScope = "cash_only"
 )
 
 // AccountingMode says whether safe-to-spend uses Estimated plan math or a
@@ -17,17 +20,23 @@ const (
 type AccountingMode string
 
 const (
+	// ModeEstimated computes safe-to-spend from plan budget and recorded spends.
 	ModeEstimated AccountingMode = "estimated"
-	ModeFunded    AccountingMode = "funded"
+	// ModeFunded caps safe-to-spend by reconciled user-reported available money.
+	ModeFunded AccountingMode = "funded"
 )
 
 // BindingCap identifies what caps effective Spend left in the active cycle.
 type BindingCap string
 
 const (
-	CapBudget    BindingCap = "budget"
-	CapFunded    BindingCap = "funded"
-	CapEqual     BindingCap = "equal"
+	// CapBudget indicates plan Spend budget remaining is the tighter limit.
+	CapBudget BindingCap = "budget"
+	// CapFunded indicates reconciled cash capacity is the tighter limit.
+	CapFunded BindingCap = "funded"
+	// CapEqual indicates plan budget and funded capacity are identical.
+	CapEqual BindingCap = "equal"
+	// CapOverspent indicates recorded cycle Spend already exceeds SpendBudget.
 	CapOverspent BindingCap = "overspent"
 )
 
@@ -65,8 +74,8 @@ type FundedCycleInput struct {
 
 // FundedCycleResult is the Go-calculated cycle reconciliation state.
 type FundedCycleResult struct {
-	Mode   AccountingMode `json:"mode"`
-	Binding BindingCap    `json:"binding"`
+	Mode    AccountingMode `json:"mode"`
+	Binding BindingCap     `json:"binding"`
 
 	SpentTotal         Paise `json:"spentTotal"`
 	BudgetLeft         Paise `json:"budgetLeft"`
