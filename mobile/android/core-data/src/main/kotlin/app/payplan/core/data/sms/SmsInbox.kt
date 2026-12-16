@@ -112,6 +112,7 @@ data class SmsTxn(
     val spend: Spend?,
     val incomeSourceId: Long?,
     val instrument: SmsInstrument = SmsInstrument.Bank,
+    val matchedId: Long? = null,
 )
 
 /** Raw ATM deposit & Cash spend amounts for the Cash Wallet; Go engine adds/subtracts them (FR-35). */
@@ -492,6 +493,12 @@ class LocalSmsInbox(
                         spentOnEpochDay = spend.spentOn.toEpochDay(),
                         source = spend.source.key,
                         createdAtEpochMs = clock.millis(),
+                        paymentMethod =
+                            if (row.instrument == SmsInstrument.CreditCard.key) {
+                                PaymentMethod.CreditCard.key
+                            } else {
+                                null
+                            },
                     ),
                 )
             db.smsTransactionDao().update(row.copy(status = SmsStatus.Tracked.key, spendId = spendId, decidedAtEpochMs = clock.millis()))
@@ -646,6 +653,7 @@ class LocalSmsInbox(
             spend = spend,
             incomeSourceId = row.incomeSourceId,
             instrument = SmsInstrument.fromKey(row.instrument),
+            matchedId = row.matchedId,
         )
     }
 

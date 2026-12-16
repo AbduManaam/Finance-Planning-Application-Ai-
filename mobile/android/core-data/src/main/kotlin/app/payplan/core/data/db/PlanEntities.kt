@@ -106,6 +106,8 @@ data class GoalContributionEntity(
     val idempotencyKey: String? = null,
     val sourceRef: String? = null,
     val reversedEntryId: Long? = null,
+    /** v18 (ADR-0011): outside_scope | in_scope_earmark | returned_to_scope | none. */
+    @ColumnInfo(defaultValue = "outside_scope") val cashImpact: String = "outside_scope",
 )
 
 @Dao

@@ -1,0 +1,40 @@
+{
+  "method": "fundedCycleStatus",
+  "request": {
+    "daysLeft": 17,
+    "spendBudget": 2083800,
+    "preSnapshotSpend": 0,
+    "postSnapshotSpend": 0,
+    "plannedGoalPool": 500000,
+    "cycleNetSaved": 0,
+    "cycleGoalIncludedInFunds": true,
+    "reportedBalance": 1500000,
+    "scope": "bank_plus_cash",
+    "incomeReceived": true,
+    "postIncome": 0,
+    "postRefunds": 0,
+    "postLiquidOutflows": 0,
+    "postCreditCardLiabilities": 0,
+    "postGoalReturnedToScope": 0,
+    "unpaidBillsRemaining": 250000,
+    "periodicReservesInScope": 0,
+    "protectedSavedInScope": 0
+  },
+  "response": {
+    "result": {
+      "mode": "funded",
+      "binding": "funded",
+      "spentTotal": 0,
+      "budgetLeft": 2083800,
+      "effectiveSpendLeft": 750000,
+      "daily": 44100,
+      "overspentBy": 0,
+      "adjustedFunds": 1500000,
+      "totalDeductions": 750000,
+      "fundedCapacity": 750000,
+      "extraCashCushion": 0,
+      "remainingGoalCommitment": 500000,
+      "affordableGoalCommitment": 500000
+    }
+  }
+}

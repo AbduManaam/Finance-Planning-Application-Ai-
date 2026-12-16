@@ -65,6 +65,7 @@ const words: AlertWords = {
   bill: (name, amount, due) => [`bill ${name}`, `${amount} ${due}`],
   weekly: (spent, left, daily) => ['weekly', `${spent} ${left} ${daily}`],
   smsUnsorted: () => ['sms unsorted', 'unsorted'],
+  lowFunded: shortfall => ['low funded', `${shortfall}`],
 };
 
 const month = (over: Partial<MonthState> = {}): MonthState => ({
@@ -428,4 +429,50 @@ test('saved state reads back, and bad values fall back to defaults', () => {
   ).toEqual({ settings: DEFAULT_ALERT_SETTINGS, memory: EMPTY_MEMORY });
   expect(readAlertState('not json').settings).toEqual(DEFAULT_ALERT_SETTINGS);
   expect(timeOn('2026-12-20', 19 * 60)).toEqual(new Date(2026, 11, 20, 19, 0));
+});
+
+describe('low funded cycle shortfall alert (ADR-0011)', () => {
+  test('fires once per cycle when reported funds fall below protected obligations, respecting quiet hours', async () => {
+    const r = await plan({
+      now: new Date(2026, 11, 18, 12, 0),
+      settings: only({ limits: true }),
+      month: month({
+        spent: 1_600_000,
+        spendLeft: 425_000,
+        daily: 25_000,
+        fundedShortfall: 300_000,
+      }),
+    });
+    expect(r?.now.map(a => [a.id, a.kind, a.body])).toEqual([
+      ['low_funded:2026-12-07', 'low_funded', '300000'],
+    ]);
+
+    const second = await plan({
+      now: new Date(2026, 11, 18, 14, 0),
+      settings: only({ limits: true }),
+      memory: r?.memory,
+      month: month({
+        spent: 1_600_000,
+        spendLeft: 425_000,
+        daily: 25_000,
+        fundedShortfall: 300_000,
+      }),
+    });
+    expect(second?.now).toEqual([]);
+
+    const quiet = await plan({
+      now: new Date(2026, 11, 18, 22, 30),
+      settings: only({ limits: true, quiet: true }),
+      month: month({
+        spent: 1_600_000,
+        spendLeft: 425_000,
+        daily: 25_000,
+        fundedShortfall: 250_000,
+      }),
+    });
+    expect(quiet?.now).toEqual([]);
+    expect(quiet?.scheduled.map(a => [a.id, a.kind])).toEqual([
+      ['low_funded:2026-12-07', 'low_funded'],
+    ]);
+  });
 });

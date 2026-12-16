@@ -4,6 +4,7 @@
  */
 import type { StoreTransport } from '../core/store';
 import type {
+  BalanceSnapshot,
   FixedCost,
   Goal,
   GoalContribution,
@@ -13,7 +14,9 @@ import type {
   IncomeSource,
   Cycle,
   MonthReview,
+  NewBalanceSnapshot,
   Profile,
+  SnapshotBillItem,
   Spend,
 } from '../core/store/types';
 
@@ -26,6 +29,7 @@ interface Seed {
   plans?: SavedPlan[];
   spends?: Spend[];
   cycles?: Cycle[];
+  snapshots?: BalanceSnapshot[];
   reviews?: MonthReview[];
 }
 
@@ -127,6 +131,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let plans: SavedPlan[] = seed.plans ?? [];
   let spends: Spend[] = seed.spends ?? [];
   let cycles: Cycle[] = seed.cycles ?? [];
+  let snapshots: BalanceSnapshot[] = seed.snapshots ?? [];
   let reviews: MonthReview[] = seed.reviews ?? [];
   const latestCycle = () =>
     cycles.reduce<Cycle | null>(
@@ -570,8 +575,19 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
         actualIncomePaise: r.actualIncomePaise ?? null,
         bonusChoice: r.bonusChoice ?? null,
         coverShortfallFromSavings: r.coverShortfallFromSavings ?? false,
+        waitingForRest: r.waitingForRest ?? false,
+        cycleState: r.waitingForRest
+          ? 'partial_waiting'
+          : snapshots.some(s => s.status === 'active' && s.cycleId === null)
+          ? 'active_funded'
+          : 'active_estimated',
         id: nextId++,
       };
+      snapshots = snapshots.map(s => {
+        if (s.status !== 'active') return s;
+        if (s.cycleId === null) return { ...s, cycleId: cycle.id };
+        return { ...s, status: 'expired' };
+      });
       cycles = [...cycles, cycle];
       return { started: cycle };
     },
@@ -580,14 +596,133 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       if (!target) {
         throw new Error(`no such cycle ${r.id}`);
       }
+      const waiting = Boolean(r.waitingForRest);
+      const hasActiveSnap = snapshots.some(
+        s =>
+          s.status === 'active' && (s.cycleId === null || s.cycleId === r.id),
+      );
       const updated: Cycle = {
         ...target,
         actualIncomePaise: r.actualIncomePaise ?? null,
         bonusChoice: r.bonusChoice ?? null,
         coverShortfallFromSavings: r.coverShortfallFromSavings ?? false,
+        waitingForRest: waiting,
+        cycleState: waiting
+          ? 'partial_waiting'
+          : hasActiveSnap
+          ? 'active_funded'
+          : 'active_estimated',
       };
       cycles = cycles.map(c => (c.id === r.id ? updated : c));
       return updated;
+    },
+    'cycle.snapshot': () => {
+      const active =
+        [...snapshots].reverse().find(s => s.status === 'active') ?? null;
+      if (!active) return null;
+      const cur = latestCycle();
+      if (
+        active.cycleId !== null &&
+        cur !== null &&
+        active.cycleId !== cur.id
+      ) {
+        return null;
+      }
+      return active;
+    },
+    'cycle.snapshots': (r: { limit?: number }) =>
+      [...snapshots].reverse().slice(0, r?.limit ?? 50),
+    'cycle.saveSnapshot': (r: { snapshot: NewBalanceSnapshot }) => {
+      const s = r.snapshot;
+      if (s.reportedBalancePaise < 0) {
+        throw new Error('reportedBalancePaise cannot be negative');
+      }
+      const prev =
+        [...snapshots].reverse().find(x => x.status === 'active') ?? null;
+      snapshots = snapshots.map(x =>
+        x.status === 'active' ? { ...x, status: 'superseded' } : x,
+      );
+      const id = nextId++;
+      const cycleId = s.cycleId ?? latestCycle()?.id ?? null;
+      const billItems: SnapshotBillItem[] = (s.billItems ?? []).map(item => ({
+        id: nextId++,
+        snapshotId: id,
+        fixedCostId: item.fixedCostId ?? null,
+        nameSnapshot: item.nameSnapshot,
+        dueAmountPaise: item.dueAmountPaise,
+        status: item.status,
+        settledSpendId: null,
+        updatedAtEpochMs: s.asOfEpochMs ?? 1765324800000,
+      }));
+      const created: BalanceSnapshot = {
+        id,
+        cycleId,
+        status: 'active',
+        supersedesSnapshotId: prev?.id ?? null,
+        scope: s.scope ?? 'bank_plus_cash',
+        reportedBalancePaise: s.reportedBalancePaise,
+        asOfEpochMs: s.asOfEpochMs ?? 1765324800000,
+        asOfDate: s.asOfDate ?? '2026-12-10',
+        incomeState: s.incomeState ?? 'received',
+        billsState: s.billsState ?? 'all_paid',
+        unpaidBillsIncludedPaise: s.unpaidBillsIncludedPaise ?? 0,
+        periodicReservesIncludedPaise: s.periodicReservesIncludedPaise ?? 0,
+        savedInScopePaise: s.savedInScopePaise ?? 0,
+        cycleGoalCommitmentState: s.cycleGoalCommitmentState ?? 'included',
+        plannedGoalCommitmentPaise: s.plannedGoalCommitmentPaise ?? null,
+        source: s.source ?? 'refresh',
+        note: s.note ?? null,
+        createdAtEpochMs: 1765324800000,
+        billItems,
+      };
+      snapshots = [...snapshots, created];
+      return created;
+    },
+    'cycle.clearSnapshot': () => {
+      const had = snapshots.some(s => s.status === 'active');
+      snapshots = snapshots.map(s =>
+        s.status === 'active' ? { ...s, status: 'cleared' } : s,
+      );
+      return { cleared: had };
+    },
+    'cycle.markBillPaid': (r: {
+      billItemId: number;
+      settledSpendId?: number | null;
+    }) => {
+      let updatedSnap: BalanceSnapshot | null = null;
+      snapshots = snapshots.map(s => {
+        const hit = s.billItems.find(b => b.id === r.billItemId);
+        if (!hit) return s;
+        const nextItems = s.billItems.map(b =>
+          b.id === r.billItemId
+            ? {
+                ...b,
+                status: 'paid_after_snapshot' as const,
+                settledSpendId: r.settledSpendId ?? null,
+              }
+            : b,
+        );
+        updatedSnap = {
+          ...s,
+          unpaidBillsIncludedPaise: Math.max(
+            0,
+            s.unpaidBillsIncludedPaise - hit.dueAmountPaise,
+          ),
+          billItems: nextItems,
+        };
+        return updatedSnap;
+      });
+      if (!updatedSnap) throw new Error('no such bill item');
+      return updatedSnap;
+    },
+    'ledger.markSpendIncludedInSnapshot': (r: {
+      id: number;
+      snapshotId: number | null;
+    }) => {
+      spends = spends.map(sp =>
+        sp.id === r.id ? { ...sp, includedInSnapshotId: r.snapshotId } : sp,
+      );
+      return null;
     },
     'cycle.previous': r => {
       const before = r.before ?? latestCycle()?.scheduled ?? '';

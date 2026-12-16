@@ -1,6 +1,7 @@
 import { decodeEnvelope, Json } from '../engine/engine';
 import type {
   AgeBand,
+  BalanceSnapshot,
   BonusChoice,
   BucketKind,
   CashWalletData,
@@ -10,6 +11,7 @@ import type {
   DeleteReceiptResult,
   FixedCost,
   Goal,
+  GoalCashImpact,
   GoalContribution,
   GoalCycleSummary,
   GoalDeleteResult,
@@ -18,6 +20,7 @@ import type {
   Language,
   MonthCloseResult,
   MonthReview,
+  NewBalanceSnapshot,
   NewReceipt,
   Occupation,
   OnboardingStep,
@@ -131,6 +134,7 @@ export class PayPlanStore {
     occurredAtEpochMs?: number | null;
     note?: string | null;
     idempotencyKey?: string | null;
+    cashImpact?: GoalCashImpact;
   }): Promise<GoalLedgerResult> =>
     this.run('goals.recordSaving', input as unknown as Json);
   recordGoalWithdrawal = (input: {
@@ -140,6 +144,7 @@ export class PayPlanStore {
     occurredAtEpochMs?: number | null;
     note?: string | null;
     idempotencyKey?: string | null;
+    cashImpact?: GoalCashImpact;
   }): Promise<GoalLedgerResult> =>
     this.run('goals.recordWithdrawal', input as unknown as Json);
   reverseGoalContribution = (input: {
@@ -170,6 +175,8 @@ export class PayPlanStore {
   addSpend = (spend: Spend): Promise<SpendSaveResult> =>
     this.run('ledger.addSpend', { spend: spend as unknown as Json });
   deleteSpend = (id: number) => this.run<null>('ledger.deleteSpend', { id });
+  markSpendIncludedInSnapshot = (id: number, snapshotId: number | null) =>
+    this.run<null>('ledger.markSpendIncludedInSnapshot', { id, snapshotId });
 
   // Plan months (FR-36–FR-40): dates as the engine built them.
   currentCycle = (): Promise<Cycle | null> => this.run('cycle.current');
@@ -181,6 +188,7 @@ export class PayPlanStore {
     actualIncomePaise?: number | null;
     bonusChoice?: BonusChoice | null;
     coverShortfallFromSavings?: boolean;
+    waitingForRest?: boolean;
   }): Promise<CycleStartResult> => this.run('cycle.start', cycle);
   /** Updates this cycle's actual salary, bonus choice or shortfall cover (FR-39, FR-40). */
   updateCycleIncome = (
@@ -188,12 +196,32 @@ export class PayPlanStore {
     actualIncomePaise: number | null,
     bonusChoice: BonusChoice | null,
     coverShortfallFromSavings: boolean,
+    waitingForRest?: boolean,
   ): Promise<Cycle> =>
     this.run('cycle.updateIncome', {
       id,
       actualIncomePaise,
       bonusChoice,
       coverShortfallFromSavings,
+      ...(waitingForRest !== undefined ? { waitingForRest } : {}),
+    });
+  cycleSnapshot = (): Promise<BalanceSnapshot | null> =>
+    this.run('cycle.snapshot');
+  cycleSnapshots = (limit = 50): Promise<BalanceSnapshot[]> =>
+    this.run('cycle.snapshots', { limit });
+  saveBalanceSnapshot = (
+    snapshot: NewBalanceSnapshot,
+  ): Promise<BalanceSnapshot> =>
+    this.run('cycle.saveSnapshot', { snapshot: snapshot as unknown as Json });
+  clearBalanceSnapshot = (): Promise<{ cleared: boolean }> =>
+    this.run('cycle.clearSnapshot');
+  markSnapshotBillPaid = (
+    billItemId: number,
+    settledSpendId?: number | null,
+  ): Promise<BalanceSnapshot> =>
+    this.run('cycle.markBillPaid', {
+      billItemId,
+      settledSpendId: settledSpendId ?? null,
     });
   /** The month before the running one, or before the month paid on `before`. */
   previousCycle = (before?: string): Promise<Cycle | null> =>

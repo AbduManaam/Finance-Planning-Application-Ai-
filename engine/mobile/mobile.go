@@ -403,4 +403,11 @@ var handlers = map[string]handler{
 		}
 		return engine.ComputeInsights(in)
 	},
+	"fundedCycleStatus": func(req string) (any, error) {
+		in, err := decode[engine.FundedCycleInput](req)
+		if err != nil {
+			return nil, err
+		}
+		return engine.FundedSpendStatus(in)
+	},
 }

@@ -1,5 +1,6 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.BalanceSnapshot
 import app.payplan.core.data.ledger.BonusChoice
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
@@ -7,12 +8,17 @@ import app.payplan.core.data.ledger.CycleRepository
 import app.payplan.core.data.ledger.CycleStart
 import app.payplan.core.data.ledger.MonthClose
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.NewBalanceSnapshot
 import app.payplan.core.data.ledger.PaymentMethod
+import app.payplan.core.data.ledger.SnapshotBillItem
+import app.payplan.core.data.ledger.SnapshotBillStatus
+import app.payplan.core.data.ledger.SnapshotStatus
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendRepository
 import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.Goal
+import app.payplan.core.data.plan.GoalCashImpact
 import app.payplan.core.data.plan.GoalContribution
 import app.payplan.core.data.plan.GoalContributionSource
 import app.payplan.core.data.plan.GoalContributionType
@@ -472,7 +478,7 @@ class PayPlanStoreTest {
             assertEquals(
                 setOf(
                     "id", "direction", "kind", "amountPaise", "counterparty", "accountLast4", "sentOn", "sentAtEpochMs",
-                    "status", "spend", "incomeSourceId", "instrument",
+                    "status", "spend", "incomeSourceId", "instrument", "matchedId",
                 ),
                 item.keys().asSequence().toSet(),
             )
@@ -560,6 +566,27 @@ class PayPlanStoreTest {
             assertTrue(deleted.getBoolean("deleted"))
             assertEquals("/data/r/tv.jpg", deleted.getString("filePath"))
             assertEquals(0, call("receipts.list").getJSONArray("result").length())
+        }
+
+    @Test
+    fun `available balance snapshots save, mark bill paid, clear and reject negative`() =
+        runTest {
+            assertEquals("bad_request", errorCode(call("cycle.saveSnapshot", """{"snapshot":{"reportedBalancePaise":-1}}""")))
+            val saved =
+                call(
+                    "cycle.saveSnapshot",
+                    """{"snapshot":{"reportedBalancePaise":1500000,"scope":"bank_plus_cash","incomeState":"received","billsState":"some_unpaid","unpaidBillsIncludedPaise":250000,"periodicReservesIncludedPaise":0,"savedInScopePaise":0,"cycleGoalCommitmentState":"included","plannedGoalCommitmentPaise":500000,"source":"checkin","billItems":[{"nameSnapshot":"Bills","dueAmountPaise":250000,"status":"unpaid_included"}]}}""",
+                ).getJSONObject("result")
+            assertEquals(1_500_000L, saved.getLong("reportedBalancePaise"))
+            assertEquals(250_000L, call("cycle.snapshot").getJSONObject("result").getLong("unpaidBillsIncludedPaise"))
+
+            val billId = saved.getJSONArray("billItems").getJSONObject(0).getLong("id")
+            val paid = call("cycle.markBillPaid", """{"billItemId":$billId,"settledSpendId":1}""").getJSONObject("result")
+            assertEquals(0L, paid.getLong("unpaidBillsIncludedPaise"))
+
+            assertTrue(call("cycle.clearSnapshot").getJSONObject("result").getBoolean("cleared"))
+            assertTrue(call("cycle.snapshot").isNull("result"))
+            assertEquals(1, call("cycle.snapshots", """{"limit":10}""").getJSONArray("result").length())
         }
 
     private fun txn(
@@ -816,7 +843,8 @@ private class FakeInputs : PlanInputsRepository {
         occurredAtEpochMs: Long?,
         note: String?,
         idempotencyKey: String?,
-    ): GoalLedgerResult = recordDelta(goalId, amountPaise, false, cycleId, occurredAtEpochMs, note, idempotencyKey)
+        cashImpact: GoalCashImpact,
+    ): GoalLedgerResult = recordDelta(goalId, amountPaise, false, cycleId, occurredAtEpochMs, note, idempotencyKey, cashImpact)
 
     override suspend fun recordGoalWithdrawal(
         goalId: Long,
@@ -825,7 +853,8 @@ private class FakeInputs : PlanInputsRepository {
         occurredAtEpochMs: Long?,
         note: String?,
         idempotencyKey: String?,
-    ): GoalLedgerResult = recordDelta(goalId, amountPaise, true, cycleId, occurredAtEpochMs, note, idempotencyKey)
+        cashImpact: GoalCashImpact,
+    ): GoalLedgerResult = recordDelta(goalId, amountPaise, true, cycleId, occurredAtEpochMs, note, idempotencyKey, cashImpact)
 
     override suspend fun reverseGoalContribution(
         entryId: Long,
@@ -874,6 +903,7 @@ private class FakeInputs : PlanInputsRepository {
         occurredAtEpochMs: Long?,
         note: String?,
         idempotencyKey: String?,
+        cashImpact: GoalCashImpact,
     ): GoalLedgerResult {
         if (idempotencyKey != null && keys.containsKey(idempotencyKey)) {
             val prev = ledger.first { it.id == keys[idempotencyKey] }
@@ -899,6 +929,7 @@ private class FakeInputs : PlanInputsRepository {
                 occurredAtEpochMs = occurredAtEpochMs ?: 2000L,
                 recordedAtEpochMs = 2000L,
                 note = note,
+                cashImpact = cashImpact,
             )
         ledger += entry
         if (idempotencyKey != null) keys[idempotencyKey] = id
@@ -952,16 +983,32 @@ private class FakeSpends : SpendRepository {
     override suspend fun delete(id: Long) {
         rows.removeAll { it.id == id }
     }
+
+    override suspend fun markIncludedInSnapshot(
+        id: Long,
+        snapshotId: Long?,
+    ) {
+        rows.replaceAll { if (it.id == id) it.copy(includedInSnapshotId = snapshotId) else it }
+    }
 }
 
 private class FakeCycles : CycleRepository {
     var running: Cycle? = null
+    val snaps = mutableListOf<BalanceSnapshot>()
+    var nextBillId = 1L
 
     override suspend fun current(): Cycle? = running
 
     override suspend fun start(cycle: Cycle): CycleStart {
         val now = running
         if (now != null && !now.scheduled.isBefore(cycle.scheduled)) return CycleStart.AlreadyStarted(now)
+        snaps.replaceAll {
+            if (it.status == SnapshotStatus.Active && it.cycleId != null) {
+                it.copy(status = SnapshotStatus.Expired)
+            } else {
+                it
+            }
+        }
         return CycleStart.Started(cycle.copy(id = 1).also { running = it })
     }
 
@@ -970,6 +1017,7 @@ private class FakeCycles : CycleRepository {
         actualIncomePaise: Long?,
         bonusChoice: BonusChoice?,
         coverShortfallFromSavings: Boolean,
+        waitingForRest: Boolean,
     ): Cycle? {
         val now = running ?: return null
         if (now.id != id) return null
@@ -977,7 +1025,80 @@ private class FakeCycles : CycleRepository {
             actualIncomePaise = actualIncomePaise,
             bonusChoice = bonusChoice,
             coverShortfallFromSavings = coverShortfallFromSavings,
+            waitingForRest = waitingForRest,
         ).also { running = it }
+    }
+
+    override suspend fun currentSnapshot(): BalanceSnapshot? = snaps.lastOrNull { it.status == SnapshotStatus.Active }
+
+    override suspend fun snapshots(limit: Int): List<BalanceSnapshot> = snaps.reversed().take(limit)
+
+    override suspend fun saveSnapshot(snapshot: NewBalanceSnapshot): BalanceSnapshot {
+        val priorId = currentSnapshot()?.id
+        snaps.replaceAll { if (it.status == SnapshotStatus.Active) it.copy(status = SnapshotStatus.Superseded) else it }
+        val newId = snaps.size + 1L
+        val items =
+            snapshot.billItems.map { item ->
+                SnapshotBillItem(
+                    id = nextBillId++,
+                    snapshotId = newId,
+                    fixedCostId = item.fixedCostId,
+                    nameSnapshot = item.nameSnapshot,
+                    dueAmountPaise = item.dueAmountPaise,
+                    status = item.status,
+                )
+            }
+        val saved =
+            BalanceSnapshot(
+                id = newId,
+                cycleId = snapshot.cycleId ?: running?.id,
+                status = SnapshotStatus.Active,
+                supersedesSnapshotId = priorId,
+                scope = snapshot.scope,
+                reportedBalancePaise = snapshot.reportedBalancePaise,
+                asOfEpochMs = snapshot.asOfEpochMs ?: 10_000L,
+                asOfDate = snapshot.asOfDate ?: LocalDate.of(2026, 12, 9),
+                incomeState = snapshot.incomeState,
+                billsState = snapshot.billsState,
+                unpaidBillsIncludedPaise = snapshot.unpaidBillsIncludedPaise,
+                periodicReservesIncludedPaise = snapshot.periodicReservesIncludedPaise,
+                savedInScopePaise = snapshot.savedInScopePaise,
+                cycleGoalCommitmentState = snapshot.cycleGoalCommitmentState,
+                plannedGoalCommitmentPaise = snapshot.plannedGoalCommitmentPaise,
+                source = snapshot.source,
+                note = snapshot.note,
+                createdAtEpochMs = 10_000L,
+                billItems = items,
+            )
+        snaps += saved
+        return saved
+    }
+
+    override suspend fun clearActiveSnapshot(): Boolean {
+        if (currentSnapshot() == null) return false
+        snaps.replaceAll { if (it.status == SnapshotStatus.Active) it.copy(status = SnapshotStatus.Cleared) else it }
+        return true
+    }
+
+    override suspend fun markSnapshotBillPaid(
+        billItemId: Long,
+        settledSpendId: Long?,
+    ): BalanceSnapshot? {
+        val idx = snaps.indexOfFirst { s -> s.billItems.any { it.id == billItemId } }
+        if (idx < 0) return null
+        val snap = snaps[idx]
+        val item = snap.billItems.first { it.id == billItemId }
+        val nextItems =
+            snap.billItems.map {
+                if (it.id == billItemId) it.copy(status = SnapshotBillStatus.PaidAfterSnapshot, settledSpendId = settledSpendId) else it
+            }
+        val updated =
+            snap.copy(
+                unpaidBillsIncludedPaise = maxOf(0L, snap.unpaidBillsIncludedPaise - item.dueAmountPaise),
+                billItems = nextItems,
+            )
+        snaps[idx] = updated
+        return updated
     }
 
     val reviews = mutableMapOf<Long, MonthReview>()

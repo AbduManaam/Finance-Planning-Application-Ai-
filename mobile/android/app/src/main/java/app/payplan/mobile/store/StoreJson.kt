@@ -1,16 +1,27 @@
 package app.payplan.mobile.store
 
+import app.payplan.core.data.ledger.BalanceScope
+import app.payplan.core.data.ledger.BalanceSnapshot
 import app.payplan.core.data.ledger.BucketKind
 import app.payplan.core.data.ledger.Cycle
 import app.payplan.core.data.ledger.MonthReview
+import app.payplan.core.data.ledger.NewBalanceSnapshot
+import app.payplan.core.data.ledger.NewSnapshotBillItem
 import app.payplan.core.data.ledger.PaymentMethod
 import app.payplan.core.data.ledger.RolloverTo
+import app.payplan.core.data.ledger.SnapshotBillItem
+import app.payplan.core.data.ledger.SnapshotBillStatus
+import app.payplan.core.data.ledger.SnapshotBillsState
+import app.payplan.core.data.ledger.SnapshotGoalCommitmentState
+import app.payplan.core.data.ledger.SnapshotIncomeState
+import app.payplan.core.data.ledger.SnapshotSource
 import app.payplan.core.data.ledger.Spend
 import app.payplan.core.data.ledger.SpendSource
 import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
 import app.payplan.core.data.plan.Goal
+import app.payplan.core.data.plan.GoalCashImpact
 import app.payplan.core.data.plan.GoalContribution
 import app.payplan.core.data.plan.GoalCycleSummary
 import app.payplan.core.data.plan.GoalLedgerResult
@@ -196,6 +207,7 @@ internal fun GoalContribution.toJson(zone: ZoneId): JSONObject =
         .put("note", note ?: JSONObject.NULL)
         .put("sourceRef", sourceRef ?: JSONObject.NULL)
         .put("reversedEntryId", reversedEntryId ?: JSONObject.NULL)
+        .put("cashImpact", cashImpact.key)
 
 internal fun GoalCycleSummary.toJson(): JSONObject =
     JSONObject()
@@ -239,6 +251,102 @@ internal fun Cycle.toJson(): JSONObject =
         .put("actualIncomePaise", actualIncomePaise ?: JSONObject.NULL)
         .put("bonusChoice", bonusChoice?.key ?: JSONObject.NULL)
         .put("coverShortfallFromSavings", coverShortfallFromSavings)
+        .put("cycleState", cycleState.key)
+        .put("waitingForRest", waitingForRest)
+
+internal fun SnapshotBillItem.toJson(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("snapshotId", snapshotId)
+        .put("fixedCostId", fixedCostId ?: JSONObject.NULL)
+        .put("nameSnapshot", nameSnapshot)
+        .put("dueAmountPaise", dueAmountPaise)
+        .put("status", status.key)
+        .put("settledSpendId", settledSpendId ?: JSONObject.NULL)
+        .put("updatedAtEpochMs", updatedAtEpochMs)
+
+internal fun BalanceSnapshot.toJson(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("cycleId", cycleId ?: JSONObject.NULL)
+        .put("status", status.key)
+        .put("supersedesSnapshotId", supersedesSnapshotId ?: JSONObject.NULL)
+        .put("scope", scope.key)
+        .put("reportedBalancePaise", reportedBalancePaise)
+        .put("asOfEpochMs", asOfEpochMs)
+        .put("asOfDate", asOfDate.toString())
+        .put("incomeState", incomeState.key)
+        .put("billsState", billsState.key)
+        .put("unpaidBillsIncludedPaise", unpaidBillsIncludedPaise)
+        .put("periodicReservesIncludedPaise", periodicReservesIncludedPaise)
+        .put("savedInScopePaise", savedInScopePaise)
+        .put("cycleGoalCommitmentState", cycleGoalCommitmentState.key)
+        .put("plannedGoalCommitmentPaise", plannedGoalCommitmentPaise ?: JSONObject.NULL)
+        .put("source", source.key)
+        .put("note", note ?: JSONObject.NULL)
+        .put("createdAtEpochMs", createdAtEpochMs)
+        .put("billItems", billItems.toJsonArray { it.toJson() })
+
+internal fun JSONObject.toNewBalanceSnapshot(): NewBalanceSnapshot {
+    val balance = requiredLong("reportedBalancePaise")
+    if (balance < 0L) throw BadRequest("reportedBalancePaise cannot be negative")
+    val unpaid = optionalLong("unpaidBillsIncludedPaise") ?: 0L
+    val periodic = optionalLong("periodicReservesIncludedPaise") ?: 0L
+    val saved = optionalLong("savedInScopePaise") ?: 0L
+    val plannedGoal = optionalLong("plannedGoalCommitmentPaise")
+    if (unpaid < 0L || periodic < 0L || saved < 0L || (plannedGoal != null && plannedGoal < 0L)) {
+        throw BadRequest("snapshot deductions cannot be negative")
+    }
+    val itemsJson = optJSONArray("billItems")
+    val billItems =
+        if (itemsJson == null) {
+            emptyList()
+        } else {
+            (0 until itemsJson.length()).map { i ->
+                val obj = itemsJson.optJSONObject(i) ?: throw BadRequest("billItems[$i] must be an object")
+                val due = obj.requiredLong("dueAmountPaise")
+                if (due < 0L) throw BadRequest("dueAmountPaise cannot be negative")
+                NewSnapshotBillItem(
+                    fixedCostId = obj.optionalLong("fixedCostId"),
+                    nameSnapshot = obj.requiredString("nameSnapshot"),
+                    dueAmountPaise = due,
+                    status = key(obj.requiredString("status"), "bill item status", SnapshotBillStatus::fromKey),
+                )
+            }
+        }
+    val asOfDate =
+        optionalString("asOfDate")?.let {
+            try {
+                LocalDate.parse(it)
+            } catch (e: DateTimeParseException) {
+                throw BadRequest("asOfDate must be YYYY-MM-DD")
+            }
+        }
+    return NewBalanceSnapshot(
+        cycleId = optionalLong("cycleId"),
+        scope = optionalString("scope")?.let { key(it, "scope", BalanceScope::fromKey) } ?: BalanceScope.BankPlusCash,
+        reportedBalancePaise = balance,
+        asOfEpochMs = optionalLong("asOfEpochMs"),
+        asOfDate = asOfDate,
+        incomeState =
+            optionalString("incomeState")?.let { key(it, "incomeState", SnapshotIncomeState::fromKey) }
+                ?: SnapshotIncomeState.Received,
+        billsState =
+            optionalString("billsState")?.let { key(it, "billsState", SnapshotBillsState::fromKey) }
+                ?: SnapshotBillsState.AllPaid,
+        unpaidBillsIncludedPaise = unpaid,
+        periodicReservesIncludedPaise = periodic,
+        savedInScopePaise = saved,
+        cycleGoalCommitmentState =
+            optionalString("cycleGoalCommitmentState")?.let {
+                key(it, "cycleGoalCommitmentState", SnapshotGoalCommitmentState::fromKey)
+            } ?: SnapshotGoalCommitmentState.Included,
+        plannedGoalCommitmentPaise = plannedGoal,
+        source = optionalString("source")?.let { key(it, "source", SnapshotSource::fromKey) } ?: SnapshotSource.Refresh,
+        note = optionalString("note"),
+        billItems = billItems,
+    )
+}
 
 internal fun MonthReview.toJson(): JSONObject =
     JSONObject()
@@ -278,6 +386,8 @@ internal fun Spend.toJson(): JSONObject =
         .put("spentOn", spentOn.toString())
         .put("source", source.key)
         .put("paymentMethod", paymentMethod?.key ?: JSONObject.NULL)
+        .put("createdAtEpochMs", createdAtEpochMs)
+        .put("includedInSnapshotId", includedInSnapshotId ?: JSONObject.NULL)
 
 internal fun JSONObject.toSpend(): Spend =
     Spend(
@@ -295,6 +405,7 @@ internal fun JSONObject.toSpend(): Spend =
             },
         source = key(requiredString("source"), "source", SpendSource::fromKey),
         paymentMethod = optionalString("paymentMethod")?.let { key(it, "payment method", PaymentMethod::fromKey) },
+        includedInSnapshotId = optionalLong("includedInSnapshotId"),
     )
 
 /** A Scan & Pay hand-off (FR-68–FR-70). Never the QR text or the payee's UPI ID. */
@@ -326,6 +437,7 @@ internal fun SmsTxn.toJson(zone: ZoneId): JSONObject =
         .put("spend", spend?.toJson() ?: JSONObject.NULL)
         .put("incomeSourceId", incomeSourceId ?: JSONObject.NULL)
         .put("instrument", instrument.key)
+        .put("matchedId", matchedId ?: JSONObject.NULL)
 
 /** Raw Cash Wallet inflows & cash spends; engine computes balance (FR-35). */
 internal fun CashWalletData.toJson(zone: ZoneId): JSONObject =

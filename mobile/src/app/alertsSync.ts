@@ -40,6 +40,10 @@ export function alertWords(s: Strings): AlertWords {
       ),
     ],
     smsUnsorted: () => [s.alerts.smsUnsortedTitle, s.alerts.smsUnsortedBody],
+    lowFunded: unpaid => [
+      s.alerts.lowFundedTitle,
+      s.alerts.lowFundedBody(formatRupees(unpaid)),
+    ],
   };
 }
 
@@ -94,6 +98,14 @@ export function useAlertsSync(
           const sms = store.smsSettings
             ? await store.smsSettings().catch(() => null)
             : null;
+          const fundedShortfall =
+            home.accounting?.mode === 'funded' &&
+            home.accounting.adjustedFunds < home.accounting.totalDeductions
+              ? (await math.sum([
+                  home.accounting.totalDeductions,
+                  -home.accounting.adjustedFunds,
+                ])) ?? 0
+              : 0;
           const plan = await planAlerts({
             now: now(),
             settings: saved.settings,
@@ -106,6 +118,7 @@ export function useAlertsSync(
               spendLeft: home.spendLeft,
               daily: home.daily,
               spends: home.spends,
+              fundedShortfall,
             },
             fixedCosts: await store.fixedCosts(),
             math,

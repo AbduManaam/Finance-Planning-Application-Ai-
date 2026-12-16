@@ -178,7 +178,7 @@ export function AddExpenseScreen({
       <View style={styles.group}>
         <AppText variant="labelLarge">{s.home.paymentMethod}</AppText>
         <View style={styles.chips}>
-          {(['cash', 'upi'] as const).map(m => (
+          {(['cash', 'upi', 'credit_card'] as const).map(m => (
             <Chip
               key={m}
               testID={`add-exp-method-${m}`}

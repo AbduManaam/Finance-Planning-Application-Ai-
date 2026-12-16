@@ -4,6 +4,7 @@
  * escapes CSV cells safely against formula injection.
  */
 import type {
+  BalanceSnapshot,
   Cycle,
   FixedCost,
   Goal,
@@ -19,6 +20,7 @@ export interface ExportSnapshot {
   fixedCosts: FixedCost[];
   goals: Goal[];
   goalContributions?: GoalContribution[];
+  balanceSnapshots?: BalanceSnapshot[];
   spends: Spend[];
   currentCycle: Cycle | null;
   scanPayments: ScanPayment[];
@@ -172,6 +174,21 @@ export function buildExportCsv(data: ExportSnapshot): string {
         `${sc.bucketName} (${sc.bucketKind})`,
         paiseToDecimal(sc.amountPaise),
         sc.status,
+      ]),
+    );
+  }
+
+  for (const snap of data.balanceSnapshots ?? []) {
+    lines.push(
+      row([
+        'balance_snapshot',
+        snap.id,
+        snap.asOfDate,
+        snap.note ?? snap.source,
+        `${snap.scope}/${snap.status}`,
+        `unpaid=${paiseToDecimal(snap.unpaidBillsIncludedPaise)}`,
+        paiseToDecimal(snap.reportedBalancePaise),
+        `income=${snap.incomeState}`,
       ]),
     );
   }

@@ -122,6 +122,9 @@ function answerLines(
           lines.push(t.afford.week(r(a.weekAfter.amount), a.weekAfter.days));
         }
       }
+      if (a.fundedCapPaise != null) {
+        lines.push(t.afford.fundedLimitNote(r(a.fundedCapPaise)));
+      }
       if (a.fund !== null) {
         lines.push(t.afford.fund(r(a.fund.perMonth), a.fund.months));
         if (a.fund.shifts.length === 0) {

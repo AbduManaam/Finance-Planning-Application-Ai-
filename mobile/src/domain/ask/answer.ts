@@ -44,6 +44,7 @@ export type Answer =
         /** Goals whose date moves, in priority order. */
         shifts: GoalShift[];
       } | null;
+      fundedCapPaise?: number | null;
     }
   | { kind: 'today'; daily: number; daysLeft: number }
   | { kind: 'week'; amount: number; days: number }
@@ -227,6 +228,7 @@ export interface AskContext {
   buckets: Allocation[];
   lastMonth: LastMonth | null;
   lastMonthSpends: Spend[];
+  fundedCapPaise?: number | null;
 }
 
 export async function answer(q: Question, c: AskContext): Promise<Answer> {
@@ -380,6 +382,7 @@ async function afford(q: Question, c: AskContext): Promise<Answer | null> {
     spendLeftAfter: r.spendLeftAfter,
     weekAfter: week,
     fund,
+    fundedCapPaise: c.fundedCapPaise ?? null,
   };
 }
 

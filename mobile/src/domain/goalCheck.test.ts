@@ -1,3 +1,4 @@
+import { PayPlanEngine } from '../core/engine/engine';
 import {
   checkDatedGoals,
   customSharesFromApprox,
@@ -61,4 +62,51 @@ test('checkDatedGoals ignores zero-based plans and goals without target dates', 
       floor: 20000,
     }),
   ).toEqual([]);
+});
+
+test('checkDatedGoals forwards optional firstMonthPool to engine checkGoalDate', async () => {
+  const calls: unknown[] = [];
+  const math = new PlanMath(
+    new PayPlanEngine({
+      contractVersion: () => 1,
+      call: async (method, raw) => {
+        const req = JSON.parse(raw);
+        calls.push({ method, req });
+        return JSON.stringify({
+          result: {
+            reachable: true,
+            onTrack: true,
+            needPerMonth: 900_000,
+            currentPerMonth: 675_000,
+            shortBy: 0,
+            currentReady: '2027-06',
+            dailyWithCurrent: 67_500,
+            suggestions: [],
+          },
+        });
+      },
+    }),
+  );
+  await checkDatedGoals({
+    math,
+    start: '2026-12',
+    goals: [ARJUN.goals[1]],
+    toPlan: 2_700_000,
+    current: {
+      id: 'r75',
+      buckets: [
+        { name: 'Spend', kind: 'spend', bp: 7500 },
+        { name: 'Invest', kind: 'invest', bp: 1500 },
+        { name: 'Save', kind: 'save', bp: 1000 },
+      ],
+    },
+    candidates: [],
+    daysInCycle: 30,
+    floor: 20_000,
+    firstMonthPool: 400_000,
+  });
+  expect(calls).toHaveLength(1);
+  expect(
+    (calls[0] as { req: { firstMonthPool?: number } }).req.firstMonthPool,
+  ).toBe(400_000);
 });

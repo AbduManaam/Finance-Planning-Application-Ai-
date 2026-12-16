@@ -16,12 +16,13 @@ type GoalCheckInput struct {
 	GoalIndex int       `json:"goalIndex"` // index into Goals (priority order)
 	Goals     []Goal    `json:"goals"`
 
-	ToPlan       Paise `json:"toPlan"`       // income − fixed for the plan being checked
-	Current      Rule  `json:"current"`      // the plan's rule today
-	ExtraMonthly Paise `json:"extraMonthly"` // other money to goals each month (e.g. freelance jobs)
-	InvestCounts bool  `json:"investCounts"` // D-3
-	DaysInCycle  int   `json:"daysInCycle"`  // for the daily figure of a suggestion
-	Floor        Paise `json:"floor"`        // minimum daily spend (FR-18)
+	ToPlan         Paise  `json:"toPlan"`                   // income − fixed for the plan being checked
+	Current        Rule   `json:"current"`                  // the plan's rule today
+	ExtraMonthly   Paise  `json:"extraMonthly"`             // other money to goals each month (e.g. freelance jobs)
+	FirstMonthPool *Paise `json:"firstMonthPool,omitempty"` // optional funded/partial Month 0 remaining pool
+	InvestCounts   bool   `json:"investCounts"`             // D-3
+	DaysInCycle    int    `json:"daysInCycle"`              // for the daily figure of a suggestion
+	Floor          Paise  `json:"floor"`                    // minimum daily spend (FR-18)
 	// Candidates are the standard rules to try, in display order.
 	Candidates []Rule `json:"candidates"`
 }
@@ -83,7 +84,17 @@ func CheckGoalDate(in GoalCheckInput) (GoalCheckResult, error) {
 	cur := Totals(curAlloc)
 
 	res := GoalCheckResult{CurrentPerMonth: cur.GoalSavings(in.InvestCounts) + in.ExtraMonthly}
-	dates, err := SimulateGoals(in.Start, []Segment{{From: in.Start, Amount: res.CurrentPerMonth}}, in.Goals)
+	schedule := []Segment{{From: in.Start, Amount: res.CurrentPerMonth}}
+	if in.FirstMonthPool != nil {
+		if err := checkAmount(*in.FirstMonthPool); err != nil {
+			return GoalCheckResult{}, fmt.Errorf("first month pool: %w", err)
+		}
+		schedule = []Segment{
+			{From: in.Start, Amount: *in.FirstMonthPool},
+			{From: in.Start.AddMonths(1), Amount: res.CurrentPerMonth},
+		}
+	}
+	dates, err := SimulateGoals(in.Start, schedule, in.Goals)
 	if err != nil {
 		return GoalCheckResult{}, err
 	}
@@ -108,7 +119,21 @@ func CheckGoalDate(in GoalCheckInput) (GoalCheckResult, error) {
 		res.Outcome = NeedLaterDate
 		return res, nil
 	}
-	res.NeededPerMonth = ceilToTenRupees(ceilDiv(remaining, int64(res.MonthsLeft)))
+	if in.FirstMonthPool != nil {
+		if *in.FirstMonthPool >= remaining {
+			res.Outcome = OnTrack
+			return res, nil
+		}
+		afterMonth0 := remaining - *in.FirstMonthPool
+		if res.MonthsLeft <= 1 {
+			res.NeededPerMonth = ceilToTenRupees(afterMonth0)
+			res.Outcome = NeedLaterDate
+			return res, nil
+		}
+		res.NeededPerMonth = ceilToTenRupees(ceilDiv(afterMonth0, int64(res.MonthsLeft-1)))
+	} else {
+		res.NeededPerMonth = ceilToTenRupees(ceilDiv(remaining, int64(res.MonthsLeft)))
+	}
 	if res.CurrentPerMonth >= res.NeededPerMonth {
 		res.Outcome = OnTrack
 		return res, nil

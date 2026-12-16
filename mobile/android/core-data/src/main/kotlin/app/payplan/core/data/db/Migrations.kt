@@ -157,3 +157,61 @@ val MIGRATION_16_17 =
             }
         }
     }
+
+/**
+ * Schema 17 -> 18: introduces `balance_snapshots` and `snapshot_bill_items`
+ * for optional available-money accounting (ADR-0011), plus additive metadata
+ * columns on `cycles`, `spends`, and `goal_contributions`.
+ *
+ * Existing v17 users retain 0 rows in `balance_snapshots` so every upgraded
+ * plan starts cleanly in Estimated Mode without altering golden numbers or
+ * existing saved balances.
+ */
+val MIGRATION_17_18 =
+    object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `balance_snapshots` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`cycleId` INTEGER, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`supersedesSnapshotId` INTEGER, " +
+                    "`scope` TEXT NOT NULL, " +
+                    "`reportedBalancePaise` INTEGER NOT NULL, " +
+                    "`asOfEpochMs` INTEGER NOT NULL, " +
+                    "`asOfEpochDay` INTEGER NOT NULL, " +
+                    "`incomeState` TEXT NOT NULL, " +
+                    "`billsState` TEXT NOT NULL, " +
+                    "`unpaidBillsIncludedPaise` INTEGER NOT NULL, " +
+                    "`periodicReservesIncludedPaise` INTEGER NOT NULL, " +
+                    "`savedInScopePaise` INTEGER NOT NULL, " +
+                    "`cycleGoalCommitmentState` TEXT NOT NULL, " +
+                    "`plannedGoalCommitmentPaise` INTEGER, " +
+                    "`source` TEXT NOT NULL, " +
+                    "`note` TEXT, " +
+                    "`createdAtEpochMs` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`cycleId`) REFERENCES `cycles`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_balance_snapshots_cycleId` ON `balance_snapshots` (`cycleId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_balance_snapshots_status` ON `balance_snapshots` (`status`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `snapshot_bill_items` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`snapshotId` INTEGER NOT NULL, " +
+                    "`fixedCostId` INTEGER, " +
+                    "`nameSnapshot` TEXT NOT NULL, " +
+                    "`dueAmountPaise` INTEGER NOT NULL, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`settledSpendId` INTEGER, " +
+                    "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`snapshotId`) REFERENCES `balance_snapshots`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`fixedCostId`) REFERENCES `fixed_costs`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_snapshot_bill_items_snapshotId` ON `snapshot_bill_items` (`snapshotId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_snapshot_bill_items_fixedCostId` ON `snapshot_bill_items` (`fixedCostId`)")
+            db.execSQL("ALTER TABLE cycles ADD COLUMN cycleState TEXT NOT NULL DEFAULT 'active_estimated'")
+            db.execSQL("ALTER TABLE cycles ADD COLUMN waitingForRest INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE spends ADD COLUMN includedInSnapshotId INTEGER")
+            db.execSQL("ALTER TABLE goal_contributions ADD COLUMN cashImpact TEXT NOT NULL DEFAULT 'outside_scope'")
+        }
+    }

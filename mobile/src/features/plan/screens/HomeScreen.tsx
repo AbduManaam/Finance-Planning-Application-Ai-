@@ -16,6 +16,7 @@ import {
   parseRupees,
   spacing,
 } from '../../../ui';
+import { AvailableMoneySheet } from '../components/AvailableMoneySheet';
 import { BucketList } from '../components/BucketList';
 import { GoalCheckCard } from '../components/GoalCheckCard';
 import { GoalDates } from '../components/GoalDates';
@@ -171,6 +172,9 @@ export function HomeScreen({
   const home = useHome();
   const goalCheck = useGoalCheck(
     home.rule && home.rule.id !== 'zero' ? home.rule : null,
+    home.accounting?.mode === 'funded'
+      ? home.accounting.affordableGoalCommitment
+      : undefined,
   );
   const [adding, setAdding] = useState(false);
   // What was heard; a new one opens a fresh, filled-in sheet (FR-26).
@@ -186,6 +190,7 @@ export function HomeScreen({
   const [savingsFailed, setSavingsFailed] = useState(false);
   const [cancelNote, setCancelNote] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [availOpen, setAvailOpen] = useState(false);
   const { reload, loadGoalRoadmap } = home;
   const roadmapOpen = roadmapIndex !== null;
   useEffect(() => {
@@ -420,7 +425,13 @@ export function HomeScreen({
           </View>
         </Card>
       ) : null}
-      <HomeOverview home={home} />
+      <HomeOverview
+        home={home}
+        onUpdateAvailableMoney={() => setAvailOpen(true)}
+        onMarkBillPaid={id => {
+          home.markBillPaid(id);
+        }}
+      />
       <HomeActions
         items={[
           {
@@ -828,6 +839,7 @@ export function HomeScreen({
         prefill={heard?.spend ?? null}
         visible={adding}
         buckets={home.buckets}
+        activeSnapshotId={home.snapshot?.id ?? null}
         onClose={() => setAdding(false)}
         check={home.check}
         onAdd={async (spend, preview) => {
@@ -838,6 +850,20 @@ export function HomeScreen({
           }
           return ok;
         }}
+      />
+      <AvailableMoneySheet
+        visible={availOpen}
+        source="refresh"
+        fixedCosts={plan.costs}
+        goalsPerMonth={home.goalsPerMonth}
+        existingSnapshot={home.snapshot}
+        currentDaily={home.daily}
+        currentSpendLeft={home.spendLeft}
+        math={plan.math}
+        preview={home.previewAvailableMoney}
+        onApply={home.saveSnapshot}
+        onClear={home.snapshot ? home.clearSnapshot : undefined}
+        onClose={() => setAvailOpen(false)}
       />
       <SalaryConfirmSheet
         visible={salaryMode !== null}
@@ -892,6 +918,7 @@ export function HomeScreen({
         failed={roadmapFailed}
         schedule={home.goalSchedule?.schedule ?? []}
         fullFirstCycleAssumed={home.goalSchedule?.fullFirstCycleAssumed ?? true}
+        isFundedMode={home.accounting?.mode === 'funded'}
         investCounts={INVEST_COUNTS}
         onClose={() => setRoadmapIndex(null)}
       />
@@ -993,6 +1020,7 @@ function SpendSheet({
   visible,
   prefill,
   buckets,
+  activeSnapshotId,
   onClose,
   check,
   onAdd,
@@ -1001,6 +1029,7 @@ function SpendSheet({
   /** What was heard by voice: fills the sheet; nothing is saved until Add. */
   prefill: SpokenSpend | null;
   buckets: Allocation[];
+  activeSnapshotId?: number | null;
   onClose: () => void;
   check: (price: number) => Promise<Afford | null>;
   onAdd: (spend: NewSpend, preview: Afford | null) => Promise<boolean>;
@@ -1023,6 +1052,7 @@ function SpendSheet({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(
     prefill?.paymentMethod ?? null,
   );
+  const [alreadyInSnapshot, setAlreadyInSnapshot] = useState(false);
   const [preview, setPreview] = useState<Afford | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -1032,7 +1062,7 @@ function SpendSheet({
 
   useEffect(() => {
     let live = true;
-    if (paise === null || paise <= 0 || !fromSpend) {
+    if (paise === null || paise <= 0 || !fromSpend || alreadyInSnapshot) {
       setPreview(null);
       return;
     }
@@ -1040,7 +1070,7 @@ function SpendSheet({
     return () => {
       live = false;
     };
-  }, [paise, check, fromSpend]);
+  }, [paise, check, fromSpend, alreadyInSnapshot]);
 
   const add = async () => {
     if (paise === null || paise <= 0) {
@@ -1057,6 +1087,9 @@ function SpendSheet({
         category,
         note: note.trim() === '' ? null : note.trim(),
         paymentMethod,
+        ...(alreadyInSnapshot && activeSnapshotId
+          ? { includedInSnapshotId: activeSnapshotId }
+          : {}),
       },
       preview,
     );
@@ -1066,6 +1099,7 @@ function SpendSheet({
       setNote('');
       setCategory(null);
       setPaymentMethod(null);
+      setAlreadyInSnapshot(false);
       setBucketName(null);
       setError(null);
     }
@@ -1121,7 +1155,7 @@ function SpendSheet({
       <View style={styles.preview}>
         <AppText variant="labelLarge">{s.home.paymentMethod}</AppText>
         <View style={styles.chips}>
-          {(['cash', 'upi'] as const).map(m => (
+          {(['cash', 'upi', 'credit_card'] as const).map(m => (
             <Chip
               key={m}
               testID={`spend-method-${m}`}
@@ -1132,6 +1166,14 @@ function SpendSheet({
           ))}
         </View>
       </View>
+      {activeSnapshotId ? (
+        <Chip
+          testID="spend-pre-snapshot-chip"
+          label={s.home.availableMoney.alreadyInSnapshotToggle}
+          selected={alreadyInSnapshot}
+          onPress={() => setAlreadyInSnapshot(v => !v)}
+        />
+      ) : null}
       <TextField
         testID="spend-label"
         label={s.home.whatFor}

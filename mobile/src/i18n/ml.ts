@@ -427,6 +427,8 @@ export const ml: Strings = {
     assumptionSaveOnly: 'Save ബക്കറ്റ് മാത്രമാണ് ലക്ഷ്യങ്ങളിലേക്ക് എണ്ണുന്നത്.',
     assumptionFirstCycleFull:
       'ആദ്യ സൈക്കിൾ ശേഷി അറിയാത്തതിനാൽ പൂർണ്ണ ആദ്യ-മാസ സമ്പാദ്യമാണ് കണക്കാക്കുന്നത്.',
+    assumptionFirstCycleFunded: (amount: string) =>
+      `ഈ സൈക്കിളിലെ ബാക്കി ലക്ഷ്യ വിഹിതം: ${amount} (നിങ്ങൾ നൽകിയ ബാലൻസ് പ്രകാരം).`,
     assumptionCycleAdjusted:
       'ഈ മാസം നിങ്ങൾ സ്ഥിരീകരിച്ച ശമ്പള തുക അനുസരിച്ചാണ് കണക്കാക്കിയത്.',
     assumptionTargetRule:
@@ -584,6 +586,8 @@ export const ml: Strings = {
           ? `ശേഷം അടുത്ത 7 ദിവസത്തേക്ക്: ${amount}`
           : `ശേഷം അവസാന ${days} ദിവസത്തേക്ക്: ${amount}`,
       spendLeftAfter: (amount: string) => `ശേഷം Spend-ൽ ബാക്കി: ${amount}`,
+      fundedLimitNote: (cap: string) =>
+        `നിങ്ങൾ നൽകിയ ബാലൻസ് പ്രകാരം (${cap} ബില്ലും സമ്പാദ്യവും കഴിഞ്ഞു ബാക്കി).`,
       overBy: (amount: string) =>
         `Spend-ൽ ബാക്കിയുള്ളതിനേക്കാൾ ${amount} കൂടുതൽ.`,
       fund: (perMonth: string, months: number) =>
@@ -905,6 +909,72 @@ export const ml: Strings = {
     paymentMethods: {
       cash: 'ക്യാഷ്',
       upi: 'UPI',
+      credit_card: 'ക്രെഡിറ്റ് കാർഡ്',
+    },
+    estimatedLabel: 'പ്ലാൻ അനുസരിച്ചുള്ള ഏകദേശ കണക്ക്',
+    overspentBanner: (amount: string) =>
+      `ഈ മാസത്തെ Spend പരിധി ${amount} കവിഞ്ഞു — സുരക്ഷിത ചെലവ് ₹0 ആണ്.`,
+    availableMoney: {
+      cta: 'കയ്യിലുള്ള പണം അപ്ഡേറ്റ് ചെയ്യൂ',
+      onboardingOffer: 'കയ്യിലുള്ള പണം ചേർക്കാം (ഐച്ഛികം)',
+      onboardingNote:
+        'മാസത്തിന്റെ പകുതിയിലാണോ അല്ലെങ്കിൽ ബാങ്ക്/ക്യാഷ് ബാലൻസ് അറിയാമോ? ബില്ലുകളും സമ്പാദ്യവും കഴിഞ്ഞ് ചെലവാക്കാൻ എത്രയുണ്ടെന്ന് കാണാം — അല്ലെങ്കിൽ ഒഴിവാക്കാം.',
+      title: 'കയ്യിലുള്ള പണം അപ്ഡേറ്റ് ചെയ്യൂ',
+      subtitle:
+        'നിങ്ങൾ നൽകുന്ന കണക്ക് മാത്രം (ബാങ്കുമായി നേരിട്ട് ബന്ധിപ്പിച്ചിട്ടില്ല). PayPlan പണം മാറ്റില്ല.',
+      balanceLabel: 'ഇപ്പോൾ ചെലവാക്കാവുന്ന ബാലൻസ് (₹)',
+      balanceHint:
+        '₹0 ആണെങ്കിൽ 0 നൽകൂ. ഏകദേശ പ്ലാൻ കണക്കിൽ തുടരാൻ Skip അമർത്തൂ.',
+      scopeLabel: 'ഈ തുകയിൽ ഉൾപ്പെടുന്നത്',
+      scopes: {
+        bank_plus_cash: 'ബാങ്ക് + ക്യാഷ്',
+        bank_only: 'ബാങ്ക് മാത്രം',
+        cash_only: 'ക്യാഷ് മാത്രം',
+      },
+      incomeLabel: 'ഈ മാസത്തെ ശമ്പളം / വരവ്',
+      incomeStates: {
+        received: 'ഈ ബാലൻസിൽ ഇതിനകം വന്നു',
+        partial: 'ഭാഗം 1 വന്നു (ബാക്കി വരാനുണ്ട്)',
+        unreceived: 'ഇതുവരെ വന്നിട്ടില്ല',
+      },
+      billsLabel: 'ഈ മാസം അടയ്ക്കാനുള്ള ബില്ലുകൾ',
+      billsHint:
+        'ഇനിയും അടയ്ക്കാനുള്ള ബില്ലുകൾ തിരഞ്ഞെടുക്കൂ — അവ ചെലവിന് എടുക്കാതെ സൂക്ഷിക്കും.',
+      unpaidLabel: 'ഈ ബാലൻസിൽ അടയ്ക്കാനുള്ള ബില്ലുകൾ (₹)',
+      periodicLabel: 'വാർഷിക/മറ്റ് ബിൽ കരുതൽ തുക (₹, ഐച്ഛികം)',
+      savedInScopeLabel: 'ഈ ബാലൻസിൽ ഉള്ള പഴയ ലക്ഷ്യ സമ്പാദ്യം (₹, ഐച്ഛികം)',
+      goalCommitLabel: 'ഈ മാസത്തെ ബാക്കി ലക്ഷ്യ സമ്പാദ്യം മാറ്റിവെക്കണോ?',
+      goalCommitIncluded: 'അതെ, സമ്പാദ്യം സംരക്ഷിക്കൂ',
+      goalCommitOutside: 'ഇത് പുറത്ത് മാറ്റിവെച്ചിട്ടുണ്ട്',
+      goalCommitAmountLabel: 'ഈ മാസത്തെ ബാക്കി സമ്പാദ്യം (₹)',
+      previewTitle: 'മുമ്പ് → ശേഷം സുരക്ഷിത ചെലവ്',
+      previewEstimated: (daily: string, left: string) =>
+        `പ്ലാൻ കണക്ക്: ${daily}/ദിവസം (${left} ബാക്കി)`,
+      previewFunded: (daily: string, left: string) =>
+        `നൽകിയ ബാലൻസ് പ്രകാരം: ${daily}/ദിവസം (${left} ബാക്കി)`,
+      apply: 'ബാലൻസ് ചെക്ക് സേവ് ചെയ്യൂ',
+      skip: 'ഒഴിവാക്കുക (ഏകദേശ കണക്ക്)',
+      clear: 'ഏകദേശ കണക്കിലേക്ക് മടങ്ങൂ',
+      invalidBalance: 'ശരിയായ തുക നൽകൂ (0 അല്ലെങ്കിൽ അതിൽ കൂടുതൽ).',
+      saveFailed: 'ബാലൻസ് ചെക്ക് സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+      provenance: (balance: string, scope: string, date: string) =>
+        `${date}-ലെ ${balance} ചെക്ക് പ്രകാരം (${scope}) — നിങ്ങൾ നൽകിയത്`,
+      cappedByFunded: (cap: string) =>
+        `ബില്ലും സമ്പാദ്യവും കഴിഞ്ഞുള്ള ബാലൻസ് (${cap}) പ്രകാരം പരിമിതപ്പെടുത്തി`,
+      cappedByBudget: (budget: string) =>
+        `മാസത്തെ Spend ബജറ്റ് (${budget} ബാക്കി) പ്രകാരം പരിമിതപ്പെടുത്തി`,
+      extraCushion: (cushion: string) =>
+        `അക്കൗണ്ടിൽ അധികമുള്ള ${cushion} മാറ്റിവെക്കാതെ തുടരുന്നു`,
+      staleAge: (days: number) =>
+        `ബാലൻസ് ചെക്ക് ${days} ദിവസം പഴയതാണ് — കൃത്യതയ്ക്കായി അപ്ഡേറ്റ് ചെയ്യൂ.`,
+      staleSms: (count: number) =>
+        `${count} സ്ഥിരീകരിക്കാത്ത ബാങ്ക് SMS കാത്തിരിക്കുന്നു — ബാലൻസ് കൃത്യമാകാൻ അവ പരിശോധിക്കൂ.`,
+      unreceivedWarning:
+        'ശമ്പളം ഇതുവരെ വന്നിട്ടില്ല — വരാനിരിക്കുന്ന ശമ്പളം കയ്യിലുള്ള പണമായി എണ്ണില്ല.',
+      unpaidBillsTitle: (count: number, total: string) =>
+        `സംരക്ഷിച്ച അടയ്ക്കാനുള്ള ബില്ലുകൾ: ${count} (${total})`,
+      markBillPaid: 'അടച്ചു',
+      alreadyInSnapshotToggle: 'അവസാന ബാലൻസ് ചെക്കിന് മുമ്പ് ചെലവാക്കിയത്',
     },
     category: 'വിഭാഗം',
     categories: {
@@ -1097,6 +1167,9 @@ export const ml: Strings = {
     smsUnsortedTitle: 'തരംതിരിക്കാത്ത ബാങ്ക് SMS ഉണ്ട്',
     smsUnsortedBody:
       'ഒരു കണക്കും വിട്ടുപോകാതിരിക്കാൻ തരംതിരിക്കാത്ത ബാങ്ക് SMS-കൾ പരിശോധിക്കൂ.',
+    lowFundedTitle: 'ബില്ലുകൾക്കുള്ള പണം കുറവാണ്',
+    lowFundedBody: (unpaid: string) =>
+      `നൽകിയ ബാലൻസ് സംരക്ഷിച്ച ${unpaid} ബില്ലുകൾക്കും സമ്പാദ്യത്തിനും തികയുന്നില്ല.`,
   },
 
   sms: {

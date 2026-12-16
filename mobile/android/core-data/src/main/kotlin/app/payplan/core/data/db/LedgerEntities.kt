@@ -25,12 +25,20 @@ data class SpendEntity(
     val source: String,
     val createdAtEpochMs: Long,
     val paymentMethod: String? = null,
+    /** v18 (ADR-0011): links a spend already reflected in a snapshot so it never deducts twice. */
+    val includedInSnapshotId: Long? = null,
 )
 
 @Dao
 interface SpendDao {
     @Insert
     suspend fun insert(spend: SpendEntity): Long
+
+    @Query("UPDATE spends SET includedInSnapshotId = :snapshotId WHERE id = :id")
+    suspend fun setIncludedInSnapshot(
+        id: Long,
+        snapshotId: Long?,
+    )
 
     /** Spends from [fromEpochDay] to [toEpochDay], both included, newest first. */
     @Query(

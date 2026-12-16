@@ -9,6 +9,7 @@ import {
   type PayPlanEngine,
 } from '../core/engine';
 import type {
+  BalanceScope,
   BonusChoice,
   FixedCost,
   Goal,
@@ -16,7 +17,47 @@ import type {
   Occupation,
 } from '../core/store';
 
-export type { BonusChoice } from '../core/store';
+export type { BonusChoice, PlanVersion } from '../core/store';
+
+export type AccountingMode = 'estimated' | 'funded';
+export type BindingCap = 'budget' | 'funded' | 'equal' | 'overspent';
+
+export interface FundedCycleInput {
+  daysLeft: number;
+  spendBudget: number;
+  preSnapshotSpend: number;
+  postSnapshotSpend: number;
+  plannedGoalPool: number;
+  cycleNetSaved: number;
+  cycleGoalIncludedInFunds: boolean;
+  reportedBalance: number | null;
+  scope?: BalanceScope;
+  incomeReceived: boolean;
+  postIncome: number;
+  postRefunds: number;
+  postLiquidOutflows: number;
+  postCreditCardLiabilities: number;
+  postGoalReturnedToScope: number;
+  unpaidBillsRemaining: number;
+  periodicReservesInScope: number;
+  protectedSavedInScope: number;
+}
+
+export interface FundedCycleResult {
+  mode: AccountingMode;
+  binding: BindingCap;
+  spentTotal: number;
+  budgetLeft: number;
+  effectiveSpendLeft: number;
+  daily: number;
+  overspentBy: number;
+  adjustedFunds: number;
+  totalDeductions: number;
+  fundedCapacity: number;
+  extraCashCushion: number;
+  remainingGoalCommitment: number;
+  affordableGoalCommitment: number;
+}
 
 export type Kind = 'spend' | 'invest' | 'save';
 export type RuleId = 'r50' | 'r75' | 'r80' | 'jars' | 'custom' | 'zero';
@@ -451,6 +492,38 @@ export class PlanMath {
     return r.ok ? (r.result as unknown as SpendStatus) : null;
   }
 
+  /** Reconciles plan Spend budget, funded snapshot, unpaid obligations, and goal commitments. */
+  async fundedCycleStatus(
+    input: FundedCycleInput,
+  ): Promise<FundedCycleResult | null> {
+    const req: Record<string, Json> = {
+      daysLeft: input.daysLeft,
+      spendBudget: input.spendBudget,
+      preSnapshotSpend: input.preSnapshotSpend,
+      postSnapshotSpend: input.postSnapshotSpend,
+      plannedGoalPool: input.plannedGoalPool,
+      cycleNetSaved: input.cycleNetSaved,
+      cycleGoalIncludedInFunds: input.cycleGoalIncludedInFunds,
+      incomeReceived: input.incomeReceived,
+      postIncome: input.postIncome,
+      postRefunds: input.postRefunds,
+      postLiquidOutflows: input.postLiquidOutflows,
+      postCreditCardLiabilities: input.postCreditCardLiabilities,
+      postGoalReturnedToScope: input.postGoalReturnedToScope,
+      unpaidBillsRemaining: input.unpaidBillsRemaining,
+      periodicReservesInScope: input.periodicReservesInScope,
+      protectedSavedInScope: input.protectedSavedInScope,
+    };
+    if (input.reportedBalance !== undefined && input.reportedBalance !== null) {
+      req.reportedBalance = input.reportedBalance;
+    }
+    if (input.scope !== undefined) {
+      req.scope = input.scope;
+    }
+    const r = await this.engine.call('fundedCycleStatus', req);
+    return r.ok ? (r.result as unknown as FundedCycleResult) : null;
+  }
+
   /**
    * The plan month for a pay date (FR-36): from the day the salary was
    * confirmed to the day before the next pay day. Null when the engine
@@ -623,8 +696,9 @@ export class PlanMath {
     candidates: Rule[];
     daysInCycle: number;
     floor: number;
+    firstMonthPool?: number;
   }): Promise<GoalCheck | null> {
-    const r = await this.engine.call('checkGoalDate', {
+    const req: Record<string, Json> = {
       start: input.start,
       target: input.target,
       goalIndex: input.goalIndex,
@@ -640,7 +714,11 @@ export class PlanMath {
       daysInCycle: input.daysInCycle,
       floor: input.floor,
       candidates: input.candidates as unknown as Json,
-    });
+    };
+    if (input.firstMonthPool !== undefined) {
+      req.firstMonthPool = input.firstMonthPool;
+    }
+    const r = await this.engine.call('checkGoalDate', req);
     return r.ok ? (r.result as unknown as GoalCheck) : null;
   }
 

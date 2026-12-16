@@ -303,3 +303,58 @@ test('records goal savings, withdrawals, reversals, cycle summary, and history v
     request: { goalId: 5 },
   });
 });
+
+test('available-money snapshot methods send expected bridge requests (Task 06)', async () => {
+  const snap = {
+    id: 2,
+    cycleId: 4,
+    asOfEpochMs: 1766300000000,
+    asOfDate: '2026-12-21',
+    scope: 'bank_plus_cash' as const,
+    reportedBalancePaise: 1_500_000,
+    incomeState: 'received' as const,
+    billsState: 'some_unpaid' as const,
+    unpaidBillsIncludedPaise: 250_000,
+    periodicReservesIncludedPaise: 0,
+    savedInScopePaise: 0,
+    cycleGoalCommitmentState: 'included' as const,
+    plannedGoalCommitmentPaise: 500_000,
+    source: 'checkin' as const,
+    status: 'active' as const,
+    supersedesSnapshotId: null,
+    note: null,
+    createdAtEpochMs: 1766300000000,
+    billItems: [],
+  };
+  const { store: snapStore, calls: snapCalls } = answering({ result: snap });
+  await snapStore.saveBalanceSnapshot({
+    scope: 'bank_plus_cash',
+    reportedBalancePaise: 1_500_000,
+    incomeState: 'received',
+    billsState: 'some_unpaid',
+    unpaidBillsIncludedPaise: 250_000,
+    periodicReservesIncludedPaise: 0,
+    savedInScopePaise: 0,
+    cycleGoalCommitmentState: 'included',
+    plannedGoalCommitmentPaise: 500_000,
+    source: 'checkin',
+    billItems: [],
+  });
+  await snapStore.cycleSnapshot();
+  await snapStore.markSnapshotBillPaid(9, 12);
+  await snapStore.markSpendIncludedInSnapshot(12, 2);
+  const { store: clrStore, calls: clrCalls } = answering({
+    result: { cleared: true },
+  });
+  await clrStore.clearBalanceSnapshot();
+
+  expect(snapCalls.map(c => c.method)).toEqual([
+    'cycle.saveSnapshot',
+    'cycle.snapshot',
+    'cycle.markBillPaid',
+    'ledger.markSpendIncludedInSnapshot',
+  ]);
+  expect(snapCalls[2].request).toEqual({ billItemId: 9, settledSpendId: 12 });
+  expect(snapCalls[3].request).toEqual({ id: 12, snapshotId: 2 });
+  expect(clrCalls[0]).toEqual({ method: 'cycle.clearSnapshot', request: {} });
+});

@@ -32,6 +32,7 @@ type Strings = ReturnType<typeof useStrings>;
 export function ScanPayScreen({
   buckets,
   spendLeft,
+  fundedCapPaise = null,
   check,
   onBack,
   deps,
@@ -40,6 +41,8 @@ export function ScanPayScreen({
   buckets: PayBucket[];
   /** Spend left this month, as Home shows it (from the engine). */
   spendLeft: number;
+  /** Non-null when user-reported cash after obligations binds tighter than budget. */
+  fundedCapPaise?: number | null;
   /** Home's afford check: what a payment from Spend does, from the engine. */
   check: (price: number) => Promise<Afford | null>;
   onBack: () => void;
@@ -93,6 +96,7 @@ export function ScanPayScreen({
         qr={step.qr}
         buckets={buckets}
         spendLeft={spendLeft}
+        fundedCapPaise={fundedCapPaise}
         check={check}
         busy={busy}
         problem={problem}
@@ -238,6 +242,7 @@ function Details({
   qr,
   buckets,
   spendLeft,
+  fundedCapPaise,
   check,
   busy,
   problem,
@@ -247,6 +252,7 @@ function Details({
   qr: { payeeName: string | null; amountPaise: number | null };
   buckets: PayBucket[];
   spendLeft: number;
+  fundedCapPaise: number | null;
   check: (price: number) => Promise<Afford | null>;
   busy: boolean;
   problem: React.ReactNode;
@@ -340,6 +346,15 @@ function Details({
               formatRupees(preview.dailyAfter),
             )}
           </AppText>
+          {fundedCapPaise !== null ? (
+            <AppText
+              testID="scan-funded-note"
+              variant="bodyMedium"
+              color="onSurfaceVariant"
+            >
+              {s.ask.afford.fundedLimitNote(formatRupees(fundedCapPaise))}
+            </AppText>
+          ) : null}
         </Card>
       ) : bucket !== undefined && bucket.kind !== 'spend' ? (
         <AppText testID="scan-not-spend" variant="bodyMedium">
