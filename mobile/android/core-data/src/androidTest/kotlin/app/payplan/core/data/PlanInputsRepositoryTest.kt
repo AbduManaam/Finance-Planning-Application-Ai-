@@ -7,13 +7,21 @@ import app.payplan.core.data.db.PayPlanDatabase
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
 import app.payplan.core.data.plan.Goal
+import app.payplan.core.data.plan.GoalContributionType
+import app.payplan.core.data.plan.GoalDeleteOutcome
+import app.payplan.core.data.plan.GoalLedgerProblem
+import app.payplan.core.data.plan.GoalLedgerResult
 import app.payplan.core.data.plan.GoalPreset
+import app.payplan.core.data.plan.GoalSaveOutcome
+import app.payplan.core.data.plan.InputProblem
 import app.payplan.core.data.plan.IncomeFrequency
 import app.payplan.core.data.plan.IncomeSource
 import app.payplan.core.data.plan.IncomeType
 import app.payplan.core.data.plan.LocalPlanInputsRepository
 import app.payplan.core.data.security.DatabaseKeyProvider
 import app.payplan.core.data.security.KeystoreKeyWrapper
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -138,16 +146,75 @@ class PlanInputsRepositoryTest {
         }
 
     @Test
-    fun updatingAGoalKeepsItsPlace() =
+    fun updatingAGoalKeepsItsPlaceAndPreservesSavedBalance() =
         runBlocking {
-            val id = repo.saveGoal(Goal(preset = GoalPreset.Trip, name = "Manali", targetPaise = 4_000_000))
+            val id = repo.saveGoal(Goal(preset = GoalPreset.Trip, name = "Manali", targetPaise = 4_000_000, savedPaise = 250_000))
             repo.saveGoal(Goal(preset = GoalPreset.Bike, name = "Bike", targetPaise = 9_000_000))
             val manali = repo.goals().first().first { it.id == id }
-            repo.saveGoal(manali.copy(savedPaise = 500_000))
+            // Attempting to change savedPaise through a goal metadata edit preserves ledger balance.
+            repo.saveGoal(manali.copy(name = "Manali trip", savedPaise = 900_000))
             assertEquals(
-                listOf("Manali" to 500_000L, "Bike" to 0L),
+                listOf("Manali trip" to 250_000L, "Bike" to 0L),
                 repo.goals().first().map { it.name to it.savedPaise },
             )
+        }
+
+    @Test
+    fun goalLedgerSupportsRecordingWithdrawalsDeduplicationReversalsArchivalAndConcurrency() =
+        runBlocking {
+            val goalId =
+                repo.saveGoal(
+                    Goal(preset = GoalPreset.EmergencyFund, name = "Emergency", targetPaise = 500_000, savedPaise = 250_000),
+                )
+            val unusedId = repo.saveGoal(Goal(preset = GoalPreset.Trip, name = "Unused", targetPaise = 100_000))
+
+            // Record +1,000 -> 3,500
+            val rec =
+                repo.recordGoalSaving(goalId, 100_000L, note = "Bonus", idempotencyKey = "save-1")
+                    as GoalLedgerResult.Recorded
+            assertEquals(350_000L, rec.goal.savedPaise)
+
+            // Duplicate tap/replay does not alter total
+            val dup =
+                repo.recordGoalSaving(goalId, 100_000L, note = "Bonus", idempotencyKey = "save-1")
+                    as GoalLedgerResult.Duplicate
+            assertEquals(350_000L, dup.goal.savedPaise)
+
+            // Withdraw 500 -> 3,000; insufficient rejected
+            val wd = repo.recordGoalWithdrawal(goalId, 50_000L, idempotencyKey = "wd-1") as GoalLedgerResult.Recorded
+            assertEquals(300_000L, wd.goal.savedPaise)
+            val overWd = repo.recordGoalWithdrawal(goalId, 300_100L) as GoalLedgerResult.Rejected
+            assertEquals(GoalLedgerProblem.InsufficientSaved, overWd.problem)
+
+            // Excess above target and target reduction below saved rejected
+            val overTarget = repo.recordGoalSaving(goalId, 250_000L) as GoalLedgerResult.Rejected
+            assertEquals(GoalLedgerProblem.SavedAboveTarget, overTarget.problem)
+            val cutTarget =
+                repo.saveGoalChecked(
+                    Goal(id = goalId, preset = GoalPreset.EmergencyFund, name = "Emergency", targetPaise = 200_000),
+                ) as GoalSaveOutcome.Rejected
+            assertEquals(listOf(InputProblem.SavedAboveTarget), cutTarget.problems)
+
+            // Undo/reverse withdrawal -> 3,500, immutable audit preserved
+            val rev = repo.reverseGoalContribution(wd.entry.id, note = "Re-deposited") as GoalLedgerResult.Recorded
+            assertEquals(350_000L, rev.goal.savedPaise)
+            assertEquals(GoalContributionType.Correction, rev.entry.type)
+            val revTwice = repo.reverseGoalContribution(wd.entry.id) as GoalLedgerResult.Rejected
+            assertEquals(GoalLedgerProblem.AlreadyReversed, revTwice.problem)
+
+            // Concurrent writes do not lose updates
+            val results =
+                (1..5).map { idx ->
+                    async { repo.recordGoalSaving(goalId, 10_000L, idempotencyKey = "conc-$idx") }
+                }.awaitAll()
+            assertEquals(5, results.count { it is GoalLedgerResult.Recorded })
+            assertEquals(400_000L, repo.goals().first().first { it.id == goalId }.savedPaise)
+
+            // Soft-archive vs hard-delete
+            assertEquals(GoalDeleteOutcome.Archived, repo.removeGoal(goalId))
+            assertEquals(GoalDeleteOutcome.Deleted, repo.removeGoal(unusedId))
+            assertEquals(0, repo.goals().first().size)
+            assertEquals(9, repo.goalContributions(goalId).size)
         }
 
     @Test

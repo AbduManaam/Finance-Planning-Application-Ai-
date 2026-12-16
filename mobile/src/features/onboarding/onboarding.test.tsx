@@ -362,17 +362,21 @@ test('goals: v1 allows emergency fund + 1 personal goal; editing or removing wor
   await press(tree, 'save-goal');
   expect(fake.state.goals[1].targetPaise).toBe(4500000);
 
+  // Removing a goal with recorded savings archives it and unlocks the v1 slot.
   await press(tree, 'goal-row-1-remove');
-  expect(fake.state.goals).toHaveLength(1);
+  expect(fake.state.goals.filter(g => g.status !== 'archived')).toHaveLength(1);
+  expect(fake.state.goals.find(g => g.name === 'Manali trip')?.status).toBe(
+    'archived',
+  );
   expect(ids(tree, 'goal-own')).toBeGreaterThan(0);
 
-  // Adding a personal goal first still offers the emergency fund afterwards.
+  // Removing an unused goal (₹0, no history) hard-deletes it and re-offers emergency fund.
   await press(tree, 'goal-row-0-remove');
-  expect(fake.state.goals).toEqual([]);
+  expect(fake.state.goals.filter(g => g.status !== 'archived')).toEqual([]);
   await addGoal(tree, 'Manali trip', '40000');
   expect(ids(tree, 'add-fund')).toBeGreaterThan(0);
   await press(tree, 'add-fund');
-  expect(fake.state.goals).toHaveLength(2);
+  expect(fake.state.goals.filter(g => g.status !== 'archived')).toHaveLength(2);
 });
 
 test('finishing mode: Income and FixedCosts screens do not revert onboarding step', async () => {
@@ -421,7 +425,7 @@ test('goals (v2 cap 5): several are kept in priority order and can be moved (FR-
   expect(byPriority()).toEqual(['Manali trip']);
 });
 
-test('goals (v2 cap 5): tapping a saved goal opens it filled in; saving changes it and keeps its place', async () => {
+test('goals (v2 cap 5): editing a saved goal keeps ledger balance read-only and blocks target cut below saved', async () => {
   const { tree, fake } = await render(
     <GoalScreen maxGoals={5} onNext={jest.fn()} onBack={jest.fn()} />,
   );
@@ -431,12 +435,26 @@ test('goals (v2 cap 5): tapping a saved goal opens it filled in; saving changes 
   await press(tree, 'goal-row-0-edit');
   expect(valueOf(tree, 'goal-name')).toBe('Manali trip');
   expect(valueOf(tree, 'goal-target')).toBe('40000');
-  expect(valueOf(tree, 'goal-saved')).toBe('5000');
+  // Existing goal edit must not expose an editable saved balance field.
+  expect(ids(tree, 'goal-saved')).toBe(0);
+  expect(JSON.stringify(tree.toJSON())).toContain('₹5,000 saved');
+
+  // Target reduction below recorded ₹5,000 is refused cleanly.
+  await type(tree, 'goal-target', '3000');
+  await press(tree, 'save-goal');
+  expect(JSON.stringify(tree.toJSON())).toContain(
+    'Saved so far is more than the target.',
+  );
+
   await type(tree, 'goal-target', '45000');
   await press(tree, 'save-goal');
   expect(fake.state.goals).toHaveLength(2);
   expect(fake.state.goals.find(g => g.name === 'Manali trip')).toEqual(
-    expect.objectContaining({ targetPaise: 4500000, priority: 1 }),
+    expect.objectContaining({
+      targetPaise: 4500000,
+      savedPaise: 500000,
+      priority: 1,
+    }),
   );
 });
 

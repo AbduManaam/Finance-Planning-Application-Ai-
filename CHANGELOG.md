@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Authoritative goal savings, withdrawals & ledger history (FR-14, FR-52, Task 04)
+
+- **Room schema v17 (`goal_contributions` & `MIGRATION_16_17`):** Added an append-only SQLCipher-encrypted audit ledger (`opening`, `contribution`, `withdrawal`, `correction`, `rollover` in integer paise) backing `goals.savedPaise` atomically inside `db.withTransaction`, with unique `idempotencyKey` deduplication and explicit migration of prior v16 `savedPaise` without inventing historical dates (`occurredAtEpochMs = NULL`).
+- **Coherent goal write paths & founder policies:** Goal metadata edits (`inputs.saveGoal`, `GoalScreen`) preserve ledger-backed balances and enforce `SavedAboveTarget` on over-target entries and target cuts; deleting a goal with ledger history soft-archives it (`status = 'archived'`, freeing active v1 slots while keeping audit history); `goals.recordSaving`, `goals.recordWithdrawal`, `goals.reverseContribution`, `goals.contributions`, and `goals.currentCycleSaved` power Free-tier Goal details and Home Roadmap recording with explicit external-transfer instructions and reactive store refreshes across Home, roadmap, Ask, Insights, and Goal check.
+- **Confirmed Month-End rollover (`FR-52`):** Closing a month with Save rollover no longer equates unspent Spend budget automatically with real savings — an explicit confirmation ("I set aside ₹X externally for \<Goal\>") writes an idempotent `rollover` ledger entry once; otherwise the month review closes without mutating `Goal.savedPaise`. CSV/workbook exports include `goal_contributions`.
+
 ## Unreleased — Per-goal monthly allocation breakdown & roadmap (FR-16)
 
 - **Go engine (`engine/goals.go`, `simulateGoalsBreakdown` mobile bridge):** Added `SimulateGoalsBreakdown` (with shared deterministic priority-ordered simulation used by `SimulateGoals` so existing `GoalDate` outputs and golden fixtures remain unchanged), returning versioned per-month allocations (`goalId`, validated `goalIndex`, `openingSaved`, `plannedContribution`, `projectedClosing`, `remaining`, `unallocatedPool`), deterministic ordering, and overflow/horizon validation.

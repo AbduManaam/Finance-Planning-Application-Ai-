@@ -82,6 +82,8 @@ data class MonthReviewEntity(
     /** The goal the Save rollover was added to, if any. */
     val goalId: Long?,
     val createdAtEpochMs: Long,
+    /** v17: true only when the user explicitly confirmed setting aside the rollover externally. */
+    @ColumnInfo(defaultValue = "0") val rolloverConfirmed: Boolean = false,
 )
 
 @Dao

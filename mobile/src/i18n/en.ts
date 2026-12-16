@@ -201,6 +201,8 @@ export const en = {
       'PayPlan v1 supports 1 goal alongside your emergency fund (up to 5 in v2). Edit or remove your goal to change it.',
     yourOwn: 'Your own',
     saved: 'Saved so far (optional)',
+    savedReadOnlyNote:
+      'Recorded balance is tracked in Goal details. Use Record savings or Withdraw there to update it.',
     saveGoal: 'Add goal',
     moveUp: (name: string) => `Move ${name} up`,
     moveDown: (name: string) => `Move ${name} down`,
@@ -802,6 +804,14 @@ export const en = {
     toGoal: (amount: string, goal: string) =>
       `${amount} will be added to ${goal}.`,
     toSaveOnly: (amount: string) => `${amount} goes to Save.`,
+    savedAfterConfirm: (amount: string, goal: string) =>
+      `${amount} goes to ${goal} once you confirm it was set aside.`,
+    confirmSetAside: (amount: string, goal: string) =>
+      `I set aside ${amount} externally for ${goal}`,
+    confirmHint:
+      'PayPlan only tracks progress — check this only if you moved this amount in your own bank/UPI app. Otherwise Save rollover closes without changing recorded goal savings.',
+    overTargetNote: (amount: string, goal: string) =>
+      `${amount} is more than ${goal}'s remaining target. Close without confirming here and record up to the target from Goal details.`,
     toNext: (amount: string) => `Next month’s Spend grows by ${amount}.`,
     nothingToRoll: 'Nothing is left over, so nothing rolls over.',
     close: 'Close the month',
@@ -1375,8 +1385,57 @@ export const en = {
     RepeatNotSupported: 'Pick how often it repeats.',
     SavedNegative: 'Saved so far can’t be below ₹0.',
     SavedAboveTarget: 'Saved so far is more than the target.',
+    GoalArchived: 'This goal is archived and cannot be edited.',
     TargetMonthInvalid: 'Pick a month from next month onward.',
     AmountInvalid: 'Enter an amount in rupees, like 12000.',
+  },
+
+  goalLedger: {
+    openButton: 'Record savings & history',
+    title: 'Recorded goal savings',
+    instruction:
+      'PayPlan never moves or holds money. Set aside or transfer this money in your own bank/UPI app first, then record it here.',
+    cycleRecorded: (net: string, inAmt: string, outAmt: string) =>
+      `Recorded this cycle: ${net} (+${inAmt} saved / -${outAmt} withdrawn)`,
+    noCycleActivity: 'No savings or withdrawals recorded this cycle yet.',
+    recordTab: 'Record savings',
+    withdrawTab: 'Withdraw',
+    amountLabel: 'Amount',
+    noteLabel: 'Note (optional)',
+    recordButton: 'Record savings',
+    withdrawButton: 'Record withdrawal',
+    historyTitle: 'Ledger history',
+    noHistory: 'No recorded savings, withdrawals, or rollovers yet.',
+    duplicateIgnored:
+      'This entry was already recorded — your balance was not changed twice.',
+    migratedDateUnknown: 'Opening balance at upgrade (original date unknown)',
+    undo: 'Undo',
+    reversed: 'Reversed',
+    entryLine: (typeLabel: string, amount: string, balanceAfter: string) =>
+      `${typeLabel}: ${amount} → Balance ${balanceAfter}`,
+    types: {
+      opening: 'Opening balance',
+      contribution: 'Saved',
+      withdrawal: 'Withdrawn',
+      correction: 'Correction',
+      rollover: 'Month-end rollover',
+    },
+    problems: {
+      AmountNotPositive: 'Enter an amount above ₹0.',
+      AmountTooLarge: 'That amount is larger than PayPlan supports.',
+      NoteTooLong: 'Keep the note under 160 characters.',
+      GoalNotFound: 'That goal could not be found.',
+      GoalArchived: 'Archived goals are read-only.',
+      SavedAboveTarget:
+        'That would push saved funds above your target. Raise the target or record a smaller amount.',
+      InsufficientSaved:
+        'Not enough recorded savings for that withdrawal. Balance cannot go below ₹0.',
+      EntryNotFound: 'That history entry could not be found.',
+      AlreadyReversed: 'That entry has already been reversed.',
+      IdempotencyConflict:
+        'Duplicate request key conflicted with an existing entry.',
+      AmountInvalid: 'Enter a valid rupee amount, like 1000.',
+    },
   },
 
   mint: {

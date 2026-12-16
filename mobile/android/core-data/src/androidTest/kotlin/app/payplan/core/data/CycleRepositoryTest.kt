@@ -100,7 +100,7 @@ class CycleRepositoryTest {
         }
 
     @Test
-    fun aMonthClosesOnceAndItsSaveRolloverReachesTheGoalOnce() =
+    fun aMonthClosesOnceAndConfirmedSaveRolloverReachesTheGoalOnce() =
         runBlocking {
             val nov = (repo.start(Cycle(scheduled = day(11, 1), start = day(11, 1), end = day(11, 30))) as CycleStart.Started).cycle
             val goalId =
@@ -115,11 +115,42 @@ class CycleRepositoryTest {
                     toSavePaise = 31_000,
                     toNextSpendPaise = 0,
                     goalId = goalId,
+                    rolloverConfirmed = true,
                 )
-            assertTrue(repo.close(review, goalSavedAfter = 31_000) is MonthClose.Closed)
-            assertTrue(repo.close(review, goalSavedAfter = 62_000) is MonthClose.AlreadyClosed)
+            assertTrue(repo.close(review) is MonthClose.Closed)
+            assertTrue(repo.close(review) is MonthClose.AlreadyClosed)
             assertEquals(31_000L, db.goalDao().observeAll().first().single().savedPaise)
             assertEquals(RolloverTo.Save, repo.review(nov.id)?.rolloverTo)
+            assertEquals(true, repo.review(nov.id)?.rolloverConfirmed)
+            val entries = db.goalContributionDao().forGoal(goalId, 10)
+            assertEquals(1, entries.size)
+            assertEquals("rollover", entries.single().type)
+            assertEquals(31_000L, entries.single().deltaPaise)
+        }
+
+    @Test
+    fun unconfirmedSaveRolloverClosesWithoutMutatingGoalBalance() =
+        runBlocking {
+            val nov = (repo.start(Cycle(scheduled = day(11, 1), start = day(11, 1), end = day(11, 30))) as CycleStart.Started).cycle
+            val goalId =
+                db.goalDao().upsert(
+                    GoalEntity(preset = null, name = "Manali trip", targetPaise = 4_000_000, savedPaise = 0, targetYearMonth = null, priority = 1),
+                )
+            val review =
+                MonthReview(
+                    cycleId = nov.id,
+                    unspentPaise = 31_000,
+                    rolloverTo = RolloverTo.Save,
+                    toSavePaise = 31_000,
+                    toNextSpendPaise = 0,
+                    goalId = goalId,
+                    rolloverConfirmed = false,
+                )
+            assertTrue(repo.close(review) is MonthClose.Closed)
+            assertEquals(0L, db.goalDao().observeAll().first().single().savedPaise)
+            assertEquals(false, repo.review(nov.id)?.rolloverConfirmed)
+            assertNull(repo.review(nov.id)?.goalId)
+            assertEquals(0, db.goalContributionDao().countForGoal(goalId))
         }
 
     @Test

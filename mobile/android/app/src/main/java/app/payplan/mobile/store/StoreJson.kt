@@ -11,7 +11,11 @@ import app.payplan.core.data.plan.AgeBand
 import app.payplan.core.data.plan.FixedCost
 import app.payplan.core.data.plan.FixedCostPreset
 import app.payplan.core.data.plan.Goal
+import app.payplan.core.data.plan.GoalContribution
+import app.payplan.core.data.plan.GoalCycleSummary
+import app.payplan.core.data.plan.GoalLedgerResult
 import app.payplan.core.data.plan.GoalPreset
+import app.payplan.core.data.plan.GoalStatus
 import app.payplan.core.data.plan.IncomeFrequency
 import app.payplan.core.data.plan.IncomeSource
 import app.payplan.core.data.plan.IncomeType
@@ -158,6 +162,7 @@ internal fun Goal.toJson(): JSONObject =
         .put("savedPaise", savedPaise)
         .put("targetYearMonth", targetYearMonth.orNull())
         .put("priority", priority)
+        .put("status", status.key)
 
 internal fun JSONObject.toGoal(): Goal =
     Goal(
@@ -168,7 +173,51 @@ internal fun JSONObject.toGoal(): Goal =
         savedPaise = optionalLong("savedPaise") ?: 0,
         targetYearMonth = optionalInt("targetYearMonth"),
         priority = optionalInt("priority") ?: 0,
+        status = optionalString("status")?.let { key(it, "goal status") { k -> GoalStatus.entries.firstOrNull { s -> s.key == k } } } ?: GoalStatus.Active,
     )
+
+internal fun GoalContribution.toJson(zone: ZoneId): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("goalId", goalId)
+        .put("goalName", goalName)
+        .put("cycleId", cycleId ?: JSONObject.NULL)
+        .put("type", type.key)
+        .put("source", source.key)
+        .put("deltaPaise", deltaPaise)
+        .put("balanceAfterPaise", balanceAfterPaise)
+        .put(
+            "occurredOn",
+            occurredAtEpochMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() } ?: JSONObject.NULL,
+        )
+        .put("occurredAtEpochMs", occurredAtEpochMs ?: JSONObject.NULL)
+        .put("recordedOn", Instant.ofEpochMilli(recordedAtEpochMs).atZone(zone).toLocalDate().toString())
+        .put("recordedAtEpochMs", recordedAtEpochMs)
+        .put("note", note ?: JSONObject.NULL)
+        .put("sourceRef", sourceRef ?: JSONObject.NULL)
+        .put("reversedEntryId", reversedEntryId ?: JSONObject.NULL)
+
+internal fun GoalCycleSummary.toJson(): JSONObject =
+    JSONObject()
+        .put("cycleId", cycleId)
+        .put("goalId", goalId ?: JSONObject.NULL)
+        .put("netPaise", netPaise)
+        .put("contributedPaise", contributedPaise)
+        .put("withdrawnPaise", withdrawnPaise)
+
+internal fun GoalLedgerResult.toJson(zone: ZoneId): JSONObject =
+    when (this) {
+        is GoalLedgerResult.Recorded ->
+            JSONObject()
+                .put("recorded", entry.toJson(zone))
+                .put("goal", goal.toJson())
+        is GoalLedgerResult.Duplicate ->
+            JSONObject()
+                .put("duplicate", entry.toJson(zone))
+                .put("goal", goal.toJson())
+        is GoalLedgerResult.Rejected ->
+            JSONObject().put("problem", problem.name)
+    }
 
 internal fun PlanVersion.toJson(): JSONObject =
     JSONObject()
@@ -200,6 +249,7 @@ internal fun MonthReview.toJson(): JSONObject =
         .put("toSavePaise", toSavePaise)
         .put("toNextSpendPaise", toNextSpendPaise)
         .put("goalId", goalId ?: JSONObject.NULL)
+        .put("rolloverConfirmed", rolloverConfirmed)
 
 internal fun JSONObject.toMonthReview(): MonthReview =
     MonthReview(
@@ -209,6 +259,12 @@ internal fun JSONObject.toMonthReview(): MonthReview =
         toSavePaise = requiredLong("toSavePaise"),
         toNextSpendPaise = requiredLong("toNextSpendPaise"),
         goalId = optionalLong("goalId"),
+        rolloverConfirmed =
+            if (has("rolloverConfirmed") && !isNull("rolloverConfirmed")) {
+                requiredBoolean("rolloverConfirmed")
+            } else {
+                false
+            },
     )
 
 internal fun Spend.toJson(): JSONObject =

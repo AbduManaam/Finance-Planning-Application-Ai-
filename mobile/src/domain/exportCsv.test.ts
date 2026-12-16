@@ -55,6 +55,25 @@ test('buildExportCsv serialises plan inputs, spends, cycles, and scan payments',
         priority: 0,
       },
     ],
+    goalContributions: [
+      {
+        id: 10,
+        goalId: 3,
+        goalName: 'Manali',
+        cycleId: null,
+        type: 'opening',
+        source: 'migration',
+        deltaPaise: 250_000,
+        balanceAfterPaise: 250_000,
+        occurredOn: null,
+        occurredAtEpochMs: null,
+        recordedOn: '2026-12-16',
+        recordedAtEpochMs: 1765843200000,
+        note: 'Migrated saved balance',
+        sourceRef: 'migration:v16',
+        reversedEntryId: null,
+      },
+    ],
     spends: [
       {
         id: 4,
@@ -86,6 +105,9 @@ test('buildExportCsv serialises plan inputs, spends, cycles, and scan payments',
   );
   expect(csv).toContain(
     '"goal","3","202706","Manali","trip","saved=5000.00","60000.00"',
+  );
+  expect(csv).toContain(
+    '"goal_contribution","10","recorded:2026-12-16","Migrated saved balance","opening/migration","balance=2500.00","2500.00"',
   );
   expect(csv).toContain(
     '"spend","4","2026-12-10","Lunch","food","Spend (spend)","200.00","manual/upi"',

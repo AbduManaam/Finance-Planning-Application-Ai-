@@ -93,6 +93,8 @@ export type GoalPreset =
   | 'wedding'
   | 'course';
 
+export type GoalStatus = 'active' | 'archived';
+
 export interface Goal {
   id: number;
   preset: GoalPreset | null;
@@ -103,7 +105,69 @@ export interface Goal {
   targetYearMonth: number | null;
   /** 1 is filled first. */
   priority: number;
+  status?: GoalStatus;
 }
+
+export type GoalContributionType =
+  | 'opening'
+  | 'contribution'
+  | 'withdrawal'
+  | 'correction'
+  | 'rollover';
+
+export type GoalContributionSource =
+  | 'onboarding'
+  | 'manual'
+  | 'month_end'
+  | 'migration'
+  | 'reversal';
+
+export type GoalLedgerProblem =
+  | 'AmountNotPositive'
+  | 'AmountTooLarge'
+  | 'NoteTooLong'
+  | 'GoalNotFound'
+  | 'GoalArchived'
+  | 'SavedAboveTarget'
+  | 'InsufficientSaved'
+  | 'EntryNotFound'
+  | 'AlreadyReversed'
+  | 'IdempotencyConflict';
+
+export interface GoalContribution {
+  id: number;
+  goalId: number;
+  goalName: string;
+  cycleId: number | null;
+  type: GoalContributionType;
+  source: GoalContributionSource;
+  deltaPaise: number;
+  balanceAfterPaise: number;
+  occurredOn: string | null;
+  occurredAtEpochMs: number | null;
+  recordedOn: string;
+  recordedAtEpochMs: number;
+  note: string | null;
+  sourceRef: string | null;
+  reversedEntryId: number | null;
+}
+
+export interface GoalCycleSummary {
+  cycleId: number;
+  goalId: number | null;
+  netPaise: number;
+  contributedPaise: number;
+  withdrawnPaise: number;
+}
+
+export type GoalLedgerResult =
+  | { recorded: GoalContribution; goal: Goal }
+  | { duplicate: GoalContribution; goal: Goal }
+  | { problem: GoalLedgerProblem };
+
+export type GoalDeleteResult = {
+  outcome: 'deleted' | 'archived' | 'not_found';
+};
 
 /** Validation problems a screen shows (InputProblem in core-data). */
 export type InputProblem =
@@ -119,7 +183,8 @@ export type InputProblem =
   | 'RepeatNotSupported'
   | 'SavedNegative'
   | 'SavedAboveTarget'
-  | 'TargetMonthInvalid';
+  | 'TargetMonthInvalid'
+  | 'GoalArchived';
 
 export type SaveResult = { id: number } | { problems: InputProblem[] };
 
@@ -217,11 +282,14 @@ export interface MonthReview {
   toNextSpendPaise: number;
   /** The goal the Save rollover was added to, if any. */
   goalId: number | null;
+  /** True only when user explicitly confirmed setting aside the rollover externally. */
+  rolloverConfirmed?: boolean;
 }
 
 export type MonthCloseResult =
   | { closed: MonthReview }
-  | { alreadyClosed: MonthReview };
+  | { alreadyClosed: MonthReview }
+  | { rejected: GoalLedgerProblem };
 
 export type StoreArea = 'profile' | 'inputs' | 'plan' | 'ledger' | 'sms';
 

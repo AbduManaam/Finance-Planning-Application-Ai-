@@ -84,6 +84,7 @@ interface ProfileDao {
  * v14: `fixed_costs.nextDueYearMonth` (anchor `YYYYMM` for non-monthly bill reminders, FR-43).
  * v15: `cycles.actualIncomePaise`, `cycles.bonusChoice`, `cycles.coverShortfallFromSavings` (FR-39, FR-40).
  * v16: `receipts` (bill & receipt photo metadata, FR-106, M13).
+ * v17: `goal_contributions` ledger and `month_reviews.rolloverConfirmed` (authoritative goal savings ledger).
  */
 @Database(
     entities = [
@@ -93,6 +94,7 @@ interface ProfileDao {
         IncomeSourceEntity::class,
         FixedCostEntity::class,
         GoalEntity::class,
+        GoalContributionEntity::class,
         PlanEntity::class,
         PlanVersionEntity::class,
         SpendEntity::class,
@@ -105,7 +107,7 @@ interface ProfileDao {
         ScanPaymentEntity::class,
         ReceiptEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -136,6 +138,8 @@ abstract class PayPlanDatabase : RoomDatabase() {
     abstract fun fixedCostDao(): FixedCostDao
 
     abstract fun goalDao(): GoalDao
+
+    abstract fun goalContributionDao(): GoalContributionDao
 
     abstract fun planDao(): PlanDao
 
@@ -190,7 +194,7 @@ abstract class PayPlanDatabase : RoomDatabase() {
             Room
                 .databaseBuilder(context, PayPlanDatabase::class.java, fileName)
                 .openHelperFactory(SupportOpenHelperFactory(keyProvider.getOrCreateKey()))
-                .addMigrations(MIGRATION_4_5)
+                .addMigrations(MIGRATION_4_5, MIGRATION_16_17)
                 .build()
 
         internal fun defaultKeyProvider(

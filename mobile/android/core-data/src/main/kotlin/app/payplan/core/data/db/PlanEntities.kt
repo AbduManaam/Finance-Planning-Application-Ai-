@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
@@ -62,6 +63,51 @@ data class GoalEntity(
     @ColumnInfo(defaultValue = "active") val status: String = "active",
 )
 
+/**
+ * Authoritative audit ledger backing every [GoalEntity.savedPaise] balance (v17).
+ * Opening balances, manual savings, withdrawals, confirmed month-end rollovers,
+ * and immutable compensating corrections are stored in integer paise (`deltaPaise`).
+ * [occurredAtEpochMs] stays null when migrated from v16 without an invented date.
+ */
+@Entity(
+    tableName = "goal_contributions",
+    foreignKeys = [
+        ForeignKey(
+            entity = GoalEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["goalId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+        ForeignKey(
+            entity = CycleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["cycleId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [
+        Index("goalId"),
+        Index("cycleId"),
+        Index(value = ["idempotencyKey"], unique = true),
+        Index("reversedEntryId"),
+    ],
+)
+data class GoalContributionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val goalId: Long,
+    val cycleId: Long? = null,
+    val type: String,
+    val source: String,
+    val deltaPaise: Long,
+    val balanceAfterPaise: Long,
+    val occurredAtEpochMs: Long? = null,
+    val recordedAtEpochMs: Long,
+    val note: String? = null,
+    val idempotencyKey: String? = null,
+    val sourceRef: String? = null,
+    val reversedEntryId: Long? = null,
+)
+
 @Dao
 interface IncomeSourceDao {
     @Query("SELECT * FROM income_sources ORDER BY id")
@@ -98,20 +144,32 @@ interface FixedCostDao {
 
 @Dao
 interface GoalDao {
-    @Query("SELECT * FROM goals ORDER BY priority, id")
+    @Query("SELECT * FROM goals WHERE status = 'active' ORDER BY priority, id")
     fun observeAll(): Flow<List<GoalEntity>>
 
-    @Query("SELECT id FROM goals ORDER BY priority, id")
+    @Query("SELECT * FROM goals ORDER BY priority, id")
+    suspend fun allIncludingArchived(): List<GoalEntity>
+
+    @Query("SELECT * FROM goals WHERE id = :id")
+    suspend fun byId(id: Long): GoalEntity?
+
+    @Query("SELECT id FROM goals WHERE status = 'active' ORDER BY priority, id")
     suspend fun idsInOrder(): List<Long>
 
-    @Query("SELECT COALESCE(MAX(priority), 0) FROM goals")
+    @Query("SELECT COALESCE(MAX(priority), 0) FROM goals WHERE status = 'active'")
     suspend fun maxPriority(): Int
 
-    /** FR-52: a month's Save rollover added to a goal (the engine adds it up). */
+    /** Sets cached goal balance; must only be written inside the ledger transaction. */
     @Query("UPDATE goals SET savedPaise = :savedPaise WHERE id = :id")
     suspend fun setSaved(
         id: Long,
         savedPaise: Long,
+    )
+
+    @Query("UPDATE goals SET status = :status WHERE id = :id")
+    suspend fun setStatus(
+        id: Long,
+        status: String,
     )
 
     @Query("SELECT priority FROM goals WHERE id = :id")
@@ -123,9 +181,78 @@ interface GoalDao {
         priority: Int,
     )
 
+    @Query("SELECT COUNT(*) FROM month_reviews WHERE goalId = :goalId")
+    suspend fun reviewCountForGoal(goalId: Long): Int
+
     @Upsert
     suspend fun upsert(goal: GoalEntity): Long
 
     @Query("DELETE FROM goals WHERE id = :id")
     suspend fun delete(id: Long)
+}
+
+@Dao
+interface GoalContributionDao {
+    @Insert
+    suspend fun insert(entry: GoalContributionEntity): Long
+
+    @Query("SELECT * FROM goal_contributions WHERE goalId = :goalId ORDER BY recordedAtEpochMs DESC, id DESC LIMIT :limit")
+    suspend fun forGoal(
+        goalId: Long,
+        limit: Int,
+    ): List<GoalContributionEntity>
+
+    @Query("SELECT * FROM goal_contributions ORDER BY recordedAtEpochMs DESC, id DESC LIMIT :limit")
+    suspend fun recentAll(limit: Int): List<GoalContributionEntity>
+
+    @Query("SELECT * FROM goal_contributions WHERE id = :id")
+    suspend fun byId(id: Long): GoalContributionEntity?
+
+    @Query("SELECT * FROM goal_contributions WHERE idempotencyKey = :key LIMIT 1")
+    suspend fun byIdempotencyKey(key: String): GoalContributionEntity?
+
+    @Query("SELECT * FROM goal_contributions WHERE reversedEntryId = :entryId LIMIT 1")
+    suspend fun reversalOf(entryId: Long): GoalContributionEntity?
+
+    @Query("SELECT COUNT(*) FROM goal_contributions WHERE goalId = :goalId")
+    suspend fun countForGoal(goalId: Long): Int
+
+    @Query("SELECT COALESCE(SUM(deltaPaise), 0) FROM goal_contributions WHERE cycleId = :cycleId")
+    suspend fun netForCycleAll(cycleId: Long): Long
+
+    @Query("SELECT COALESCE(SUM(deltaPaise), 0) FROM goal_contributions WHERE cycleId = :cycleId AND goalId = :goalId")
+    suspend fun netForCycleGoal(
+        cycleId: Long,
+        goalId: Long,
+    ): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN deltaPaise > 0 THEN deltaPaise ELSE 0 END), 0) " +
+            "FROM goal_contributions WHERE cycleId = :cycleId",
+    )
+    suspend fun contributedForCycleAll(cycleId: Long): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN deltaPaise > 0 THEN deltaPaise ELSE 0 END), 0) " +
+            "FROM goal_contributions WHERE cycleId = :cycleId AND goalId = :goalId",
+    )
+    suspend fun contributedForCycleGoal(
+        cycleId: Long,
+        goalId: Long,
+    ): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN deltaPaise < 0 THEN -deltaPaise ELSE 0 END), 0) " +
+            "FROM goal_contributions WHERE cycleId = :cycleId",
+    )
+    suspend fun withdrawnForCycleAll(cycleId: Long): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN deltaPaise < 0 THEN -deltaPaise ELSE 0 END), 0) " +
+            "FROM goal_contributions WHERE cycleId = :cycleId AND goalId = :goalId",
+    )
+    suspend fun withdrawnForCycleGoal(
+        cycleId: Long,
+        goalId: Long,
+    ): Long
 }

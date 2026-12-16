@@ -172,5 +172,32 @@ export function buildWorkbook(data: ExportSnapshot): Table[] {
         s.id,
       ]),
     },
+    {
+      name: 'Goal savings history',
+      headers: [
+        'Date',
+        'Recorded',
+        'Goal',
+        'Type',
+        'Source',
+        'Change (₹)',
+        'Balance (₹)',
+        'Note',
+        'ID',
+      ],
+      widths: [16, 16, 26, 16, 16, 19, 19, 30, 10],
+      currency: [5, 6],
+      rows: (data.goalContributions ?? []).map(entry => [
+        entry.occurredOn ?? 'Migrated',
+        entry.recordedOn,
+        entry.goalName,
+        label(entry.type),
+        label(entry.source),
+        money(entry.deltaPaise),
+        money(entry.balanceAfterPaise),
+        entry.note,
+        entry.id,
+      ]),
+    },
   ];
 }
