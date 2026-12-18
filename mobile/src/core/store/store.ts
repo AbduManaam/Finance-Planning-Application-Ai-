@@ -87,6 +87,8 @@ export class PayPlanStore {
     this.run<null>('profile.setOnboardingStep', { step });
   setNoFixedCosts = (none: boolean) =>
     this.run<null>('profile.setNoFixedCosts', { none });
+  setDisplayName = (displayName: string | null) =>
+    this.run<null>('profile.setDisplayName', { displayName });
 
   // Incomes, fixed costs and goals
   incomes = (): Promise<IncomeSource[]> => this.run('inputs.incomes');

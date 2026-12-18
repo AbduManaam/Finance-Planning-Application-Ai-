@@ -1,4 +1,6 @@
 import {
+  DarkTheme,
+  DefaultTheme,
   NavigationContainer,
   createNavigationContainerRef,
   useFocusEffect,
@@ -16,7 +18,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Linking, StatusBar, StyleSheet, View } from 'react-native';
+import { AppState, Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
 import { onStoreChanged, store, StoreError } from '../core/store';
@@ -110,7 +112,11 @@ import { lock } from '../core/lock';
 import { DebugScreens } from './DebugScreens';
 import { homeWidget, syncHomeWidget } from '../core/widget';
 import { formatRupees } from '../ui';
-import { useHome, type HomeState } from '../features/plan/hooks/useHome';
+import {
+  firstMonthPoolForCycle,
+  useHome,
+  type HomeState,
+} from '../features/plan/hooks/useHome';
 import { usePlan } from '../features/plan/hooks/usePlan';
 import { I18nProvider, en, useStrings, type Language } from '../i18n';
 import {
@@ -118,9 +124,13 @@ import {
   Button,
   FontProvider,
   Screen,
+  ThemeProvider,
   asFont,
+  asThemeMode,
   useColors,
+  useIsDark,
   type FontChoice,
+  type ThemeMode,
 } from '../ui';
 import {
   navigationState,
@@ -190,6 +200,9 @@ function AppRoot(): React.JSX.Element {
   const [boot, setBoot] = useState<Boot | 'loading' | 'unavailable'>('loading');
   const [language, setLanguage] = useState<Language>('en');
   const [font, setFont] = useState<FontChoice>('system');
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() =>
+    asThemeMode(lock.getThemeMode?.()),
+  );
   const [appLockEnabled, setAppLockEnabled] = useState(false);
 
   const load = useCallback(() => {
@@ -256,129 +269,177 @@ function AppRoot(): React.JSX.Element {
 
   return (
     <SafeAreaProvider>
-      {/* The app is light only (ui/theme), so the status bar icons stay dark. */}
-      <StatusBar barStyle="dark-content" />
-      <I18nProvider language={language}>
-        <FontProvider font={font}>
-          {!engineOk ? (
-            <Message text={en.engineFailed} />
-          ) : boot === 'loading' ? (
-            <Message text="" />
-          ) : boot === 'unavailable' ? (
-            <DataUnavailable onRetry={load} />
-          ) : (
-            <Locked enabled={appLockEnabled}>
-              <AppData.Provider value={appData}>
-                <OnboardingProvider>
-                  <LanguageSetter.Provider value={setLanguage}>
-                    <FontSetter.Provider value={setFont}>
-                      <NavigationContainer
-                        ref={navigationRef}
-                        initialState={navigationState(boot.stack)}
-                      >
-                        <Root.Navigator screenOptions={{ headerShown: false }}>
-                          <Root.Screen
-                            name="welcome"
-                            component={WelcomeRoute}
-                          />
-                          <Root.Screen name="signIn" component={SignInRoute} />
-                          <Root.Screen name="otp" component={OtpRoute} />
-                          <Root.Screen
-                            name="language"
-                            component={LanguageRoute}
-                          />
-                          <Root.Screen name="font" component={FontRoute} />
-                          <Root.Screen name="age" component={AgeRoute} />
-                          <Root.Screen
-                            name="occupation"
-                            component={OccupationRoute}
-                          />
-                          <Root.Screen name="income" component={IncomeRoute} />
-                          <Root.Screen name="fixed" component={FixedRoute} />
-                          <Root.Screen name="goal" component={GoalRoute} />
-                          <Root.Screen name="payer" component={PayerRoute} />
-                          <Root.Screen
-                            name="permissions"
-                            component={PermissionsRoute}
-                          />
-                          <Root.Screen name="plan" component={PlanRoutes} />
-                          <Root.Screen
-                            name="settings"
-                            component={SettingsRoute}
-                          />
-                          <Root.Screen name="floor" component={FloorRoute} />
-                          <Root.Screen
-                            name="ignoredRules"
-                            component={IgnoredRulesRoute}
-                          />
-                          <Root.Screen name="widget" component={WidgetRoute} />
-                          <Root.Screen
-                            name="appLock"
-                            component={AppLockRoute}
-                          />
-                          <Root.Screen
-                            name="lockPreview"
-                            component={LockPreviewRoute}
-                          />
-                          <Root.Screen name="backup" component={BackupRoute} />
-                          <Root.Screen
-                            name="privacyData"
-                            component={PrivacyDataRoute}
-                          />
-                          <Root.Screen
-                            name="deleteAccount"
-                            component={DeleteAccountRoute}
-                          />
-                          <Root.Screen
-                            name="support"
-                            component={SupportRoute}
-                          />
-                          {__DEV__ ? (
-                            <Root.Screen
-                              name="debugScreens"
-                              component={DebugScreensRoute}
-                            />
-                          ) : null}
-                          <Root.Screen
-                            name="setupAge"
-                            component={SetupAgeRoute}
-                          />
-                          <Root.Screen
-                            name="setupOccupation"
-                            component={SetupOccupationRoute}
-                          />
-                          <Root.Screen
-                            name="setupIncome"
-                            component={SetupIncomeRoute}
-                          />
-                          <Root.Screen
-                            name="setupFixed"
-                            component={SetupFixedRoute}
-                          />
-                          <Root.Screen
-                            name="setupGoal"
-                            component={SetupGoalRoute}
-                          />
-                          <Root.Screen
-                            name="smsSetup"
-                            component={SmsSetupRoute}
-                          />
-                          <Root.Screen
-                            name="smsSettings"
-                            component={SmsSettingsRoute}
-                          />
-                          <Root.Screen name="alerts" component={AlertsRoute} />
-                        </Root.Navigator>
-                      </NavigationContainer>
-                    </FontSetter.Provider>
-                  </LanguageSetter.Provider>
-                </OnboardingProvider>
-              </AppData.Provider>
-            </Locked>
-          )}
-        </FontProvider>
-      </I18nProvider>
+      <ThemeProvider mode={themeMode}>
+        <I18nProvider language={language}>
+          <FontProvider font={font}>
+            <ThemedShell
+              engineOk={engineOk}
+              boot={boot}
+              load={load}
+              appLockEnabled={appLockEnabled}
+              appData={appData}
+              setLanguage={setLanguage}
+              setFont={setFont}
+              setThemeMode={setThemeMode}
+            />
+          </FontProvider>
+        </I18nProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+function ThemedShell({
+  engineOk,
+  boot,
+  load,
+  appLockEnabled,
+  appData,
+  setLanguage,
+  setFont,
+  setThemeMode,
+}: {
+  engineOk: boolean;
+  boot: Boot | 'loading' | 'unavailable';
+  load: () => void;
+  appLockEnabled: boolean;
+  appData: { locked: boolean; reload: () => void };
+  setLanguage: (l: Language) => void;
+  setFont: (f: FontChoice) => void;
+  setThemeMode: (m: ThemeMode) => void;
+}): React.JSX.Element {
+  const isDark = useIsDark();
+  const colors = useColors();
+  const navTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.primary,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.onSurface,
+        border: colors.surfaceVariant,
+        notification: colors.primary,
+      },
+    };
+  }, [isDark, colors]);
+
+  return (
+    <>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      {!engineOk ? (
+        <Message text={en.engineFailed} />
+      ) : boot === 'loading' ? (
+        <Message text="" />
+      ) : boot === 'unavailable' ? (
+        <DataUnavailable onRetry={load} />
+      ) : (
+        <Locked enabled={appLockEnabled}>
+          <AppData.Provider value={appData}>
+            <OnboardingProvider>
+              <LanguageSetter.Provider value={setLanguage}>
+                <FontSetter.Provider value={setFont}>
+                  <ThemeSetter.Provider value={setThemeMode}>
+                    <NavigationContainer
+                      ref={navigationRef}
+                      theme={navTheme}
+                      initialState={navigationState(boot.stack)}
+                    >
+                      <Root.Navigator screenOptions={{ headerShown: false }}>
+                        <Root.Screen name="welcome" component={WelcomeRoute} />
+                        <Root.Screen name="signIn" component={SignInRoute} />
+                        <Root.Screen name="otp" component={OtpRoute} />
+                        <Root.Screen
+                          name="language"
+                          component={LanguageRoute}
+                        />
+                        <Root.Screen name="font" component={FontRoute} />
+                        <Root.Screen name="age" component={AgeRoute} />
+                        <Root.Screen
+                          name="occupation"
+                          component={OccupationRoute}
+                        />
+                        <Root.Screen name="income" component={IncomeRoute} />
+                        <Root.Screen name="fixed" component={FixedRoute} />
+                        <Root.Screen name="goal" component={GoalRoute} />
+                        <Root.Screen name="payer" component={PayerRoute} />
+                        <Root.Screen
+                          name="permissions"
+                          component={PermissionsRoute}
+                        />
+                        <Root.Screen name="plan" component={PlanRoutes} />
+                        <Root.Screen
+                          name="settings"
+                          component={SettingsRoute}
+                        />
+                        <Root.Screen name="floor" component={FloorRoute} />
+                        <Root.Screen
+                          name="ignoredRules"
+                          component={IgnoredRulesRoute}
+                        />
+                        <Root.Screen name="widget" component={WidgetRoute} />
+                        <Root.Screen name="appLock" component={AppLockRoute} />
+                        <Root.Screen
+                          name="lockPreview"
+                          component={LockPreviewRoute}
+                        />
+                        <Root.Screen name="backup" component={BackupRoute} />
+                        <Root.Screen
+                          name="privacyData"
+                          component={PrivacyDataRoute}
+                        />
+                        <Root.Screen
+                          name="deleteAccount"
+                          component={DeleteAccountRoute}
+                        />
+                        <Root.Screen name="support" component={SupportRoute} />
+                        {__DEV__ ? (
+                          <Root.Screen
+                            name="debugScreens"
+                            component={DebugScreensRoute}
+                          />
+                        ) : null}
+                        <Root.Screen
+                          name="setupAge"
+                          component={SetupAgeRoute}
+                        />
+                        <Root.Screen
+                          name="setupOccupation"
+                          component={SetupOccupationRoute}
+                        />
+                        <Root.Screen
+                          name="setupIncome"
+                          component={SetupIncomeRoute}
+                        />
+                        <Root.Screen
+                          name="setupFixed"
+                          component={SetupFixedRoute}
+                        />
+                        <Root.Screen
+                          name="setupGoal"
+                          component={SetupGoalRoute}
+                        />
+                        <Root.Screen
+                          name="smsSetup"
+                          component={SmsSetupRoute}
+                        />
+                        <Root.Screen
+                          name="smsSettings"
+                          component={SmsSettingsRoute}
+                        />
+                        <Root.Screen name="alerts" component={AlertsRoute} />
+                      </Root.Navigator>
+                    </NavigationContainer>
+                  </ThemeSetter.Provider>
+                </FontSetter.Provider>
+              </LanguageSetter.Provider>
+            </OnboardingProvider>
+          </AppData.Provider>
+        </Locked>
+      )}
+    </>
   );
 }
 
@@ -395,6 +456,14 @@ function Locked({
 }): React.JSX.Element {
   const s = useStrings();
   const { gated, unlock } = useAppLock(enabled);
+  const [appInactive, setAppInactive] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      setAppInactive(state !== 'active');
+    });
+    return () => sub.remove();
+  }, []);
+  const maskScreen = gated || (enabled && appInactive);
   const asking = useRef(false);
   const ask = useCallback(() => {
     if (asking.current) {
@@ -410,11 +479,11 @@ function Locked({
     <View style={styles.fill}>
       <View
         style={styles.fill}
-        importantForAccessibility={gated ? 'no-hide-descendants' : 'auto'}
+        importantForAccessibility={maskScreen ? 'no-hide-descendants' : 'auto'}
       >
         {children}
       </View>
-      {gated ? (
+      {maskScreen ? (
         <View style={StyleSheet.absoluteFill}>
           <LockScreen onUnlock={ask} />
         </View>
@@ -425,6 +494,7 @@ function Locked({
 
 const LanguageSetter = React.createContext<(l: Language) => void>(() => {});
 const FontSetter = React.createContext<(f: FontChoice) => void>(() => {});
+const ThemeSetter = React.createContext<(m: ThemeMode) => void>(() => {});
 
 /** Starts over at the language screen: nothing to go back to. */
 function resetTo(
@@ -579,11 +649,13 @@ function SettingsRoute({
 }: RootProps<'settings'>): React.JSX.Element {
   const setLanguage = React.useContext(LanguageSetter);
   const setFont = React.useContext(FontSetter);
+  const setThemeMode = React.useContext(ThemeSetter);
   return (
     <SettingsScreen
       onErased={React.useContext(AppData).reload}
       onLanguage={setLanguage}
       onFont={setFont}
+      onThemeMode={setThemeMode}
       onBack={navigation.goBack}
       onIncomes={() => navigation.push('setupIncome')}
       onFixedCosts={() => navigation.push('setupFixed')}
@@ -628,16 +700,44 @@ function IgnoredRulesRoute({
   );
 }
 
-function WidgetRoute({ navigation }: RootProps<'widget'>): React.JSX.Element {
+function WidgetLiveRoute({
+  navigation,
+}: RootProps<'widget'>): React.JSX.Element {
+  const { locked } = React.useContext(AppData);
+  const { today } = usePlan();
+  const home = useHome();
+  const ready =
+    !home.loading &&
+    !home.failed &&
+    !!home.rule &&
+    !!home.cycle &&
+    today.toDateString() === new Date().toDateString();
+
+  useEffect(() => {
+    if (locked || (!home.loading && !ready)) {
+      homeWidget.clear();
+    }
+  }, [locked, home.loading, ready]);
+
   return (
     <WidgetPreviewScreen
-      dailyPaise={106500}
-      spendLeftPaise={2025000}
-      daysLeft={19}
+      dailyPaise={home.daily}
+      spendLeftPaise={home.spendLeft}
+      daysLeft={home.daysLeft}
+      locked={locked}
+      ready={ready}
       onBack={navigation.goBack}
       onNotifications={() => navigation.navigate('alerts')}
       onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
     />
+  );
+}
+
+function WidgetRoute(props: RootProps<'widget'>): React.JSX.Element {
+  return (
+    <PlanProvider>
+      <WidgetLiveRoute {...props} />
+    </PlanProvider>
   );
 }
 
@@ -1242,11 +1342,11 @@ function PlanOverviewRoute({
   return (
     <PlanOverviewScreen
       onChangePlan={() => navigation.push('rules')}
-      onChangeTiming={() => navigation.push('changeTiming')}
       onManageInputs={() => parent?.navigate('setupIncome')}
       onRules={() => navigation.push('rules')}
       onHistory={() => navigation.push('planHistory')}
       onMonthEnd={() => navigation.push('monthEnd')}
+      onScanPay={() => navigation.navigate('scanPay')}
       onBack={navigation.goBack}
       {...nav}
     />
@@ -1289,6 +1389,7 @@ function GoalsOverviewRoute({
       onOpenGoal={goalId => navigation.push('goalDetail', { goalId })}
       onCheckDate={() => navigation.push('goalCheck')}
       onAddGoal={() => parent?.navigate('setupGoal')}
+      onScanPay={() => navigation.navigate('scanPay')}
       onBack={navigation.goBack}
       {...nav}
     />
@@ -1426,19 +1527,89 @@ function ReportDetailRoute({
   );
 }
 
+function useInsightsPlanContext(
+  plan: ReturnType<typeof usePlan>,
+  home: ReturnType<typeof useHome>,
+) {
+  const {
+    loading: planLoading,
+    base: planBase,
+    error: planError,
+    history: planHistory,
+    current: planCurrent,
+    costs: planCosts,
+    math: planMath,
+    today: planToday,
+  } = plan;
+  const {
+    loading: homeLoading,
+    cycle: homeCycle,
+    expectedSalary,
+    accounting,
+    goalSchedule,
+    goalsPerMonth,
+    usualGoalsPerMonth,
+    spendMonth,
+  } = home;
+
+  return useMemo(() => {
+    const monthlyIncome = homeCycle?.waitingForRest
+      ? expectedSalary
+      : homeCycle?.actualIncomePaise ?? planBase?.income ?? expectedSalary;
+    const activeGoalsPool =
+      firstMonthPoolForCycle(accounting, goalSchedule) ?? goalsPerMonth;
+    const futureGoalsPerMonth =
+      usualGoalsPerMonth > 0 ? usualGoalsPerMonth : goalsPerMonth;
+    return {
+      monthlyIncome,
+      goalsPerMonth: activeGoalsPool,
+      futureGoalsPerMonth,
+      goalSchedule: goalSchedule?.schedule,
+      spendBudget: spendMonth,
+      ready: !planLoading && !homeLoading,
+      cycleContext: {
+        math: planMath,
+        expectedIncome: expectedSalary,
+        history: planHistory,
+        fallbackPlan: planCurrent,
+        baseToPlan: planBase?.toPlan ?? null,
+        baseMonthlyFixed: planBase?.monthlyFixed ?? null,
+        baseShortfall:
+          planError?.kind === 'shortfall' ? planError.shortfall : 0,
+        costs: planCosts,
+        today: planToday,
+      },
+    };
+  }, [
+    planLoading,
+    planBase,
+    planError,
+    planHistory,
+    planCurrent,
+    planCosts,
+    planMath,
+    planToday,
+    homeLoading,
+    homeCycle,
+    expectedSalary,
+    accounting,
+    goalSchedule,
+    goalsPerMonth,
+    usualGoalsPerMonth,
+    spendMonth,
+  ]);
+}
+
 function ForecastRoute({
   navigation,
 }: PlanProps<'forecast'>): React.JSX.Element {
   const plan = usePlan();
   const home = useHome();
+  const planContext = useInsightsPlanContext(plan, home);
   const nav = useMintNav(navigation);
   return (
     <ForecastScreen
-      planContext={{
-        monthlyIncome: plan.base?.income ?? 0,
-        goalsPerMonth: home.goalsPerMonth,
-        spendBudget: home.spendMonth,
-      }}
+      planContext={planContext}
       onCalendar={() => navigation.push('calendar')}
       onPricing={() => navigation.push('pricing')}
       onBack={navigation.goBack}
@@ -1452,14 +1623,11 @@ function SubscriptionsRoute({
 }: PlanProps<'subscriptions'>): React.JSX.Element {
   const plan = usePlan();
   const home = useHome();
+  const planContext = useInsightsPlanContext(plan, home);
   const nav = useMintNav(navigation);
   return (
     <SubscriptionsScreen
-      planContext={{
-        monthlyIncome: plan.base?.income ?? 0,
-        goalsPerMonth: home.goalsPerMonth,
-        spendBudget: home.spendMonth,
-      }}
+      planContext={planContext}
       onBack={navigation.goBack}
       {...nav}
     />
@@ -1893,15 +2061,9 @@ function InsightsRoute({
 }: PlanProps<'insights'>): React.JSX.Element {
   const plan = usePlan();
   const home = useHome();
+  const planContext = useInsightsPlanContext(plan, home);
   return (
-    <InsightsScreen
-      onBack={navigation.goBack}
-      planContext={{
-        monthlyIncome: plan.base?.income ?? 0,
-        goalsPerMonth: home.goalsPerMonth,
-        spendBudget: home.spendMonth,
-      }}
-    />
+    <InsightsScreen onBack={navigation.goBack} planContext={planContext} />
   );
 }
 

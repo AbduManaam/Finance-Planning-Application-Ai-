@@ -43,7 +43,7 @@ class PayPlanSpeechModule(
             activeCancelAction?.invoke()
             val startMode =
                 when {
-                    language.startsWith("auto-") && Build.VERSION.SDK_INT < 34 && standardAvailable() ->
+                    SpeechRecognitionSupport.preferStandard(language) && standardAvailable() ->
                         SpeechRecognitionSupport.Mode.STANDARD
                     onDeviceAvailable() -> SpeechRecognitionSupport.Mode.ON_DEVICE
                     standardAvailable() -> SpeechRecognitionSupport.Mode.STANDARD
@@ -153,14 +153,15 @@ class PayPlanSpeechModule(
                 private var transcriptLanguage = language
 
                 override fun onLanguageDetection(results: Bundle) {
-                    if (Build.VERSION.SDK_INT < 34 || !language.startsWith("auto-") || settled || cancelled) return
+                    val isAuto = language == "auto" || language.startsWith("auto-")
+                    if (Build.VERSION.SDK_INT < 34 || !isAuto || settled || cancelled) return
                     val confidence = results.getInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL)
                     if (confidence < SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT) return
                     val detected = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.substringBefore('-')
-                    if (detected == "ml" || detected == "en") {
+                    if (detected == "ml" || detected == "hi" || detected == "en") {
                         transcriptLanguage = detected
-                        // Do not accept a stale Latin guess when the service subsequently detects Malayalam.
-                        if (detected == "ml" && lastPartial != null &&
+                        // Do not accept a stale Latin guess when the service subsequently detects Malayalam or Hindi.
+                        if ((detected == "ml" || detected == "hi") && lastPartial != null &&
                             SpeechRecognitionSupport.chooseTranscript(listOfNotNull(lastPartial), detected) == null
                         ) {
                             lastPartial = null
@@ -175,8 +176,10 @@ class PayPlanSpeechModule(
                         ?: lastPartial?.let { SpeechRecognitionSupport.chooseTranscript(listOf(it), transcriptLanguage) }
                     if (final != null) {
                         resolveOnce(final)
-                    } else if (transcriptLanguage == "ml" && !results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).isNullOrEmpty()) {
-                        rejectOnce(SpeechRecognitionSupport.ErrorCode.LANGUAGE, "Malayalam transcript unavailable")
+                    } else if ((transcriptLanguage == "ml" || transcriptLanguage == "hi") &&
+                        !results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).isNullOrEmpty()
+                    ) {
+                        rejectOnce(SpeechRecognitionSupport.ErrorCode.LANGUAGE, "Transcript unavailable")
                     } else {
                         rejectOnce(SpeechRecognitionSupport.ErrorCode.NO_SPEECH, "nothing heard")
                     }
@@ -216,8 +219,23 @@ class PayPlanSpeechModule(
                         startSession(language, SpeechRecognitionSupport.Mode.STANDARD, promise)
                         return
                     }
+                    // For auto-* modes, if the preferred pack fails with a language/availability error, retry en-IN in standard mode.
+                    val mappedError = SpeechRecognitionSupport.mapError(error)
+                    if (
+                        !stoppedByUser &&
+                        lastPartial == null &&
+                        (language == "auto" || language.startsWith("auto-")) &&
+                        (mappedError == SpeechRecognitionSupport.ErrorCode.LANGUAGE ||
+                            mappedError == SpeechRecognitionSupport.ErrorCode.UNAVAILABLE) &&
+                        standardAvailable()
+                    ) {
+                        settled = true
+                        cleanup()
+                        startSession("en", SpeechRecognitionSupport.Mode.STANDARD, promise)
+                        return
+                    }
                     rejectOnce(
-                        SpeechRecognitionSupport.mapError(error),
+                        mappedError,
                         "speech recognition failed ($error)",
                     )
                 }
@@ -258,6 +276,24 @@ class PayPlanSpeechModule(
                 )
             }
         }
+    }
+
+    override fun getVoiceLanguage(): String =
+        context
+            .getSharedPreferences(PREFS_SPEECH, android.content.Context.MODE_PRIVATE)
+            .getString(KEY_VOICE_LANGUAGE, "") ?: ""
+
+    override fun setVoiceLanguage(language: String) {
+        val clean =
+            when (language) {
+                "auto", "en", "ml", "hi" -> language
+                else -> ""
+            }
+        context
+            .getSharedPreferences(PREFS_SPEECH, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_VOICE_LANGUAGE, clean)
+            .apply()
     }
 
     override fun stopListening() {
@@ -316,5 +352,7 @@ class PayPlanSpeechModule(
 
     private companion object {
         const val UTTERANCE_ID = "payplan-ask"
+        const val PREFS_SPEECH = "payplan_speech"
+        const val KEY_VOICE_LANGUAGE = "voice_language"
     }
 }

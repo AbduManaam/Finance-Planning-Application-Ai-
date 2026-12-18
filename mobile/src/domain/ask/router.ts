@@ -84,31 +84,37 @@ const ADVICE = [
   /\b(should|where) (i|to) invest\b/,
   /\blegal\b|\blawyer\b|\bsue\b/,
   /ഓഹരി|സ്വർണ|നികുതി|മ്യൂച്വൽ|ഇൻഷുറൻസ്|ക്രിപ്റ്റോ/,
+  /शेयर|म्यूचुअल|सोना|चांदी|टैक्स|लोन|बीमा|क्रिप्टो|निवेश/,
 ];
 
 const AFFORD =
-  /\bafford\b|\bbuy\b|\bpurchase\b|\bcan i (pay|spend|get)\b|\bif i pay\b|\bvaang|\bvang|വാങ്ങ|താങ്ങ/;
-const PER_DAY = /\ba day\b|\bper day\b|\bdaily\b|\bevery day\b/;
+  /\bafford\b|\bbuy\b|\bpurchase\b|\bcan i (pay|spend|get)\b|\bif i pay\b|\bvaang|\bvang|\bkhareed|\bkharid|വാങ്ങ|താങ്ങ|പറ്റുമോ|കഴിയുമോ|खरीद|ले सकते|ले सकता|चलेगा/;
+const PER_DAY =
+  /\ba day\b|\bper day\b|\bdaily\b|\bevery day\b|ദിവസം|रोज़|प्रतिदिन/;
 const PER_MONTH =
-  /\bemi\b|\bevery month\b|\ba month\b|\bper month\b|\bmonthly\b/;
+  /\bemi\b|\bevery month\b|\ba month\b|\bper month\b|\bmonthly\b|മാസം|महीना|महीने|ईएमआई/;
 const TO_GOAL = /\b(to|into|towards?) (my |the )?[a-z ]*goal\b/;
-const TODAY = /\btoday\b|\binnu\b|ഇന്ന്/;
-const WEEK = /\bweek\b|\bweekly\b|ആഴ്ച/;
-const SALARY = /\bsalary\b|\bpay ?day\b|\bshambalam\b|ശമ്പള/;
-const BILL = /\bbills?\b|\bemi\b|\brent\b|\bdue\b|ബിൽ|വാടക/;
-const GOAL_WORD = /\bgoals?\b|ലക്ഷ്യ/;
-const WHEN = /\bwhen\b|\bready\b|\bdate\b|\breach\b|\beppo|എപ്പോൾ|എന്ന്/;
+const TODAY = /\btoday\b|\binnu\b|\baaj\b|ഇന്ന്|आज/;
+const WEEK = /\bweek\b|\bweekly\b|ആഴ്ച|सप्ताह|हफ्ता|हफ़्ता/;
+const SALARY =
+  /\bsalary\b|\bpay ?day\b|\bshambalam\b|\bvetan\b|\bpagar\b|ശമ്പള|वेतन|सैलरी|तनख्वाह/;
+const BILL =
+  /\bbills?\b|\bemi\b|\brent\b|\bdue\b|\bkiraya\b|ബിൽ|വാടക|बिल|किराया/;
+const GOAL_WORD = /\bgoals?\b|\blakshya|ലക്ഷ്യ|लक्ष्य/;
+const WHEN =
+  /\bwhen\b|\bready\b|\bdate\b|\breach\b|\beppo|\bkab\b|എപ്പോൾ|എന്ന്|കഴിയും|कब|तारीख/;
 const MORE_NEEDED =
-  /\bhow much more\b|\bneed\b|\bremaining\b|\bstill\b|\bleft\b|\bbaaki\b|ബാക്കി|വേണം/;
+  /\bhow much more\b|\bneed\b|\bremaining\b|\bstill\b|\bleft\b|\bbaaki\b|\bkitna\b|ബാക്കി|വേണം|ഇനി|कितना|बाकी/;
 const MONTH_NAME =
   /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/;
 const CATEGORY =
-  /\b(food|eating out|travel|shopping|health|groceries|fuel|petrol)\b|ഭക്ഷണ/;
+  /\b(food|eating out|travel|shopping|health|groceries|fuel|petrol)\b|ഭക്ഷണ|യാത്ര|ഷോപ്പിങ്|ആരോഗ്യ|खाना|भोजन|यात्रा|खरीदारी|सेहत/;
 const SPENT_MONTH =
-  /\b(have|did) i spen[dt]\b|\bspent (this|so far)\b|\bthis month\b|\bso far\b|ചെലവാക്കി|ചെലവായി/;
-const SPEND_LEFT = /\b(spend|spending) bucket\b|\bleft\b|\bremaining\b|ബാക്കി/;
+  /\b(have|did) i spen[dt]\b|\bspent (this|so far)\b|\bthis month\b|\bso far\b|\bchelav|\bkharch|ചെലവാക്കി|ചെലവായി|खर्च/;
+const SPEND_LEFT =
+  /\b(spend|spending) bucket\b|\bleft\b|\bremaining\b|ബാക്കി|बचा|बाकी/;
 const CAN_SPEND =
-  /\bcan i spend\b|\bsafe to spend\b|\bspend today\b|\bhow much (can|to) spend\b|ചെലവാക്കാം/;
+  /\bcan i spend\b|\bsafe to spend\b|\bspend today\b|\bhow much (can|to) spend\b|\bchelavakkam\b|ചെലവാക്കാം|സുരക്ഷിത|खर्च कर/;
 
 type Rule = [Intent, (q: string, goal: string | undefined) => boolean];
 
@@ -120,8 +126,8 @@ const RULES: Rule[] = [
   ],
   ['review.streak', q => /\bstreak\b/.test(q)],
   ['review.subscriptions', q => /\bsubscriptions?\b/.test(q)],
-  ['review.last_month', q => /\blast month\b|കഴിഞ്ഞ മാസ/.test(q)],
-  ['review.yesterday', q => /\byesterday\b|ഇന്നലെ/.test(q)],
+  ['review.last_month', q => /\blast month\b|കഴിഞ്ഞ മാസ|पिछले महीने/.test(q)],
+  ['review.yesterday', q => /\byesterday\b|ഇന്നലെ|कल/.test(q)],
   [
     'plan.what_if_late_salary',
     q => SALARY.test(q) && /\blate\b|\bdelay/.test(q),
@@ -162,7 +168,7 @@ const RULES: Rule[] = [
   ],
   ['cycle.payday', q => SALARY.test(q)],
   ['bucket.on_track', q => /\binvest\b|\bon track\b/.test(q)],
-  ['bucket.saved_mtd', q => /\bsaved\b|സേവ് ചെയ്ത/.test(q)],
+  ['bucket.saved_mtd', q => /\bsaved\b|സേവ് ചെയ്ത|ബക്കറ്റ്|बचाया|बचत/.test(q)],
   [
     'bucket.fixed_spent',
     q => BILL.test(q) && /\bwent to\b|\bpaid\b|\bspent on\b/.test(q),
@@ -181,7 +187,13 @@ const RULES: Rule[] = [
 
 /** Routes a typed question; `goalNames` are the user's saved goals. */
 export function route(text: string, goalNames: readonly string[]): Question {
-  const q = text.toLowerCase().replace(/\s+/g, ' ').trim();
+  const q = text
+    .normalize('NFC')
+    .replace(/[൦-൯]/g, d => String(d.charCodeAt(0) - 0x0d66))
+    .replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966))
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
   if (q === '') {
     return { intent: 'unknown' };
   }
@@ -280,11 +292,17 @@ function ruleIn(q: string): Question['rule'] | null {
 
 /** Category words as the spend sheet saves them (food, travel, …). */
 function categoryKey(word: string): string {
-  if (/eating out|groceries|ഭക്ഷണ/.test(word)) {
+  if (/eating out|groceries|ഭക്ഷണ|खाना|भोजन/.test(word)) {
     return 'food';
   }
-  if (/fuel|petrol/.test(word)) {
+  if (/fuel|petrol|യാത്ര|यात्रा/.test(word)) {
     return 'travel';
+  }
+  if (/ഷോപ്പിങ്|खरीदारी/.test(word)) {
+    return 'shopping';
+  }
+  if (/ആരോഗ്യ|सेहत/.test(word)) {
+    return 'health';
   }
   return word;
 }
@@ -313,9 +331,12 @@ const SCALE: Record<string, number> = {
  * parseRupees; null when there is none or it is not a plain amount.
  */
 export function amountIn(q: string): number | null {
+  const norm = q
+    .replace(/[൦-൯]/g, d => String(d.charCodeAt(0) - 0x0d66))
+    .replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966));
   const m =
     /(?:₹|\brs\.?|\binr)?\s*(\d[\d,]*)(?:\.(\d+))?\s*(k|thousand|lakhs?|l)?\b/.exec(
-      q,
+      norm,
     );
   if (m === null) {
     return null;

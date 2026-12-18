@@ -28,6 +28,8 @@ export interface Spec extends TurboModule {
    * unknown (it said nothing), or no_app.
    */
   payWithUpiApp(uri: string, chooserTitle: string): Promise<string>;
+  /** Copies a UPI ID or fallback detail to the device clipboard. */
+  copyText(text: string): void;
 }
 
 // Not enforcing: tests and hosts without the module see Scan & Pay as unavailable.

@@ -6,7 +6,6 @@ import {
   Card,
   MintCallout,
   MintHeader,
-  MintStatusBanner,
   MintToggle,
   Screen,
   spacing,
@@ -35,6 +34,9 @@ export function AppLockScreen({
   const t = s.mint.lockScreen;
   const appLock = useAppLock(lockEnabled);
   const [enabled, setEnabled] = useState(lockEnabled);
+  const [hideInRecents, setHideInRecents] = useState(() =>
+    appLock.privacyScreenEnabled(),
+  );
   const [busy, setBusy] = useState(false);
 
   const toggle = async (next: boolean) => {
@@ -70,8 +72,6 @@ export function AppLockScreen({
       title={t.title}
       subtitle={t.subtitle}
     >
-      <MintStatusBanner status="implemented" />
-
       <Card style={styles.card}>
         <MintToggle
           testID="app-lock-toggle"
@@ -80,6 +80,16 @@ export function AppLockScreen({
           value={enabled}
           disabled={busy}
           onValueChange={toggle}
+        />
+        <MintToggle
+          testID="app-lock-hide-recents"
+          label={s.settings.hideInRecents}
+          detail={s.settings.hideInRecentsBody}
+          value={hideInRecents}
+          onValueChange={next => {
+            setHideInRecents(next);
+            appLock.setPrivacyScreen(next);
+          }}
           divider={false}
         />
       </Card>

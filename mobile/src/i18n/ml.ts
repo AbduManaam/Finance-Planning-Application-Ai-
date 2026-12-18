@@ -83,6 +83,8 @@ export const ml: Strings = {
     enNative: 'English',
     ml: 'മലയാളം',
     mlNative: 'മലയാളം',
+    hi: 'ഹിന്ദി',
+    hiNative: 'हिन्दी',
   },
 
   font: {
@@ -411,49 +413,49 @@ export const ml: Strings = {
     openButton: 'മാസവഴിയുള്ള പ്ലാൻ കാണൂ',
     title: 'ലക്ഷ്യങ്ങളുടെ മാസവഴി പ്ലാൻ',
     subtitle: (target: string, actualSaved: string) =>
-      `ലക്ഷ്യം ${target} · യഥാർത്ഥ സമ്പാദ്യം ${actualSaved} (മാറ്റമില്ല)`,
-    projectedBadge:
-      'പ്രതീക്ഷിക്കുന്ന കണക്കുമാത്രം — യഥാർത്ഥ സമ്പാദ്യ ബാലൻസ് മാറില്ല, PayPlan പണം മാറ്റുകയുമില്ല.',
-    priorityFirst:
-      'മുൻഗണന #1: മാസത്തിലെ ലക്ഷ്യ സമ്പാദ്യം ആദ്യം ലഭിക്കുന്നത് ഇതിനാണ്.',
+      `ലക്ഷ്യം ${target} · സമ്പാദ്യം ${actualSaved}`,
+    projectedBadge: 'പ്രതീക്ഷിക്കുന്ന കണക്ക്.',
+    priorityFirst: 'മുൻഗണന #1 · ആദ്യ വിഹിതം',
     priorityOrder: (rank: number, higherNames: string) =>
-      `മുൻഗണന #${rank}: മുകളിലുള്ള ലക്ഷ്യങ്ങൾ (${higherNames}) പൂർത്തിയായ ശേഷമാണ് ഇതിലേക്ക് തുക വരുന്നത്.`,
-    assumptionsTitle: 'കണക്കാക്കൽ മാനദണ്ഡങ്ങൾ',
-    assumptionRate: (rate: string) => `മാസ വിഹിതം: ${rate}.`,
+      `മുൻഗണന #${rank} · ${higherNames}-ന് ശേഷം`,
+    assumptionsTitle: 'പ്ലാൻ വിവരങ്ങൾ',
+    assumptionRate: (rate: string) => `വിഹിതം: ${rate}/മാസം`,
     assumptionVaryingRate: (first: string, later: string) =>
-      `മാസ വിഹിതം: ഈ മാസം ${first}, തുടർന്ന് മാസം ${later}.`,
-    assumptionInvestCounts:
-      'Save, Invest ബക്കറ്റുകൾ രണ്ടും ലക്ഷ്യങ്ങളിലേക്ക് എണ്ണുന്നു.',
-    assumptionSaveOnly: 'Save ബക്കറ്റ് മാത്രമാണ് ലക്ഷ്യങ്ങളിലേക്ക് എണ്ണുന്നത്.',
-    assumptionFirstCycleFull:
-      'ആദ്യ സൈക്കിൾ ശേഷി അറിയാത്തതിനാൽ പൂർണ്ണ ആദ്യ-മാസ സമ്പാദ്യമാണ് കണക്കാക്കുന്നത്.',
-    assumptionFirstCycleFunded: (amount: string) =>
-      `ഈ സൈക്കിളിലെ ബാക്കി ലക്ഷ്യ വിഹിതം: ${amount} (നിങ്ങൾ നൽകിയ ബാലൻസ് പ്രകാരം).`,
-    assumptionCycleAdjusted:
-      'ഈ മാസം നിങ്ങൾ സ്ഥിരീകരിച്ച ശമ്പള തുക അനുസരിച്ചാണ് കണക്കാക്കിയത്.',
-    assumptionTargetRule:
-      'ലക്ഷ്യം പൂർത്തിയാക്കുന്ന വിഹിതം വരുന്ന മാസമാണ് തയ്യാറാകുന്ന തീയതി (പരമാവധി 50 വർഷം).',
-    loading: 'മാസവഴിയുള്ള ലക്ഷ്യ പ്ലാൻ തയ്യാറാക്കുന്നു…',
+      `വിഹിതം: ഈ മാസം ${first} · തുടർന്ന് ${later}/മാസം`,
+    assumptionInvestCounts: 'Save + Invest ഉൾപ്പെടുന്നു',
+    assumptionSaveOnly: 'Save മാത്രം',
+    assumptionFirstCycleFull: 'പൂർണ്ണ ആദ്യ-മാസ സമ്പാദ്യം.',
+    assumptionFirstCycleFunded: (amount: string) => `ഈ മാസം ബാക്കി: ${amount}`,
+    assumptionCycleAdjusted: 'സ്ഥിരീകരിച്ച ശമ്പളം പ്രകാരം.',
+    assumptionTargetRule: '50 വർഷ പരിധി.',
+    loading: 'പ്ലാൻ തയ്യാറാക്കുന്നു…',
     failed: 'ഇപ്പോൾ ലക്ഷ്യ പ്ലാൻ കണക്കാക്കാനായില്ല.',
-    alreadyDone:
-      'യഥാർത്ഥ സമ്പാദ്യത്തിൽ ഇതിനകം ലക്ഷ്യം തികഞ്ഞു — ₹0 കൂടുതൽ വേണ്ട.',
-    noSavingsNote:
-      'മാസം ₹0 ആയതിനാൽ 50 വർഷത്തിനുള്ളിൽ ലക്ഷ്യം എത്തുന്ന തീയതി കണക്കാക്കാനാകില്ല.',
+    alreadyDone: 'ലക്ഷ്യം തികഞ്ഞു — ₹0 കൂടുതൽ വേണ്ട.',
+    noSavingsNote: 'മാസ വിഹിതം ₹0 ആണ്.',
     horizonNote: (shown: number, total: number) =>
-      `ആകെ ${total} മാസങ്ങളിൽ ആദ്യ ${shown} മാസം കാണിക്കുന്നു (50 വർഷ പരിധി എത്തി).`,
+      `ആകെ ${total}-ൽ ആദ്യ ${shown} മാസം കാണിക്കുന്നു.`,
     showingMonths: (shown: number, total: number) =>
-      `പ്രതീക്ഷിക്കുന്ന ${total} മാസങ്ങളിൽ ആദ്യ ${shown} മാസം കാണിക്കുന്നു.`,
+      `${total}-ൽ ${shown} മാസം കാണിക്കുന്നു`,
     showAllMonths: 'എല്ലാ മാസങ്ങളും കാണിക്കൂ',
-    monthPool: (pool: string) => `ആകെ തുക ${pool}`,
-    opening: (amount: string) => `പ്രതീക്ഷിത തുടക്കം: ${amount}`,
-    contribution: (amount: string) => `പ്ലാൻ വിഹിതം: +${amount}`,
-    closing: (amount: string) => `പ്രതീക്ഷിത ബാക്കി: ${amount}`,
+    monthPool: (pool: string) => `ആകെ ${pool}`,
+    opening: (amount: string) => `തുടക്കം: ${amount}`,
+    contribution: (amount: string) => `വിഹിതം: +${amount}`,
+    closing: (amount: string) => `ബാക്കി: ${amount}`,
     remaining: (amount: string) => `ഇനി വേണ്ടത്: ${amount}`,
-    unallocated: (amount: string) => `ലക്ഷ്യങ്ങൾക്ക് ശേഷം ബാക്കി: ${amount}`,
-    filledHigher: 'ഇതിൽ ₹0 — മുൻഗണന കൂടിയ ലക്ഷ്യങ്ങളിലേക്ക് ആദ്യം തുക പോയി.',
+    unallocated: (amount: string) => `ബാക്കി തുക: ${amount}`,
+    filledHigher: '₹0 — മുകളിലെ ലക്ഷ്യങ്ങൾക്ക്',
   },
   goalCheck: {
     title: 'ലക്ഷ്യ തീയതി പരിശോധന',
+    onTrackBadge: 'ശരിയായ പാതയിൽ',
+    needsMoreBadge: (gap: string) => `മാസം +${gap} വേണം`,
+    floorBadge: 'ദിവസ പരിധി',
+    thisPlanLabel: 'നിലവിലെ പ്ലാൻ',
+    neededLabel: (target: string) => `വേണ്ടത് · ${target}`,
+    perMonth: (amount: string) => `${amount}/മാസം`,
+    readyNote: (ready: string) => `${ready}-ന് തയ്യാറാകും`,
+    dailyNote: (daily: string) => `ദിവസം ${daily}`,
+    noStandardNote: 'സാധാരണ നിയമങ്ങളൊന്നും ഈ തീയതിയിൽ എത്തില്ല.',
     onTrack: (goal: string, target: string, ready: string) =>
       `${goal} — ${target}-ലേക്കുള്ള പ്ലാൻ ശരിയായ പാതയിലാണ് (${ready}-ന് തയ്യാറാകും).`,
     shortStandard: (
@@ -469,7 +471,9 @@ export const ml: Strings = {
       target: string,
       readyNow: string,
     ) =>
-      `${readyNow}-ന് പകരം ${target}-ൽ എത്താൻ ${rule} (${daily}/ദിവസം) തിരഞ്ഞെടുക്കാം.`,
+      target === readyNow
+        ? `ദിവസം ${daily} ചെലവിട്ട് ${target}-ൽ സുരക്ഷിതമായി എത്താം.`
+        : `${readyNow}-ന് പകരം ${target}-ൽ എത്താൻ ${rule} (${daily}/ദിവസം) തിരഞ്ഞെടുക്കാം.`,
     switchTo: (rule: string) => `${rule}-ലേക്ക് മാറൂ`,
     shortCustom: (
       goal: string,
@@ -484,7 +488,9 @@ export const ml: Strings = {
       target: string,
       readyNow: string,
     ) =>
-      `${readyNow}-ന് പകരം ${target}-ൽ എത്താൻ കസ്റ്റം ${approx} (${daily}/ദിവസം) ഉപയോഗിക്കാം.`,
+      target === readyNow
+        ? `ദിവസം ${daily} ചെലവിട്ട് ${target}-ൽ സുരക്ഷിതമായി എത്താം.`
+        : `${readyNow}-ന് പകരം ${target}-ൽ എത്താൻ കസ്റ്റം ${approx} (${daily}/ദിവസം) ഉപയോഗിക്കാം.`,
     applyCustom: (approx: string) => `കസ്റ്റം ${approx} ഉപയോഗിക്കൂ`,
     editCustom: 'കസ്റ്റമിൽ മാറ്റൂ',
     floorTitle: (goal: string, target: string, floor: string) =>
@@ -752,6 +758,8 @@ export const ml: Strings = {
     listeningHint: 'നിങ്ങളുടെ പ്ലാനിനെക്കുറിച്ച് ചോദിക്കൂ.',
     voiceFailed: 'ഈ ഫോണിൽ ശബ്ദം ലഭ്യമല്ല. ടൈപ്പ് ചെയ്യൂ.',
     readAloud: 'ഉറക്കെ വായിക്കൂ',
+    templatesTitle: 'ചോദ്യ മാതൃകകൾ',
+    templatesButton: 'ചോദ്യ മാതൃകകൾ',
     chips: {
       wait: 'കാത്തിരിക്കാം',
       buy: 'എന്നാലും വാങ്ങാം',
@@ -849,6 +857,14 @@ export const ml: Strings = {
     },
     shareText: (month: string, percent: number) =>
       `PayPlan-നൊപ്പം എന്റെ ${month}: ചെലവ് പ്ലാനിന്റെ ${percent}% ചെലവാക്കി.`,
+    goalsRecorded: (recorded: string, planned: string, missed: string) =>
+      `ഈ സൈക്കിളിൽ ലക്ഷ്യങ്ങൾക്കായി ചേർത്തത്: ${planned}-ൽ ${recorded} (${missed} കുറവ്)`,
+    goalsRecordedExact: (recorded: string, planned: string) =>
+      `ഈ സൈക്കിളിൽ ലക്ഷ്യങ്ങൾക്കായി ചേർത്തത്: ${planned}-ൽ ${recorded}`,
+    historyQualifiedSalary:
+      'ഈ സൈക്കിളിൽ സ്ഥിരീകരിച്ച ശമ്പളം ഉപയോഗിച്ചു; പഴയ ബിൽ മാറ്റങ്ങൾ സൂക്ഷിക്കാത്തതിനാൽ സ്ഥിര ചെലവുകൾ ഇപ്പോഴത്തെ പട്ടികയിൽ നിന്നാണ്.',
+    historyQualifiedCurrent:
+      'മുൻ സൈക്കിളിലെ വരുമാനവും സ്ഥിര ചെലവ് ചരിത്രവും വേറെ സൂക്ഷിക്കാത്തതിനാൽ ഇപ്പോഴത്തെ ക്രമീകരണങ്ങളാണ് പ്ലാൻ തുകയ്ക്ക് ഉപയോഗിച്ചത്.',
     alreadyClosed: 'ഈ മാസം ഇതിനകം അവസാനിപ്പിച്ചു.',
     none: 'ഒരു മാസവും ഇതുവരെ തീർന്നിട്ടില്ല.',
     failed: 'അവലോകനം കണക്കാക്കാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കൂ.',
@@ -865,10 +881,24 @@ export const ml: Strings = {
     next: 'അടുത്ത മാസം',
     payday: 'ശമ്പള ദിവസം',
     bill: 'ബിൽ അടയ്‌ക്കേണ്ട ദിവസം',
+    nextUp: (label: string, date: string, amount: string, kindLabel: string) =>
+      `അടുത്തത്: ${label} · ${amount} (${date} · ${kindLabel})`,
+    dueStatusNote:
+      'പട്ടികപ്പെടുത്തിയ തീയതി മാത്രമാണ് — ബിൽ അടച്ചാൽ സ്വയം രേഖപ്പെടുത്തുക.',
     empty: 'ഈ മാസം ബില്ലുകളോ ശമ്പള ദിവസങ്ങളോ ഇല്ല.',
   },
   home: {
     hello: 'നമസ്കാരം',
+    helloName: (name: string) => `നമസ്കാരം, ${name}`,
+    profile: 'പ്രൊഫൈൽ',
+    askNamePrompt: 'പേര് ചേർക്കൂ',
+    profileTitle: 'നിങ്ങളുടെ പ്രൊഫൈൽ',
+    nameLabel: 'നിങ്ങളുടെ പേര്',
+    namePlaceholder: 'പേര് നൽകൂ',
+    saveName: 'പേര് സേവ് ചെയ്യൂ',
+    ageLabel: 'പ്രായപരിധി',
+    occupationLabel: 'തൊഴിൽ',
+    notSet: 'സെറ്റ് ചെയ്തിട്ടില്ല',
     dashboard: 'ഹോം',
     planTab: 'പ്ലാൻ',
     goalsTab: 'ലക്ഷ്യങ്ങൾ',
@@ -886,8 +916,9 @@ export const ml: Strings = {
     voiceSpeakNow: 'ഇപ്പോൾ പറയൂ…',
     voiceDone: 'പറഞ്ഞത് ഉപയോഗിക്കൂ',
     voiceMissed: 'കേട്ടില്ല. വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യൂ.',
+    voiceAuto: 'ഓട്ടോ',
     voiceExample:
-      '“ചായയ്ക്ക് 30 രൂപ” അല്ലെങ്കിൽ “Spent 200 on tea” എന്നു പറയൂ.',
+      '“ചായ 30 രൂപ”, “Spent 200 on tea”, അല്ലെങ്കിൽ “चाय 30 रुपये” എന്നു പറയൂ.',
     voiceErrors: {
       language:
         'ഫോണിന് ഭാഷ തിരിച്ചറിയാനായില്ല. വോയിസ് ക്രമീകരണങ്ങൾ പരിശോധിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.',
@@ -920,8 +951,7 @@ export const ml: Strings = {
       onboardingNote:
         'മാസത്തിന്റെ പകുതിയിലാണോ അല്ലെങ്കിൽ ബാങ്ക്/ക്യാഷ് ബാലൻസ് അറിയാമോ? ബില്ലുകളും സമ്പാദ്യവും കഴിഞ്ഞ് ചെലവാക്കാൻ എത്രയുണ്ടെന്ന് കാണാം — അല്ലെങ്കിൽ ഒഴിവാക്കാം.',
       title: 'കയ്യിലുള്ള പണം അപ്ഡേറ്റ് ചെയ്യൂ',
-      subtitle:
-        'നിങ്ങൾ നൽകുന്ന കണക്ക് മാത്രം (ബാങ്കുമായി നേരിട്ട് ബന്ധിപ്പിച്ചിട്ടില്ല). PayPlan പണം മാറ്റില്ല.',
+      subtitle: 'നിങ്ങളുടെ ഇപ്പോഴത്തെ ബാങ്ക് അല്ലെങ്കിൽ ക്യാഷ് ബാലൻസ് നൽകുക.',
       balanceLabel: 'ഇപ്പോൾ ചെലവാക്കാവുന്ന ബാലൻസ് (₹)',
       balanceHint:
         '₹0 ആണെങ്കിൽ 0 നൽകൂ. ഏകദേശ പ്ലാൻ കണക്കിൽ തുടരാൻ Skip അമർത്തൂ.',
@@ -1026,9 +1056,9 @@ export const ml: Strings = {
       `${extra} നിങ്ങളുടെ മാസ പ്ലാനിന് പുറത്ത് മാറ്റിവെക്കുന്നു.`,
     salaryShortfallTitle: (gap: string) => `സ്ഥിര ചെലവുകൾക്ക് ${gap} കുറവ്`,
     salaryShortfallBody: (actual: string, fixed: string, gap: string) =>
-      `ഈ മാസത്തെ വരുമാനം (${actual}) നിങ്ങളുടെ ${fixed} സ്ഥിര ചെലവുകളേക്കാൾ ${gap} കുറവാണ്. PayPlan ഒരിക്കലും പണം മാറ്റുകയോ ബില്ലുകൾ അടച്ചതായി കാണിക്കുകയോ ഇല്ല — കുറവുള്ള ${gap} സ്വന്തം സമ്പാദ്യത്തിൽ നിന്ന് കണ്ടെത്തുക, ചെലവ് കുറയ്ക്കുക, അല്ലെങ്കിൽ വരുമാനം മാറ്റുക.`,
+      `ഈ മാസത്തെ വരുമാനം (${actual}) നിങ്ങളുടെ ${fixed} സ്ഥിര ചെലവുകളേക്കാൾ ${gap} കുറവാണ്. കുറവുള്ള ${gap} സ്വന്തം സമ്പാദ്യത്തിൽ നിന്ന് കണ്ടെത്തുക, ചെലവ് കുറയ്ക്കുക, അല്ലെങ്കിൽ വരുമാനം മാറ്റുക.`,
     salaryShortfallRunning: (gap: string) =>
-      `സ്ഥിര ചെലവുകൾ ഈ മാസത്തെ വരുമാനത്തേക്കാൾ ${gap} കൂടുതലാണ്. PayPlan-ന് പുറത്തുള്ള നിങ്ങളുടെ സമ്പാദ്യത്തിൽ നിന്ന് ${gap} കണ്ടെത്തുക — PayPlan പണം മാറ്റില്ല.`,
+      `സ്ഥിര ചെലവുകൾ ഈ മാസത്തെ വരുമാനത്തേക്കാൾ ${gap} കൂടുതലാണ്. നിങ്ങളുടെ സമ്പാദ്യത്തിൽ നിന്ന് ${gap} കണ്ടെത്തുക.`,
     salaryEditFixed: 'സ്ഥിര ചെലവുകൾ മാറ്റൂ',
     salaryEditIncome: 'വരുമാനം മാറ്റൂ',
     salaryUseSavings: 'സ്വന്തം സമ്പാദ്യം ഉപയോഗിക്കൂ',
@@ -1056,6 +1086,7 @@ export const ml: Strings = {
     yourGoals: 'നിങ്ങളുടെ ലക്ഷ്യങ്ങൾ',
     settings: 'ക്രമീകരണങ്ങൾ',
     failed: 'നിങ്ങളുടെ പ്ലാൻ ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കൂ.',
+    retry: 'വീണ്ടും ശ്രമിക്കൂ',
     finishSetup: 'സെറ്റപ്പ് പൂർത്തിയാക്കൂ',
     setupItems: {
       about_you: 'നിങ്ങളെക്കുറിച്ച് പറയൂ',
@@ -1088,8 +1119,17 @@ export const ml: Strings = {
   settings: {
     title: 'സെറ്റിങ്സ്',
     open: 'സെറ്റിങ്സ്',
+    appearance: 'ദൃശ്യരൂപം (തീം)',
+    themes: {
+      system: 'ഫോൺ തീം',
+      light: 'ലൈറ്റ്',
+      dark: 'ഡാർക്ക്',
+    },
     language: 'ഭാഷ',
     font: 'ഫോണ്ട്',
+    setupSection: 'പ്ലാനും ഓൺബോർഡിംഗ് സെറ്റപ്പും',
+    setupBody: 'വരുമാനം, സ്ഥിര ചെലവുകൾ, ലക്ഷ്യങ്ങൾ, പരിധി, ഫോണ്ട്',
+    setupSubtitle: 'ഓൺബോർഡിംഗിൽ നൽകിയ വിവരങ്ങളെല്ലാം ഒരിടത്ത് മാറ്റാം.',
     planSection: 'നിങ്ങളുടെ പ്ലാൻ',
     incomes: 'വരുമാനം',
     incomesBody: 'ശമ്പളവും മറ്റ് വരുമാനവും ചേർക്കുകയോ മാറ്റുകയോ ചെയ്യൂ.',
@@ -1108,9 +1148,13 @@ export const ml: Strings = {
     dailyFloorReset: 'ഡിഫോൾട്ട് (₹200) ഉപയോഗിക്കൂ',
     dailyFloorSave: 'പരിധി സേവ് ചെയ്യൂ',
     dailyFloorInvalid: '0 അല്ലെങ്കിൽ ശരിയായ രൂപ തുക നൽകൂ.',
+    securitySection: 'സ്വകാര്യതയും സുരക്ഷയും',
     appLock: 'ആപ്പ് ലോക്ക്',
     appLockBody:
       'PayPlan തുറക്കുമ്പോൾ വിരലടയാളം, മുഖം അല്ലെങ്കിൽ ഫോണിന്റെ PIN ചോദിക്കും.',
+    hideInRecents: 'റീസന്റ് ആപ്പുകളിൽ തുക മറയ്ക്കൂ',
+    hideInRecentsBody:
+      'Android ആപ്പ് സ്വിച്ചറിൽ PayPlan സ്ക്രീൻ മറച്ചുപിടിക്കുന്നു.',
     noScreenLock: 'ആദ്യം ഫോണിൽ ഒരു സ്ക്രീൻ ലോക്ക് സെറ്റ് ചെയ്യുക.',
     needsScreenLockBody:
       'ആപ്പ് ലോക്ക് ഫോണിന്റെ സ്വന്തം വിരലടയാളം, മുഖം അല്ലെങ്കിൽ PIN ആണ് ഉപയോഗിക്കുന്നത്. ഫോണിന്റെ സെറ്റിങ്സിൽ ഒരു സ്ക്രീൻ ലോക്ക് സെറ്റ് ചെയ്ത ശേഷം തിരികെ വന്ന് ആപ്പ് ലോക്ക് ഓൺ ചെയ്യുക.',
@@ -1294,7 +1338,7 @@ export const ml: Strings = {
     noAccounts: 'ആദ്യ ബാങ്ക് SMS-ന് ശേഷം നിങ്ങളുടെ അക്കൗണ്ടുകൾ ഇവിടെ കാണാം.',
     rulesTitle: 'എപ്പോഴും ഒഴിവാക്കുന്നവ',
     noRules:
-      'ആരുമില്ല. ട്രാക്ക് ചെയ്യേണ്ട എന്ന് പറയുമ്പോൾ “എപ്പോഴും” ടിക്ക് ചെയ്യുക.',
+      'ഒഴിവാക്കൽ നിയമങ്ങൾ ഇതുവരെ ഇല്ല. SMS അവലോകനത്തിൽ ഒരു അയച്ചയാളുടെ താഴെ "ഇനി ട്രാക്ക് ചെയ്യേണ്ട" അമർത്തുക.',
     removeRule: (who: string) => `${who}-നെ ഒഴിവാക്കുന്നത് നിർത്തുക`,
     privacy: 'SMS-ന്റെ ഉള്ളടക്കം ഫോണിൽ നിന്ന് പുറത്തുപോകില്ല.',
   },
@@ -1307,6 +1351,11 @@ export const ml: Strings = {
       'PayPlan നിങ്ങളുടെ UPI PIN കാണുന്നില്ല, പണം നീക്കുന്നുമില്ല. പണമടയ്ക്കുന്നത് നിങ്ങളുടെ UPI ആപ്പിലാണ്.',
     scan: 'UPI QR സ്കാൻ ചെയ്യൂ',
     fromGallery: 'ഗാലറിയിൽ നിന്ന് QR എടുക്കൂ',
+    upiId: (id: string) => `UPI ഐഡി: ${id}`,
+    copyUpiId: 'UPI ഐഡി കോപ്പി ചെയ്യൂ',
+    copiedUpiId: 'UPI ഐഡി കോപ്പി ചെയ്തു',
+    directFallback:
+      'സുരക്ഷാ കാരണങ്ങളാൽ UPI ആപ്പ് ഈ ലിങ്ക് നിരസിച്ചാൽ, മുകളിലെ UPI ഐഡി കോപ്പി ചെയ്ത് GPay, PhonePe, അല്ലെങ്കിൽ Paytm വഴി നേരിട്ട് അടച്ച ശേഷം ഇവിടെ വന്ന് സ്ഥിരീകരിക്കൂ.',
     openSettings: 'ഫോൺ സെറ്റിങ്സ് തുറക്കുക',
     problems: {
       not_upi: 'ഈ QR ഒരു UPI പേയ്‌മെന്റ് കോഡ് അല്ല. കടയുടെ UPI QR നോക്കൂ.',
@@ -1422,8 +1471,13 @@ export const ml: Strings = {
       `കഴിഞ്ഞ മാസത്തേക്കാൾ ${diff} കൂടുതൽ (+${pct}%)`,
     deltaDown: (diff: string, pct: number) =>
       `കഴിഞ്ഞ മാസത്തേക്കാൾ ${diff} കുറവ് (−${pct}%)`,
-    savingsRate: (pct: number) =>
-      `വരുമാനത്തിന്റെ ${pct}% ലക്ഷ്യങ്ങൾക്കായി മാറ്റിവയ്ക്കുന്നു`,
+    savingsRate: (pct: number) => `വരുമാനത്തിന്റെ ${pct}% ലക്ഷ്യങ്ങളിലേക്ക്`,
+    currentPartialNote: (start: string, end: string) => `${start} – ${end}`,
+    noPrevCycleNote: 'ആദ്യ സൈക്കിൾ',
+    scopeNote: 'ചെലവ് ബക്കറ്റ് മാത്രം',
+    forecastRange: (from: string, to: string) => `${from} – ${to}`,
+    goalTimelineNote: (startMonth: string) =>
+      `നിലവിലെ സേവിംഗ്സ് ബാലൻസ് ഉൾപ്പെടുത്തി ${startMonth} മുതൽ പ്രവചിച്ചത്.`,
     categoriesTitle: 'വിഭാഗം അനുസരിച്ച്',
     noCategories: 'ചെലവുകൾ ചേർത്താൽ വിഭാഗങ്ങളുടെ കണക്ക് കാണാം.',
     recurringTitle: 'ആവർത്തിക്കുന്ന ബില്ലുകളും സബ്സ്ക്രിപ്ഷനുകളും',
@@ -1484,7 +1538,7 @@ export const ml: Strings = {
     openButton: 'സമ്പാദ്യം രേഖപ്പെടുത്തലും ചരിത്രവും',
     title: 'രേഖപ്പെടുത്തിയ ലക്ഷ്യ സമ്പാദ്യം',
     instruction:
-      'PayPlan ഒരിക്കലും പണം മാറ്റുകയോ സൂക്ഷിക്കുകയോ ഇല്ല. നിങ്ങളുടെ ബാങ്ക്/UPI ആപ്പിൽ പണം മാറ്റിവെച്ച ശേഷം മാത്രം ഇവിടെ രേഖപ്പെടുത്തുക.',
+      'ആദ്യം നിങ്ങളുടെ ബാങ്ക് അല്ലെങ്കിൽ UPI ആപ്പിൽ പണം മാറ്റിവെച്ച ശേഷം ഇവിടെ തുക രേഖപ്പെടുത്തുക.',
     cycleRecorded: (net: string, inAmt: string, outAmt: string) =>
       `ഈ മാസം രേഖപ്പെടുത്തിയത്: ${net} (+${inAmt} ചേർത്തു / -${outAmt} പിൻവലിച്ചു)`,
     noCycleActivity:
@@ -1647,7 +1701,7 @@ export const ml: Strings = {
       days: (n: number) => `${n} ദിവസം`,
       withinAllowance: 'ദിവസേന പരിധിക്കുള്ളിൽ',
       thisWeek: 'ഈ സൈക്കിൾ',
-      note: 'ബജറ്റ് സ്ട്രീക്കും നോ-സ്പെൻഡ് ദിവസവും വെവ്വേറെ കണക്കാക്കുന്നു.',
+      note: 'ബജറ്റ് സ്ട്രീക്കും നോ-സ്പെൻഡ് ദിവസവും വെവ്വേറെയാണ്. ചെലവ് രേഖപ്പെടുത്തിയ ദിവസങ്ങളുടെ എണ്ണമാണ് ലോഗിംഗ് സ്ട്രീക്ക് — അത് ബജറ്റിൽ നിന്നതിന്റെ തെളിവല്ല.',
       noSpendDays: 'ചെലവില്ലാത്ത ദിവസങ്ങൾ',
       withinBudget: 'ബജറ്റിൽ നിന്നവ',
       loggingDays: 'തുടർച്ചയായ രേഖപ്പെടുത്തൽ',
@@ -1757,27 +1811,27 @@ export const ml: Strings = {
       streak: 'ബജറ്റ് സ്ട്രീക്ക്',
       streakSub: 'നല്ല ശീലങ്ങൾ വളർത്തൂ',
       reports: 'റിപ്പോർട്ടുകളും എക്സ്പോർട്ടും',
-      reportsSub: 'മാസ റിപ്പോർട്ടും CSV-യും',
-      packs: 'പ്ലാൻ പാക്കുകൾ (M11 പ്രിവ്യൂ)',
+      reportsSub: 'മാസ റിപ്പോർട്ട്, CSV, Excel',
+      packs: 'പ്ലാൻ പാക്കുകൾ',
       packsSub: 'വലിയ പരിപാടികൾക്കുള്ള പ്ലാനർ',
       insights: 'ചെലവ് ഇൻസൈറ്റുകൾ',
-      insightsSub: 'Plus · ട്രയൽ സജീവം',
+      insightsSub: 'ചെലവിലെ മാറ്റങ്ങളും വിഭാഗങ്ങളും',
       forecast: 'ക്യാഷ്-ഫ്ലോ പ്രവചനം',
-      forecastSub: 'Plus · 6 മാസത്തെ പ്രവചനം',
+      forecastSub: '6 മാസത്തെ സമ്പാദ്യ പ്രവചനം',
       subscriptions: 'സബ്സ്ക്രിപ്ഷനുകൾ',
-      subscriptionsSub: 'Plus · ആവർത്തിക്കുന്ന ചെലവുകൾ',
+      subscriptionsSub: 'ആവർത്തിക്കുന്ന ചെലവുകൾ',
       splitBills: 'ബിൽ വിഭജനം',
-      splitBillsSub: 'v1-ൽ ഉൾപ്പെടുത്തിയിട്ടില്ല',
+      splitBillsSub: 'പങ്കിട്ട ചെലവുകൾ',
       receipts: 'ബില്ലുകളും രസീതുകളും',
-      receiptsSub: 'Plus · ഫോട്ടോ സ്റ്റോറേജ് (M13)',
+      receiptsSub: 'ബിൽ ഫോട്ടോകളും വാറന്റിയും',
       scanPay: 'Scan & Pay',
-      scanPaySub: 'Plus · UPI QR (FR-68)',
-      quickAsk: 'Quick Ask ബബിൾ',
-      quickAskSub: 'v2-ൽ വരാനിരിക്കുന്നത്',
+      scanPaySub: 'ബജറ്റ് നോക്കി UPI വഴി അടയ്ക്കൂ',
+      quickAsk: 'Quick Ask',
+      quickAskSub: 'വേഗത്തിലുള്ള വോയിസ് ബട്ടൺ',
       pricing: 'PayPlan Plus',
-      pricingSub: 'പ്ലാനുകളും ബില്ലിംഗ് പ്രിവ്യൂവും (M12)',
+      pricingSub: 'പ്ലാനുകളും അംഗത്വവും',
       settings: 'ക്രമീകരണങ്ങൾ',
-      settingsSub: 'സ്വകാര്യത, ഭാഷ, ലോക്ക്',
+      settingsSub: 'തീം, ലോക്ക്, ഭാഷ, പ്ലാൻ സെറ്റപ്പ്',
       support: 'സഹായവും പിന്തുണയും',
       supportSub: 'ഓഫ്‌ലൈൻ സഹായ വിവരങ്ങൾ',
       debugScreens: 'Debug: എല്ലാ 75 Mint സ്ക്രീനുകളും',
@@ -1890,6 +1944,8 @@ export const ml: Strings = {
         'Android ഹോം സ്ക്രീൻ വിജറ്റ് പിക്കറിൽ നിന്ന് ചേർക്കാം. ആപ്പ് ലോക്കിൽ തുക മറയ്ക്കും.',
       refresh: 'വിജറ്റ് പുതുക്കൂ',
       refreshed: 'വിജറ്റ് വിവരങ്ങൾ പുതുക്കി.',
+      lockedHidden: 'ആപ്പ് ലോക്ക് ഓണായിരിക്കുമ്പോൾ തുക മറയ്ക്കും.',
+      unavailableHidden: 'ഇന്നത്തെ തുക കാണിക്കാൻ സജീവമായ പ്ലാൻ തുറക്കൂ.',
     },
     lockScreen: {
       title: 'ആപ്പ് ലോക്ക്',

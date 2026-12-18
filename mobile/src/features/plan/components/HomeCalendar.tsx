@@ -27,6 +27,17 @@ export function HomeCalendar({ home }: { home: HomeState }) {
     withinBudget: home.spent <= home.spendMonth,
     spends: home.spends,
   });
+  const nextUpcoming = buildCalendarEvents({
+    from: day,
+    to: payDateOfMonth(`${monthAfter(day, 1)}-01`, 31),
+    incomes,
+    fixedCosts: costs,
+  })[0];
+  const nextDateLabel = nextUpcoming
+    ? `${Number(nextUpcoming.date.slice(-2))} ${
+        s.goal.monthsLong[Number(nextUpcoming.date.slice(5, 7)) - 1]
+      }`
+    : null;
   const from = monthAfter(day, offset ?? 0) + '-01';
   const events =
     offset === null
@@ -43,6 +54,20 @@ export function HomeCalendar({ home }: { home: HomeState }) {
       <AppText testID="logging-streak" variant="titleMedium">
         {t.streak(loggingDays)}
       </AppText>
+      {nextUpcoming && nextDateLabel ? (
+        <AppText
+          testID="home-next-event"
+          variant="bodyMedium"
+          color="onSurfaceVariant"
+        >
+          {t.nextUp(
+            nextUpcoming.name,
+            nextDateLabel,
+            formatRupees(nextUpcoming.amountPaise),
+            nextUpcoming.kind === 'payday' ? t.payday : t.bill,
+          )}
+        </AppText>
+      ) : null}
       <Button
         testID="open-calendar"
         label={t.title}
@@ -77,7 +102,15 @@ export function HomeCalendar({ home }: { home: HomeState }) {
           </View>
           {events.length === 0 ? (
             <AppText variant="bodyMedium">{t.empty}</AppText>
-          ) : null}
+          ) : (
+            <AppText
+              testID="calendar-due-note"
+              variant="labelMedium"
+              color="onSurfaceVariant"
+            >
+              {t.dueStatusNote}
+            </AppText>
+          )}
           {events.map(event => (
             <View
               key={

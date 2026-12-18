@@ -12,7 +12,7 @@ import {
   spacing,
 } from '../../../ui';
 import { useGoalCheck, type DatedGoalCheck } from '../hooks/useGoalCheck';
-import { useHome } from '../hooks/useHome';
+import { firstMonthPoolForCycle, useHome } from '../hooks/useHome';
 
 export interface GoalCheckScreenProps {
   onPreview: (check: DatedGoalCheck) => void;
@@ -41,7 +41,10 @@ export function GoalCheckScreen({
   const s = useStrings();
   const t = s.mint.goalCheckScreen;
   const home = useHome();
-  const goalCheck = useGoalCheck(home.rule);
+  const goalCheck = useGoalCheck(
+    home.rule && home.rule.id !== 'zero' ? home.rule : null,
+    firstMonthPoolForCycle(home.accounting, home.goalSchedule),
+  );
 
   const first = goalCheck.checks[0] ?? null;
 

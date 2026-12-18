@@ -3,6 +3,9 @@ package app.payplan.mobile.scanpay
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -150,8 +153,16 @@ class PayPlanScanPayModule(
     }
 
     override fun hasUpiApp(promise: Promise) {
-        val probe = Intent(Intent.ACTION_VIEW, PROBE.toUri())
-        promise.resolve(context.packageManager.queryIntentActivities(probe, 0).isNotEmpty())
+        val probe =
+            Intent(Intent.ACTION_VIEW, PROBE.toUri()).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+        val pm = context.packageManager
+        val found =
+            pm.queryIntentActivities(probe, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty() ||
+                pm.queryIntentActivities(probe, 0).isNotEmpty()
+        promise.resolve(found)
     }
 
     override fun payWithUpiApp(
@@ -165,26 +176,56 @@ class PayPlanScanPayModule(
         }
         UiThreadUtil.runOnUiThread {
             val activity = context.currentActivity
-            if (activity == null || paying != null) {
-                promise.reject(UNAVAILABLE, "a payment is already open")
+            if (activity == null) {
+                promise.reject(UNAVAILABLE, "no screen available for UPI handoff")
                 return@runOnUiThread
             }
-            val pay = Intent(Intent.ACTION_VIEW, uri.toUri())
-            if (context.packageManager.queryIntentActivities(pay, 0).isEmpty()) {
+            // Clear any orphaned promise if the user returned via Home/Recents without a result callback.
+            paying?.resolve(UpiHandOff.STATUS_UNKNOWN)
+            paying = null
+
+            val pay =
+                Intent(Intent.ACTION_VIEW, uri.toUri()).apply {
+                    addCategory(Intent.CATEGORY_DEFAULT)
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                }
+            val pm = context.packageManager
+            val matches =
+                pm.queryIntentActivities(pay, PackageManager.MATCH_DEFAULT_ONLY).ifEmpty {
+                    pm.queryIntentActivities(pay, 0)
+                }
+            if (matches.isEmpty()) {
                 promise.resolve(UpiHandOff.STATUS_NO_APP)
                 return@runOnUiThread
             }
             paying = promise
             try {
-                // The chooser lets the user pick their UPI app; it forwards the app's result.
-                activity.startActivityForResult(Intent.createChooser(pay, chooserTitle), PAY_REQUEST)
+                val launch =
+                    if (matches.size == 1) {
+                        val pkg = matches[0].activityInfo?.packageName
+                        if (!pkg.isNullOrBlank()) Intent(pay).setPackage(pkg) else pay
+                    } else {
+                        Intent.createChooser(pay, chooserTitle)
+                    }
+                activity.startActivityForResult(launch, PAY_REQUEST)
             } catch (_: ActivityNotFoundException) {
-                paying = null
-                promise.resolve(UpiHandOff.STATUS_NO_APP)
+                try {
+                    activity.startActivityForResult(pay, PAY_REQUEST)
+                } catch (_: ActivityNotFoundException) {
+                    paying = null
+                    promise.resolve(UpiHandOff.STATUS_NO_APP)
+                }
             } catch (t: Throwable) {
                 paying = null
                 promise.reject(UNAVAILABLE, t.message ?: "could not open a UPI app", t)
             }
+        }
+    }
+
+    override fun copyText(text: String) {
+        UiThreadUtil.runOnUiThread {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@runOnUiThread
+            cm.setPrimaryClip(ClipData.newPlainText("UPI ID", text))
         }
     }
 

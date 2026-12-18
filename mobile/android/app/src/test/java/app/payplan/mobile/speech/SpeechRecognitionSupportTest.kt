@@ -84,12 +84,20 @@ class SpeechRecognitionSupportTest {
     }
 
     @Test
-    fun `Malayalam selection uses Malayalam alternatives or asks for a retry`() {
-        val candidates = listOf("chaya 30", "ചായ 30 രൂപ")
-        assertEquals("ചായ 30 രൂപ", SpeechRecognitionSupport.chooseTranscript(candidates, "ml"))
-        assertEquals(null, SpeechRecognitionSupport.chooseTranscript(listOf("chaya 30"), "ml"))
-        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(candidates, "en"))
+    fun `Malayalam and Hindi selection prefer native scripts and expose locales`() {
+        val mlCandidates = listOf("chaya 30", "ചായ 30 രൂപ")
+        assertEquals("ചായ 30 രൂപ", SpeechRecognitionSupport.chooseTranscript(mlCandidates, "ml"))
+        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(listOf("chaya 30"), "ml"))
+        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(mlCandidates, "en"))
         assertEquals("ചായ", SpeechRecognitionSupport.chooseTranscript(listOf("ചായ"), "auto-en"))
         assertEquals("ml-IN", SpeechRecognitionSupport.locale("auto-ml").toLanguageTag())
+
+        val hiCandidates = listOf("chai 30", "चाय 30 रुपये")
+        assertEquals("चाय 30 रुपये", SpeechRecognitionSupport.chooseTranscript(hiCandidates, "hi"))
+        assertEquals("hi-IN", SpeechRecognitionSupport.locale("hi").toLanguageTag())
+        assertTrue(SpeechRecognitionSupport.preferStandard("ml"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("hi"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("auto"))
+        assertFalse(SpeechRecognitionSupport.preferStandard("en"))
     }
 }

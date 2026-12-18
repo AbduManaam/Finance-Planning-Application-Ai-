@@ -10,18 +10,22 @@ import {
   useFont,
 } from '../theme';
 import { AppText } from './AppText';
+import { MintIcon, type MintIconName } from './MintKit';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
-  label: string;
+  label?: string;
   /** Shown inside the field before the text, e.g. "₹" or "+91". */
   prefix?: string;
+  /** Optional Mint icon rendered inside the left side of the field. */
+  leftIcon?: MintIconName;
   error?: string | null;
 }
 
-/** A labelled input with an optional prefix and an error line. */
+/** A labelled input with an optional prefix, icon and error line. */
 export function TextField({
   label,
   prefix,
+  leftIcon,
   error,
   ...input
 }: TextFieldProps): React.JSX.Element {
@@ -29,9 +33,11 @@ export function TextField({
   const font = useFont();
   return (
     <View style={styles.wrap}>
-      <AppText variant="labelMedium" color="onSurfaceVariant">
-        {label}
-      </AppText>
+      {label ? (
+        <AppText variant="labelMedium" color="onSurfaceVariant">
+          {label}
+        </AppText>
+      ) : null}
       <View
         style={[
           styles.field,
@@ -41,13 +47,16 @@ export function TextField({
           },
         ]}
       >
+        {leftIcon ? (
+          <MintIcon name={leftIcon} color={colors.outline} size={18} />
+        ) : null}
         {prefix ? (
           <AppText variant="bodyLarge" color="onSurfaceVariant">
             {prefix}
           </AppText>
         ) : null}
         <TextInput
-          accessibilityLabel={label}
+          accessibilityLabel={label ?? input.placeholder}
           placeholderTextColor={colors.outline}
           {...input}
           style={[

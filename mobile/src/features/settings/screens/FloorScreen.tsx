@@ -7,7 +7,6 @@ import {
   Card,
   MintCallout,
   MintHeader,
-  MintStatusBanner,
   Screen,
   TextField,
   paiseToInput,
@@ -75,8 +74,6 @@ export function FloorScreen({
         />
       }
     >
-      <MintStatusBanner status="implemented" />
-
       <Card style={styles.card}>
         <TextField
           testID="floor-input"

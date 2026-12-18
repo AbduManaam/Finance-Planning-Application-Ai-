@@ -8,7 +8,6 @@ import {
   MintHeader,
   MintHero,
   MintRow,
-  MintStatusBanner,
   Screen,
   formatRupees,
 } from '../../../ui';
@@ -79,8 +78,6 @@ export function SubscriptionsScreen({
         ) : undefined
       }
     >
-      <MintStatusBanner status="plus" />
-
       <MintHero
         eyebrow={t.totalLabel}
         amount={`${items.length}`}

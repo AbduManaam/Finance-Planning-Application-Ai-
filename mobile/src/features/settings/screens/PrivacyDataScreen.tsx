@@ -1,14 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useStrings } from '../../../i18n';
-import {
-  Card,
-  MintCallout,
-  MintHeader,
-  MintRow,
-  MintStatusBanner,
-  Screen,
-} from '../../../ui';
+import { Card, MintCallout, MintHeader, MintRow, Screen } from '../../../ui';
 
 export interface PrivacyDataScreenProps {
   onExport?: () => void;
@@ -43,8 +36,6 @@ export function PrivacyDataScreen({
       title={t.title}
       subtitle={t.subtitle}
     >
-      <MintStatusBanner status="implemented" />
-
       <Card style={styles.card}>
         <MintRow label={t.localLabel} detail={t.localDetail} icon="shield" />
         {onExport ? (

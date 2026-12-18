@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { type ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, type ScrollView, StyleSheet, View } from 'react-native';
 import { useLanguage, useStrings } from '../../../i18n';
 import {
   AppText,
@@ -8,13 +8,16 @@ import {
   Chip,
   MintBottomNav,
   MintHeader,
+  MintIcon,
   MintRow,
   Screen,
   Sheet,
   TextField,
   formatRupees,
   parseRupees,
+  radius,
   spacing,
+  useColors,
 } from '../../../ui';
 import { AvailableMoneySheet } from '../components/AvailableMoneySheet';
 import { BucketList } from '../components/BucketList';
@@ -32,6 +35,7 @@ import type { PlanChoice } from '../hooks/useChangePlan';
 import type { SetupItem } from '../hooks/useFinishSetup';
 import { useGoalCheck } from '../hooks/useGoalCheck';
 import {
+  firstMonthPoolForCycle,
   useHome,
   type HomeState,
   type NewSpend,
@@ -166,15 +170,15 @@ export function HomeScreen({
   onState?: (home: HomeState) => void;
 } = {}): React.JSX.Element {
   const s = useStrings();
+  const colors = useColors();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const anchors = useRef({ plan: 0, activity: 0, goals: 0 });
   const plan = usePlan();
   const home = useHome();
+  const displayName = plan.profile?.displayName?.trim() || null;
   const goalCheck = useGoalCheck(
     home.rule && home.rule.id !== 'zero' ? home.rule : null,
-    home.accounting?.mode === 'funded'
-      ? home.accounting.affordableGoalCommitment
-      : undefined,
+    firstMonthPoolForCycle(home.accounting, home.goalSchedule),
   );
   const [adding, setAdding] = useState(false);
   // What was heard; a new one opens a fresh, filled-in sheet (FR-26).
@@ -191,6 +195,7 @@ export function HomeScreen({
   const [cancelNote, setCancelNote] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const { reload, loadGoalRoadmap } = home;
   const roadmapOpen = roadmapIndex !== null;
   useEffect(() => {
@@ -236,16 +241,19 @@ export function HomeScreen({
   if (plan.error && !(plan.error.kind === 'shortfall' && shortfallCovered)) {
     const gap = plan.error.kind === 'shortfall' ? plan.error.shortfall : 0;
     return (
-      <Screen testID="home">
-        {onSettings ? (
-          <Button
-            testID="open-settings"
-            variant="text"
-            label={`⚙ ${s.home.settings}`}
-            onPress={onSettings}
-            style={styles.settings}
+      <Screen
+        testID="home"
+        header={
+          <MintHeader
+            brand
+            title={s.appName}
+            onSettings={onSettings}
+            onProfile={() => setProfileOpen(true)}
+            settingsLabel={s.home.settings}
+            profileLabel={s.home.profile}
           />
-        ) : null}
+        }
+      >
         <PlanProblem error={plan.error} />
         {gap > 0 ? (
           <Card testID="home-shortfall" style={styles.setup}>
@@ -304,6 +312,15 @@ export function HomeScreen({
             onPress={onEditIncome}
           />
         ) : null}
+        <ProfileSheet
+          visible={profileOpen}
+          displayName={displayName}
+          ageBand={plan.profile?.ageBand ?? null}
+          occupation={plan.profile?.occupation ?? null}
+          onSaveName={plan.saveDisplayName}
+          onOpenSettings={onSettings}
+          onClose={() => setProfileOpen(false)}
+        />
       </Screen>
     );
   }
@@ -312,10 +329,29 @@ export function HomeScreen({
   }
   if (home.failed || home.rule === null) {
     return (
-      <Screen testID="home">
+      <Screen
+        testID="home"
+        header={
+          <MintHeader
+            brand
+            title={s.appName}
+            onNotifications={onNotifications}
+            onSettings={onSettings}
+            onMore={onMore}
+            settingsLabel={s.home.settings}
+            moreLabel={s.mint.moreTools.title}
+          />
+        }
+      >
         <AppText variant="bodyLarge" color="error">
           {s.home.failed}
         </AppText>
+        <Button
+          testID="home-retry"
+          variant="secondary"
+          label={s.home.retry}
+          onPress={home.reload}
+        />
       </Screen>
     );
   }
@@ -343,7 +379,12 @@ export function HomeScreen({
           brand
           title={s.appName}
           onNotifications={onNotifications}
+          onSettings={onSettings}
+          onProfile={() => setProfileOpen(true)}
           onMore={onMore}
+          settingsLabel={s.home.settings}
+          profileLabel={s.home.profile}
+          moreLabel={s.mint.moreTools.title}
         />
       }
       footer={
@@ -351,10 +392,12 @@ export function HomeScreen({
           active="home"
           onHome={() => jumpTo(0)}
           onPlan={onNavPlan ?? (() => jumpTo(anchors.current.plan))}
+          onScanPay={onScanPay}
+          scanPayLabel={s.scanPay.open}
           onAsk={onAsk}
           onGoals={
             onNavGoals ??
-            (home.goalDates.length
+            (home.goalDates?.length
               ? () => jumpTo(anchors.current.goals)
               : onEditGoal)
           }
@@ -373,29 +416,36 @@ export function HomeScreen({
         />
       }
     >
-      {onSettings ? (
-        <View style={styles.brandRow}>
-          <View />
-          <Button
-            testID="open-settings"
-            variant="text"
-            label={s.home.settings}
-            onPress={onSettings}
-            style={styles.settings}
-          />
-        </View>
-      ) : null}
       <View style={styles.intro}>
         <AppText
           variant="headlineMedium"
           accessibilityRole="header"
           style={styles.greeting}
         >
-          {s.home.hello}
+          {displayName ? s.home.helloName(displayName) : s.home.hello}
         </AppText>
         <AppText variant="bodyMedium" color="onSurfaceVariant">
           {dates} · {ruleName(s, home.rule)}
         </AppText>
+        {!displayName ? (
+          <Pressable
+            testID="home-ask-name"
+            accessibilityRole="button"
+            onPress={() => setProfileOpen(true)}
+            style={[
+              styles.namePrompt,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.surfaceVariant,
+              },
+            ]}
+          >
+            <MintIcon name="user" color={colors.primary} size={14} />
+            <AppText variant="labelMedium" color="primary">
+              {s.home.askNamePrompt}
+            </AppText>
+          </Pressable>
+        ) : null}
       </View>
       {shortfallGap > 0 ? (
         <Card testID="home-shortfall-banner" style={styles.setup}>
@@ -456,6 +506,13 @@ export function HomeScreen({
             onPress: onAsk,
           },
         ]}
+      />
+      <VoiceEntry
+        speech={speech}
+        onDraft={spend => {
+          setHeard(h => ({ n: (h?.n ?? 0) + 1, spend }));
+          setAdding(true);
+        }}
       />
       {last ? (
         <Card style={styles.card}>
@@ -530,13 +587,44 @@ export function HomeScreen({
         buckets={home.buckets}
         rule={home.rule.id === 'zero' ? undefined : home.rule}
       />
-      <VoiceEntry
-        speech={speech}
-        onDraft={spend => {
-          setHeard(h => ({ n: (h?.n ?? 0) + 1, spend }));
-          setAdding(true);
-        }}
-      />
+      {home.goalDates?.length ? (
+        <View
+          style={styles.card}
+          onLayout={e => {
+            anchors.current.goals = e.nativeEvent.layout.y;
+          }}
+        >
+          <GoalDates
+            goals={plan.goals.map(g => ({
+              id: g.id,
+              name: g.name,
+              targetPaise: g.targetPaise,
+              savedPaise: g.savedPaise,
+            }))}
+            dates={home.goalDates ?? []}
+            perMonth={home.goalsPerMonth}
+            onSelectGoal={index => setRoadmapIndex(index)}
+          />
+          <GoalCheckCard
+            checks={goalCheck.checks}
+            dailyFloor={goalCheck.dailyFloor}
+            keptIds={goalCheck.keptIds}
+            onKeep={goalCheck.keep}
+            onApplyRule={
+              onChangeTo
+                ? (suggested, suggestedName) =>
+                    onChangeTo({
+                      rule: suggested,
+                      name: suggestedName,
+                      splitJson: JSON.stringify(suggested),
+                    })
+                : undefined
+            }
+            onEditCustom={onCustom}
+            onEditGoal={onEditGoal}
+          />
+        </View>
+      ) : null}
       {onFinish && setup.length > 0 ? (
         <Card testID="finish-setup" style={styles.setup}>
           <AppText variant="titleMedium" accessibilityRole="header">
@@ -644,13 +732,13 @@ export function HomeScreen({
         </Card>
       ) : null}
       <View style={styles.tools}>
-        {onScanPay ? (
+        {home.expectedSalary > 0 ? (
           <Button
-            testID="open-scan-pay"
+            testID="adjust-salary"
             style={styles.tool}
             variant="secondary"
-            label={s.scanPay.open}
-            onPress={onScanPay}
+            label={s.home.adjustSalary}
+            onPress={() => setSalaryMode('adjust')}
           />
         ) : null}
         {onReceipts ? (
@@ -673,42 +761,32 @@ export function HomeScreen({
         ) : null}
       </View>
       <View
+        style={styles.card}
         onLayout={e => {
           anchors.current.activity = e.nativeEvent.layout.y;
         }}
       >
-        <AppText variant="titleMedium" accessibilityRole="header">
-          {s.home.recent}
-        </AppText>
+        {home.spends.map(sp => (
+          <SpendRow
+            key={sp.id}
+            spend={sp}
+            dateLabel={dayLabel(sp.spentOn)}
+            onOpen={onOpenSpend ? () => onOpenSpend(sp) : undefined}
+            onRemove={home.remove}
+            onAttachReceipt={
+              onReceipts
+                ? () =>
+                    onReceipts({
+                      spendId: sp.id,
+                      prefillTitle: sp.note ?? sp.category ?? sp.bucketName,
+                      prefillAmountPaise: sp.amountPaise,
+                      prefillCategory: sp.category,
+                    })
+                : undefined
+            }
+          />
+        ))}
       </View>
-      {home.spends.length === 0 ? (
-        <AppText variant="bodyMedium" color="onSurfaceVariant">
-          {s.home.noSpends}
-        </AppText>
-      ) : (
-        <View style={styles.card}>
-          {home.spends.map(sp => (
-            <SpendRow
-              key={sp.id}
-              spend={sp}
-              dateLabel={dayLabel(sp.spentOn)}
-              onOpen={onOpenSpend ? () => onOpenSpend(sp) : undefined}
-              onRemove={home.remove}
-              onAttachReceipt={
-                onReceipts
-                  ? () =>
-                      onReceipts({
-                        spendId: sp.id,
-                        prefillTitle: sp.note ?? sp.category ?? sp.bucketName,
-                        prefillAmountPaise: sp.amountPaise,
-                        prefillCategory: sp.category,
-                      })
-                  : undefined
-              }
-            />
-          ))}
-        </View>
-      )}
       {plan.scheduled ? (
         <Card testID="scheduled-change" style={styles.setup}>
           <AppText variant="titleMedium">{s.change.scheduledTitle}</AppText>
@@ -755,60 +833,6 @@ export function HomeScreen({
         >
           {cancelNote}
         </AppText>
-      ) : null}
-      {home.expectedSalary > 0 ? (
-        <Button
-          testID="adjust-salary"
-          variant="secondary"
-          label={s.home.adjustSalary}
-          onPress={() => setSalaryMode('adjust')}
-        />
-      ) : null}
-      {onChangePlan ? (
-        <Button
-          testID="change-plan-open"
-          variant="secondary"
-          label={s.change.openChange}
-          onPress={onChangePlan}
-        />
-      ) : null}
-      {home.goalDates.length > 0 ? (
-        <View
-          style={styles.card}
-          onLayout={e => {
-            anchors.current.goals = e.nativeEvent.layout.y;
-          }}
-        >
-          <GoalDates
-            goals={plan.goals.map(g => ({
-              id: g.id,
-              name: g.name,
-              targetPaise: g.targetPaise,
-              savedPaise: g.savedPaise,
-            }))}
-            dates={home.goalDates}
-            perMonth={home.goalsPerMonth}
-            onSelectGoal={index => setRoadmapIndex(index)}
-          />
-          <GoalCheckCard
-            checks={goalCheck.checks}
-            dailyFloor={goalCheck.dailyFloor}
-            keptIds={goalCheck.keptIds}
-            onKeep={goalCheck.keep}
-            onApplyRule={
-              onChangeTo
-                ? (suggested, suggestedName) =>
-                    onChangeTo({
-                      rule: suggested,
-                      name: suggestedName,
-                      splitJson: JSON.stringify(suggested),
-                    })
-                : undefined
-            }
-            onEditCustom={onCustom}
-            onEditGoal={onEditGoal}
-          />
-        </View>
       ) : null}
       {plan.history.length > 1 ? (
         <>
@@ -921,6 +945,15 @@ export function HomeScreen({
         isFundedMode={home.accounting?.mode === 'funded'}
         investCounts={INVEST_COUNTS}
         onClose={() => setRoadmapIndex(null)}
+      />
+      <ProfileSheet
+        visible={profileOpen}
+        displayName={displayName}
+        ageBand={plan.profile?.ageBand ?? null}
+        occupation={plan.profile?.occupation ?? null}
+        onSaveName={plan.saveDisplayName}
+        onOpenSettings={onSettings}
+        onClose={() => setProfileOpen(false)}
       />
     </Screen>
   );
@@ -1230,6 +1263,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.5,
   },
+  namePrompt: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    marginTop: spacing.xs,
+  },
+  profileMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tool: { flexGrow: 1, flexBasis: 145 },
   card: { gap: spacing.sm },
@@ -1256,6 +1308,113 @@ const styles = StyleSheet.create({
   settings: { alignSelf: 'flex-end', minHeight: 32 },
 });
 
+function ProfileSheet({
+  visible,
+  displayName,
+  ageBand,
+  occupation,
+  onSaveName,
+  onOpenSettings,
+  onClose,
+}: {
+  visible: boolean;
+  displayName: string | null;
+  ageBand: string | null;
+  occupation: string | null;
+  onSaveName: (name: string | null) => Promise<boolean>;
+  onOpenSettings?: () => void;
+  onClose: () => void;
+}): React.JSX.Element {
+  const s = useStrings();
+  const [name, setName] = useState(displayName ?? '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setName(displayName ?? '');
+    }
+  }, [visible, displayName]);
+
+  const ageLabel =
+    ageBand && ageBand in s.age.bands
+      ? s.age.bands[ageBand as keyof typeof s.age.bands]
+      : s.home.notSet;
+  const occupationLabel =
+    occupation && occupation in s.occupation.options
+      ? s.occupation.options[occupation as keyof typeof s.occupation.options]
+      : s.home.notSet;
+
+  const save = async () => {
+    if (saving) {
+      return;
+    }
+    setSaving(true);
+    try {
+      const ok = await onSaveName(name.trim() || null);
+      if (ok) {
+        onClose();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      title={s.home.profileTitle}
+      onClose={onClose}
+      footer={
+        <View style={styles.actions}>
+          {onOpenSettings ? (
+            <Button
+              testID="profile-open-settings"
+              variant="secondary"
+              label={s.home.settings}
+              onPress={() => {
+                onClose();
+                onOpenSettings();
+              }}
+            />
+          ) : null}
+          <Button
+            testID="profile-name-save"
+            label={s.home.saveName}
+            disabled={saving}
+            onPress={save}
+          />
+        </View>
+      }
+    >
+      <TextField
+        testID="profile-name-input"
+        label={s.home.nameLabel}
+        placeholder={s.home.namePlaceholder}
+        value={name}
+        onChangeText={setName}
+        maxLength={60}
+        autoCapitalize="words"
+        returnKeyType="done"
+        onSubmitEditing={save}
+      />
+      <Card style={styles.card}>
+        <View style={styles.profileMeta}>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.home.ageLabel}
+          </AppText>
+          <AppText variant="labelLarge">{ageLabel}</AppText>
+        </View>
+        <View style={styles.profileMeta}>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.home.occupationLabel}
+          </AppText>
+          <AppText variant="labelLarge">{occupationLabel}</AppText>
+        </View>
+      </Card>
+    </Sheet>
+  );
+}
+
 // Keep partial speech updates local instead of rerendering Home and its ledger.
 function VoiceEntry({
   speech,
@@ -1277,7 +1436,11 @@ function VoiceEntry({
         disabled={voice.listening}
         onPress={async () => {
           const spend = await voice.listen(
-            language === 'ml' ? 'auto-ml' : 'auto-en',
+            language === 'ml'
+              ? 'auto-ml'
+              : language === 'hi'
+              ? 'auto-hi'
+              : 'auto-en',
           );
           if (spend !== null) {
             onDraft(spend);
@@ -1308,6 +1471,8 @@ function VoiceEntry({
           visible
           hint={s.home.voiceExample}
           partial={voice.partial}
+          voiceLanguage={voice.voiceLanguage}
+          onVoiceLanguage={voice.switchVoiceLanguage}
           onStop={voice.stop}
           onCancel={voice.cancel}
         />

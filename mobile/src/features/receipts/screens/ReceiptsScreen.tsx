@@ -162,7 +162,8 @@ export function ReceiptsScreen({
       ) : null}
       <TextField
         testID="receipt-search"
-        label={s.receipts.searchPlaceholder}
+        leftIcon="search"
+        placeholder={s.receipts.searchPlaceholder}
         value={receipts.query}
         onChangeText={receipts.setQuery}
       />

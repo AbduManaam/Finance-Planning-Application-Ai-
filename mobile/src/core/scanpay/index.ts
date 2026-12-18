@@ -18,6 +18,8 @@ export interface ScanPayDevice {
   pay(link: string, chooserTitle: string): Promise<UpiOutcome>;
   /** Opens Android app settings so the user can turn camera access on. */
   openSettings(): Promise<void>;
+  /** Copies a UPI ID to the device clipboard when a direct hand-off is blocked. */
+  copyText?(text: string): void;
 }
 
 export type UpiOutcome =
@@ -100,5 +102,8 @@ export const scanPayDevice: ScanPayDevice = {
   },
   openSettings: async () => {
     await Linking.openSettings();
+  },
+  copyText: text => {
+    NativePayPlanScanPay?.copyText?.(text);
   },
 };

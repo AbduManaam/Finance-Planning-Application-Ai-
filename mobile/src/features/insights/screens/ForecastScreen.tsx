@@ -6,11 +6,9 @@ import {
   Card,
   MintBarChart,
   MintBottomNav,
-  MintCallout,
   MintHeader,
   MintHero,
   MintRow,
-  MintStatusBanner,
   Screen,
   formatRupees,
   spacing,
@@ -87,14 +85,14 @@ export function ForecastScreen({
         ) : undefined
       }
     >
-      <MintStatusBanner status="plus" />
-
       <MintHero
         eyebrow={t.projectedTitle}
-        amount={formatRupees(
-          lastPoint ? lastPoint.projectedSavings : planContext.goalsPerMonth,
-        )}
-        subtitle={lastPoint?.month}
+        amount={lastPoint ? formatRupees(lastPoint.projectedSavings) : '—'}
+        subtitle={
+          forecast.length > 0 && lastPoint
+            ? `${forecast[0].month} – ${lastPoint.month}`
+            : undefined
+        }
       />
 
       {forecast.length > 0 ? (
@@ -116,8 +114,6 @@ export function ForecastScreen({
           ))}
         </Card>
       ) : null}
-
-      <MintCallout>{t.callout}</MintCallout>
 
       <View style={styles.actions}>
         {onCalendar ? (

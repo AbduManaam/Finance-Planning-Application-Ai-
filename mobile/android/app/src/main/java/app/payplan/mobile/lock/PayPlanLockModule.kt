@@ -6,6 +6,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import app.payplan.mobile.MainActivity
 import app.payplan.mobile.specs.NativePayPlanLockSpec
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -38,6 +39,29 @@ class PayPlanLockModule(
         BiometricManager.from(context).canAuthenticate(ALLOWED) == BiometricManager.BIOMETRIC_SUCCESS
 
     override fun isLocked(): Boolean = AppLock.locked.value
+
+    override fun isPrivacyScreenEnabled(): Boolean = MainActivity.isPrivacyScreenEnabled(context)
+
+    override fun setPrivacyScreen(enabled: Boolean) {
+        MainActivity.setPrivacyScreen(context, enabled)
+    }
+
+    override fun getThemeMode(): String =
+        context
+            .getSharedPreferences(PREFS_APPEARANCE, android.content.Context.MODE_PRIVATE)
+            .getString(KEY_THEME_MODE, "system") ?: "system"
+
+    override fun setThemeMode(mode: String) {
+        val clean = when (mode) {
+            "light", "dark" -> mode
+            else -> "system"
+        }
+        context
+            .getSharedPreferences(PREFS_APPEARANCE, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_THEME_MODE, clean)
+            .apply()
+    }
 
     override fun authenticate(
         title: String,
@@ -82,5 +106,7 @@ class PayPlanLockModule(
 
     private companion object {
         const val ALLOWED = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+        const val PREFS_APPEARANCE = "payplan_appearance"
+        const val KEY_THEME_MODE = "theme_mode"
     }
 }

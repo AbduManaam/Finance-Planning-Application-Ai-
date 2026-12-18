@@ -46,6 +46,8 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "0") val planPerSource: Boolean = false,
     /** v10: the app's text font, one of `Profile.FONTS`; "system" is the phone's own font. */
     @ColumnInfo(defaultValue = "system") val font: String = "system",
+    /** v19: optional display name for Home greeting & Profile sheet. */
+    @ColumnInfo(defaultValue = "NULL") val displayName: String? = null,
 ) {
     companion object {
         const val SINGLE_ROW_ID = 1
@@ -86,6 +88,7 @@ interface ProfileDao {
  * v16: `receipts` (bill & receipt photo metadata, FR-106, M13).
  * v17: `goal_contributions` ledger and `month_reviews.rolloverConfirmed` (authoritative goal savings ledger).
  * v18: `balance_snapshots`, `snapshot_bill_items`, cycle state & spend/ledger snapshot reconciliation (ADR-0011).
+ * v19: `profile.displayName`, optional user-facing name shown on Home & Profile sheet.
  */
 @Database(
     entities = [
@@ -110,7 +113,7 @@ interface ProfileDao {
         ScanPaymentEntity::class,
         ReceiptEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -127,6 +130,7 @@ interface ProfileDao {
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
+        AutoMigration(from = 18, to = 19),
     ],
 )
 abstract class PayPlanDatabase : RoomDatabase() {

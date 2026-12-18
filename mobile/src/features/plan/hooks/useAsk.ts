@@ -10,10 +10,11 @@ import { chipsFor, STARTERS, type Chip } from '../../../domain/ask/chips';
 import { route, type Question } from '../../../domain/ask/router';
 import { isoDay } from '../../../domain/cycle';
 import type { Rule } from '../../../domain/plan';
-import { useHome } from './useHome';
+import { detectTextLanguage } from '../../../domain/spokenSpend';
+import { firstMonthPoolForCycle, useHome } from './useHome';
 import { useMonthEnd } from './useMonthEnd';
 import { usePlan } from './usePlan';
-import { useSpeechCapture } from './useSpeechCapture';
+import { useSpeechCapture, type VoiceLanguageChoice } from './useSpeechCapture';
 
 export type { Answer, GoalShift } from '../../../domain/ask/answer';
 export type { Chip } from '../../../domain/ask/chips';
@@ -24,7 +25,13 @@ export type { Speech } from '../../../core/speech';
 export type AskMessage =
   | { id: number; from: 'user'; text: string }
   | { id: number; from: 'user-question'; question: Question }
-  | { id: number; from: 'payplan'; answer: Answer; chips: Chip[] }
+  | {
+      id: number;
+      from: 'payplan';
+      answer: Answer;
+      chips: Chip[];
+      replyLanguage?: Language;
+    }
   | { id: number; from: 'payplan-note'; note: Note };
 
 /** What a Wait or Buy anyway tap says back. */
@@ -50,6 +57,8 @@ export interface AskState {
   listening: boolean;
   partial: string;
   voiceProblem: SpeechProblem | null;
+  voiceLanguage: VoiceLanguageChoice;
+  switchVoiceLanguage(next: VoiceLanguageChoice): void;
   /** Listens once and asks what was heard; the reply is then read aloud. */
   listen(language: Language): Promise<void>;
   stopListening(): void;
@@ -119,7 +128,7 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
     return () => {
       live = false;
     };
-  }, [store, math, runningMonth]);
+  }, [store, math, runningMonth, plan.costs]);
 
   const setPersona = useCallback(
     async (p: Persona) => {
@@ -142,12 +151,15 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
   const loading = home.loading || month.loading || extra === null;
 
   const reply = useCallback(
-    async (q: Question) => {
+    async (q: Question, replyLanguage?: Language) => {
       setBusy(true);
       try {
         const ended = month.ended;
+        const canComputeWithZeroBase =
+          plan.error?.kind === 'shortfall' &&
+          Boolean(home.cycle?.coverShortfallFromSavings);
         const a: Answer =
-          home.failed || plan.base === null
+          home.failed || (plan.base === null && !canComputeWithZeroBase)
             ? { kind: 'failed' }
             : await answer(q, {
                 math: plan.math,
@@ -161,10 +173,11 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
                 goals: plan.goals,
                 goalDates: home.goalDates,
                 goalsPerMonth: home.goalsPerMonth,
+                goalSchedule: home.goalSchedule?.schedule ?? null,
                 nextPayDay: home.nextPayDay,
                 fixedCosts: extra?.fixedCosts ?? [],
-                toPlan: plan.base.toPlan,
-                monthlyFixed: plan.base.monthlyFixed,
+                toPlan: plan.base?.toPlan ?? 0,
+                monthlyFixed: plan.base?.monthlyFixed ?? home.monthlyFixed ?? 0,
                 rule:
                   home.rule === null || home.rule.id === 'zero'
                     ? null
@@ -190,8 +203,17 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
                   home.accounting?.binding === 'funded'
                     ? home.accounting.fundedCapacity
                     : null,
+                firstMonthPool: firstMonthPoolForCycle(
+                  home.accounting,
+                  home.goalSchedule,
+                ),
               });
-        return push({ from: 'payplan', answer: a, chips: chipsFor(a, q) });
+        return push({
+          from: 'payplan',
+          answer: a,
+          chips: chipsFor(a, q),
+          ...(replyLanguage ? { replyLanguage } : {}),
+        });
       } finally {
         setBusy(false);
       }
@@ -200,16 +222,25 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
   );
 
   const ask = useCallback(
-    async (text: string) => {
+    async (text: string, replyLanguage?: Language) => {
       if (text.trim() === '' || loading) {
         return null;
       }
-      push({ from: 'user', text: text.trim() });
+      const trimmed = text.trim();
+      const detected =
+        replyLanguage ??
+        (/[\u0D00-\u0D7F]/.test(trimmed)
+          ? 'ml'
+          : /[\u0900-\u097F]/.test(trimmed)
+          ? 'hi'
+          : undefined);
+      push({ from: 'user', text: trimmed });
       return reply(
         route(
-          text,
+          trimmed,
           plan.goals.map(g => g.name),
         ),
+        detected,
       );
     },
     [loading, push, reply, plan.goals],
@@ -232,9 +263,19 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
         return;
       }
       speech.stopSpeaking();
-      const heard = await cap.capture(language);
+      const autoLang =
+        language === 'ml'
+          ? 'auto-ml'
+          : language === 'hi'
+          ? 'auto-hi'
+          : 'auto-en';
+      const heard = await cap.capture(autoLang);
       if (heard !== null && heard.trim() !== '') {
-        const id = await ask(heard);
+        const spokenLang =
+          cap.voiceLanguage !== 'auto'
+            ? cap.voiceLanguage
+            : detectTextLanguage(heard);
+        const id = await ask(heard, spokenLang);
         setSpeakReply(id ?? null);
       }
     },
@@ -289,6 +330,8 @@ export function useAsk(speech: Speech = phoneSpeech): AskState {
     listening: cap.listening,
     partial: cap.partial,
     voiceProblem: cap.problem,
+    voiceLanguage: cap.voiceLanguage,
+    switchVoiceLanguage: cap.switchVoiceLanguage,
     listen,
     stopListening: cap.stop,
     cancelListening: cap.cancel,

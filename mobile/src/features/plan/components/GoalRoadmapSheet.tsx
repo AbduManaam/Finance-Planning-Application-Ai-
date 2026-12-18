@@ -52,7 +52,6 @@ export function GoalRoadmapSheet({
   loading,
   failed,
   schedule,
-  fullFirstCycleAssumed,
   isFundedMode = false,
   investCounts,
   onClose,
@@ -124,14 +123,6 @@ export function GoalRoadmapSheet({
         </View>
       ) : null}
 
-      <AppText
-        testID="roadmap-projected-note"
-        variant="bodyMedium"
-        color="onSurfaceVariant"
-      >
-        {s.goalRoadmap.projectedBadge}
-      </AppText>
-
       {fullGoal ? (
         <View style={styles.moreWrap}>
           <Button
@@ -144,14 +135,12 @@ export function GoalRoadmapSheet({
         </View>
       ) : null}
 
-      <AppText testID="roadmap-priority-note" variant="bodyMedium">
-        {safeIndex === 0
-          ? s.goalRoadmap.priorityFirst
-          : s.goalRoadmap.priorityOrder(safeIndex + 1, higherPriorityNames)}
-      </AppText>
-
       <Card testID="roadmap-assumptions" style={styles.card}>
-        <AppText variant="labelLarge">{s.goalRoadmap.assumptionsTitle}</AppText>
+        <AppText testID="roadmap-priority-note" variant="bodyMedium">
+          {safeIndex === 0
+            ? s.goalRoadmap.priorityFirst
+            : s.goalRoadmap.priorityOrder(safeIndex + 1, higherPriorityNames)}
+        </AppText>
         {schedule.length > 1 ? (
           <AppText variant="bodyMedium" color="onSurfaceVariant">
             {s.goalRoadmap.assumptionVaryingRate(
@@ -169,20 +158,15 @@ export function GoalRoadmapSheet({
             ? s.goalRoadmap.assumptionInvestCounts
             : s.goalRoadmap.assumptionSaveOnly}
         </AppText>
-        <AppText variant="bodyMedium" color="onSurfaceVariant">
-          {fullFirstCycleAssumed
-            ? s.goalRoadmap.assumptionFirstCycleFull
-            : isFundedMode &&
-              schedule.length > 0 &&
-              schedule[0].amount !== schedule[1]?.amount
-            ? s.goalRoadmap.assumptionFirstCycleFunded(
-                formatRupees(schedule[0].amount),
-              )
-            : s.goalRoadmap.assumptionCycleAdjusted}
-        </AppText>
-        <AppText variant="bodyMedium" color="onSurfaceVariant">
-          {s.goalRoadmap.assumptionTargetRule}
-        </AppText>
+        {isFundedMode &&
+        schedule.length > 0 &&
+        schedule[0].amount !== schedule[1]?.amount ? (
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.goalRoadmap.assumptionFirstCycleFunded(
+              formatRupees(schedule[0].amount),
+            )}
+          </AppText>
+        ) : null}
       </Card>
 
       {loading ? (
@@ -232,9 +216,6 @@ export function GoalRoadmapSheet({
                     {s.goalRoadmap.monthPool(formatRupees(m.pool))}
                   </AppText>
                 </View>
-                <AppText variant="bodyMedium" color="onSurfaceVariant">
-                  {s.goalRoadmap.opening(formatRupees(alloc.openingSaved))}
-                </AppText>
                 <AppText
                   testID={`roadmap-contrib-${m.month}`}
                   variant="bodyMedium"
@@ -244,12 +225,9 @@ export function GoalRoadmapSheet({
                 >
                   {filledEarlier
                     ? s.goalRoadmap.filledHigher
-                    : s.goalRoadmap.contribution(
+                    : `${s.goalRoadmap.contribution(
                         formatRupees(alloc.plannedContribution),
-                      )}
-                </AppText>
-                <AppText variant="bodyMedium">
-                  {s.goalRoadmap.closing(formatRupees(alloc.projectedClosing))}
+                      )} → ${formatRupees(alloc.projectedClosing)}`}
                 </AppText>
                 <AppText variant="bodyMedium" color="onSurfaceVariant">
                   {s.goalRoadmap.remaining(formatRupees(alloc.remaining))}

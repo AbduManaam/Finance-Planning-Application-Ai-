@@ -211,6 +211,7 @@ export interface AskContext {
   goals: Goal[];
   goalDates: GoalDate[];
   goalsPerMonth: number;
+  goalSchedule?: { from: string; amount: number }[] | null;
   /** "YYYY-MM-DD" the next month starts. */
   nextPayDay: string | null;
   fixedCosts: FixedCost[];
@@ -229,6 +230,7 @@ export interface AskContext {
   lastMonth: LastMonth | null;
   lastMonthSpends: Spend[];
   fundedCapPaise?: number | null;
+  firstMonthPool?: number;
 }
 
 export async function answer(q: Question, c: AskContext): Promise<Answer> {
@@ -351,10 +353,25 @@ async function afford(q: Question, c: AskContext): Promise<Answer | null> {
       const open = c.goals.filter(g => g.savedPaise < g.targetPaise);
       if (open.length > 0) {
         const now = monthAfter(c.today, 0);
+        const month0Varying =
+          c.goalSchedule &&
+          c.goalSchedule.length > 0 &&
+          c.goalSchedule[0].from === now &&
+          (c.goalSchedule[0].amount !== c.goalsPerMonth ||
+            (c.goalSchedule[1] !== undefined &&
+              c.goalSchedule[1].amount !== c.goalsPerMonth));
         const schedule =
           f.schedule[0].from === now
             ? f.schedule
-            : [{ from: now, amount: c.goalsPerMonth }, ...f.schedule];
+            : [
+                {
+                  from: now,
+                  amount: month0Varying
+                    ? c.goalSchedule![0].amount
+                    : c.goalsPerMonth,
+                },
+                ...f.schedule,
+              ];
         const after = await c.math.simulateGoals(now, schedule, c.goals);
         if (after === null) {
           return null;

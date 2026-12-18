@@ -41,15 +41,11 @@ export function MoreToolsScreen({
   onCalendar,
   onStreak,
   onReports,
-  onPacks,
   onInsights,
   onForecast,
   onSubscriptions,
-  onSplitBills,
   onReceipts,
   onScanPay,
-  onQuickAsk,
-  onPricing,
   onSettings,
   onSupport,
   onDebugScreens,
@@ -82,6 +78,8 @@ export function MoreToolsScreen({
             active="home"
             onHome={onNavHome}
             onPlan={onNavPlan}
+            onScanPay={onScanPay}
+            scanPayLabel={s.scanPay.open}
             onAsk={onNavAsk}
             onGoals={onNavGoals}
             labels={{
@@ -130,20 +128,10 @@ export function MoreToolsScreen({
           onPress={onReports}
         />
         <MintRow
-          testID="more-packs"
-          label={t.packs}
-          detail={t.packsSub}
-          icon="pack"
-          pill="M11"
-          pillTone="warn"
-          onPress={onPacks}
-        />
-        <MintRow
           testID="more-insights"
           label={t.insights}
           detail={t.insightsSub}
           icon="chart"
-          pill="Plus"
           onPress={onInsights}
         />
         <MintRow
@@ -151,7 +139,6 @@ export function MoreToolsScreen({
           label={t.forecast}
           detail={t.forecastSub}
           icon="chart"
-          pill="Plus"
           onPress={onForecast}
         />
         <MintRow
@@ -159,7 +146,6 @@ export function MoreToolsScreen({
           label={t.subscriptions}
           detail={t.subscriptionsSub}
           icon="calendar"
-          pill="Plus"
           onPress={onSubscriptions}
         />
         <MintRow
@@ -167,7 +153,6 @@ export function MoreToolsScreen({
           label={t.receipts}
           detail={t.receiptsSub}
           icon="list"
-          pill="Plus"
           onPress={onReceipts}
         />
         <MintRow
@@ -175,35 +160,7 @@ export function MoreToolsScreen({
           label={t.scanPay}
           detail={t.scanPaySub}
           icon="qr"
-          pill="Plus"
           onPress={onScanPay}
-        />
-        <MintRow
-          testID="more-split-bills"
-          label={t.splitBills}
-          detail={t.splitBillsSub}
-          icon="wallet"
-          pill="V1 off"
-          pillTone="danger"
-          onPress={onSplitBills}
-        />
-        <MintRow
-          testID="more-quick-ask"
-          label={t.quickAsk}
-          detail={t.quickAskSub}
-          icon="mic"
-          pill="V2"
-          pillTone="warn"
-          onPress={onQuickAsk}
-        />
-        <MintRow
-          testID="more-pricing"
-          label={t.pricing}
-          detail={t.pricingSub}
-          icon="shield"
-          pill="M12"
-          pillTone="warn"
-          onPress={onPricing}
           divider={false}
         />
       </Card>

@@ -16,6 +16,7 @@ import {
   spacing,
 } from '../../../ui';
 import { useDailyMint } from '../hooks/useDailyMint';
+import { firstMonthPoolForCycle } from '../hooks/useHome';
 
 export interface GoalsOverviewScreenProps {
   onOpenGoal: (goalId: number) => void;
@@ -26,6 +27,7 @@ export interface GoalsOverviewScreenProps {
   onMore?: () => void;
   onNavHome?: () => void;
   onNavPlan?: () => void;
+  onScanPay?: () => void;
   onNavAsk?: () => void;
 }
 
@@ -39,6 +41,7 @@ export function GoalsOverviewScreen({
   onMore,
   onNavHome,
   onNavPlan,
+  onScanPay,
   onNavAsk,
 }: GoalsOverviewScreenProps): React.JSX.Element {
   const s = useStrings();
@@ -46,6 +49,9 @@ export function GoalsOverviewScreen({
   const { plan, home } = useDailyMint();
 
   const primaryGoal = plan.goals[0] ?? null;
+  const activePool =
+    firstMonthPoolForCycle(home.accounting, home.goalSchedule) ??
+    home.goalsPerMonth;
 
   return (
     <Screen
@@ -67,6 +73,8 @@ export function GoalsOverviewScreen({
             active="goals"
             onHome={onNavHome}
             onPlan={onNavPlan}
+            onScanPay={onScanPay}
+            scanPayLabel={s.scanPay.open}
             onAsk={onNavAsk}
             onGoals={() => {}}
             labels={{
@@ -82,7 +90,7 @@ export function GoalsOverviewScreen({
       <MintHero
         eyebrow={primaryGoal ? primaryGoal.name : t.totalTarget}
         amount={formatRupees(primaryGoal ? primaryGoal.targetPaise : 0)}
-        subtitle={`${formatRupees(home.goalsPerMonth)} / mo`}
+        subtitle={`${formatRupees(activePool)} / mo`}
       />
 
       {plan.goals.length === 0 ? (

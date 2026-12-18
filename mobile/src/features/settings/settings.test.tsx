@@ -216,12 +216,38 @@ test('Settings exposes Income, Fixed costs and Goal rows', async () => {
       tree!.root.findByProps({ testID: id }).props.onPress();
     });
   };
+  await tap('open-onboarding-setup');
   await tap('open-income');
+  await tap('open-onboarding-setup');
   await tap('open-fixed-costs');
+  await tap('open-onboarding-setup');
   await tap('open-goals');
   expect(onIncomes).toHaveBeenCalledTimes(1);
   expect(onFixedCosts).toHaveBeenCalledTimes(1);
   expect(onGoals).toHaveBeenCalledTimes(1);
+});
+
+test('Settings exposes Dark / Light theme selector and Hide in Recent Apps toggle', async () => {
+  const onThemeMode = jest.fn();
+  let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+  await rtlAct(async () => {
+    tree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <SettingsScreen
+          onLanguage={jest.fn()}
+          onThemeMode={onThemeMode}
+          onBack={jest.fn()}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(tree);
+  });
+  await rtlAct(async () => {
+    tree!.root.findByProps({ testID: 'settings-theme-dark' }).props.onPress();
+  });
+  expect(onThemeMode).toHaveBeenCalledWith('dark');
+  const recents = tree!.root.findByProps({ testID: 'hide-in-recents' });
+  expect(recents.props.accessibilityState.checked).toBe(true);
 });
 
 test('daily spend floor saves and resets to default ₹200 (FR-18)', async () => {

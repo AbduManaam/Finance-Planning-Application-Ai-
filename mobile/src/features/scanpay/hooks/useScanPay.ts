@@ -21,6 +21,7 @@ import { includes } from '../../../domain/entitlement';
 import type { Afford } from '../../../domain/plan';
 import {
   parseUpiQr,
+  upiPayeeAddress,
   upiPayLink,
   type UpiQr,
 } from '../../../domain/scanpay/upi';
@@ -72,7 +73,7 @@ export type ScanStep =
   /** Free plan: an upgrade prompt instead of the feature (FR-68, FR-92). */
   | { kind: 'upgrade' }
   | { kind: 'start' }
-  | { kind: 'details'; qr: UpiQr }
+  | { kind: 'details'; qr: UpiQr; payeeAddress: string | null }
   /** The UPI app is open. */
   | { kind: 'paying' }
   /** Back from the UPI app: only the user says whether they paid. */
@@ -81,6 +82,7 @@ export type ScanStep =
       id: number;
       amountPaise: number;
       payeeName: string | null;
+      payeeAddress: string | null;
       outcome: UpiOutcome;
     }
   | { kind: 'done'; payment: ScanPayment };
@@ -176,7 +178,15 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     setState(s =>
       qr === null
         ? { ...s, problem: 'not_upi' }
-        : { ...s, problem: null, step: { kind: 'details', qr } },
+        : {
+            ...s,
+            problem: null,
+            step: {
+              kind: 'details',
+              qr,
+              payeeAddress: upiPayeeAddress(qr.raw),
+            },
+          },
     );
   }, []);
 
@@ -232,9 +242,12 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
         return fail('not_saved');
       }
       setState(s => ({ ...s, problem: null, step: { kind: 'paying' } }));
-      const outcome = await device
-        .pay(link, chooserTitle)
-        .catch((): UpiOutcome => 'unknown');
+      let outcome: UpiOutcome;
+      try {
+        outcome = await device.pay(link, chooserTitle);
+      } catch {
+        outcome = 'no_app';
+      }
       if (outcome === 'no_app') {
         // Nothing was paid: the hand-off is closed as not paid.
         await store.scanConfirm(id, false).catch(() => null);
@@ -253,6 +266,7 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
           id,
           amountPaise,
           payeeName: qr.payeeName,
+          payeeAddress: upiPayeeAddress(qr.raw),
           outcome,
         },
       }));
@@ -295,6 +309,13 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     device.openSettings().catch(() => {});
   }, [device]);
 
+  const copyUpiId = useCallback(
+    (upiId: string) => {
+      device.copyText?.(upiId);
+    },
+    [device],
+  );
+
   return {
     ...state,
     scan,
@@ -303,6 +324,7 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     answer,
     restart,
     openSettings,
+    copyUpiId,
   };
 }
 

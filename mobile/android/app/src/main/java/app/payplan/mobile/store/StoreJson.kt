@@ -114,6 +114,7 @@ internal fun Profile.toJson(): JSONObject =
         .put("noFixedCosts", noFixedCosts)
         .put("planPerSource", planPerSource)
         .put("font", font)
+        .put("displayName", displayName.orNull())
 
 internal fun IncomeSource.toJson(): JSONObject =
     JSONObject()

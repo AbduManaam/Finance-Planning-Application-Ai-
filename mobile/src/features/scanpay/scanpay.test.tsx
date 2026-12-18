@@ -62,6 +62,7 @@ function fakes(
     payments: [] as ScanPayment[],
     spends: [] as Spend[],
     links: [] as string[],
+    copied: [] as string[],
     starts: [] as ScanStart[],
     openedSettings: 0,
     listener: null as ((area: StoreArea) => void) | null,
@@ -91,6 +92,9 @@ function fakes(
       },
       openSettings: async () => {
         db.openedSettings += 1;
+      },
+      copyText: (text: string) => {
+        db.copied.push(text);
       },
     },
     store: {
@@ -374,4 +378,20 @@ test('an unanswered hand-off waits in the list; a bank SMS then confirms it (FR-
   db.payments[0].status = 'matched';
   await act(async () => db.listener?.('ledger'));
   expect(shown(tree, 'scan-status-1')).toBe('Spend · Confirmed by SMS');
+});
+
+test('UPI ID can be copied before paying and when a UPI app declines or leaves outcome unknown', async () => {
+  const { deps, db } = fakes({ scanned: RAVI, outcome: 'failure' });
+  const tree = await render(deps);
+  await press(tree, 'scan-qr');
+  expect(shown(tree, 'scan-upi-id')).toBe('UPI ID: ravi@ybl');
+  await press(tree, 'scan-copy-upi');
+  expect(db.copied).toEqual(['ravi@ybl']);
+
+  await type(tree, 'scan-amount', '150');
+  await press(tree, 'scan-pay-now');
+  expect(shown(tree, 'scan-app-said')).toBe('Your UPI app says it failed.');
+  expect(has(tree, 'scan-direct-fallback')).toBe(true);
+  await press(tree, 'scan-copy-upi');
+  expect(db.copied).toEqual(['ravi@ybl', 'ravi@ybl']);
 });

@@ -53,6 +53,10 @@ export interface InsightsQuery {
   start: string;
   monthlyIncome: number;
   goalsPerMonth: number;
+  futureGoalsPerMonth?: number;
+  goalSchedule?: { from: string; amount: number }[];
+  previousSpendBudget?: number;
+  previousGoalsPerMonth?: number;
   spendBudget: number;
   currentSpends: Spend[];
   previousSpends: Spend[];
@@ -75,7 +79,7 @@ export async function fetchInsights(
   engine: PayPlanEngine,
   query: InsightsQuery,
 ): Promise<InsightsReport | null> {
-  const r = await engine.call('insights', {
+  const payload: Record<string, Json> = {
     start: query.start,
     monthlyIncome: query.monthlyIncome,
     goalsPerMonth: query.goalsPerMonth,
@@ -89,6 +93,28 @@ export async function fetchInsights(
       target: g.targetPaise,
       saved: g.savedPaise,
     })),
-  });
+  };
+  if (
+    query.futureGoalsPerMonth !== undefined &&
+    query.futureGoalsPerMonth !== query.goalsPerMonth
+  ) {
+    payload.futureGoalsPerMonth = query.futureGoalsPerMonth;
+  }
+  if (query.goalSchedule && query.goalSchedule.length > 0) {
+    payload.goalSchedule = query.goalSchedule;
+  }
+  if (
+    query.previousSpendBudget !== undefined &&
+    query.previousSpendBudget > 0
+  ) {
+    payload.previousSpendBudget = query.previousSpendBudget;
+  }
+  if (
+    query.previousGoalsPerMonth !== undefined &&
+    query.previousGoalsPerMonth > 0
+  ) {
+    payload.previousGoalsPerMonth = query.previousGoalsPerMonth;
+  }
+  const r = await engine.call('insights', payload);
   return r.ok ? (r.result as unknown as InsightsReport) : null;
 }

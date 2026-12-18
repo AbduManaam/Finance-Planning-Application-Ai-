@@ -1,4 +1,7 @@
+import React, { useContext } from 'react';
+import { useColorScheme } from 'react-native';
 import {
+  darkColors,
   lightColors,
   radius as sharedRadius,
   sizes,
@@ -42,8 +45,66 @@ const mint: Colors = {
   bucketInvest: '#7E99BF',
 };
 
+const darkMint: Colors = {
+  ...darkColors,
+  primary: '#6FD0A5',
+  onPrimary: '#05291B',
+  primaryContainer: '#173E30',
+  onPrimaryContainer: '#D4EDE0',
+  background: '#0F1512',
+  onBackground: '#E6EFEA',
+  surface: '#171F1B',
+  onSurface: '#E6EFEA',
+  surfaceVariant: '#24312B',
+  onSurfaceVariant: '#B4C9BE',
+  outline: '#839C90',
+  secondary: '#B4C9BE',
+  warning: '#F4B860',
+  onWarning: '#3B2300',
+  error: '#F29B96',
+  onError: '#541210',
+  success: '#7FD89E',
+  onSuccess: '#0B381B',
+  bucketSpend: '#53C696',
+  bucketSave: '#E7BC72',
+  bucketInvest: '#94B0DB',
+};
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export function asThemeMode(raw?: string | null): ThemeMode {
+  if (raw === 'light' || raw === 'dark' || raw === 'system') {
+    return raw;
+  }
+  return 'system';
+}
+
+const ThemeContext = React.createContext<ThemeMode>('system');
+
+export function ThemeProvider({
+  mode,
+  children,
+}: {
+  mode: ThemeMode;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return React.createElement(ThemeContext.Provider, { value: mode }, children);
+}
+
+export function useThemeMode(): ThemeMode {
+  return useContext(ThemeContext);
+}
+
+export function useIsDark(): boolean {
+  const mode = useContext(ThemeContext);
+  const system = useColorScheme();
+  if (mode === 'dark') return true;
+  if (mode === 'light') return false;
+  return system === 'dark';
+}
+
 export function useColors(): Colors {
-  return mint;
+  return useIsDark() ? darkMint : mint;
 }
 
 export const theme = { radius, sizes, spacing, typography };

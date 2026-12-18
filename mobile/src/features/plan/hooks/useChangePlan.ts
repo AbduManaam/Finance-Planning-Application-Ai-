@@ -106,7 +106,12 @@ export function useChangePlan(choice: PlanChoice): ChangePlanState {
   const whenKey = when.kind === 'now' ? 'now' : when.month;
 
   useEffect(() => {
-    if (home.loading || base === null || home.rule === null) {
+    if (home.loading) {
+      return;
+    }
+    if (base === null || home.rule === null) {
+      setPreview(null);
+      setFailed(true);
       return;
     }
     let live = true;
@@ -145,14 +150,26 @@ export function useChangePlan(choice: PlanChoice): ChangePlanState {
       if (before === null || after === null) {
         return fail();
       }
+      const month0Segs = home.goalSchedule?.schedule ?? null;
+      const hasCustomMonth0 =
+        home.accounting?.mode === 'funded' ||
+        (month0Segs !== null &&
+          month0Segs.length > 0 &&
+          month0Segs[0].amount !== before.toGoals);
+      const beforeSchedule = hasCustomMonth0
+        ? month0Segs!
+        : [{ from: thisMonth, amount: before.toGoals }];
       const goalsBefore = await math.simulateGoals(
         thisMonth,
-        [{ from: thisMonth, amount: before.toGoals }],
+        beforeSchedule,
         goals,
       );
       if (goalsBefore === null) {
         return fail();
       }
+      const month0Before = hasCustomMonth0
+        ? beforeSchedule[0].amount
+        : before.toGoals;
       if (whenKey === 'now') {
         const r = await math.replan({
           toPlan: base.toPlan,
@@ -166,17 +183,18 @@ export function useChangePlan(choice: PlanChoice): ChangePlanState {
           return fail();
         }
         const thisMonthToGoals = await math.sum([
-          before.toGoals,
+          month0Before,
           r.moves.save,
           INVEST_COUNTS ? r.moves.invest : 0,
         ]);
         if (thisMonthToGoals === null) {
           return fail();
         }
+        const clampedMonth0 = thisMonthToGoals < 0 ? 0 : thisMonthToGoals;
         const goalsAfter = await math.simulateGoals(
           thisMonth,
           [
-            { from: thisMonth, amount: thisMonthToGoals },
+            { from: thisMonth, amount: clampedMonth0 },
             { from: monthAfter(day, 1), amount: after.toGoals },
           ],
           goals,
@@ -202,17 +220,23 @@ export function useChangePlan(choice: PlanChoice): ChangePlanState {
       const startsOn = payDateOfMonth(`${whenKey}-01`, payDay);
       const nextPay = payDateOfMonth(`${monthAfter(startsOn, 1)}-01`, payDay);
       const days = daysFrom(startsOn, addDays(nextPay, -1)) + 1;
+      const nextMonthIso = monthAfter(day, 1);
+      const futureSchedule = hasCustomMonth0
+        ? [
+            { from: thisMonth, amount: month0Before },
+            ...(whenKey > nextMonthIso
+              ? [{ from: nextMonthIso, amount: before.toGoals }]
+              : []),
+            { from: whenKey, amount: after.toGoals },
+          ]
+        : [
+            { from: thisMonth, amount: before.toGoals },
+            { from: whenKey, amount: after.toGoals },
+          ];
       const [pb, pa, goalsAfter] = await Promise.all([
         math.periodsOver(before.spend, days),
         math.periodsOver(after.spend, days),
-        math.simulateGoals(
-          thisMonth,
-          [
-            { from: thisMonth, amount: before.toGoals },
-            { from: whenKey, amount: after.toGoals },
-          ],
-          goals,
-        ),
+        math.simulateGoals(thisMonth, futureSchedule, goals),
       ]);
       if (pb === null || pa === null || goalsAfter === null) {
         return fail();
@@ -241,6 +265,8 @@ export function useChangePlan(choice: PlanChoice): ChangePlanState {
     home.daysLeft,
     home.daysInCycle,
     home.spendLeft,
+    home.goalSchedule,
+    home.accounting,
     current,
     base,
     goals,

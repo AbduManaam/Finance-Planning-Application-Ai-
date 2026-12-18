@@ -58,9 +58,6 @@ export function InsightsScreen({
 
   return (
     <Screen testID="insights" title={s.insights.title} onBack={onBack}>
-      <AppText variant="bodyMedium" color="onSurfaceVariant">
-        {s.insights.intro}
-      </AppText>
       {insights.loading && !r ? (
         <AppText
           testID="insights-loading"
@@ -114,6 +111,27 @@ export function InsightsScreen({
             <AppText variant="bodyMedium">
               {s.insights.savingsRate(r.savingsRatePct)}
             </AppText>
+            {insights.meta?.currentInProgress ? (
+              <AppText
+                testID="insights-partial-note"
+                variant="labelMedium"
+                color="onSurfaceVariant"
+              >
+                {s.insights.currentPartialNote(
+                  insights.meta.currentStart,
+                  insights.meta.currentEnd,
+                )}
+              </AppText>
+            ) : null}
+            {insights.meta && !insights.meta.hasPrevCycle ? (
+              <AppText
+                testID="insights-no-prev-note"
+                variant="labelMedium"
+                color="onSurfaceVariant"
+              >
+                {s.insights.noPrevCycleNote}
+              </AppText>
+            ) : null}
           </Card>
 
           <Card testID="insights-categories" style={styles.card}>
@@ -197,9 +215,17 @@ export function InsightsScreen({
 
           <Card testID="insights-forecast" style={styles.card}>
             <AppText variant="titleMedium">{s.insights.forecastTitle}</AppText>
-            <AppText variant="bodyMedium">{s.insights.planned}</AppText>
-            {r.forecast.some(pt => pt.atPreviousPace !== undefined) ? (
-              <AppText variant="bodyMedium">{s.insights.scenario}</AppText>
+            {insights.meta?.forecastRange ? (
+              <AppText
+                testID="insights-forecast-window"
+                variant="labelMedium"
+                color="onSurfaceVariant"
+              >
+                {s.insights.forecastRange(
+                  insights.meta.forecastRange.from,
+                  insights.meta.forecastRange.to,
+                )}
+              </AppText>
             ) : null}
             {r.forecast.map(pt => (
               <View

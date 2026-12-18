@@ -2,7 +2,13 @@ import { Linking, PermissionsAndroid } from 'react-native';
 import NativePayPlanSpeech from '../specs/NativePayPlanSpeech';
 import type { Language } from '../store';
 
-export type SpeechLanguage = Language | 'auto-en' | 'auto-ml';
+export type SpeechLanguage =
+  | Language
+  | 'auto'
+  | 'auto-en'
+  | 'auto-ml'
+  | 'auto-hi';
+export type VoiceLanguageChoice = 'auto' | 'en' | 'ml' | 'hi';
 export type SpeechProblem =
   | 'language'
   | 'permission_denied'
@@ -28,6 +34,8 @@ export interface Speech {
   stopListening(): void;
   cancelListening?(): void;
   onPartial?(listener: (text: string) => void): () => void;
+  getVoiceLanguage?(): string;
+  setVoiceLanguage?(language: string): void;
   openSettings?(): Promise<void>;
   speak(text: string, language: Language): void;
   stopSpeaking(): void;
@@ -84,6 +92,8 @@ export const speech: Speech = {
     const sub = native?.onPartial?.(listener);
     return () => sub?.remove();
   },
+  getVoiceLanguage: () => native?.getVoiceLanguage?.() ?? '',
+  setVoiceLanguage: lang => native?.setVoiceLanguage?.(lang),
   openSettings: () => Linking.openSettings(),
   speak: (text, language) => native?.speak(text, language),
   stopSpeaking: () => native?.stopSpeaking(),

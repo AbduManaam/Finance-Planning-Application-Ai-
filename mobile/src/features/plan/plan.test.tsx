@@ -622,6 +622,20 @@ test('home: the Settings button shows only when Settings is wired', async () => 
   expect(onSettings).toHaveBeenCalled();
 });
 
+test('home: asks for name when unset and greets user by saved profile name', async () => {
+  const { tree, fake } = await render(<HomeScreen />, arjunWithPlan());
+  expect(text(tree)).toContain('Hello');
+  await press(tree, 'home-ask-name');
+  await act(async () => {
+    tree.root
+      .findByProps({ testID: 'profile-name-input' })
+      .props.onChangeText('Amina');
+  });
+  await press(tree, 'profile-name-save');
+  expect(fake.state.profile?.displayName).toBe('Amina');
+  expect(text(tree)).toContain('Hello, Amina');
+});
+
 test('home: skipped steps show as a Finish setup list (FR-79)', async () => {
   const none = await render(
     <HomeScreen onFinish={jest.fn()} />,
@@ -847,7 +861,10 @@ test('rule detail: goal-date check suggests Custom 50·15·35 for Arjun on 75·1
   expect(shown(tree, 'goal-check-1')).toContain(
     'Manali trip by Jun 2027 needs ₹13,430/month (saving ₹6,750/month now); no standard rule fits.',
   );
-  expect(text(tree)).toContain('Custom 50·15·35 (₹452/day)');
+  expect(text(tree)).toContain('₹6,750/mo');
+  expect(text(tree)).toContain('₹13,430/mo');
+  expect(text(tree)).toContain('Custom 50·15·35');
+  expect(text(tree)).toContain('₹452/day safe');
 
   await press(tree, 'goal-check-custom-1');
   expect(onCustom).toHaveBeenCalledWith([5000, 1500, 3500]);
@@ -891,9 +908,12 @@ test('rule detail: goal-date check suggests a standard rule when one fits, and p
     sepSeed,
   );
   expect(shown(sep.tree, 'goal-check-1')).toContain(
-    'Manali trip by Sep 2027 needs ₹9,400/month; this plan puts ₹5,400/month toward goals.',
+    'Manali trip by Sep 2027 needs ₹9,400/month; this plan saves ₹5,400/month.',
   );
-  expect(text(sep.tree)).toContain('Switch to Custom 60·20·20 (₹540/day)');
+  expect(text(sep.tree)).toContain('₹5,400/mo');
+  expect(text(sep.tree)).toContain('₹9,400/mo');
+  expect(text(sep.tree)).toContain('Switch to Custom 60·20·20');
+  expect(text(sep.tree)).toContain('₹540/day safe');
 
   const floorSeed = {
     ...ARJUN,
@@ -938,13 +958,21 @@ test('custom split: warns when daily spend drops below the user comfort floor (F
 
 test('home: shows goal-date check card and opens Change plan when a fix is tapped (FR-17)', async () => {
   const onChangeTo = jest.fn();
+  const onScanPay = jest.fn();
   const { tree } = await render(
-    <HomeScreen onChangeTo={onChangeTo} />,
+    <HomeScreen onChangeTo={onChangeTo} onScanPay={onScanPay} />,
     arjunWithPlan(),
   );
   expect(shown(tree, 'goal-check-1')).toContain(
     'Manali trip by Jun 2027 needs ₹13,430/month',
   );
+  expect(
+    tree.root.findAll(n => n.props.testID === 'change-plan-open'),
+  ).toHaveLength(0);
+  expect(text(tree)).not.toContain('Recent spends');
+  expect(text(tree)).not.toContain('No spends yet');
+  await press(tree, 'open-scan-pay');
+  expect(onScanPay).toHaveBeenCalledTimes(1);
   await press(tree, 'goal-check-apply-1');
   expect(onChangeTo).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -1131,8 +1159,7 @@ test('home: salary shortfall shows exact gap, never implies moving money, and of
   await press(tree, 'adjust-salary');
   await type(tree, 'salary-actual-input', '15000');
   expect(text(tree)).toContain('Short by ₹3,000 for fixed costs');
-  expect(text(tree)).toContain('PayPlan never moves money');
-  expect(text(tree)).toContain('does not mark fixed costs as paid');
+  expect(text(tree)).toContain('Cover the ₹3,000 gap from your own savings');
 
   await press(tree, 'salary-use-savings');
   expect(fake.state.cycles[0].actualIncomePaise).toBe(1500000);
@@ -1140,7 +1167,7 @@ test('home: salary shortfall shows exact gap, never implies moving money, and of
   expect(shown(tree, 'home-daily')).toBe('₹0');
   expect(shown(tree, 'home-left')).toBe('₹0 left of ₹0 to spend');
   expect(text(tree)).toContain(
-    'Cover ₹3,000 from your own savings outside PayPlan — PayPlan never moves money.',
+    "Fixed costs are ₹3,000 above this month's income. Cover ₹3,000 from your own savings.",
   );
 
   await press(tree, 'shortfall-edit-fixed');
@@ -1287,33 +1314,25 @@ test('home: goal roadmap shows projected Dec/Jan allocations, priority explanati
 
   await press(tree, 'goal-roadmap-row-1');
   const tripSheet = text(tree);
-  expect(tripSheet).toContain('Target ₹5,000 · Actual saved ₹0 (unchanged)');
-  expect(tripSheet).toContain(
-    'Projected forecast only — actual saved balances stay unchanged and PayPlan does not move money.',
-  );
-  expect(tripSheet).toContain(
-    'Priority #2: savings go to higher-priority goals (Emergency) first before contributing here.',
-  );
-  expect(tripSheet).toContain('Planned pool: ₹9,500 a month.');
-  expect(tripSheet).toContain(
-    'Full first-cycle savings is assumed when partial-cycle capacity is unknown.',
-  );
+  expect(tripSheet).toContain('Target ₹5,000 · Saved ₹0');
+  expect(tripSheet).toContain('Priority #2 · After Emergency');
+  expect(tripSheet).toContain('Pool: ₹9,500/mo');
   expect(shown(tree, 'roadmap-contrib-2026-12')).toBe(
-    'Planned contribution: +₹2,000',
+    'Contribution: +₹2,000 → ₹2,000',
   );
   expect(shown(tree, 'roadmap-contrib-2027-01')).toBe(
-    'Planned contribution: +₹3,000',
+    'Contribution: +₹3,000 → ₹5,000',
   );
   expect(shown(tree, 'roadmap-unallocated-2027-01')).toBe(
-    'Unallocated pool: ₹6,500',
+    'Unallocated: ₹6,500',
   );
 
   await press(tree, 'roadmap-goal-chip-0');
   expect(shown(tree, 'roadmap-priority-note')).toBe(
-    'Priority #1: receives available monthly goal savings first.',
+    'Priority #1 · Funded first',
   );
   expect(shown(tree, 'roadmap-contrib-2026-12')).toBe(
-    'Planned contribution: +₹7,500',
+    'Contribution: +₹7,500 → ₹7,500',
   );
 
   await press(tree, 'goal-roadmap-close');
@@ -1349,11 +1368,11 @@ test('home: goal roadmap handles duplicate names, zero savings and adjusted sala
   const dupRender = await render(<HomeScreen />, dupSeed);
   await press(dupRender.tree, 'goal-roadmap-row-0');
   expect(shown(dupRender.tree, 'roadmap-contrib-2026-11')).toBe(
-    'Planned contribution: +₹3,000',
+    'Contribution: +₹3,000 → ₹4,000',
   );
   await press(dupRender.tree, 'roadmap-goal-chip-1');
   expect(shown(dupRender.tree, 'roadmap-contrib-2026-11')).toBe(
-    'Planned contribution: +₹3,750',
+    'Contribution: +₹3,750 → ₹3,750',
   );
 
   // Zero-savings split explains no completion month is projected.
@@ -1397,7 +1416,7 @@ test('home: goal roadmap handles duplicate names, zero savings and adjusted sala
   };
   const zeroRender = await render(<HomeScreen />, zeroSeed);
   await press(zeroRender.tree, 'goal-roadmap-open');
-  expect(shown(zeroRender.tree, 'roadmap-no-savings')).toContain('₹0 a month');
+  expect(shown(zeroRender.tree, 'roadmap-no-savings')).toContain('₹0/mo');
 
   // Adjusted cycle income (₹38,000 -> ₹5,000 in Month 1, ₹6,750 thereafter) shows varying schedule assumption.
   const schedSeed = {
@@ -1416,13 +1435,8 @@ test('home: goal roadmap handles duplicate names, zero savings and adjusted sala
   const schedRender = await render(<HomeScreen />, schedSeed);
   await press(schedRender.tree, 'goal-roadmap-open');
   const schedText = text(schedRender.tree);
-  expect(schedText).toContain(
-    'Planned pool: ₹5,000 this month, then ₹6,750 a month.',
-  );
-  expect(schedText).toContain(
-    'Month 1 uses your confirmed salary amount for this cycle.',
-  );
+  expect(schedText).toContain('Pool: ₹5,000 this month · ₹6,750/mo later');
   expect(shown(schedRender.tree, 'roadmap-contrib-2026-11')).toBe(
-    'Planned contribution: +₹5,000',
+    'Contribution: +₹5,000 → ₹5,000',
   );
 });

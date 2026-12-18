@@ -1,57 +1,25 @@
 import { useRef, useState } from 'react';
 import { phoneSharer } from '../../../core/share';
 import { store } from '../../../core/store';
+import { homeWidget } from '../../../core/widget';
 import { isoDay } from '../../../domain/cycle';
-import { buildWorkbook } from '../../../domain/exportWorkbook';
-import { buildExportCsv } from '../../../domain/exportCsv';
+import {
+  collectExportSnapshot,
+  shareExportSnapshot,
+} from '../../../domain/exportSnapshot';
 import { useStrings } from '../../../i18n';
 
 type Action = 'excel' | 'export' | 'erase';
 
 async function shareData(title: string, excel: boolean) {
   const day = isoDay(new Date());
-  const [
-    incomes,
-    fixedCosts,
-    goals,
-    goalContributions,
-    balanceSnapshots,
-    spends,
-    currentCycle,
-    scanPayments,
-  ] = await Promise.all([
-    store.incomes(),
-    store.fixedCosts(),
-    store.goals(),
-    store.goalContributions
-      ? store.goalContributions(undefined, 500)
-      : Promise.resolve([]),
-    store.cycleSnapshots ? store.cycleSnapshots(100) : Promise.resolve([]),
-    store.spends('0001-01-01', '9999-12-31'),
-    store.currentCycle(),
-    store.scanPayments(),
-  ]);
-  const snapshot = {
-    exportedOn: day,
-    incomes,
-    fixedCosts,
-    goals,
-    goalContributions,
-    balanceSnapshots,
-    spends,
-    currentCycle,
-    scanPayments,
-  };
-  if (excel)
-    return phoneSharer.workbook(
-      JSON.stringify(buildWorkbook(snapshot)),
-      'payplan-' + day + '.xlsx',
-      title,
-    );
-  return phoneSharer.csv(
-    buildExportCsv(snapshot),
-    'payplan-' + day + '.csv',
+  const snapshot = await collectExportSnapshot(store, day);
+  return shareExportSnapshot(
+    phoneSharer,
+    snapshot,
+    day,
     title,
+    excel ? 'excel' : 'csv',
   );
 }
 
@@ -72,6 +40,7 @@ export function useLocalData(onErased: () => void) {
         if ((await store.deleteAllData()) !== true) {
           setFailure(action);
         } else {
+          homeWidget.clear();
           onErased();
         }
       } else if (!(await shareData(t[action], action === 'excel'))) {
@@ -98,6 +67,7 @@ export function useLocalData(onErased: () => void) {
         setFailure('erase');
         return false;
       }
+      homeWidget.clear();
       onErased();
       return true;
     } catch {

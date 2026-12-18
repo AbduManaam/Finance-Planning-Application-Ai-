@@ -3,7 +3,7 @@
  * integer paise, dates are "YYYY-MM-DD", target months are YYYYMM numbers.
  */
 
-export type Language = 'en' | 'ml';
+export type Language = 'en' | 'ml' | 'hi';
 export type OnboardingStep =
   | 'about_you'
   | 'income'
@@ -39,6 +39,8 @@ export interface Profile {
   planPerSource: boolean;
   /** One of Font; other stored values read as "system". */
   font: string;
+  /** Optional display name shown on Home & Profile sheet. */
+  displayName?: string | null;
 }
 
 export type IncomeType =

@@ -33,5 +33,8 @@ export function useAppLock(
     unlock: controller.unlock,
     enable: controller.enable,
     disable: controller.disable,
+    privacyScreenEnabled: () => transport.isPrivacyScreenEnabled?.() ?? true,
+    setPrivacyScreen: (enabled: boolean) =>
+      transport.setPrivacyScreen?.(enabled),
   };
 }

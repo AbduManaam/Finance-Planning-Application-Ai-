@@ -1,18 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Pressable,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
-import { useLanguage, useStrings, type Strings } from '../../../i18n';
+import {
+  stringsFor,
+  useLanguage,
+  useStrings,
+  type Strings,
+} from '../../../i18n';
 import {
   AppText,
   Button,
   Card,
   Chip,
+  MintIcon,
   Screen,
   Segmented,
+  Sheet,
   fontStyle,
   formatRupees,
   radius,
@@ -429,6 +437,7 @@ export function AskScreen({
   const language = useLanguage();
   const [text, setText] = useState('');
   const [voiceFailed, setVoiceFailed] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   // A question asked by voice gets its reply read aloud (FR-59).
   const { speakReply, say, messages, persona } = ask;
@@ -437,10 +446,12 @@ export function AskScreen({
     const m = messages.find(x => x.id === speakReply);
     if (m?.from === 'payplan' && spoken.current !== m.id) {
       spoken.current = m.id;
-      const { head, lines } = answerLines(s, m.answer, persona);
-      say([head, ...lines].join(' '), language);
+      const replyLang = m.replyLanguage ?? language;
+      const replyStrings = stringsFor(replyLang);
+      const { head, lines } = answerLines(replyStrings, m.answer, persona);
+      say([head, ...lines].join(' '), replyLang);
     }
-  }, [speakReply, messages, say, s, persona, language]);
+  }, [speakReply, messages, say, persona, language]);
   const firstGoal =
     plan.goals.find(g => g.savedPaise < g.targetPaise)?.name ??
     s.ask.starters['goal.any'];
@@ -453,10 +464,9 @@ export function AskScreen({
   const onChip = (c: AskChip) =>
     c.kind === 'change' ? onChangePlan() : ask.chip(c);
   const last = ask.messages[ask.messages.length - 1];
-  const offerStarters =
-    ask.messages.length === 0 ||
-    (last?.from === 'payplan' &&
-      (last.answer.kind === 'unknown' || last.answer.kind === 'refuse'));
+  const offerTemplatesChip =
+    last?.from === 'payplan' &&
+    (last.answer.kind === 'unknown' || last.answer.kind === 'refuse');
 
   return (
     <KeyboardAvoidingView
@@ -470,12 +480,29 @@ export function AskScreen({
         onBack={onBack}
         footer={
           <View style={styles.inputRow}>
+            <Pressable
+              testID="ask-templates-btn"
+              accessibilityRole="button"
+              accessibilityLabel={s.ask.templatesButton}
+              disabled={ask.loading}
+              onPress={() => setTemplatesOpen(true)}
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.surfaceVariant,
+                },
+                ask.loading ? styles.disabledBtn : null,
+                pressed ? styles.pressedBtn : null,
+              ]}
+            >
+              <MintIcon name="templates" color={colors.primary} size={18} />
+            </Pressable>
             <TextInput
               testID="ask-input"
               value={text}
               onChangeText={setText}
-              placeholder={s.ask.placeholder}
-              placeholderTextColor={colors.onSurfaceVariant}
+              placeholder=""
               onSubmitEditing={send}
               returnKeyType="send"
               multiline
@@ -494,15 +521,30 @@ export function AskScreen({
               ]}
             />
             {text.trim() === '' ? (
-              <Button
+              <Pressable
                 testID="ask-voice"
-                variant="secondary"
-                label={ask.listening ? s.ask.listening : s.ask.voice}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  ask.listening ? s.ask.listening : s.ask.voice
+                }
+                accessibilityState={{
+                  disabled: ask.loading || ask.busy || ask.listening,
+                }}
                 onPress={() =>
                   ask.canListen ? ask.listen(language) : setVoiceFailed(true)
                 }
                 disabled={ask.loading || ask.busy || ask.listening}
-              />
+                style={({ pressed }) => [
+                  styles.micBtn,
+                  { backgroundColor: colors.primary },
+                  ask.loading || ask.busy || ask.listening
+                    ? styles.disabledBtn
+                    : null,
+                  pressed ? styles.pressedBtn : null,
+                ]}
+              >
+                <MintIcon name="mic" color={colors.onPrimary} size={20} />
+              </Pressable>
             ) : (
               <Button
                 testID="ask-send"
@@ -514,9 +556,6 @@ export function AskScreen({
           </View>
         }
       >
-        {ask.messages.length === 0 ? (
-          <AppText variant="bodyLarge">{s.ask.intro}</AppText>
-        ) : null}
         <View style={styles.style}>
           <AppText variant="labelMedium" color="onSurfaceVariant">
             {s.ask.style}
@@ -585,7 +624,14 @@ export function AskScreen({
               </Card>
             );
           }
-          const { head, lines } = answerLines(s, m.answer, ask.persona);
+          const replyStrings = m.replyLanguage
+            ? stringsFor(m.replyLanguage)
+            : s;
+          const { head, lines } = answerLines(
+            replyStrings,
+            m.answer,
+            ask.persona,
+          );
           return (
             <Card key={m.id} testID={`ask-a-${m.id}`} style={styles.answer}>
               {m.answer.kind === 'afford' ? (
@@ -594,7 +640,7 @@ export function AskScreen({
                   variant="labelLarge"
                   color={m.answer.verdict === 'ok' ? 'primary' : 'error'}
                 >
-                  {s.ask.verdict[m.answer.verdict]}
+                  {replyStrings.ask.verdict[m.answer.verdict]}
                 </AppText>
               ) : null}
               <AppText
@@ -615,7 +661,7 @@ export function AskScreen({
                     <Chip
                       key={c.kind}
                       testID={`ask-chip-${c.kind}-${m.id}`}
-                      label={s.ask.chips[c.kind]}
+                      label={replyStrings.ask.chips[c.kind]}
                       selected={false}
                       onPress={() => onChip(c)}
                     />
@@ -625,7 +671,24 @@ export function AskScreen({
             </Card>
           );
         })}
-        {offerStarters && !ask.loading ? (
+        {offerTemplatesChip && !ask.loading ? (
+          <View style={styles.chips}>
+            <Chip
+              testID="ask-open-templates"
+              label={s.ask.templatesButton}
+              selected={false}
+              onPress={() => setTemplatesOpen(true)}
+            />
+          </View>
+        ) : null}
+        <AppText variant="labelMedium" color="onSurfaceVariant">
+          {s.ask.note}
+        </AppText>
+        <Sheet
+          visible={templatesOpen}
+          title={s.ask.templatesTitle}
+          onClose={() => setTemplatesOpen(false)}
+        >
           <View style={styles.chips}>
             {ask.starters.map((q, i) => (
               <Chip
@@ -633,19 +696,21 @@ export function AskScreen({
                 testID={`ask-starter-${i}`}
                 label={questionText(s, q, firstGoal)}
                 selected={false}
-                onPress={() => ask.askQuestion(q)}
+                onPress={() => {
+                  setTemplatesOpen(false);
+                  ask.askQuestion(q);
+                }}
               />
             ))}
           </View>
-        ) : null}
-        <AppText variant="labelMedium" color="onSurfaceVariant">
-          {s.ask.note}
-        </AppText>
+        </Sheet>
         {ask.listening ? (
           <VoiceListeningSheet
             visible
             hint={s.ask.listeningHint}
             partial={ask.partial}
+            voiceLanguage={ask.voiceLanguage}
+            onVoiceLanguage={ask.switchVoiceLanguage}
             onStop={ask.stopListening}
             onCancel={ask.cancelListening}
           />
@@ -657,7 +722,24 @@ export function AskScreen({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledBtn: { opacity: 0.5 },
+  pressedBtn: { opacity: 0.85 },
   input: {
     flex: 1,
     minHeight: 48,

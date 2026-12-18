@@ -45,7 +45,7 @@ data class ScanStart(
                 bucketName = bucketName,
                 bucketKind = bucketKind,
                 category = category,
-                spentOn = LocalDate.EPOCH,
+                spentOn = LocalDate.ofEpochDay(0),
             ).validate().toMutableList()
         if ((payeeName?.length ?: 0) > Spend.MAX_NAME && SpendProblem.TextTooLong !in problems) {
             problems += SpendProblem.TextTooLong

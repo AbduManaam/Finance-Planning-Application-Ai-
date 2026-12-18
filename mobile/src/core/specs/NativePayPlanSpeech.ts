@@ -18,6 +18,10 @@ export interface Spec extends TurboModule {
   listen(language: string): Promise<string | null>;
   /** Stops capturing and asks Android to finalise what was heard so far. */
   stopListening(): void;
+  /** Saved preferred voice recognition language ('auto' | 'en' | 'ml' | 'hi' | ''). */
+  getVoiceLanguage(): string;
+  /** Saves preferred voice recognition language. */
+  setVoiceLanguage(language: string): void;
   /** Cancels the current listening session and resolves `listen` with null. */
   cancelListening(): void;
   /** Live partial transcripts during recognition. */

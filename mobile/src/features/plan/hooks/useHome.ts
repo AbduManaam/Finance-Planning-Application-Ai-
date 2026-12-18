@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   onStoreChanged,
   store as appStore,
@@ -8,11 +8,14 @@ import {
   type GoalContribution,
   type NewBalanceSnapshot,
   type PaymentMethod,
+  type PlanVersion,
   type SmsItem,
   type Spend,
 } from '../../../core/store';
 import {
   computeCycleAccounting,
+  firstMonthPoolForCycle,
+  resolveCyclePlan,
   type SnapshotFreshness,
 } from '../../../domain/cycleAccounting';
 import {
@@ -25,7 +28,6 @@ import {
   payDateOfMonth,
   payDayOf,
 } from '../../../domain/cycle';
-import { monthVersions } from '../../../domain/monthBudget';
 import { INVEST_COUNTS, type FundedCycleResult } from '../../../domain/plan';
 import { readSplit } from '../../../domain/planVersions';
 
@@ -42,7 +44,7 @@ export type {
   SnapshotSource,
   Spend,
 } from '../../../core/store';
-export type { SnapshotFreshness } from '../../../domain/cycleAccounting';
+export { firstMonthPoolForCycle, type SnapshotFreshness };
 import {
   usePlan,
   type Afford,
@@ -102,6 +104,8 @@ export interface HomeState {
   cashWallet: CashWallet | null;
   goalDates: GoalDate[];
   goalsPerMonth: number;
+  /** Ongoing monthly goal pool from Month 1+ (excludes 1-time Month 0 bonuses or cash caps). */
+  usualGoalsPerMonth: number;
   /** Exact schedule and first-cycle assumption behind `goalDates`. */
   goalSchedule: GoalSchedulePlan | null;
   /** Loads projected per-month goal allocations from the Go engine without modifying saved balances. */
@@ -207,6 +211,7 @@ export function useHome(): HomeState {
     shortfall: 0,
     goalDates: [],
     goalsPerMonth: 0,
+    usualGoalsPerMonth: 0,
     goalSchedule: null,
     spends: [],
     cycle: null,
@@ -224,7 +229,7 @@ export function useHome(): HomeState {
   const [previewCtx, setPreviewCtx] = useState<{
     cycle: Cycle;
     fullMonthSpend: number;
-    changes: ReturnType<typeof monthVersions>['changes'];
+    changes: PlanVersion[];
     carriedIn: number;
     shortfall: number;
     spends: Spend[];
@@ -252,13 +257,17 @@ export function useHome(): HomeState {
   } = plan;
   const payDay = payDayOf(incomes);
 
+  /** Monotonic counter guarding async recomputes against stale out-of-order writes. */
+  const computeSeqRef = useRef(0);
   useEffect(() => {
     if (loading) {
       return;
     }
+    const seq = ++computeSeqRef.current;
     let live = true;
+    const isCurrent = () => live && computeSeqRef.current === seq;
     const fail = () =>
-      live && setState(s => ({ ...s, loading: false, failed: true }));
+      isCurrent() && setState(s => ({ ...s, loading: false, failed: true }));
     if (
       current === null ||
       (base === null && planError?.kind !== 'shortfall')
@@ -348,14 +357,6 @@ export function useHome(): HomeState {
       } catch {
         return fail();
       }
-      // The month's plan is the version in force when it began; changes made
-      // right now since then move money for the rest of it (FR-46, FR-48).
-      const { monthBase, changes, inForce } = monthVersions(
-        history,
-        current,
-        cycle,
-        day,
-      );
       // What last month rolled into this month's Spend (FR-52).
       let carriedIn = 0;
       let reviewDue: string | null = null;
@@ -368,143 +369,39 @@ export function useHome(): HomeState {
       } catch {
         return fail();
       }
-      const baseSplit = readSplit(monthBase.splitJson);
-      const saved = readSplit(inForce.splitJson);
-      if (baseSplit === null || saved === null) {
+      const resolved = await resolveCyclePlan({
+        math,
+        cycle,
+        history,
+        fallbackPlan: current,
+        upToDay: day,
+        today,
+        expectedIncome,
+        baseToPlan: base?.toPlan ?? null,
+        baseMonthlyFixed: base?.monthlyFixed ?? null,
+        baseShortfall:
+          planError?.kind === 'shortfall' ? planError.shortfall : 0,
+        costs,
+        goals,
+        carriedIn,
+      });
+      if (resolved === null) {
         return fail();
       }
-      const daysInCycle = daysFrom(cycle.scheduled, cycle.end) + 1;
-      const hasCycleIncomeAdjustment =
-        cycle.actualIncomePaise != null ||
-        Boolean(cycle.coverShortfallFromSavings) ||
-        base === null;
-      let buckets: Allocation[];
-      let spendMonth = 0;
-      let goalDates: GoalDate[] = [];
-      let goalsPerMonth = 0;
-      let goalSchedule: GoalSchedulePlan | null = null;
-      let shortfall = 0;
-      let monthlyFixed = base?.monthlyFixed ?? null;
-      let rule: Rule;
-      if (saved.kind === 'rule') {
-        if (hasCycleIncomeAdjustment) {
-          const actual = cycle.actualIncomePaise ?? expectedIncome;
-          const adj = await math.cycleIncome({
-            expectedIncome,
-            actualIncome: actual,
-            costs,
-            rule: saved.rule,
-            daysInCycle,
-            bonusChoice: cycle.bonusChoice ?? 'ignore',
-            investCounts: INVEST_COUNTS,
-          });
-          if (!adj.ok) {
-            return fail();
-          }
-          rule = saved.rule;
-          buckets = adj.value.buckets;
-          spendMonth = adj.value.totals.spend;
-          goalsPerMonth = adj.value.goalsPerMonth;
-          shortfall = adj.value.shortfall;
-          monthlyFixed = adj.value.monthlyFixed;
-          if (goals.length > 0 && base !== null) {
-            const usual = await math.summary(
-              base.toPlan,
-              saved.rule,
-              goals,
-              today,
-            );
-            if (!usual.ok) {
-              return fail();
-            }
-            if (usual.value.goalsPerMonth === goalsPerMonth) {
-              goalDates = usual.value.goals;
-              goalSchedule = {
-                start: monthAfter(day, 0),
-                schedule: [{ from: monthAfter(day, 0), amount: goalsPerMonth }],
-                fullFirstCycleAssumed: false,
-              };
-            } else {
-              const schedule = [
-                { from: monthAfter(day, 0), amount: goalsPerMonth },
-                {
-                  from: monthAfter(day, 1),
-                  amount: usual.value.goalsPerMonth,
-                },
-              ];
-              const sim = await math.simulateGoals(
-                monthAfter(day, 0),
-                schedule,
-                goals,
-              );
-              if (sim !== null) {
-                goalDates = sim;
-                goalSchedule = {
-                  start: monthAfter(day, 0),
-                  schedule,
-                  fullFirstCycleAssumed: false,
-                };
-              }
-            }
-          }
-        } else {
-          const r = await math.summary(base.toPlan, saved.rule, goals, today);
-          if (!r.ok) {
-            return fail();
-          }
-          rule = saved.rule;
-          buckets = r.value.buckets;
-          spendMonth = r.value.totals.spend;
-          goalDates = r.value.goals;
-          goalsPerMonth = r.value.goalsPerMonth;
-          if (goals.length > 0) {
-            goalSchedule = {
-              start: monthAfter(day, 0),
-              schedule: [{ from: monthAfter(day, 0), amount: goalsPerMonth }],
-              fullFirstCycleAssumed: true,
-            };
-          }
-        }
-      } else {
-        if (base === null && planError?.kind === 'shortfall') {
-          shortfall = planError.shortfall;
-        }
-        const r = await math.zeroBased(saved.amount, saved.jobs);
-        if (!r.complete) {
-          return fail();
-        }
-        rule = { id: 'zero' };
-        buckets = saved.jobs;
-        spendMonth = shortfall > 0 ? 0 : r.totals.spend;
-      }
-      if (monthBase.id !== inForce.id) {
-        // Spend starts from the month's own plan (a share rule: a change
-        // right now needs one); each change since moved part of it.
-        if (hasCycleIncomeAdjustment && baseSplit.kind === 'rule') {
-          const adjBase = await math.cycleIncome({
-            expectedIncome,
-            actualIncome: cycle.actualIncomePaise ?? expectedIncome,
-            costs,
-            rule: baseSplit.rule,
-            daysInCycle,
-            bonusChoice: cycle.bonusChoice ?? 'ignore',
-            investCounts: INVEST_COUNTS,
-          });
-          if (!adjBase.ok) {
-            return fail();
-          }
-          spendMonth = adjBase.value.totals.spend;
-        } else {
-          const r =
-            baseSplit.kind === 'rule' && base !== null
-              ? await math.summary(base.toPlan, baseSplit.rule, [], today)
-              : null;
-          if (r === null || !r.ok) {
-            return fail();
-          }
-          spendMonth = r.value.totals.spend;
-        }
-      }
+      const {
+        changes,
+        daysInCycle,
+        rule,
+        buckets,
+        fullMonthSpend,
+        goalsPerMonth,
+        usualGoalsPerMonth,
+        shortfall,
+        monthlyFixed,
+      } = resolved;
+      let spendMonth = resolved.spendMonth;
+      let goalDates = resolved.goalDates;
+      let goalSchedule = resolved.goalSchedule;
       // A late salary keeps the old month running (FR-37). What is left is
       // spread over up to 5 more days rather than offered all at once today.
       const late = day > cycle.end;
@@ -515,15 +412,6 @@ export function useHome(): HomeState {
         : daysFrom(day, nextPayDay) <= EARLY_SALARY_DAYS
         ? 'early'
         : 'none';
-      const fullMonthSpend = spendMonth;
-      const usualSummary =
-        base !== null && saved.kind === 'rule'
-          ? await math.summary(base.toPlan, saved.rule, [], today)
-          : null;
-      const usualGoalsPerMonth =
-        usualSummary !== null && usualSummary.ok
-          ? usualSummary.value.goalsPerMonth
-          : goalsPerMonth;
 
       const accountingResult = await computeCycleAccounting({
         math,
@@ -551,11 +439,7 @@ export function useHome(): HomeState {
 
       // In Funded mode, Month 0 goal schedule uses only the affordable remaining
       // commitment above recorded Goal.savedPaise (never double-counting savedPaise).
-      if (
-        status.mode === 'funded' &&
-        goals.length > 0 &&
-        saved.kind === 'rule'
-      ) {
+      if (status.mode === 'funded' && goals.length > 0 && rule.id !== 'zero') {
         const month0Pool = status.affordableGoalCommitment;
         const schedule = [
           { from: monthAfter(day, 0), amount: month0Pool },
@@ -596,7 +480,7 @@ export function useHome(): HomeState {
           left: cashStatus.spendLeft,
         };
       }
-      if (live) {
+      if (isCurrent()) {
         setPreviewCtx({
           cycle,
           fullMonthSpend,
@@ -630,6 +514,7 @@ export function useHome(): HomeState {
           shortfall,
           goalDates,
           goalsPerMonth,
+          usualGoalsPerMonth,
           goalSchedule,
           spends,
           cycle,

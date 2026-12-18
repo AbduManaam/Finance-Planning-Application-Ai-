@@ -4,7 +4,7 @@ import { useStrings, type Language } from '../../../i18n';
 import {
   AppText,
   Button,
-  ChoiceRow,
+  Chip,
   Dialog,
   FontChoices,
   Screen,
@@ -17,7 +17,9 @@ import {
   sizes,
   spacing,
   useColors,
+  useThemeMode,
   type FontChoice,
+  type ThemeMode,
 } from '../../../ui';
 import { LocalDataActions } from './LocalDataActions';
 import { DEFAULT_DAILY_FLOOR_PAISE, useSettings } from '../hooks/useSettings';
@@ -27,6 +29,8 @@ export interface SettingsScreenProps {
   onLanguage: (language: Language) => void;
   /** Redraws the app in the font right away. */
   onFont?: (font: FontChoice) => void;
+  /** Switches appearance mode immediately (`system` | `light` | `dark`). */
+  onThemeMode?: (mode: ThemeMode) => void;
   onBack: () => void;
   /** Opens Income sources to add, edit or remove them after onboarding. */
   onIncomes?: () => void;
@@ -38,52 +42,51 @@ export interface SettingsScreenProps {
   onSms?: () => void;
   /** Opens Alerts and quiet hours (FR-44). */
   onAlerts?: () => void;
-  /** Opens Mint Daily floor screen (#66). */
+  /** Kept for caller compatibility; consolidated in Plan & onboarding setup. */
   onFloorScreen?: () => void;
-  /** Opens Mint Ignored SMS rules screen (#68). */
+  /** Kept for caller compatibility; accessible via Bank SMS tracking. */
   onIgnoredRules?: () => void;
   /** Opens Mint Widget preview screen (#69). */
   onWidget?: () => void;
-  /** Opens Mint App lock settings screen (#70). */
+  /** Kept for caller compatibility; App lock switch is inline in Settings. */
   onAppLock?: () => void;
-  /** Opens Mint Backup status screen (#72). */
+  /** Kept for caller compatibility. */
   onBackup?: () => void;
   /** Opens Mint Privacy & data controls (#73). */
   onPrivacyData?: () => void;
-  /** Opens Mint Erase phone data screen (#74). */
+  /** Kept for caller compatibility. */
   onDeleteAccount?: () => void;
-  /** Opens Mint Support screen (#75). */
+  /** Kept for caller compatibility. */
   onSupport?: () => void;
   /** Opens DEV-only 75-screen Mint reviewer. */
   onDebugScreens?: () => void;
   onErased?: () => void;
 }
 
-/** Settings: language (FR-4), font, plan inputs, app lock (FR-3), alerts (FR-44) and bank SMS tracking (FR-27). */
+/** Settings: appearance, language, consolidated onboarding/plan setup, alerts, SMS and privacy. */
 export function SettingsScreen({
   onLanguage,
   onFont,
+  onThemeMode,
   onBack,
   onIncomes,
   onFixedCosts,
   onGoals,
   onSms,
   onAlerts,
-  onFloorScreen,
-  onIgnoredRules,
   onWidget,
-  onAppLock,
-  onBackup,
   onPrivacyData,
-  onDeleteAccount,
-  onSupport,
   onDebugScreens,
   onErased,
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
+  const activeThemeMode = useThemeMode();
   const settings = useSettings(onLanguage, undefined, onFont);
-  const hasPlanInputs = Boolean(onIncomes || onFixedCosts || onGoals);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [hideInRecents, setHideInRecents] = useState(() =>
+    settings.isPrivacyScreenEnabled(),
+  );
   const [editingFloor, setEditingFloor] = useState(false);
   const [floorText, setFloorText] = useState('');
   const [floorError, setFloorError] = useState<string | null>(null);
@@ -91,7 +94,18 @@ export function SettingsScreen({
   const openFloor = () => {
     setFloorText(paiseToInput(settings.dailyFloorPaise));
     setFloorError(null);
+    setSetupOpen(false);
     setEditingFloor(true);
+  };
+
+  const toggleHideInRecents = (next: boolean) => {
+    setHideInRecents(next);
+    settings.setPrivacyScreen(next);
+  };
+
+  const chooseTheme = (mode: ThemeMode) => {
+    settings.setThemeMode(mode);
+    onThemeMode?.(mode);
   };
 
   const saveFloor = async () => {
@@ -107,38 +121,80 @@ export function SettingsScreen({
   return (
     <Screen testID="settings" title={s.settings.title} onBack={onBack}>
       <AppText variant="titleMedium" accessibilityRole="header">
-        {s.settings.language}
+        {s.settings.appearance}
       </AppText>
-      <ChoiceRow
-        testID="settings-lang-en"
-        label={s.language.enNative}
-        detail={s.language.en}
-        selected={settings.language === 'en'}
-        onPress={() => settings.chooseLanguage('en')}
-      />
-      <ChoiceRow
-        testID="settings-lang-ml"
-        label={s.language.mlNative}
-        detail={s.language.ml}
-        selected={settings.language === 'ml'}
-        onPress={() => settings.chooseLanguage('ml')}
-      />
+      <View style={styles.chips}>
+        {(['system', 'light', 'dark'] as const).map(mode => (
+          <Chip
+            key={mode}
+            testID={`settings-theme-${mode}`}
+            label={s.settings.themes[mode]}
+            selected={activeThemeMode === mode}
+            onPress={() => chooseTheme(mode)}
+          />
+        ))}
+      </View>
 
       <AppText
         variant="titleMedium"
         accessibilityRole="header"
         style={styles.section}
       >
-        {s.settings.font}
+        {s.settings.language}
       </AppText>
-      <FontChoices
-        testID="settings-font"
-        value={asFont(settings.font)}
-        names={s.font.names}
-        details={s.font.details}
-        onChoose={settings.chooseFont}
+      <View style={styles.chips}>
+        <Chip
+          testID="settings-lang-en"
+          label={s.language.enNative}
+          selected={settings.language === 'en'}
+          onPress={() => settings.chooseLanguage('en')}
+        />
+        <Chip
+          testID="settings-lang-ml"
+          label={s.language.mlNative}
+          selected={settings.language === 'ml'}
+          onPress={() => settings.chooseLanguage('ml')}
+        />
+        <Chip
+          testID="settings-lang-hi"
+          label={s.language.hiNative}
+          selected={settings.language === 'hi'}
+          onPress={() => settings.chooseLanguage('hi')}
+        />
+      </View>
+
+      <NavRow
+        testID="open-onboarding-setup"
+        title={s.settings.setupSection}
+        body={s.settings.setupBody}
+        onPress={() => setSetupOpen(true)}
       />
 
+      {onAlerts ? (
+        <NavRow
+          testID="open-alerts"
+          title={s.alerts.settingsRow}
+          body={s.alerts.settingsRowBody}
+          onPress={onAlerts}
+        />
+      ) : null}
+
+      {onSms ? (
+        <NavRow
+          testID="open-sms-settings"
+          title={s.sms.settingsRow}
+          body={s.sms.privacy}
+          onPress={onSms}
+        />
+      ) : null}
+
+      <AppText
+        variant="titleMedium"
+        accessibilityRole="header"
+        style={styles.section}
+      >
+        {s.settings.securitySection}
+      </AppText>
       {/*
         The row is the one touch target. With no screen lock the switch still
         reacts: a disabled switch ignores the tap and the user cannot tell why.
@@ -173,84 +229,28 @@ export function SettingsScreen({
         </View>
       </Pressable>
 
-      {hasPlanInputs ? (
-        <>
-          <AppText
-            variant="titleMedium"
-            accessibilityRole="header"
-            style={styles.section}
-          >
-            {s.settings.planSection}
+      <Pressable
+        testID="hide-in-recents"
+        accessibilityRole="switch"
+        accessibilityLabel={s.settings.hideInRecents}
+        accessibilityState={{ checked: hideInRecents }}
+        onPress={() => toggleHideInRecents(!hideInRecents)}
+        style={[styles.row, { borderColor: colors.surfaceVariant }]}
+      >
+        <View style={styles.text}>
+          <AppText variant="titleMedium">{s.settings.hideInRecents}</AppText>
+          <AppText variant="bodyMedium" color="onSurfaceVariant">
+            {s.settings.hideInRecentsBody}
           </AppText>
-          {onIncomes ? (
-            <NavRow
-              testID="open-income"
-              title={s.settings.incomes}
-              body={s.settings.incomesBody}
-              onPress={onIncomes}
-            />
-          ) : null}
-          {onFixedCosts ? (
-            <NavRow
-              testID="open-fixed-costs"
-              title={s.settings.fixedCosts}
-              body={s.settings.fixedCostsBody}
-              onPress={onFixedCosts}
-            />
-          ) : null}
-          {onGoals ? (
-            <NavRow
-              testID="open-goals"
-              title={s.settings.goals}
-              body={s.settings.goalsBody}
-              onPress={onGoals}
-            />
-          ) : null}
-          <NavRow
-            testID="open-daily-floor"
-            title={s.settings.dailyFloor}
-            body={s.settings.dailyFloorBody(
-              formatRupees(settings.dailyFloorPaise),
-            )}
-            onPress={openFloor}
-          />
-        </>
-      ) : null}
+        </View>
+        <View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Switch value={hideInRecents} />
+        </View>
+      </Pressable>
 
-      {onAlerts ? (
-        <NavRow
-          testID="open-alerts"
-          title={s.alerts.settingsRow}
-          body={s.alerts.settingsRowBody}
-          onPress={onAlerts}
-        />
-      ) : null}
-
-      {onSms ? (
-        <NavRow
-          testID="open-sms-settings"
-          title={s.sms.settingsRow}
-          body={s.sms.privacy}
-          onPress={onSms}
-        />
-      ) : null}
-
-      {onFloorScreen ? (
-        <NavRow
-          testID="open-floor-screen"
-          title={s.mint.floorScreen.title}
-          body={s.mint.floorScreen.subtitle}
-          onPress={onFloorScreen}
-        />
-      ) : null}
-      {onIgnoredRules ? (
-        <NavRow
-          testID="open-ignored-rules"
-          title={s.mint.ignoredScreen.title}
-          body={s.mint.ignoredScreen.subtitle}
-          onPress={onIgnoredRules}
-        />
-      ) : null}
       {onWidget ? (
         <NavRow
           testID="open-widget-preview"
@@ -259,44 +259,12 @@ export function SettingsScreen({
           onPress={onWidget}
         />
       ) : null}
-      {onAppLock ? (
-        <NavRow
-          testID="open-app-lock-screen"
-          title={s.mint.lockScreen.title}
-          body={s.mint.lockScreen.subtitle}
-          onPress={onAppLock}
-        />
-      ) : null}
-      {onBackup ? (
-        <NavRow
-          testID="open-backup-screen"
-          title={s.mint.backupScreen.title}
-          body={s.mint.backupScreen.subtitle}
-          onPress={onBackup}
-        />
-      ) : null}
       {onPrivacyData ? (
         <NavRow
           testID="open-privacy-data"
           title={s.mint.privacyScreen.title}
           body={s.mint.privacyScreen.subtitle}
           onPress={onPrivacyData}
-        />
-      ) : null}
-      {onDeleteAccount ? (
-        <NavRow
-          testID="open-delete-account"
-          title={s.mint.deleteScreen.title}
-          body={s.mint.deleteScreen.subtitle}
-          onPress={onDeleteAccount}
-        />
-      ) : null}
-      {onSupport ? (
-        <NavRow
-          testID="open-support"
-          title={s.mint.supportScreen.title}
-          body={s.mint.supportScreen.subtitle}
-          onPress={onSupport}
         />
       ) : null}
       {__DEV__ && onDebugScreens ? (
@@ -326,6 +294,69 @@ export function SettingsScreen({
         onConfirm={settings.openSecuritySettings}
         onCancel={settings.closeExplain}
       />
+
+      <Sheet
+        visible={setupOpen}
+        title={s.settings.setupSection}
+        subtitle={s.settings.setupSubtitle}
+        onClose={() => setSetupOpen(false)}
+      >
+        {onIncomes ? (
+          <NavRow
+            testID="open-income"
+            title={s.settings.incomes}
+            body={s.settings.incomesBody}
+            onPress={() => {
+              setSetupOpen(false);
+              onIncomes();
+            }}
+          />
+        ) : null}
+        {onFixedCosts ? (
+          <NavRow
+            testID="open-fixed-costs"
+            title={s.settings.fixedCosts}
+            body={s.settings.fixedCostsBody}
+            onPress={() => {
+              setSetupOpen(false);
+              onFixedCosts();
+            }}
+          />
+        ) : null}
+        {onGoals ? (
+          <NavRow
+            testID="open-goals"
+            title={s.settings.goals}
+            body={s.settings.goalsBody}
+            onPress={() => {
+              setSetupOpen(false);
+              onGoals();
+            }}
+          />
+        ) : null}
+        <NavRow
+          testID="open-daily-floor"
+          title={s.settings.dailyFloor}
+          body={s.settings.dailyFloorBody(
+            formatRupees(settings.dailyFloorPaise),
+          )}
+          onPress={openFloor}
+        />
+        <AppText
+          variant="titleMedium"
+          accessibilityRole="header"
+          style={styles.section}
+        >
+          {s.settings.font}
+        </AppText>
+        <FontChoices
+          testID="settings-font"
+          value={asFont(settings.font)}
+          names={s.font.names}
+          details={s.font.details}
+          onChoose={settings.chooseFont}
+        />
+      </Sheet>
 
       <Sheet
         visible={editingFloor}
@@ -411,4 +442,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, gap: spacing.xs },
   section: { marginTop: spacing.lg },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

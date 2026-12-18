@@ -9,4 +9,9 @@ export const lock: LockTransport = {
   isLocked: () => NativePayPlanLock.isLocked(),
   authenticate: title => NativePayPlanLock.authenticate(title),
   onLockChanged: listener => NativePayPlanLock.onLockChanged(listener),
+  isPrivacyScreenEnabled: () =>
+    NativePayPlanLock.isPrivacyScreenEnabled?.() ?? true,
+  setPrivacyScreen: enabled => NativePayPlanLock.setPrivacyScreen?.(enabled),
+  getThemeMode: () => NativePayPlanLock.getThemeMode?.() ?? 'system',
+  setThemeMode: mode => NativePayPlanLock.setThemeMode?.(mode),
 };

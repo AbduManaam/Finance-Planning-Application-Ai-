@@ -6,7 +6,6 @@ import {
   Card,
   MintHeader,
   MintRow,
-  MintStatusBanner,
   Screen,
   spacing,
 } from '../../../ui';
@@ -44,8 +43,6 @@ export function IgnoredRulesScreen({
       title={t.title}
       subtitle={t.subtitle}
     >
-      <MintStatusBanner status="implemented" />
-
       <Card style={styles.card}>
         {setup.rules.length === 0 ? (
           <MintRow label={t.none} icon="shield" divider={false} />

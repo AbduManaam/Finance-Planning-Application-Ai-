@@ -5,17 +5,14 @@ import {
   Button,
   Card,
   MintBottomNav,
-  MintCallout,
   MintHeader,
   MintHero,
   MintRow,
-  MintStatusBanner,
   Screen,
   formatRupees,
   spacing,
 } from '../../../ui';
 import {
-  useScanPay,
   type Afford,
   type PayBucket,
   type ScanPayDeps,
@@ -47,7 +44,6 @@ export function ScanCheckScreen({
   payeeName = 'Merchant UPI',
   upiId = 'merchant@upi',
   amountPaise = 42000,
-  deps,
   onOpenScanner,
   onBack,
   onNotifications,
@@ -58,7 +54,6 @@ export function ScanCheckScreen({
   onNavGoals,
 }: ScanCheckScreenProps): React.JSX.Element {
   const s = useStrings();
-  const pay = useScanPay(deps);
 
   return (
     <Screen
@@ -92,10 +87,6 @@ export function ScanCheckScreen({
         ) : undefined
       }
     >
-      <MintStatusBanner
-        status={pay.step.kind === 'upgrade' ? 'plus' : 'implemented'}
-      />
-
       <MintHero
         eyebrow={payeeName}
         amount={formatRupees(amountPaise)}
@@ -119,8 +110,6 @@ export function ScanCheckScreen({
           divider={false}
         />
       </Card>
-
-      <MintCallout>{s.scanPay.safety}</MintCallout>
 
       <View style={styles.actions}>
         <Button

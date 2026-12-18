@@ -7,7 +7,6 @@ import {
   Card,
   MintCallout,
   MintHeader,
-  MintStatusBanner,
   Screen,
   TextField,
   spacing,
@@ -48,8 +47,6 @@ export function DeleteAccountScreen({
       title={t.title}
       subtitle={t.subtitle}
     >
-      <MintStatusBanner status="implemented" />
-
       <MintCallout tone="warning">{t.warning}</MintCallout>
 
       <Card style={styles.card}>

@@ -4,6 +4,7 @@ import {
   paiseToUpiAmount,
   parseUpiQr,
   upiAmountToPaise,
+  upiPayeeAddress,
   upiPayLink,
 } from './upi';
 
@@ -87,4 +88,5 @@ test('Scan & Pay is in Plus and the trial, not in Free (FR-68, FR-88, FR-92)', (
   expect(includes('plus', 'scan_pay')).toBe(true);
   expect(includes('trial', 'scan_pay')).toBe(true);
   expect(includes('free', 'scan_pay')).toBe(false);
+  expect(upiPayeeAddress(FRESH_MART)).toBe('freshmart@okaxis');
 });

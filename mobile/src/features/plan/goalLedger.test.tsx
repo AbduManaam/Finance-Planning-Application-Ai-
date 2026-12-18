@@ -144,8 +144,8 @@ test('goal ledger: record, duplicate guard, withdraw, excess rejection, undo, an
     seedWithSaved(250_000),
   );
 
-  // Instruction clearly notes PayPlan never moves money externally, and initial ₹2,500 is kept.
-  expect(text(tree)).toContain('PayPlan never moves or holds money');
+  // Instruction tells the user to transfer externally first, and initial ₹2,500 is kept.
+  expect(text(tree)).toContain('bank or UPI app first, then record');
   expect(text(tree)).toContain('₹2,500');
   expect(fake.state.goalContributions).toHaveLength(1);
 
@@ -244,15 +244,11 @@ test('goal ledger: record, duplicate guard, withdraw, excess rejection, undo, an
 test('home roadmap can record/withdraw savings and refresh roadmap & balances cleanly', async () => {
   const { tree, fake } = await render(<HomeScreen />, seedWithSaved(250_000));
   await press(tree, 'goal-roadmap-row-0');
-  expect(text(tree)).toContain(
-    'Target ₹54,000 · Actual saved ₹2,500 (unchanged)',
-  );
+  expect(text(tree)).toContain('Target ₹54,000 · Saved ₹2,500');
 
   await press(tree, 'roadmap-open-ledger');
   await type(tree, 'goal-ledger-amount', '1000');
   await press(tree, 'goal-ledger-submit');
   expect(fake.state.goals[0].savedPaise).toBe(350_000);
-  expect(text(tree)).toContain(
-    'Target ₹54,000 · Actual saved ₹3,500 (unchanged)',
-  );
+  expect(text(tree)).toContain('Target ₹54,000 · Saved ₹3,500');
 });

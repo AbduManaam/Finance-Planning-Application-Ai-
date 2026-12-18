@@ -138,11 +138,20 @@ const goalTopUp: Handler = async (q, c) => {
   const goals = c.goals.map((g, k) =>
     k === i ? { ...g, savedPaise: Math.min(saved, g.targetPaise) } : g,
   );
-  const after = await c.math.simulateGoals(
-    now,
-    [{ from: now, amount: c.goalsPerMonth }],
-    goals,
-  );
+  const month0Varying =
+    c.goalSchedule &&
+    c.goalSchedule.length > 0 &&
+    c.goalSchedule[0].from === now &&
+    (c.goalSchedule[0].amount !== c.goalsPerMonth ||
+      (c.goalSchedule[1] !== undefined &&
+        c.goalSchedule[1].amount !== c.goalsPerMonth));
+  const topUpSchedule = month0Varying
+    ? [
+        { from: now, amount: c.goalSchedule![0].amount },
+        { from: monthAfter(now, 1), amount: c.goalsPerMonth },
+      ]
+    : [{ from: now, amount: c.goalsPerMonth }];
+  const after = await c.math.simulateGoals(now, topUpSchedule, goals);
   if (after === null) {
     return null;
   }
@@ -314,11 +323,25 @@ const whatIfRate: Handler = async (q, c) => {
     return null;
   }
   const now = monthAfter(c.today, 0);
-  const after = await c.math.simulateGoals(
-    now,
-    [{ from: now, amount: perMonth }],
-    c.goals,
-  );
+  const month0Varying =
+    c.goalSchedule &&
+    c.goalSchedule.length > 0 &&
+    c.goalSchedule[0].from === now &&
+    (c.goalSchedule[0].amount !== c.goalsPerMonth ||
+      (c.goalSchedule[1] !== undefined &&
+        c.goalSchedule[1].amount !== c.goalsPerMonth));
+  let rateSchedule = [{ from: now, amount: perMonth }];
+  if (month0Varying) {
+    const m0 = await c.math.sum([c.goalSchedule![0].amount, q.amount]);
+    if (m0 === null) {
+      return null;
+    }
+    rateSchedule = [
+      { from: now, amount: m0 },
+      { from: monthAfter(now, 1), amount: perMonth },
+    ];
+  }
+  const after = await c.math.simulateGoals(now, rateSchedule, c.goals);
   return after === null
     ? null
     : {
@@ -356,6 +379,9 @@ const whatIfDate: Handler = async (q, c) => {
     candidates: c.standardRules,
     daysInCycle: c.daysInCycle,
     floor: c.floor,
+    ...(c.firstMonthPool !== undefined
+      ? { firstMonthPool: c.firstMonthPool }
+      : {}),
   });
   return r === null
     ? null

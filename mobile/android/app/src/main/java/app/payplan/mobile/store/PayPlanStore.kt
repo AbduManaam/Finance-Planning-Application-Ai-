@@ -135,6 +135,10 @@ class PayPlanStore(
                 profile.setNoFixedCosts(r.requiredBoolean("none"))
                 null
             },
+            "profile.setDisplayName" to h { r ->
+                profile.setDisplayName(r.optionalString("displayName"))
+                null
+            },
             // Incomes, fixed costs and goals. Saving validates first and
             // returns the problems instead of a half-saved row.
             "inputs.incomes" to h { _ -> inputs.incomes().first().toJsonArray { it.toJson() } },

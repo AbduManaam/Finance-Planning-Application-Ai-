@@ -27,6 +27,10 @@ type InsightsInput struct {
 	Start                 YearMonth       `json:"start"`
 	MonthlyIncome         Paise           `json:"monthlyIncome"`
 	GoalsPerMonth         Paise           `json:"goalsPerMonth"`
+	FutureGoalsPerMonth   Paise           `json:"futureGoalsPerMonth,omitempty"`
+	GoalSchedule          []Segment       `json:"goalSchedule,omitempty"`
+	PreviousSpendBudget   Paise           `json:"previousSpendBudget,omitempty"`
+	PreviousGoalsPerMonth Paise           `json:"previousGoalsPerMonth,omitempty"`
 	SpendBudget           Paise           `json:"spendBudget"`
 	CurrentSpends         []InsightsSpend `json:"currentSpends"`
 	PreviousSpends        []InsightsSpend `json:"previousSpends"`
@@ -88,6 +92,15 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 	if err := checkAmount(in.SpendBudget); err != nil {
 		return InsightsReport{}, err
 	}
+	if err := checkAmount(in.FutureGoalsPerMonth); err != nil {
+		return InsightsReport{}, err
+	}
+	if err := checkAmount(in.PreviousSpendBudget); err != nil {
+		return InsightsReport{}, err
+	}
+	if err := checkAmount(in.PreviousGoalsPerMonth); err != nil {
+		return InsightsReport{}, err
+	}
 	if len(in.CurrentSpends) > MaxSpends || len(in.PreviousSpends) > MaxSpends {
 		return InsightsReport{}, ErrTooManySpends
 	}
@@ -107,6 +120,9 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 		if err := validateInsightSpend(s); err != nil {
 			return InsightsReport{}, err
 		}
+		if s.OutsideSpend {
+			continue
+		}
 		curTotal += s.Amount
 		cat := normalizedCategory(s.Category)
 		curCats[cat] += s.Amount
@@ -115,10 +131,11 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 		if err := validateInsightSpend(s); err != nil {
 			return InsightsReport{}, err
 		}
-		prevTotal += s.Amount
-		if !s.OutsideSpend {
-			previousVariable += s.Amount
+		if s.OutsideSpend {
+			continue
 		}
+		prevTotal += s.Amount
+		previousVariable += s.Amount
 		cat := normalizedCategory(s.Category)
 		prevCats[cat] += s.Amount
 	}
@@ -143,7 +160,12 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 
 	recurring := detectRecurring(in.PreviousSpends, in.CurrentSpends)
 
-	forecast, err := buildForecast(in.Start, in.GoalsPerMonth, months)
+	futureGoals := in.GoalsPerMonth
+	if in.FutureGoalsPerMonth > 0 {
+		futureGoals = in.FutureGoalsPerMonth
+	}
+
+	forecast, err := buildForecast(in.Start, futureGoals, months)
 	if err != nil {
 		return InsightsReport{}, err
 	}
@@ -152,7 +174,15 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 	// joins savings and any overspend reduces contributions, down to zero.
 	// An empty history cannot distinguish no spending from missing entries.
 	if in.PreviousCycleComplete && previousVariable > 0 {
-		monthly := max(Paise(0), in.GoalsPerMonth+in.SpendBudget-previousVariable)
+		paceGoals := futureGoals
+		if in.PreviousGoalsPerMonth > 0 {
+			paceGoals = in.PreviousGoalsPerMonth
+		}
+		paceSpendBudget := in.SpendBudget
+		if in.PreviousSpendBudget > 0 {
+			paceSpendBudget = in.PreviousSpendBudget
+		}
+		monthly := max(Paise(0), paceGoals+paceSpendBudget-previousVariable)
 		for i := range forecast {
 			projected := monthly * Paise(i+1)
 			if !InRange(projected) {
@@ -164,7 +194,11 @@ func ComputeInsights(in InsightsInput) (InsightsReport, error) {
 
 	goals := []GoalDate{}
 	if len(in.Goals) > 0 && !in.Start.IsZero() {
-		goals, err = SimulateGoals(in.Start, []Segment{{From: in.Start, Amount: in.GoalsPerMonth}}, in.Goals)
+		schedule := in.GoalSchedule
+		if len(schedule) == 0 {
+			schedule = []Segment{{From: in.Start, Amount: in.GoalsPerMonth}}
+		}
+		goals, err = SimulateGoals(in.Start, schedule, in.Goals)
 		if err != nil {
 			return InsightsReport{}, err
 		}

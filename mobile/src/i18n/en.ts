@@ -78,6 +78,8 @@ export const en = {
     enNative: 'English',
     ml: 'Malayalam',
     mlNative: 'മലയാളം',
+    hi: 'Hindi',
+    hiNative: 'हिन्दी',
   },
 
   font: {
@@ -393,49 +395,50 @@ export const en = {
     openButton: 'See monthly roadmap',
     title: 'Goal savings roadmap',
     subtitle: (target: string, actualSaved: string) =>
-      `Target ${target} · Actual saved ${actualSaved} (unchanged)`,
-    projectedBadge:
-      'Projected forecast only — actual saved balances stay unchanged and PayPlan does not move money.',
-    priorityFirst:
-      'Priority #1: receives available monthly goal savings first.',
+      `Target ${target} · Saved ${actualSaved}`,
+    projectedBadge: 'Projected forecast.',
+    priorityFirst: 'Priority #1 · Funded first',
     priorityOrder: (rank: number, higherNames: string) =>
-      `Priority #${rank}: savings go to higher-priority goals (${higherNames}) first before contributing here.`,
-    assumptionsTitle: 'Forecast assumptions',
-    assumptionRate: (rate: string) => `Planned pool: ${rate} a month.`,
+      `Priority #${rank} · After ${higherNames}`,
+    assumptionsTitle: 'Plan details',
+    assumptionRate: (rate: string) => `Pool: ${rate}/mo`,
     assumptionVaryingRate: (first: string, later: string) =>
-      `Planned pool: ${first} this month, then ${later} a month.`,
-    assumptionInvestCounts:
-      'Includes both Save and Invest buckets toward goals.',
-    assumptionSaveOnly: 'Includes the Save bucket only.',
-    assumptionFirstCycleFull:
-      'Full first-cycle savings is assumed when partial-cycle capacity is unknown.',
+      `Pool: ${first} this month · ${later}/mo later`,
+    assumptionInvestCounts: 'Includes Save + Invest',
+    assumptionSaveOnly: 'Includes Save only',
+    assumptionFirstCycleFull: 'Full first cycle.',
     assumptionFirstCycleFunded: (amount: string) =>
-      `Current-cycle remaining goal commitment: ${amount} (based on your reported available funds above recorded savings).`,
-    assumptionCycleAdjusted:
-      'Month 1 uses your confirmed salary amount for this cycle.',
-    assumptionTargetRule:
-      'Ready-by is the month whose contribution completes the goal (50-year max horizon).',
-    loading: 'Loading projected monthly roadmap…',
+      `This cycle remaining: ${amount}`,
+    assumptionCycleAdjusted: 'Adjusted to confirmed salary.',
+    assumptionTargetRule: '50-year max horizon.',
+    loading: 'Loading roadmap…',
     failed: 'Could not calculate the goal roadmap right now.',
-    alreadyDone:
-      'Already reached in your actual saved amount — ₹0 more needed.',
-    noSavingsNote:
-      'Planned goal contribution is ₹0 a month, so no completion month is projected within 50 years.',
+    alreadyDone: 'Goal reached — ₹0 more needed.',
+    noSavingsNote: 'Goal pool is ₹0/mo.',
     horizonNote: (shown: number, total: number) =>
-      `Showing first ${shown} of ${total} simulated months (50-year horizon limit reached).`,
+      `Showing first ${shown} of ${total} months.`,
     showingMonths: (shown: number, total: number) =>
-      `Showing first ${shown} of ${total} projected months.`,
-    showAllMonths: 'Show all projected months',
+      `Showing ${shown} of ${total} months`,
+    showAllMonths: 'Show all months',
     monthPool: (pool: string) => `Pool ${pool}`,
-    opening: (amount: string) => `Projected opening: ${amount}`,
-    contribution: (amount: string) => `Planned contribution: +${amount}`,
-    closing: (amount: string) => `Projected closing: ${amount}`,
+    opening: (amount: string) => `Opening: ${amount}`,
+    contribution: (amount: string) => `Contribution: +${amount}`,
+    closing: (amount: string) => `Closing: ${amount}`,
     remaining: (amount: string) => `Remaining: ${amount}`,
-    unallocated: (amount: string) => `Unallocated pool: ${amount}`,
-    filledHigher: '₹0 here — pool went to higher-priority goal(s) first.',
+    unallocated: (amount: string) => `Unallocated: ${amount}`,
+    filledHigher: '₹0 — funded higher-priority goals',
   },
   goalCheck: {
     title: 'Goal date check',
+    onTrackBadge: 'On track',
+    needsMoreBadge: (gap: string) => `+${gap}/mo needed`,
+    floorBadge: 'Daily floor',
+    thisPlanLabel: 'Current plan',
+    neededLabel: (target: string) => `Needed · ${target}`,
+    perMonth: (amount: string) => `${amount}/mo`,
+    readyNote: (ready: string) => `Ready by ${ready}`,
+    dailyNote: (daily: string) => `${daily}/day safe`,
+    noStandardNote: 'No standard split reaches this date.',
     onTrack: (goal: string, target: string, ready: string) =>
       `${goal} is on track for ${target} (ready by ${ready}).`,
     shortStandard: (
@@ -444,14 +447,16 @@ export const en = {
       needed: string,
       current: string,
     ) =>
-      `${goal} by ${target} needs ${needed}/month; this plan puts ${current}/month toward goals.`,
+      `${goal} by ${target} needs ${needed}/month; this plan saves ${current}/month.`,
     suggestStandard: (
       rule: string,
       daily: string,
       target: string,
       readyNow: string,
     ) =>
-      `Switch to ${rule} (${daily}/day) to reach ${target}, instead of ${readyNow}.`,
+      target === readyNow
+        ? `Reaches ${target} comfortably at ${daily}/day.`
+        : `Switch to ${rule} (${daily}/day) to reach ${target}, instead of ${readyNow}.`,
     switchTo: (rule: string) => `Switch to ${rule}`,
     shortCustom: (
       goal: string,
@@ -466,7 +471,9 @@ export const en = {
       target: string,
       readyNow: string,
     ) =>
-      `Try Custom ${approx} (${daily}/day) to reach ${target}, instead of ${readyNow}.`,
+      target === readyNow
+        ? `Reaches ${target} comfortably at ${daily}/day.`
+        : `Try Custom ${approx} (${daily}/day) to reach ${target}, instead of ${readyNow}.`,
     applyCustom: (approx: string) => `Use Custom ${approx}`,
     editCustom: 'Adjust in Custom',
     floorTitle: (goal: string, target: string, floor: string) =>
@@ -742,6 +749,8 @@ export const en = {
     listeningHint: 'Ask a question about your plan.',
     voiceFailed: 'Voice is not available on this phone. Please type.',
     readAloud: 'Read aloud',
+    templatesTitle: 'Prompt templates',
+    templatesButton: 'Prompt templates',
     chips: {
       wait: 'Wait',
       buy: 'Buy anyway',
@@ -842,6 +851,14 @@ export const en = {
     },
     shareText: (month: string, percent: number) =>
       `My ${month} with PayPlan: I spent ${percent}% of my spending plan.`,
+    goalsRecorded: (recorded: string, planned: string, missed: string) =>
+      `Recorded toward goals this cycle: ${recorded} of ${planned} planned (${missed} missed)`,
+    goalsRecordedExact: (recorded: string, planned: string) =>
+      `Recorded toward goals this cycle: ${recorded} of ${planned} planned`,
+    historyQualifiedSalary:
+      'Used the salary confirmed for this cycle; fixed costs use your current saved list because past bill edits are not stored separately.',
+    historyQualifiedCurrent:
+      'Past income and fixed-cost history is not stored per cycle, so plan amounts use your current income and fixed-cost settings.',
     alreadyClosed: 'This month is already closed.',
     none: 'No month has ended yet.',
     failed: 'The review could not be worked out. Please try again.',
@@ -858,10 +875,23 @@ export const en = {
     next: 'Next month',
     payday: 'Payday',
     bill: 'Bill due',
+    nextUp: (label: string, date: string, amount: string, kindLabel: string) =>
+      `Next: ${label} · ${amount} (${date} · ${kindLabel})`,
+    dueStatusNote: 'Scheduled due dates — mark paid when you settle a bill.',
     empty: 'No bills or paydays scheduled this month.',
   },
   home: {
     hello: 'Hello',
+    helloName: (name: string) => `Hello, ${name}`,
+    profile: 'Profile',
+    askNamePrompt: 'Add your name',
+    profileTitle: 'Your profile',
+    nameLabel: 'Your name',
+    namePlaceholder: 'Enter your name',
+    saveName: 'Save name',
+    ageLabel: 'Age band',
+    occupationLabel: 'Occupation',
+    notSet: 'Not set',
     dashboard: 'Home',
     planTab: 'Plan',
     goalsTab: 'Goals',
@@ -879,7 +909,8 @@ export const en = {
     voiceSpeakNow: 'Speak now…',
     voiceDone: 'Use what I said',
     voiceMissed: 'Didn’t catch that. Try again, or add it by typing.',
-    voiceExample: 'Try “Spent 200 on tea” or “ചായയ്ക്ക് 30 രൂപ”.',
+    voiceAuto: 'Auto',
+    voiceExample: 'Try “Spent 200 on tea”, “ചായ 30 രൂപ”, or “चाय 30 रुपये”.',
     voiceErrors: {
       language:
         'Your phone could not recognise the language. Check speech settings or type the spend.',
@@ -913,8 +944,7 @@ export const en = {
       onboardingNote:
         'Mid-month or know your bank & cash balance? Check what is safely left after unpaid bills and savings, or skip to use plan estimates.',
       title: 'Update available money',
-      subtitle:
-        'User-reported snapshot (never live-verified). PayPlan never moves money.',
+      subtitle: 'Enter your current bank or cash balance.',
       balanceLabel: 'Available balance right now (₹)',
       balanceHint:
         'Enter 0 if you checked and have ₹0 available. Tap Skip to stay in Estimated mode.',
@@ -1017,9 +1047,9 @@ export const en = {
       `${extra} stays unallocated outside your monthly plan.`,
     salaryShortfallTitle: (gap: string) => `Short by ${gap} for fixed costs`,
     salaryShortfallBody: (actual: string, fixed: string, gap: string) =>
-      `This month's income (${actual}) is ${gap} below your ${fixed} fixed costs. PayPlan never moves money and does not mark fixed costs as paid — cover the ${gap} gap from your own savings outside this salary, lower a cost, or update income.`,
+      `This month's income (${actual}) is ${gap} below your ${fixed} fixed costs. Cover the ${gap} gap from your own savings, lower a cost, or update income.`,
     salaryShortfallRunning: (gap: string) =>
-      `Fixed costs are ${gap} above this month's income. Cover ${gap} from your own savings outside PayPlan — PayPlan never moves money.`,
+      `Fixed costs are ${gap} above this month's income. Cover ${gap} from your own savings.`,
     salaryEditFixed: 'Edit fixed costs',
     salaryEditIncome: 'Update income',
     salaryUseSavings: 'Use your own savings',
@@ -1045,6 +1075,7 @@ export const en = {
     yourGoals: 'Your goals',
     settings: 'Settings',
     failed: 'Your plan could not be loaded. Please try again.',
+    retry: 'Try again',
     finishSetup: 'Finish setup',
     setupItems: {
       about_you: 'Tell us about you',
@@ -1077,8 +1108,17 @@ export const en = {
   settings: {
     title: 'Settings',
     open: 'Settings',
+    appearance: 'Appearance',
+    themes: {
+      system: 'System',
+      light: 'Light',
+      dark: 'Dark',
+    },
     language: 'Language',
     font: 'Font',
+    setupSection: 'Plan & onboarding setup',
+    setupBody: 'Income, fixed costs, goals, floor & font',
+    setupSubtitle: 'Update what you entered during onboarding in one place.',
     planSection: 'Your plan',
     incomes: 'Income',
     incomesBody: 'Add, edit or remove your salary and other income.',
@@ -1096,9 +1136,13 @@ export const en = {
     dailyFloorReset: 'Use default (₹200)',
     dailyFloorSave: 'Save floor',
     dailyFloorInvalid: 'Enter 0 or a valid rupee amount.',
+    securitySection: 'Privacy & security',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',
+    hideInRecents: 'Hide in Recent Apps',
+    hideInRecentsBody:
+      'Masks PayPlan previews in Android’s Recent Apps switcher.',
     noScreenLock: 'Set a screen lock on your phone first.',
     needsScreenLockBody:
       "App lock uses your phone's own fingerprint, face or PIN. Set a screen lock in your phone's settings, then come back and turn on App lock.",
@@ -1277,7 +1321,8 @@ export const en = {
     accountsHint: 'Only SMS from the accounts you tick are read.',
     noAccounts: 'Your accounts appear here after the first bank SMS.',
     rulesTitle: 'Always ignored',
-    noRules: 'No one yet. Tick “Always for …” when you say Don’t track.',
+    noRules:
+      'No ignore rules yet. In SMS review, tap "Never track" on a sender to add one here.',
     removeRule: (who: string) => `Stop ignoring ${who}`,
     privacy: 'SMS text never leaves your phone.',
   },
@@ -1290,6 +1335,11 @@ export const en = {
       'PayPlan never sees your UPI PIN and never moves money. You pay in your UPI app.',
     scan: 'Scan a UPI QR',
     fromGallery: 'Choose QR from gallery',
+    upiId: (id: string) => `UPI ID: ${id}`,
+    copyUpiId: 'Copy UPI ID',
+    copiedUpiId: 'UPI ID copied',
+    directFallback:
+      'If your UPI app declined this link for security reasons, copy the UPI ID and pay directly inside GPay, PhonePe, or Paytm, then return here to confirm.',
     openSettings: 'Open phone settings',
     problems: {
       not_upi: 'This QR is not a UPI payment code. Try the shop’s UPI QR.',
@@ -1404,8 +1454,13 @@ export const en = {
       `${diff} more than last month (+${pct}%)`,
     deltaDown: (diff: string, pct: number) =>
       `${diff} less than last month (−${pct}%)`,
-    savingsRate: (pct: number) =>
-      `Setting aside ${pct}% of monthly income for goals`,
+    savingsRate: (pct: number) => `${pct}% of income to goals`,
+    currentPartialNote: (start: string, end: string) => `${start} – ${end}`,
+    noPrevCycleNote: 'First tracked cycle',
+    scopeNote: 'Spend bucket only',
+    forecastRange: (from: string, to: string) => `${from} – ${to}`,
+    goalTimelineNote: (startMonth: string) =>
+      `Projected from ${startMonth} onwards using your current recorded goal balances.`,
     categoriesTitle: 'By category',
     noCategories: 'Add a spend to see category trends.',
     recurringTitle: 'Recurring & subscriptions',
@@ -1467,7 +1522,7 @@ export const en = {
     openButton: 'Record savings & history',
     title: 'Recorded goal savings',
     instruction:
-      'PayPlan never moves or holds money. Set aside or transfer this money in your own bank/UPI app first, then record it here.',
+      'Transfer this in your bank or UPI app first, then record the amount here.',
     cycleRecorded: (net: string, inAmt: string, outAmt: string) =>
       `Recorded this cycle: ${net} (+${inAmt} saved / -${outAmt} withdrawn)`,
     noCycleActivity: 'No savings or withdrawals recorded this cycle yet.',
@@ -1630,7 +1685,7 @@ export const en = {
       days: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
       withinAllowance: 'Within your daily allowance',
       thisWeek: 'This cycle',
-      note: 'Budget streak ≠ no-spend day. Both are tracked separately.',
+      note: 'Budget streak ≠ no-spend day. Logging streak counts days you recorded an expense — not whether spending stayed within budget.',
       noSpendDays: 'No-spend days',
       withinBudget: 'Within budget',
       loggingDays: 'Logging streak',
@@ -1741,27 +1796,27 @@ export const en = {
       streak: 'Budget streak',
       streakSub: 'Build good habits',
       reports: 'Reports & history',
-      reportsSub: 'Monthly summaries & CSV',
-      packs: 'Plan Packs (M11 preview)',
+      reportsSub: 'Monthly summaries, CSV & Excel',
+      packs: 'Plan Packs',
       packsSub: 'Event and purchase planning',
       insights: 'Spending insights',
-      insightsSub: 'Plus · Trial unlocked',
+      insightsSub: 'Trends & category breakdowns',
       forecast: 'Cash-flow forecast',
-      forecastSub: 'Plus · 6-month trajectory',
+      forecastSub: '6-month savings outlook',
       subscriptions: 'Subscriptions',
-      subscriptionsSub: 'Plus · recurring detector',
+      subscriptionsSub: 'Recurring payment detector',
       splitBills: 'Split bills',
-      splitBillsSub: 'Dropped from v1 scope',
+      splitBillsSub: 'Shared expenses',
       receipts: 'Bills & receipts',
-      receiptsSub: 'Plus · Photo storage (M13)',
+      receiptsSub: 'Saved bills & warranty notes',
       scanPay: 'Scan & Pay',
-      scanPaySub: 'Plus · UPI QR hand-off (FR-68)',
-      quickAsk: 'Quick Ask bubble',
-      quickAskSub: 'V2 planned floating shortcut',
+      scanPaySub: 'Check plan & pay via UPI',
+      quickAsk: 'Quick Ask',
+      quickAskSub: 'Floating shortcut',
       pricing: 'PayPlan Plus',
-      pricingSub: 'Plans & billing preview (M12)',
+      pricingSub: 'Plans & membership',
       settings: 'Settings',
-      settingsSub: 'Privacy, language, lock',
+      settingsSub: 'Theme, lock, language & plan setup',
       support: 'Help & support',
       supportSub: 'How PayPlan works offline',
       debugScreens: 'Debug: All 75 Mint screens',
@@ -1876,6 +1931,8 @@ export const en = {
         'Add the widget from Android’s home-screen widget picker. App lock hides the amount when locked.',
       refresh: 'Refresh widget snapshot',
       refreshed: 'Widget snapshot updated.',
+      lockedHidden: 'Hidden while App Lock is enabled.',
+      unavailableHidden: 'Open your active plan to publish today’s figure.',
     },
     lockScreen: {
       title: 'App lock',

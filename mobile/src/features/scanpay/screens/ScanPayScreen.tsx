@@ -94,6 +94,8 @@ export function ScanPayScreen({
       <Details
         key={step.qr.raw}
         qr={step.qr}
+        payeeAddress={step.payeeAddress}
+        onCopyUpiId={pay.copyUpiId}
         buckets={buckets}
         spendLeft={spendLeft}
         fundedCapPaise={fundedCapPaise}
@@ -116,35 +118,17 @@ export function ScanPayScreen({
   }
   if (step.kind === 'ask') {
     const amount = formatRupees(step.amountPaise);
+    const showFallback =
+      step.outcome === 'failure' || step.outcome === 'unknown';
     return (
-      <Screen
-        testID="scan-pay"
-        title={s.scanPay.didYouPay(amount, step.payeeName ?? s.scanPay.unnamed)}
-        footer={
-          <View style={styles.gap}>
-            <Button
-              testID="scan-paid"
-              label={s.scanPay.yesPaid}
-              disabled={busy}
-              onPress={() => run(() => pay.answer(step.id, true))}
-            />
-            <Button
-              testID="scan-not-paid"
-              variant="secondary"
-              label={s.scanPay.notPaid}
-              disabled={busy}
-              onPress={() => run(() => pay.answer(step.id, false))}
-            />
-          </View>
-        }
-      >
-        <AppText testID="scan-app-said" variant="bodyLarge">
-          {s.scanPay.appSaid[step.outcome]}
-        </AppText>
-        <AppText variant="bodyMedium" color="onSurfaceVariant">
-          {s.scanPay.safety}
-        </AppText>
-      </Screen>
+      <AskScreen
+        amount={amount}
+        step={step}
+        showFallback={showFallback}
+        busy={busy}
+        onAnswer={paid => run(() => pay.answer(step.id, paid))}
+        onCopyUpiId={pay.copyUpiId}
+      />
     );
   }
   if (step.kind === 'done') {
@@ -203,9 +187,6 @@ export function ScanPayScreen({
         </View>
       }
     >
-      <AppText variant="bodyMedium" color="onSurfaceVariant">
-        {s.scanPay.safety}
-      </AppText>
       {problem}
       {pay.problem === 'camera_denied' ? (
         <Button
@@ -237,9 +218,88 @@ export function ScanPayScreen({
   );
 }
 
+function AskScreen({
+  amount,
+  step,
+  showFallback,
+  busy,
+  onAnswer,
+  onCopyUpiId,
+}: {
+  amount: string;
+  step: {
+    id: number;
+    payeeName: string | null;
+    payeeAddress: string | null;
+    outcome: 'success' | 'failure' | 'submitted' | 'unknown' | 'no_app';
+  };
+  showFallback: boolean;
+  busy: boolean;
+  onAnswer: (paid: boolean) => void;
+  onCopyUpiId: (upiId: string) => void;
+}): React.JSX.Element {
+  const s = useStrings();
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <Screen
+      testID="scan-pay"
+      title={s.scanPay.didYouPay(amount, step.payeeName ?? s.scanPay.unnamed)}
+      footer={
+        <View style={styles.gap}>
+          <Button
+            testID="scan-paid"
+            label={s.scanPay.yesPaid}
+            disabled={busy}
+            onPress={() => onAnswer(true)}
+          />
+          <Button
+            testID="scan-not-paid"
+            variant="secondary"
+            label={s.scanPay.notPaid}
+            disabled={busy}
+            onPress={() => onAnswer(false)}
+          />
+        </View>
+      }
+    >
+      <AppText testID="scan-app-said" variant="bodyLarge">
+        {s.scanPay.appSaid[step.outcome]}
+      </AppText>
+      {showFallback ? (
+        <AppText
+          testID="scan-direct-fallback"
+          variant="bodyMedium"
+          color="onSurfaceVariant"
+        >
+          {s.scanPay.directFallback}
+        </AppText>
+      ) : null}
+      {showFallback && step.payeeAddress ? (
+        <Card style={styles.gap}>
+          <AppText testID="scan-upi-id" variant="bodyMedium">
+            {s.scanPay.upiId(step.payeeAddress)}
+          </AppText>
+          <Button
+            testID="scan-copy-upi"
+            variant="secondary"
+            label={copied ? s.scanPay.copiedUpiId : s.scanPay.copyUpiId}
+            onPress={() => {
+              onCopyUpiId(step.payeeAddress!);
+              setCopied(true);
+            }}
+          />
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
 /** Amount, bucket and the budget check, before the UPI app opens. */
 function Details({
   qr,
+  payeeAddress,
+  onCopyUpiId,
   buckets,
   spendLeft,
   fundedCapPaise,
@@ -250,6 +310,8 @@ function Details({
   onPay,
 }: {
   qr: { payeeName: string | null; amountPaise: number | null };
+  payeeAddress: string | null;
+  onCopyUpiId: (upiId: string) => void;
   buckets: PayBucket[];
   spendLeft: number;
   fundedCapPaise: number | null;
@@ -261,6 +323,7 @@ function Details({
 }): React.JSX.Element {
   const s = useStrings();
   const options = unique(buckets);
+  const [copied, setCopied] = useState(false);
   const [amount, setAmount] = useState(
     qr.amountPaise === null ? '' : paiseToInput(qr.amountPaise),
   );
@@ -362,9 +425,22 @@ function Details({
         </AppText>
       ) : null}
       {problem}
-      <AppText variant="bodyMedium" color="onSurfaceVariant">
-        {s.scanPay.safety}
-      </AppText>
+      {payeeAddress ? (
+        <Card style={styles.gap}>
+          <AppText testID="scan-upi-id" variant="bodyMedium">
+            {s.scanPay.upiId(payeeAddress)}
+          </AppText>
+          <Button
+            testID="scan-copy-upi"
+            variant="secondary"
+            label={copied ? s.scanPay.copiedUpiId : s.scanPay.copyUpiId}
+            onPress={() => {
+              onCopyUpiId(payeeAddress);
+              setCopied(true);
+            }}
+          />
+        </Card>
+      ) : null}
     </Screen>
   );
 }

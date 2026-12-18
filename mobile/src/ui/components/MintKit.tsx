@@ -33,7 +33,10 @@ export type MintIconName =
   | 'pack'
   | 'qr'
   | 'down'
-  | 'settings';
+  | 'settings'
+  | 'search'
+  | 'user'
+  | 'templates';
 
 export function MintIcon({
   name,
@@ -57,10 +60,10 @@ export function MintIcon({
       ) : name === 'arrow' ? (
         <View style={[styles.chevronRight, stroke]} />
       ) : name === 'plus' ? (
-        <>
+        <View style={styles.plusBox}>
           <View style={[styles.hLine, fill]} />
           <View style={[styles.vLine, fill]} />
-        </>
+        </View>
       ) : name === 'check' ? (
         <View style={[styles.checkMark, stroke]} />
       ) : name === 'more' ? (
@@ -70,19 +73,24 @@ export function MintIcon({
           <View style={[styles.dotSmall, fill]} />
         </View>
       ) : name === 'bell' ? (
-        <>
+        <View style={styles.bellBox}>
+          <View style={[styles.bellNub, fill]} />
           <View style={[styles.bellBody, stroke]} />
           <View style={[styles.bellBrim, fill]} />
-        </>
+          <View style={[styles.bellClapper, fill]} />
+        </View>
       ) : name === 'home' ? (
-        <>
+        <View style={styles.homeBox}>
           <View style={[styles.roof, stroke]} />
-          <View style={[styles.houseBox, stroke]} />
-        </>
+          <View style={[styles.houseBox, stroke]}>
+            <View style={[styles.houseDoor, stroke]} />
+          </View>
+        </View>
       ) : name === 'plan' ? (
         <View style={[styles.pageBox, stroke]}>
           <View style={[styles.miniBar, fill]} />
           <View style={[styles.miniBarShort, fill]} />
+          <View style={[styles.miniBar, fill]} />
         </View>
       ) : name === 'ask' ? (
         <View style={[styles.chatBox, stroke]}>
@@ -93,8 +101,18 @@ export function MintIcon({
           <View style={[styles.targetInner, fill]} />
         </View>
       ) : name === 'calendar' ? (
-        <View style={[styles.pageBox, stroke]}>
-          <View style={[styles.calTop, fill]} />
+        <View style={styles.calWrap}>
+          <View style={styles.calRingsRow}>
+            <View style={[styles.calRing, fill]} />
+            <View style={[styles.calRing, fill]} />
+          </View>
+          <View style={[styles.calBox, stroke]}>
+            <View style={[styles.calTop, fill]} />
+            <View style={styles.calDotsRow}>
+              <View style={[styles.calDot, fill]} />
+              <View style={[styles.calDot, fill]} />
+            </View>
+          </View>
         </View>
       ) : name === 'chart' ? (
         <View style={styles.barsRow}>
@@ -107,38 +125,87 @@ export function MintIcon({
           <View style={[styles.checkMini, stroke]} />
         </View>
       ) : name === 'mic' ? (
-        <>
-          <View style={[styles.micCap, stroke]} />
+        <View style={styles.micBox}>
+          <View style={[styles.micCap, fill]} />
+          <View style={[styles.micCradle, stroke]} />
           <View style={[styles.micStem, fill]} />
-        </>
+          <View style={[styles.micBase, fill]} />
+        </View>
       ) : name === 'wallet' ? (
         <View style={[styles.walletBox, stroke]}>
           <View style={[styles.walletClasp, fill]} />
         </View>
       ) : name === 'lock' ? (
-        <>
+        <View style={styles.lockBox}>
           <View style={[styles.lockArc, stroke]} />
           <View style={[styles.lockBody, stroke]} />
-        </>
+        </View>
       ) : name === 'pack' ? (
         <View style={[styles.packBox, stroke]}>
           <View style={[styles.packRibbon, fill]} />
         </View>
       ) : name === 'qr' ? (
         <View style={styles.qrGrid}>
-          <View style={[styles.qrSquare, stroke]} />
-          <View style={[styles.qrSquare, stroke]} />
-          <View style={[styles.qrSquare, stroke]} />
-          <View style={[styles.qrDot, fill]} />
+          <View style={styles.qrRow}>
+            <View style={[styles.qrSquare, stroke]} />
+            <View style={[styles.qrSquare, stroke]} />
+          </View>
+          <View style={styles.qrRow}>
+            <View style={[styles.qrSquare, stroke]} />
+            <View style={[styles.qrDot, fill]} />
+          </View>
         </View>
       ) : name === 'down' ? (
-        <>
-          <View style={[styles.vLine, fill]} />
+        <View style={styles.downBox}>
+          <View style={[styles.downStem, fill]} />
           <View style={[styles.downTray, stroke]} />
-        </>
+        </View>
       ) : name === 'settings' ? (
-        <View style={[styles.gearOuter, stroke]}>
-          <View style={[styles.gearInner, fill]} />
+        <View style={styles.gearBox}>
+          <View style={styles.gearCross}>
+            <View style={[styles.gearTooth, fill]} />
+            <View style={[styles.gearTooth, fill]} />
+          </View>
+          <View style={styles.gearCrossH}>
+            <View style={[styles.gearToothH, fill]} />
+            <View style={[styles.gearToothH, fill]} />
+          </View>
+          <View style={styles.gearDiagA}>
+            <View style={[styles.gearTooth, fill]} />
+            <View style={[styles.gearTooth, fill]} />
+          </View>
+          <View style={styles.gearDiagB}>
+            <View style={[styles.gearTooth, fill]} />
+            <View style={[styles.gearTooth, fill]} />
+          </View>
+          <View style={[styles.gearOuter, stroke]}>
+            <View style={[styles.gearInnerRing, stroke]} />
+          </View>
+        </View>
+      ) : name === 'search' ? (
+        <View style={styles.searchBox}>
+          <View style={[styles.searchLens, stroke]} />
+          <View style={[styles.searchHandle, fill]} />
+        </View>
+      ) : name === 'user' ? (
+        <View style={styles.userBox}>
+          <View style={[styles.userHead, stroke]} />
+          <View style={[styles.userShoulders, stroke]} />
+        </View>
+      ) : name === 'templates' ? (
+        <View style={styles.tplBox}>
+          <View style={styles.tplRow}>
+            <View style={[styles.tplDot, fill]} />
+            <View style={[styles.tplLine, fill]} />
+          </View>
+          <View style={styles.tplRow}>
+            <View style={[styles.tplDot, fill]} />
+            <View style={[styles.tplLineShort, fill]} />
+          </View>
+          <View style={styles.tplRow}>
+            <View style={[styles.tplDot, fill]} />
+            <View style={[styles.tplLine, fill]} />
+          </View>
         </View>
       ) : (
         <View style={styles.listLines}>
@@ -157,21 +224,32 @@ export function MintHeader({
   title = 'PayPlan',
   onBack,
   onNotifications,
+  onSettings,
+  onProfile,
   onMore,
   backLabel = 'Back',
   notificationsLabel = 'Notifications',
+  settingsLabel = 'Settings',
+  profileLabel = 'Profile',
   moreLabel = 'More tools',
 }: {
   brand?: boolean;
   title?: string;
   onBack?: () => void;
   onNotifications?: () => void;
+  onSettings?: () => void;
+  onProfile?: () => void;
   onMore?: () => void;
   backLabel?: string;
   notificationsLabel?: string;
+  settingsLabel?: string;
+  profileLabel?: string;
   moreLabel?: string;
 }): React.JSX.Element {
   const c = useColors();
+  const hasActions = Boolean(
+    onNotifications || onSettings || onProfile || onMore,
+  );
   return (
     <View style={styles.appHead}>
       <View style={styles.headLeft}>
@@ -189,6 +267,7 @@ export function MintHeader({
               accessibilityRole="button"
               accessibilityLabel={backLabel}
               onPress={onBack}
+              hitSlop={4}
               style={[
                 styles.circleBtn,
                 { backgroundColor: c.surface, borderColor: c.surfaceVariant },
@@ -202,7 +281,7 @@ export function MintHeader({
           </>
         )}
       </View>
-      {onNotifications || onMore ? (
+      {hasActions ? (
         <View style={styles.headBtns}>
           {onNotifications ? (
             <Pressable
@@ -210,6 +289,7 @@ export function MintHeader({
               accessibilityRole="button"
               accessibilityLabel={notificationsLabel}
               onPress={onNotifications}
+              hitSlop={4}
               style={[
                 styles.circleBtn,
                 { backgroundColor: c.surface, borderColor: c.surfaceVariant },
@@ -218,12 +298,43 @@ export function MintHeader({
               <MintIcon name="bell" color={c.onSurface} size={18} />
             </Pressable>
           ) : null}
+          {onSettings ? (
+            <Pressable
+              testID="open-settings"
+              accessibilityRole="button"
+              accessibilityLabel={settingsLabel}
+              onPress={onSettings}
+              hitSlop={4}
+              style={[
+                styles.circleBtn,
+                { backgroundColor: c.surface, borderColor: c.surfaceVariant },
+              ]}
+            >
+              <MintIcon name="settings" color={c.onSurface} size={18} />
+            </Pressable>
+          ) : null}
+          {onProfile ? (
+            <Pressable
+              testID="open-profile"
+              accessibilityRole="button"
+              accessibilityLabel={profileLabel}
+              onPress={onProfile}
+              hitSlop={4}
+              style={[
+                styles.circleBtn,
+                { backgroundColor: c.surface, borderColor: c.surfaceVariant },
+              ]}
+            >
+              <MintIcon name="user" color={c.onSurface} size={18} />
+            </Pressable>
+          ) : null}
           {onMore ? (
             <Pressable
               testID="header-more"
               accessibilityRole="button"
               accessibilityLabel={moreLabel}
               onPress={onMore}
+              hitSlop={4}
               style={[
                 styles.circleBtn,
                 { backgroundColor: c.surface, borderColor: c.surfaceVariant },
@@ -815,21 +926,25 @@ export function MintBottomNav({
   active,
   onHome,
   onPlan,
+  onScanPay,
   onAsk,
   onGoals,
   labels,
+  scanPayLabel = 'Scan & Pay',
   testIDs,
 }: {
   active: MintTab;
   onHome?: () => void;
   onPlan?: () => void;
+  onScanPay?: () => void;
   onAsk?: () => void;
   onGoals?: () => void;
   labels: { home: string; plan: string; ask: string; goals: string };
+  scanPayLabel?: string;
   testIDs?: Partial<Record<MintTab, string>>;
 }): React.JSX.Element {
   const c = useColors();
-  const tabs: {
+  const leftTabs: {
     key: MintTab;
     icon: MintIconName;
     label: string;
@@ -837,9 +952,52 @@ export function MintBottomNav({
   }[] = [
     { key: 'home', icon: 'home', label: labels.home, onPress: onHome },
     { key: 'plan', icon: 'plan', label: labels.plan, onPress: onPlan },
+  ];
+  const rightTabs: {
+    key: MintTab;
+    icon: MintIconName;
+    label: string;
+    onPress?: () => void;
+  }[] = [
     { key: 'ask', icon: 'ask', label: labels.ask, onPress: onAsk },
     { key: 'goals', icon: 'goal', label: labels.goals, onPress: onGoals },
   ];
+  const renderTab = (t: {
+    key: MintTab;
+    icon: MintIconName;
+    label: string;
+    onPress?: () => void;
+  }) => {
+    const isActive = t.key === active;
+    const ink: ColorName = isActive ? 'primary' : 'onSurfaceVariant';
+    return (
+      <Pressable
+        key={t.key}
+        testID={testIDs?.[t.key] ?? `nav-${t.key}`}
+        accessibilityRole="tab"
+        accessibilityLabel={t.label}
+        accessibilityState={{ selected: isActive }}
+        onPress={t.onPress}
+        disabled={!t.onPress}
+        style={[
+          styles.navTab,
+          isActive && { backgroundColor: c.primaryContainer },
+        ]}
+      >
+        <MintIcon name={t.icon} color={c[ink]} size={18} />
+        <AppText
+          variant="labelMedium"
+          color={ink}
+          style={isActive ? styles.navBold : undefined}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
+          {t.label}
+        </AppText>
+      </Pressable>
+    );
+  };
   return (
     <View
       style={[
@@ -847,33 +1005,28 @@ export function MintBottomNav({
         { backgroundColor: c.surface, borderTopColor: c.surfaceVariant },
       ]}
     >
-      {tabs.map(t => {
-        const isActive = t.key === active;
-        const ink: ColorName = isActive ? 'primary' : 'onSurfaceVariant';
-        return (
+      {leftTabs.map(renderTab)}
+      {onScanPay ? (
+        <View style={styles.navQrSlot}>
           <Pressable
-            key={t.key}
-            testID={testIDs?.[t.key] ?? `nav-${t.key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
-            onPress={t.onPress}
-            disabled={!t.onPress}
-            style={[
-              styles.navTab,
-              isActive && { backgroundColor: c.primaryContainer },
+            testID="open-scan-pay"
+            accessibilityRole="button"
+            accessibilityLabel={scanPayLabel}
+            onPress={onScanPay}
+            style={({ pressed }) => [
+              styles.navQrBtn,
+              {
+                backgroundColor: c.primary,
+                borderColor: c.surface,
+              },
+              pressed && styles.navQrPressed,
             ]}
           >
-            <MintIcon name={t.icon} color={c[ink]} size={18} />
-            <AppText
-              variant="labelMedium"
-              color={ink}
-              style={isActive ? styles.navBold : undefined}
-            >
-              {t.label}
-            </AppText>
+            <MintIcon name="qr" color={c.onPrimary} size={22} />
           </Pressable>
-        );
-      })}
+        </View>
+      ) : null}
+      {rightTabs.map(renderTab)}
     </View>
   );
 }
@@ -890,11 +1043,11 @@ const styles = StyleSheet.create({
   headLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   brandWord: { fontWeight: '800', letterSpacing: -0.4 },
   subBrand: { fontWeight: '700' },
-  headBtns: { flexDirection: 'row', gap: spacing.xs },
+  headBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   circleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -948,6 +1101,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
   rowLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -1023,16 +1177,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   navTab: {
-    minWidth: 64,
+    flex: 1,
+    minWidth: 52,
     minHeight: sizes.minTouchTarget,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 4,
   },
+  navQrSlot: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  navQrBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -12,
+    elevation: 4,
+  },
+  navQrPressed: { opacity: 0.88 },
   navBold: { fontWeight: '800' },
   iconBox: { alignItems: 'center', justifyContent: 'center' },
+  plusBox: {
+    width: 14,
+    height: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chevronLeft: {
     width: 8,
     height: 8,
@@ -1051,50 +1228,101 @@ const styles = StyleSheet.create({
   vLine: { position: 'absolute', width: 2, height: 12, borderRadius: 1 },
   checkMark: {
     width: 10,
-    height: 6,
+    height: 5.5,
     borderLeftWidth: 2,
     borderBottomWidth: 2,
     transform: [{ rotate: '-45deg' }, { translateY: -1 }],
   },
-  dotsRow: { flexDirection: 'row', gap: 3, alignItems: 'center' },
+  dotsRow: {
+    flexDirection: 'row',
+    gap: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dotSmall: { width: 3, height: 3, borderRadius: 1.5 },
+  bellBox: { alignItems: 'center', justifyContent: 'center' },
+  bellNub: { width: 2.5, height: 2, borderRadius: 1 },
   bellBody: {
-    width: 11,
-    height: 11,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-    borderWidth: 1.8,
+    width: 10.5,
+    height: 9,
+    borderTopLeftRadius: 5.25,
+    borderTopRightRadius: 5.25,
+    borderWidth: 1.7,
     borderBottomWidth: 0,
   },
-  bellBrim: { width: 15, height: 2, borderRadius: 1 },
-  roof: {
-    width: 10,
-    height: 10,
-    borderLeftWidth: 1.8,
-    borderTopWidth: 1.8,
-    transform: [{ rotate: '45deg' }, { translateY: 3 }],
-  },
-  houseBox: {
-    width: 12,
-    height: 8,
-    borderWidth: 1.8,
-    borderTopWidth: 0,
+  bellBrim: { width: 14, height: 1.8, borderRadius: 1 },
+  bellClapper: {
+    width: 4,
+    height: 2,
     borderBottomLeftRadius: 2,
     borderBottomRightRadius: 2,
+    marginTop: 1,
+  },
+  homeBox: { alignItems: 'center', justifyContent: 'center' },
+  roof: {
+    width: 10.5,
+    height: 10.5,
+    borderLeftWidth: 1.8,
+    borderTopWidth: 1.8,
+    borderTopLeftRadius: 2,
+    transform: [{ rotate: '45deg' }, { translateY: 2.5 }],
+  },
+  houseBox: {
+    width: 11.5,
+    height: 8.5,
+    marginTop: -2,
+    borderWidth: 1.8,
+    borderTopWidth: 0,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  houseDoor: {
+    width: 4.5,
+    height: 4.8,
+    borderWidth: 1.4,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 2.5,
+    borderTopRightRadius: 2.5,
   },
   pageBox: {
-    width: 14,
-    height: 15,
+    width: 13.5,
+    height: 14.5,
     borderWidth: 1.7,
     borderRadius: 2.5,
-    padding: 2,
-    justifyContent: 'space-around',
+    paddingHorizontal: 2,
+    paddingVertical: 2.5,
+    justifyContent: 'space-between',
+  },
+  calWrap: { alignItems: 'center', justifyContent: 'center' },
+  calRingsRow: {
+    flexDirection: 'row',
+    width: 9,
+    justifyContent: 'space-between',
+    marginBottom: -1,
+  },
+  calRing: { width: 1.8, height: 2.5, borderRadius: 1 },
+  calBox: {
+    width: 13.5,
+    height: 12,
+    borderWidth: 1.7,
+    borderRadius: 2.5,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    paddingBottom: 2.5,
   },
   calTop: { width: '100%', height: 3 },
+  calDotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 2.5,
+  },
+  calDot: { width: 2.2, height: 2.2, borderRadius: 1.1 },
   miniBar: { width: '100%', height: 1.8, borderRadius: 1 },
   miniBarShort: { width: '65%', height: 1.8, borderRadius: 1 },
   chatBox: {
-    width: 15,
+    width: 14.5,
     height: 12,
     borderWidth: 1.7,
     borderRadius: 4,
@@ -1103,26 +1331,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   targetOuter: {
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
+    width: 14.5,
+    height: 14.5,
+    borderRadius: 7.25,
     borderWidth: 1.8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   targetInner: { width: 5, height: 5, borderRadius: 2.5 },
   barsRow: {
+    width: 14,
+    height: 13,
     flexDirection: 'row',
     alignItems: 'flex-end',
+    justifyContent: 'center',
     gap: 2,
-    height: 13,
   },
-  barShort: { width: 3, height: 5, borderRadius: 1 },
-  barTall: { width: 3, height: 12, borderRadius: 1 },
-  barMid: { width: 3, height: 8, borderRadius: 1 },
+  barShort: { width: 2.8, height: 5, borderRadius: 1 },
+  barTall: { width: 2.8, height: 12, borderRadius: 1 },
+  barMid: { width: 2.8, height: 8, borderRadius: 1 },
   shieldBox: {
     width: 13,
-    height: 15,
+    height: 14.5,
     borderWidth: 1.8,
     borderRadius: 3,
     borderBottomLeftRadius: 7,
@@ -1133,15 +1363,26 @@ const styles = StyleSheet.create({
   checkMini: {
     width: 6,
     height: 4,
-    borderLeftWidth: 1.5,
-    borderBottomWidth: 1.5,
-    transform: [{ rotate: '-45deg' }],
+    borderLeftWidth: 1.6,
+    borderBottomWidth: 1.6,
+    transform: [{ rotate: '-45deg' }, { translateY: -0.5 }],
   },
-  micCap: { width: 7, height: 11, borderWidth: 1.8, borderRadius: 4 },
-  micStem: { width: 2, height: 4, marginTop: 1 },
+  micBox: { alignItems: 'center', justifyContent: 'center' },
+  micCap: { width: 5.5, height: 8.5, borderRadius: 3 },
+  micCradle: {
+    width: 10.5,
+    height: 5.5,
+    borderWidth: 1.6,
+    borderTopWidth: 0,
+    borderBottomLeftRadius: 5.5,
+    borderBottomRightRadius: 5.5,
+    marginTop: -3.5,
+  },
+  micStem: { width: 1.8, height: 2.2 },
+  micBase: { width: 6, height: 1.6, borderRadius: 1 },
   walletBox: {
-    width: 15,
-    height: 12,
+    width: 14.5,
+    height: 11.5,
     borderWidth: 1.8,
     borderRadius: 3,
     justifyContent: 'center',
@@ -1149,15 +1390,16 @@ const styles = StyleSheet.create({
     paddingRight: 2,
   },
   walletClasp: { width: 4, height: 3, borderRadius: 1 },
+  lockBox: { alignItems: 'center', justifyContent: 'center' },
   lockArc: {
     width: 8,
-    height: 6,
+    height: 5.5,
     borderWidth: 1.8,
     borderBottomWidth: 0,
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
   },
-  lockBody: { width: 12, height: 9, borderWidth: 1.8, borderRadius: 2 },
+  lockBody: { width: 12, height: 8.5, borderWidth: 1.8, borderRadius: 2 },
   packBox: {
     width: 14,
     height: 12,
@@ -1169,31 +1411,141 @@ const styles = StyleSheet.create({
   qrGrid: {
     width: 14,
     height: 14,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
     gap: 2,
   },
-  qrSquare: { width: 6, height: 6, borderWidth: 1.5, borderRadius: 1 },
-  qrDot: { width: 5, height: 5, borderRadius: 1, margin: 0.5 },
+  qrRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  qrSquare: { width: 5.5, height: 5.5, borderWidth: 1.5, borderRadius: 1 },
+  qrDot: { width: 5, height: 5, borderRadius: 1, marginHorizontal: 0.25 },
+  downBox: { alignItems: 'center', justifyContent: 'center' },
+  downStem: { width: 2, height: 8, borderRadius: 1, marginBottom: -1 },
   downTray: {
     width: 13,
-    height: 6,
+    height: 5.5,
     borderWidth: 1.8,
     borderTopWidth: 0,
     borderBottomLeftRadius: 2,
     borderBottomRightRadius: 2,
-    marginTop: 7,
   },
-  gearOuter: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
+  gearBox: {
+    width: 16,
+    height: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gearInner: { width: 4, height: 4, borderRadius: 2 },
-  listLines: { width: 14, height: 12, justifyContent: 'space-between' },
+  gearCross: {
+    position: 'absolute',
+    width: 2.6,
+    height: 16,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  gearCrossH: {
+    position: 'absolute',
+    width: 16,
+    height: 2.6,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  gearDiagA: {
+    position: 'absolute',
+    width: 2.6,
+    height: 16,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    transform: [{ rotate: '45deg' }],
+  },
+  gearDiagB: {
+    position: 'absolute',
+    width: 2.6,
+    height: 16,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    transform: [{ rotate: '-45deg' }],
+  },
+  gearTooth: {
+    width: 2.6,
+    height: 2.8,
+    borderRadius: 0.9,
+  },
+  gearToothH: {
+    width: 2.8,
+    height: 2.6,
+    borderRadius: 0.9,
+  },
+  gearOuter: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    borderWidth: 1.9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gearInnerRing: {
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.25,
+    borderWidth: 1.5,
+  },
+  searchBox: {
+    width: 15,
+    height: 15,
+  },
+  searchLens: {
+    position: 'absolute',
+    top: 0.5,
+    left: 0.5,
+    width: 10.5,
+    height: 10.5,
+    borderRadius: 5.25,
+    borderWidth: 1.8,
+  },
+  searchHandle: {
+    position: 'absolute',
+    right: 1.5,
+    bottom: 0.5,
+    width: 2,
+    height: 5.5,
+    borderRadius: 1,
+    transform: [{ rotate: '-45deg' }],
+  },
+  userBox: {
+    width: 14,
+    height: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1.5,
+  },
+  userHead: { width: 5.5, height: 5.5, borderRadius: 2.75, borderWidth: 1.7 },
+  userShoulders: {
+    width: 11.5,
+    height: 5,
+    borderWidth: 1.7,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 5.5,
+    borderTopRightRadius: 5.5,
+  },
+  tplBox: {
+    width: 14,
+    height: 12,
+    justifyContent: 'space-between',
+  },
+  tplRow: { flexDirection: 'row', alignItems: 'center', gap: 2.5 },
+  tplDot: { width: 2.2, height: 2.2, borderRadius: 1.1 },
+  tplLine: { flex: 1, height: 1.8, borderRadius: 1 },
+  tplLineShort: { width: 7, height: 1.8, borderRadius: 1 },
+  listLines: {
+    width: 13.5,
+    height: 11,
+    justifyContent: 'space-between',
+  },
   borderThin: { borderWidth: 1 },
   borderNone: { borderWidth: 0 },
   rowDivider: { borderBottomWidth: 1 },

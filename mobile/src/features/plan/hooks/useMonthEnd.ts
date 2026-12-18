@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { Cycle, Goal, MonthReview, RolloverTo } from '../../../core/store';
-import { monthSpend, monthVersions } from '../../../domain/monthBudget';
-import { INVEST_COUNTS, monthOf } from '../../../domain/plan';
-import { readSplit } from '../../../domain/planVersions';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  onStoreChanged,
+  store as appStore,
+  type Cycle,
+  type Goal,
+  type MonthReview,
+  type RolloverTo,
+} from '../../../core/store';
+import { monthAfter } from '../../../domain/cycle';
+import { resolveCyclePlan } from '../../../domain/cycleAccounting';
+import { monthOf } from '../../../domain/plan';
 import { usePlan, type GoalDate } from './usePlan';
 
 export type { RolloverTo } from '../../../core/store';
@@ -31,6 +38,16 @@ export interface MonthEndReview {
   percentSpent: number;
   /** Money a month the plan sends to goals. */
   toGoals: number;
+  /** Ongoing monthly goal pool after the ended cycle's one-time adjustments. */
+  usualToGoals: number;
+  /** Actual goal contributions net-recorded in this cycle via the goal ledger (or null if unavailable). */
+  goalsRecorded: number | null;
+  /** Unmet planned goal allocation for this cycle: max(0, toGoals - goalsRecorded). */
+  goalsMissed: number;
+  /** True when `actualIncomePaise` came from the cycle record rather than current income settings. */
+  incomeFromCycleRecord: boolean;
+  /** Fixed costs have no separate per-cycle snapshot, so history uses current saved bills. */
+  historicalInputsQualified: boolean;
   /** Biggest spending categories; `other` for spends with none. */
   categories: { key: string; total: number }[];
   goalsBefore: GoalDate[];
@@ -67,8 +84,31 @@ export interface MonthEndState {
 /** The review of the month that just ended (FR-51, FR-52). */
 export function useMonthEnd(): MonthEndState {
   const plan = usePlan();
-  const { math, store, base, goals, history, current, today, loading, reload } =
-    plan;
+  const {
+    math,
+    store,
+    base,
+    error: planError,
+    incomes,
+    costs,
+    goals,
+    history,
+    current,
+    today,
+    loading,
+    reload,
+  } = plan;
+  const [ledgerVersion, setLedgerVersion] = useState(0);
+  useEffect(() => {
+    if (store !== appStore) {
+      return undefined;
+    }
+    return onStoreChanged(area => {
+      if (area === 'ledger') {
+        setLedgerVersion(v => v + 1);
+      }
+    });
+  }, [store]);
   const [state, setState] = useState<{
     loading: boolean;
     failed: boolean;
@@ -84,6 +124,7 @@ export function useMonthEnd(): MonthEndState {
     toNextSpend: number;
   } | null>(null);
   const [goalsAfter, setGoalsAfter] = useState<GoalDate[] | null>(null);
+  const closingRef = useRef(false);
   const goal = ROLLOVER_COUNTS_TO_GOALS
     ? goals.find(g => g.savedPaise < g.targetPaise) ?? null
     : null;
@@ -105,10 +146,18 @@ export function useMonthEnd(): MonthEndState {
       });
     const fail = () => done({ failed: true });
     (async () => {
-      if (base === null || current === null) {
+      if (
+        current === null ||
+        (base === null && planError?.kind !== 'shortfall')
+      ) {
         return fail();
       }
       try {
+        const expectedIncome =
+          base !== null ? base.income : await math.plannableIncome(incomes);
+        if (expectedIncome === null) {
+          return fail();
+        }
         const cycle = await store.previousCycle();
         if (cycle === null) {
           return done({ none: true });
@@ -121,47 +170,29 @@ export function useMonthEnd(): MonthEndState {
         const spends = (await store.spends(cycle.start, cycle.end)).filter(
           sp => sp.bucketKind === 'spend',
         );
-        const { monthBase, changes } = monthVersions(
-          history,
-          current,
-          cycle,
-          cycle.end,
-        );
-        const split = readSplit(monthBase.splitJson);
-        if (split === null) {
-          return fail();
-        }
-        let fullMonth: number;
-        let toGoals: number | null;
-        if (split.kind === 'rule') {
-          const r = await math.summary(base.toPlan, split.rule, goals, today);
-          if (!r.ok) {
-            return fail();
-          }
-          fullMonth = r.value.totals.spend;
-          toGoals = r.value.goalsPerMonth;
-        } else {
-          const r = await math.zeroBased(split.amount, split.jobs);
-          if (!r.complete) {
-            return fail();
-          }
-          fullMonth = r.totals.spend;
-          toGoals = await math.sum([
-            r.totals.save,
-            INVEST_COUNTS ? r.totals.invest : 0,
-          ]);
-        }
-        const spendPlan = await monthSpend(
+        const resolved = await resolveCyclePlan({
           math,
           cycle,
-          fullMonth,
-          changes,
-          carried?.toNextSpendPaise ?? 0,
-        );
-        if (spendPlan === null || toGoals === null) {
+          history,
+          fallbackPlan: current,
+          upToDay: cycle.end,
+          today,
+          expectedIncome,
+          baseToPlan: base?.toPlan ?? null,
+          baseMonthlyFixed: base?.monthlyFixed ?? null,
+          baseShortfall:
+            planError?.kind === 'shortfall' ? planError.shortfall : 0,
+          costs,
+          goals,
+          carriedIn: carried?.toNextSpendPaise ?? 0,
+        });
+        if (resolved === null) {
           return fail();
         }
-        const [status, categories] = await Promise.all([
+        const spendPlan = resolved.spendMonth;
+        const toGoals = resolved.goalsPerMonth;
+        const usualToGoals = resolved.usualGoalsPerMonth;
+        const [status, categories, gSaved] = await Promise.all([
           math.spendStatus(
             spendPlan,
             spends.map(sp => sp.amountPaise),
@@ -173,15 +204,38 @@ export function useMonthEnd(): MonthEndState {
               amount: sp.amountPaise,
             })),
           ),
+          store.currentCycleGoalSaved
+            ? store.currentCycleGoalSaved(undefined, cycle.id).catch(() => null)
+            : Promise.resolve(null),
         ]);
         if (status === null || categories === null) {
           return fail();
         }
+        const goalsRecorded = gSaved ? gSaved.netPaise : null;
+        let goalsMissed = 0;
+        if (goalsRecorded !== null && closed === null) {
+          if (goalsRecorded === 0) {
+            goalsMissed = toGoals;
+          } else {
+            const missedRaw = await math.sum([toGoals, -goalsRecorded]);
+            if (missedRaw === null) {
+              return fail();
+            }
+            goalsMissed = missedRaw > 0 ? missedRaw : 0;
+          }
+        }
         const percentSpent = await math.percentOf(status.spent, spendPlan);
         const month = monthOf(today);
+        const goalSimSchedule =
+          toGoals === usualToGoals
+            ? [{ from: month, amount: toGoals }]
+            : [
+                { from: month, amount: toGoals },
+                { from: monthAfter(`${month}-01`, 1), amount: usualToGoals },
+              ];
         const goalsBefore = await math.simulateGoals(
           month,
-          [{ from: month, amount: toGoals }],
+          goalSimSchedule,
           goals,
         );
         if (percentSpent === null || goalsBefore === null) {
@@ -202,6 +256,11 @@ export function useMonthEnd(): MonthEndState {
             unspent: status.spendLeft,
             percentSpent,
             toGoals,
+            usualToGoals,
+            goalsRecorded,
+            goalsMissed,
+            incomeFromCycleRecord: cycle.actualIncomePaise != null,
+            historicalInputsQualified: true,
             categories: categories.slice(0, TOP_CATEGORIES),
             goalsBefore,
             goalsAfter: goalsBefore,
@@ -215,7 +274,20 @@ export function useMonthEnd(): MonthEndState {
     return () => {
       live = false;
     };
-  }, [loading, base, current, history, goals, math, store, today]);
+  }, [
+    loading,
+    base,
+    planError,
+    incomes,
+    costs,
+    current,
+    history,
+    goals,
+    math,
+    store,
+    today,
+    ledgerVersion,
+  ]);
 
   // The rollover and goal dates follow the user's choice and explicit confirmation (FR-52, Task 04).
   const review = state.closed === null ? state.review : null;
@@ -239,9 +311,19 @@ export function useMonthEnd(): MonthEndState {
         canCredit = saved !== null && saved <= goal.targetPaise;
         if (canCredit && rolloverConfirmed && saved !== null) {
           const month = monthOf(today);
+          const simSched =
+            review.toGoals === review.usualToGoals
+              ? [{ from: month, amount: review.toGoals }]
+              : [
+                  { from: month, amount: review.toGoals },
+                  {
+                    from: monthAfter(`${month}-01`, 1),
+                    amount: review.usualToGoals,
+                  },
+                ];
           const after = await math.simulateGoals(
             month,
-            [{ from: month, amount: review.toGoals }],
+            simSched,
             goals.map(g =>
               g.id === goal.id ? { ...g, savedPaise: saved } : g,
             ),
@@ -266,9 +348,10 @@ export function useMonthEnd(): MonthEndState {
   }, [review, rolloverTo, rolloverConfirmed, goal, goals, math, today]);
 
   const close = useCallback(async () => {
-    if (review === null || rollover === null) {
+    if (review === null || rollover === null || closingRef.current) {
       return false;
     }
+    closingRef.current = true;
     const creditGoal =
       rolloverTo === 'save' &&
       rollover.toSave > 0 &&
@@ -295,6 +378,8 @@ export function useMonthEnd(): MonthEndState {
       }
     } catch {
       return false;
+    } finally {
+      closingRef.current = false;
     }
     await reload();
     return true;

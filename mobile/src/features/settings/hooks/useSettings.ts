@@ -161,6 +161,9 @@ export function useSettings(
     saveDailyFloor,
     setLock,
     closeExplain: () => patch({ explaining: false }),
+    isPrivacyScreenEnabled: () => lock.isPrivacyScreenEnabled?.() ?? true,
+    setPrivacyScreen: (enabled: boolean) => lock.setPrivacyScreen?.(enabled),
+    setThemeMode: (mode: string) => lock.setThemeMode?.(mode),
     openSecuritySettings: () => {
       patch({ explaining: false });
       return openSecuritySettings();

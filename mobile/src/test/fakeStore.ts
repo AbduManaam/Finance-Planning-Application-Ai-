@@ -275,6 +275,13 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     'profile.setNoFixedCosts': r => {
       ensureProfile().noFixedCosts = r.none;
     },
+    'profile.setDisplayName': r => {
+      const cleaned =
+        typeof r.displayName === 'string' && r.displayName.trim().length > 0
+          ? r.displayName.trim().slice(0, 60)
+          : null;
+      ensureProfile().displayName = cleaned;
+    },
     'inputs.incomes': () => incomes,
     'inputs.saveIncome': r => {
       const problems = [];

@@ -738,6 +738,10 @@ private class FakeProfiles : ProfileRepository {
 
     override suspend fun setPlanPerSource(perSource: Boolean) = update { it.copy(planPerSource = perSource) }
 
+    override suspend fun setDisplayName(name: String?) = update {
+        it.copy(displayName = name?.trim()?.takeIf { s -> s.isNotEmpty() }?.take(60))
+    }
+
     private fun update(change: (Profile) -> Profile) {
         state.value = change(checkNotNull(state.value))
     }

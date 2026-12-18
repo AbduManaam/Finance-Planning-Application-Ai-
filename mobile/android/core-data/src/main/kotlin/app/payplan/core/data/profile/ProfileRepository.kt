@@ -43,6 +43,9 @@ interface ProfileRepository {
 
     /** FR-18, D-5: comfortable minimum daily spend in paise. */
     suspend fun setDailyFloor(paise: Long)
+
+    /** Sets the optional user display name shown on Home & Profile sheet. */
+    suspend fun setDisplayName(name: String?)
 }
 
 /** [ProfileRepository] on the encrypted on-phone database. */
@@ -98,6 +101,11 @@ class LocalProfileRepository(
         update { it.copy(dailyFloorPaise = paise) }
     }
 
+    override suspend fun setDisplayName(name: String?) {
+        val cleaned = name?.trim()?.takeIf { it.isNotEmpty() }?.take(60)
+        update { it.copy(displayName = cleaned) }
+    }
+
     /** Changes the existing profile; every setting after the language needs one. */
     private suspend fun update(change: (ProfileEntity) -> ProfileEntity) {
         val db = database()
@@ -123,4 +131,5 @@ private fun ProfileEntity.toProfile() =
         planPerSource = planPerSource,
         // A font the app no longer ships falls back to the phone's own.
         font = font.takeIf { it in Profile.FONTS } ?: Profile.DEFAULT_FONT,
+        displayName = displayName,
     )

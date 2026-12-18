@@ -662,6 +662,267 @@ class MigrationTest {
     }
 
     @Test
+    fun v18ToV19KeepsAllFinancialDataAndDefaultsDisplayNameToNull() {
+        helper.createDatabase(dbName, 18).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled, ageBand, " +
+                    "occupation, onboardingStep, noFixedCosts, planPerSource, font) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1, '25_34', 'salaried', 'done', 0, 1, 'inter')",
+            )
+            execSQL(
+                "INSERT INTO income_sources (id, type, name, amountPaise, frequency, payDay, minimumPaise, paysFixedCosts) " +
+                    "VALUES (1, 'salary', 'Salary', 4500000, 'monthly', 7, NULL, 1)",
+            )
+            execSQL(
+                "INSERT INTO fixed_costs (id, preset, name, amountPaise, dueDay, repeatMonths, paidFromIncomeId, endsOnEpochDay, nextDueYearMonth) " +
+                    "VALUES (1, 'rent', 'Rent', 1200000, 1, 1, 1, NULL, NULL)",
+            )
+            execSQL(
+                "INSERT INTO cycles (id, scheduledEpochDay, startEpochDay, endEpochDay, partial, createdAtEpochMs, " +
+                    "actualIncomePaise, bonusChoice, coverShortfallFromSavings, cycleState, waitingForRest) " +
+                    "VALUES (1, 20000, 20000, 20029, 0, 1700000000000, 4500000, NULL, 0, 'active_funded', 0)",
+            )
+            execSQL("INSERT INTO plans (id, incomeSourceId, mode, onlyCombined) VALUES (1, NULL, 'combined', 1)")
+            execSQL(
+                "INSERT INTO plan_versions (id, planId, rule, splitJson, effectiveFromEpochDay, createdReason, createdAtEpochMs, createdOnEpochDay) " +
+                    "VALUES (1, 1, 'r75', '{\"id\":\"r75\"}', 20000, 'onboarding', 1700000000000, 20000)",
+            )
+            execSQL(
+                "INSERT INTO goals (id, preset, name, targetPaise, savedPaise, targetYearMonth, priority, status) " +
+                    "VALUES (1, 'emergency', 'Emergency fund', 5400000, 250000, 202709, 1, 'active')",
+            )
+            execSQL(
+                "INSERT INTO goal_contributions (id, goalId, cycleId, type, source, deltaPaise, balanceAfterPaise, " +
+                    "occurredAtEpochMs, recordedAtEpochMs, note, idempotencyKey, sourceRef, reversedEntryId, cashImpact) " +
+                    "VALUES (1, 1, 1, 'contribution', 'manual', 250000, 250000, 1700000050000, 1700000050000, " +
+                    "'Initial', 'k1', NULL, NULL, 'outside_scope')",
+            )
+            execSQL(
+                "INSERT INTO balance_snapshots (id, cycleId, status, supersedesSnapshotId, scope, reportedBalancePaise, " +
+                    "asOfEpochMs, asOfEpochDay, incomeState, billsState, unpaidBillsIncludedPaise, periodicReservesIncludedPaise, " +
+                    "savedInScopePaise, cycleGoalCommitmentState, plannedGoalCommitmentPaise, source, note, createdAtEpochMs) " +
+                    "VALUES (1, 1, 'active', NULL, 'bank_plus_cash', 1800000, 1700000060000, 20001, 'received', 'entered', " +
+                    "1200000, 0, 0, 'full', 675000, 'home', 'Snapshot', 1700000060000)",
+            )
+            execSQL(
+                "INSERT INTO snapshot_bill_items (id, snapshotId, fixedCostId, nameSnapshot, dueAmountPaise, status, settledSpendId, updatedAtEpochMs) " +
+                    "VALUES (1, 1, 1, 'Rent', 1200000, 'unpaid', NULL, 1700000060000)",
+            )
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, " +
+                    "createdAtEpochMs, paymentMethod, includedInSnapshotId) " +
+                    "VALUES (1, 20000, 'Spend', 'spend', 'food', 'Tea', 20005, 'manual', 1700000100000, 'upi', 1)",
+            )
+            execSQL(
+                "INSERT INTO month_reviews (id, cycleId, unspentPaise, rolloverTo, toSavePaise, toNextSpendPaise, goalId, createdAtEpochMs, rolloverConfirmed) " +
+                    "VALUES (1, 1, 31000, 'save', 31000, 0, 1, 1700000200000, 1)",
+            )
+            execSQL(
+                "INSERT INTO sms_transactions (id, smsHash, direction, kind, amountPaise, counterparty, accountLast4, " +
+                    "sentAtEpochMs, status, spendId, matchedId, incomeSourceId, createdAtEpochMs, decidedAtEpochMs, instrument) " +
+                    "VALUES (1, 'h18', 'debit', 'normal', 20000, 'CHAI', '1234', 1700000100000, 'tracked', 1, NULL, NULL, 1700000100000, 1700000100000, 'bank')",
+            )
+            execSQL(
+                "INSERT INTO scan_payments (id, payeeName, amountPaise, bucketName, bucketKind, category, status, spendId, smsId, handedOffAtEpochMs, decidedAtEpochMs) " +
+                    "VALUES (1, 'Fresh Mart', 54000, 'Spend', 'spend', 'food', 'pending', 1, NULL, 1700000150000, 1700000155000)",
+            )
+            execSQL(
+                "INSERT INTO receipts (id, spendId, title, merchant, amountPaise, category, warrantyUntilEpochDay, note, " +
+                    "filePath, fileSizeBytes, capturedOnEpochDay, createdAtEpochMs) " +
+                    "VALUES (1, 1, 'Tea bill', 'Chai Point', 20000, 'food', NULL, NULL, '/files/receipts/r1.jpg', 12000, 20005, 1700000160000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 19, true, MIGRATION_4_5, MIGRATION_16_17, MIGRATION_17_18)
+
+        db.query(
+            "SELECT language, persona, dailyFloorPaise, appLockEnabled, onboardingStep, planPerSource, font, displayName " +
+                "FROM profile WHERE id = 1",
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("ml", c.getString(0))
+            assertEquals("buddy", c.getString(1))
+            assertEquals(30_000L, c.getLong(2))
+            assertEquals(1, c.getInt(3))
+            assertEquals("done", c.getString(4))
+            assertEquals(1, c.getInt(5))
+            assertEquals("inter", c.getString(6))
+            assertTrue(c.isNull(7))
+        }
+        db.query("SELECT amountPaise, payDay FROM income_sources WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(4_500_000L, c.getLong(0))
+            assertEquals(7, c.getInt(1))
+        }
+        db.query("SELECT amountPaise, dueDay FROM fixed_costs WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1_200_000L, c.getLong(0))
+            assertEquals(1, c.getInt(1))
+        }
+        db.query("SELECT actualIncomePaise, cycleState FROM cycles WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(4_500_000L, c.getLong(0))
+            assertEquals("active_funded", c.getString(1))
+        }
+        db.query("SELECT rule, splitJson FROM plan_versions WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("r75", c.getString(0))
+            assertEquals("{\"id\":\"r75\"}", c.getString(1))
+        }
+        db.query("SELECT savedPaise, targetYearMonth FROM goals WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(250_000L, c.getLong(0))
+            assertEquals(202709, c.getInt(1))
+        }
+        db.query("SELECT deltaPaise, balanceAfterPaise, cashImpact FROM goal_contributions WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(250_000L, c.getLong(0))
+            assertEquals(250_000L, c.getLong(1))
+            assertEquals("outside_scope", c.getString(2))
+        }
+        db.query("SELECT reportedBalancePaise, unpaidBillsIncludedPaise, plannedGoalCommitmentPaise FROM balance_snapshots WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1_800_000L, c.getLong(0))
+            assertEquals(1_200_000L, c.getLong(1))
+            assertEquals(675_000L, c.getLong(2))
+        }
+        db.query("SELECT dueAmountPaise, status FROM snapshot_bill_items WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1_200_000L, c.getLong(0))
+            assertEquals("unpaid", c.getString(1))
+        }
+        db.query("SELECT amountPaise, paymentMethod, includedInSnapshotId FROM spends WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(20_000L, c.getLong(0))
+            assertEquals("upi", c.getString(1))
+            assertEquals(1L, c.getLong(2))
+        }
+        db.query("SELECT toSavePaise, rolloverConfirmed FROM month_reviews WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(31_000L, c.getLong(0))
+            assertEquals(1, c.getInt(1))
+        }
+        db.query("SELECT amountPaise, status, instrument FROM sms_transactions WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(20_000L, c.getLong(0))
+            assertEquals("tracked", c.getString(1))
+            assertEquals("bank", c.getString(2))
+        }
+        db.query("SELECT amountPaise, status FROM scan_payments WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(54_000L, c.getLong(0))
+            assertEquals("pending", c.getString(1))
+        }
+        db.query("SELECT title, amountPaise, filePath FROM receipts WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Tea bill", c.getString(0))
+            assertEquals(20_000L, c.getLong(1))
+            assertEquals("/files/receipts/r1.jpg", c.getString(2))
+        }
+
+        // Verify the new v19 displayName column accepts updates cleanly.
+        db.execSQL("UPDATE profile SET displayName = 'Arjun' WHERE id = 1")
+        db.query("SELECT displayName FROM profile WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Arjun", c.getString(0))
+        }
+        db.close()
+    }
+
+    @Test
+    fun v1ToV19RunsEveryMigration() {
+        helper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled) " +
+                    "VALUES (1, 'ml', 'buddy', 30000, 1)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 19, true, MIGRATION_4_5, MIGRATION_16_17, MIGRATION_17_18).close()
+    }
+
+    @Test
+    fun v16ToV19PreservesRealSchemaDataReconcilesRolloversAndDefaultsDisplayNameToNull() {
+        helper.createDatabase(dbName, 16).apply {
+            execSQL(
+                "INSERT INTO profile (id, language, persona, dailyFloorPaise, appLockEnabled, ageBand, " +
+                    "occupation, onboardingStep, noFixedCosts, planPerSource, font) " +
+                    "VALUES (1, 'en', 'pro', 20000, 1, '25_34', 'salaried', 'done', 0, 0, 'jakarta')",
+            )
+            execSQL(
+                "INSERT INTO income_sources (id, type, name, amountPaise, frequency, payDay, minimumPaise, paysFixedCosts) " +
+                    "VALUES (1, 'salary', 'Salary', 4500000, 'monthly', 1, NULL, 1)",
+            )
+            execSQL(
+                "INSERT INTO fixed_costs (id, preset, name, amountPaise, dueDay, repeatMonths, paidFromIncomeId, endsOnEpochDay, nextDueYearMonth) " +
+                    "VALUES (1, 'rent', 'Rent', 1200000, 5, 1, 1, NULL, NULL)",
+            )
+            execSQL(
+                "INSERT INTO goals (id, preset, name, targetPaise, savedPaise, targetYearMonth, priority, status) " +
+                    "VALUES (1, 'emergency_fund', 'Emergency', 5400000, 281000, NULL, 1, 'active')",
+            )
+            execSQL("INSERT INTO plans (id, incomeSourceId, mode, onlyCombined) VALUES (1, NULL, 'combined', 1)")
+            execSQL(
+                "INSERT INTO plan_versions (id, planId, rule, splitJson, effectiveFromEpochDay, createdReason, createdAtEpochMs, createdOnEpochDay) " +
+                    "VALUES (1, 1, 'r75', '{\"id\":\"r75\"}', 20000, 'onboarding', 1700000000000, 20000)",
+            )
+            execSQL(
+                "INSERT INTO cycles (id, scheduledEpochDay, startEpochDay, endEpochDay, partial, createdAtEpochMs, actualIncomePaise, bonusChoice, coverShortfallFromSavings) " +
+                    "VALUES (1, 20000, 20000, 20029, 0, 1700000000000, 4500000, NULL, 0)",
+            )
+            execSQL(
+                "INSERT INTO spends (id, amountPaise, bucketName, bucketKind, category, note, spentOnEpochDay, source, createdAtEpochMs, paymentMethod) " +
+                    "VALUES (1, 25000, 'Spend', 'spend', 'food', 'Lunch', 20005, 'manual', 1700000100000, 'upi')",
+            )
+            execSQL(
+                "INSERT INTO month_reviews (id, cycleId, unspentPaise, rolloverTo, toSavePaise, toNextSpendPaise, goalId, createdAtEpochMs) " +
+                    "VALUES (1, 1, 31000, 'save', 31000, 0, 1, 1700000200000)",
+            )
+            execSQL(
+                "INSERT INTO receipts (id, spendId, title, merchant, amountPaise, category, warrantyUntilEpochDay, note, filePath, fileSizeBytes, capturedOnEpochDay, createdAtEpochMs) " +
+                    "VALUES (1, 1, 'Lunch bill', 'Cafe', 25000, 'food', NULL, NULL, '/files/receipts/r16.jpg', 14000, 20005, 1700000110000)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 19, true, MIGRATION_4_5, MIGRATION_16_17, MIGRATION_17_18)
+
+        db.query("SELECT font, displayName FROM profile WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("jakarta", c.getString(0))
+            assertTrue(c.isNull(1))
+        }
+        db.query("SELECT savedPaise FROM goals WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(281_000L, c.getLong(0))
+        }
+        db.query("SELECT SUM(deltaPaise) FROM goal_contributions WHERE goalId = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(281_000L, c.getLong(0))
+        }
+        db.query("SELECT COUNT(*) FROM balance_snapshots").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        db.query("SELECT cycleState FROM cycles WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("active_estimated", c.getString(0))
+        }
+        db.query("SELECT amountPaise, includedInSnapshotId FROM spends WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(25_000L, c.getLong(0))
+            assertTrue(c.isNull(1))
+        }
+        db.query("SELECT title, filePath FROM receipts WHERE id = 1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Lunch bill", c.getString(0))
+            assertEquals("/files/receipts/r16.jpg", c.getString(1))
+        }
+        db.close()
+    }
+
+    @Test
     fun v1ToV4RunsEveryMigration() {
         helper.createDatabase(dbName, 1).apply {
             execSQL(

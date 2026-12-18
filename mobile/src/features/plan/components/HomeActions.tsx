@@ -111,7 +111,14 @@ export function HomeActions({
             >
               <ActionIcon name={icon} color={c[ink]} />
             </View>
-            <AppText variant="labelMedium" color={ink} style={styles.label}>
+            <AppText
+              variant="labelMedium"
+              color={ink}
+              style={styles.label}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {label}
             </AppText>
           </Pressable>

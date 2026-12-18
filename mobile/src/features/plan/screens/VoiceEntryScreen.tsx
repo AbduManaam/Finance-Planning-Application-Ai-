@@ -57,7 +57,9 @@ export function VoiceEntryScreen({
   const [draft, setDraft] = useState<SpokenSpend | null>(null);
 
   const listen = async () => {
-    const result = await voice.listen(language);
+    const defaultSpeechLang =
+      language === 'ml' ? 'auto-ml' : language === 'hi' ? 'auto-hi' : 'auto-en';
+    const result = await voice.listen(defaultSpeechLang);
     if (result) {
       setDraft(result);
     }
@@ -79,7 +81,7 @@ export function VoiceEntryScreen({
         amount: amountPaise,
         bucket: spendBucket,
         category: draft?.category ?? 'food',
-        note: draft?.note ?? 'Tea',
+        note: draft?.note ?? s.home.categories[draft?.category ?? 'food'],
         paymentMethod: draft?.paymentMethod ?? 'cash',
       },
       preview,
@@ -165,6 +167,8 @@ export function VoiceEntryScreen({
           visible
           hint={s.home.listening}
           partial={voice.partial}
+          voiceLanguage={voice.voiceLanguage}
+          onVoiceLanguage={voice.switchVoiceLanguage}
           onStop={voice.stop}
           onCancel={voice.cancel}
         />

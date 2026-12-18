@@ -110,6 +110,16 @@ export function parseUpiQr(text: string): UpiQr | null {
   };
 }
 
+/** Extracts the UPI ID (`pa`) from a valid `upi://pay?...` link (in-memory only). */
+export function upiPayeeAddress(raw: string): string | null {
+  if (raw.toLowerCase().slice(0, PREFIX.length) !== PREFIX) {
+    return null;
+  }
+  const pairs = params(raw.slice(PREFIX.length));
+  const pa = pairs?.find(([k]) => k === 'pa')?.[1]?.trim();
+  return pa && /^[^@\s]+@[^@\s]+$/.test(pa) ? pa : null;
+}
+
 /**
  * The link to open the UPI app with. A QR that fixes the amount is passed on
  * exactly as scanned (a merchant's signed QR must not change); otherwise the

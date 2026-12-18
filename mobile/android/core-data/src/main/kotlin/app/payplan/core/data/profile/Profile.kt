@@ -9,6 +9,7 @@ enum class AppLanguage(
 ) {
     English("en"),
     Malayalam("ml"),
+    Hindi("hi"),
     ;
 
     companion object {
@@ -55,6 +56,8 @@ data class Profile(
     val planPerSource: Boolean = false,
     /** The text font, one of [FONTS]; "system" uses the phone's own font. */
     val font: String = DEFAULT_FONT,
+    /** Optional user-facing name displayed on Home & Profile sheet. */
+    val displayName: String? = null,
 ) {
     companion object {
         /** Assistant style (FR-56: pro or buddy) until the user picks one. */
