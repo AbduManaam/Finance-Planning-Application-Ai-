@@ -75,6 +75,7 @@ func TestLoadOverrides(t *testing.T) {
 		"PAYPLAN_REDIS_POOL_SIZE":          "12",
 		"PAYPLAN_LOG_LEVEL":                "debug",
 		"PAYPLAN_TRUST_PROXY_HEADERS":      "true",
+		"PAYPLAN_TRUSTED_PROXY_CIDRS":      "192.0.2.0/24",
 		"PAYPLAN_RATE_LIMIT_FAIL_CLOSED":   "false",
 	}))
 	if err != nil {

@@ -137,7 +137,11 @@ backend/
 | `PAYPLAN_REDIS_WRITE_TIMEOUT` | Optional | `250ms` | Positive duration |
 | `PAYPLAN_REDIS_POOL_SIZE` | Optional | `20` | `1–500` |
 | `PAYPLAN_LOG_LEVEL` | Optional | `info` | `debug \| info \| warn \| error`; `debug` forbidden in `production` |
-| `PAYPLAN_TRUST_PROXY_HEADERS` | Optional | `false` | Boolean |
+| `PAYPLAN_TRUST_PROXY_HEADERS` | Optional | `false` | Enable X-Forwarded-For only from trusted peers |
+| `PAYPLAN_TRUSTED_PROXY_CIDRS` | Required when proxy trust is enabled | Empty | Comma-separated aligned proxy networks. No /0 |
+| `PAYPLAN_CORS_ALLOWED_ORIGINS` | Optional | Empty | Exact HTTPS origins separated by commas. HTTP loopback allowed outside production |
+| `PAYPLAN_API_REQUESTS_PER_MINUTE` | Optional | `60` | General /v1 quota per IPv4 /24 or IPv6 /56, range 1–1,000 |
+| `PAYPLAN_RATE_LIMIT_KEY` | Required for production serve | Ephemeral in dev/test | Standard base64 of 32 random bytes, shared across replicas. Omit only for single-process local use |
 | `PAYPLAN_RATE_LIMIT_FAIL_CLOSED` | Optional | `true` | Boolean; must be `true` in `production` |
 
 ---
@@ -157,7 +161,7 @@ Driver: `github.com/jackc/pgx/v5/pgxpool`. Migrations embedded in binary and exe
 
 ### Redis 7 (Ephemeral Hot State Only)
 Driver: `github.com/redis/go-redis/v9`. Redis holds **only TTL-bound transient state** so Redis restarts/evictions cannot corrupt durability or silently restore revoked refresh sessions:
-1. **Rate limiting (`payplan:ratelimit:v1:*`)** uses an atomic sliding window per policy and HMAC-protected email, subnet or opaque identifier. See [B04.3 limits and failure behaviour](./05-security-caching.md#13-login-api-rate-limiting--email-abuse-prevention). Route wiring is deferred to B05.
+1. **Rate limiting (`payplan:ratelimit:v1:*`)** uses an atomic sliding window per policy and HMAC-protected email, subnet or opaque identifier. B05.1 wires the general /v1 subnet policy. See [B04.3 limits and failure behaviour](./05-security-caching.md#13-login-api-rate-limiting--email-abuse-prevention).
 2. **Access Token Cutoff Cache (`auth:revoked_before:{user_id}` / `auth:jti_ban:{jti}`):** 15-minute TTL entry checked by `UserAuth` middleware when a user logs out, resets password, or is force-logged-out by support (with DB fallback if needed for forced block).
 3. **Config Read Cache (`cfg:latest:{kind}`):** Short TTL cache of signed config payloads to shield Postgres under cold-start spikes.
 
@@ -201,13 +205,13 @@ Retain [router.go](../../backend/internal/httpapi/router.go) conventions and exp
 
 ```text
 Middleware Chain (All Routes):
-  RequestID -> TrustedRealIP -> AccessLogger (PII-scrubbed slog) -> Recoverer -> SecurityHeaders
+  SecurityHeaders -> ServerRequestID -> AccessLogger and panic recovery
 
 Endpoints:
   GET  /healthz                          # Liveness (process up; retained verbatim)
   GET  /readyz                           # Readiness (Postgres + Redis ping with timeout)
 
-  Route Group /v1                        # MaxBytesReader (1 MiB default; upload endpoints via presigned S3 URLs)
+  Route Group /v1                        # CORS -> trusted IP -> subnet limiter -> MaxBytesReader (1 MiB)
     /auth
       POST /register                     # Strict IP + email Redis rate limit
       POST /login                        # Strict IP + email Redis rate limit

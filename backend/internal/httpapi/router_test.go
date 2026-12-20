@@ -29,7 +29,7 @@ func TestHealthz(t *testing.T) {
 
 func TestUnknownRouteIs404(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewRouter(Dependencies{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/nope", nil))
+	NewRouter(Dependencies{Identity: stubRegistrar{}, Limiter: allowAll}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/nope", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
@@ -45,7 +45,7 @@ func (stubRegistrar) MountRoutes(r chi.Router) {
 
 func TestMountsInjectedV1Registrar(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewRouter(Dependencies{Identity: stubRegistrar{}}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/ping", nil))
+	NewRouter(Dependencies{Identity: stubRegistrar{}, Limiter: allowAll}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/ping", nil))
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", rec.Code)
 	}

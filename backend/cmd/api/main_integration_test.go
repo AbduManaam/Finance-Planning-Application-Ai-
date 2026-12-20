@@ -101,7 +101,7 @@ func TestIntegrationReadinessWithRedisAndPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := buildServer(cfg, pool, mig, client)
+	srv, err := buildServer(cfg, pool, mig, client, nil)
 	if err != nil {
 		_ = client.Close()
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestIntegrationServerLivenessAndReadinessWithLivePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv, err := buildServer(cfg, pool, mig, nil)
+	srv, err := buildServer(cfg, pool, mig, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestIntegrationCLIMigrateAndReadinessGateWithRequiredMigrations(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := buildServer(cfg, pool, mig, nil)
+	srv, err := buildServer(cfg, pool, mig, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

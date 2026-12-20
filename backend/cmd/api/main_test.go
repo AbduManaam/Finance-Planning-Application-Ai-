@@ -24,7 +24,8 @@ func (m migStub) VerifyReady(context.Context) error { return m.err }
 
 func testHTTPConfig() config.Config {
 	return config.Config{
-		Env: config.EnvDevelopment,
+		Env:      config.EnvDevelopment,
+		Security: config.SecurityConfig{RateLimitFailClosed: true, APIRequestsPerMinute: 60},
 		HTTPConfig: config.HTTPConfig{
 			Addr:              ":9090",
 			ShutdownTimeout:   10 * time.Second,
@@ -39,7 +40,7 @@ func testHTTPConfig() config.Config {
 
 func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 	cfg := testHTTPConfig()
-	srv, err := buildServer(cfg, nil, nil, nil)
+	srv, err := buildServer(cfg, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +67,7 @@ func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 		t.Fatalf("GET /readyz without DB = %d, want 503", recReady.Code)
 	}
 
-	srvMissingMig, err := buildServer(cfg, okChecker{}, migStub{err: errors.New("pending")}, nil)
+	srvMissingMig, err := buildServer(cfg, okChecker{}, migStub{err: errors.New("pending")}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 		t.Fatalf("GET /readyz with pending migrations = %d, want 503", recMissingMig.Code)
 	}
 
-	srvReady, err := buildServer(cfg, okChecker{}, migStub{}, nil)
+	srvReady, err := buildServer(cfg, okChecker{}, migStub{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,8 +91,35 @@ func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 func TestBuildServerRequiresRedisProbeInProduction(t *testing.T) {
 	cfg := testHTTPConfig()
 	cfg.Env = config.EnvProduction
-	if _, err := buildServer(cfg, okChecker{}, migStub{}, nil); err == nil {
+	if _, err := buildServer(cfg, okChecker{}, migStub{}, nil, nil); err == nil {
 		t.Fatal("production server accepted a missing Redis probe")
+	}
+}
+
+func TestServerWithoutRedisAndTransportLogging(t *testing.T) {
+	t.Setenv("PAYPLAN_RATE_LIMIT_KEY", "")
+	var logs bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&logs, nil))
+	cfg := testHTTPConfig()
+	srv, err := buildServer(cfg, nil, nil, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.ErrorLog.Println("private-sentinel")
+	rec := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/missing?token=private-sentinel", nil))
+	if rec.Code != 503 || bytes.Contains(logs.Bytes(), []byte("private-sentinel")) || !bytes.Contains(logs.Bytes(), []byte("HTTP transport error")) {
+		t.Fatal("unexpected failure policy or unsafe transport logging")
+	}
+	cfg.Security.RateLimitFailClosed = false
+	srv, err = buildServer(cfg, nil, nil, nil, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/missing", nil))
+	if rec.Code != 404 {
+		t.Fatal("explicit development fallback did not admit a request")
 	}
 }
 
