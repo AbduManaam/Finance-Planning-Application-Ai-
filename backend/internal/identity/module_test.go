@@ -16,7 +16,7 @@ func TestNewModuleRequiresClock(t *testing.T) {
 	}
 }
 
-func TestMountRoutesRegistersEmptyGroupsCleanly(t *testing.T) {
+func TestMountRoutesKeepsUnknownAuthPathsUnregistered(t *testing.T) {
 	mod, err := NewModule(Dependencies{Clock: clock.System{}})
 	if err != nil {
 		t.Fatal(err)

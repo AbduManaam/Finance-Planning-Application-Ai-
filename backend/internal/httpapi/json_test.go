@@ -16,6 +16,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"payplan/backend/internal/platform/password"
+	"payplan/backend/internal/platform/postgres"
 )
 
 type exampleInput struct {
@@ -192,6 +195,9 @@ func TestAPIErrorSerialization(t *testing.T) {
 		{nil, 500, "INTERNAL_ERROR"},
 		{errors.New("private-input"), 500, "INTERNAL_ERROR"},
 		{pgx.ErrNoRows, 500, "INTERNAL_ERROR"},
+		{password.ErrInvalidHash, 500, "INTERNAL_ERROR"},
+		{password.ErrBusy, 503, "SERVICE_UNAVAILABLE"},
+		{postgres.ErrUnavailable, 503, "SERVICE_UNAVAILABLE"},
 		{&pgconn.PgError{Code: "23505", Detail: "private-input"}, 500, "INTERNAL_ERROR"},
 		{&pgconn.PgError{Code: "57P01", Message: "private-input"}, 503, "SERVICE_UNAVAILABLE"},
 		{&pgconn.PgError{Code: "08006", Message: "private-input"}, 503, "SERVICE_UNAVAILABLE"},

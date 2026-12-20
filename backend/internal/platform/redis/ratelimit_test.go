@@ -43,6 +43,8 @@ func TestRateLimitConfiguration(t *testing.T) {
 		func(p *RateLimitPolicy) { p.TTL = 3 * p.Window },
 		func(p *RateLimitPolicy) { p.MaxSubjects = -1 },
 		func(p *RateLimitPolicy) { p.MaxSubjects = 10001 },
+		func(p *RateLimitPolicy) { p.CooldownAfter = -1 },
+		func(p *RateLimitPolicy) { p.CooldownAfter = p.Limit },
 	} {
 		p := limitPolicy()
 		change(&p)

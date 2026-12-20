@@ -1,5 +1,56 @@
 # PayPlan backend progress
 
+## 20 December 2026 · Phase 2 · B06.3
+
+- **Scope** — Added `identity.PasswordAuthenticator` locally on `feat/task-10-refine-home-navigation` at `ac53661` with B06.1–B06.2 preserved. No migration or public login route. No JWT, session, OAuth, email delivery or mobile changes.
+- **Decisions** — Login accepts 1–128 UTF-8 code points per OpenAPI. Registration still requires 10–128. Missing, deleted, Google-only and corrupt credentials use a dummy Argon2id verification under the same two-slot limit. Wrong passwords return the same generic error. Only a match can reveal a blocked or unverified state. PostgreSQL rechecks account and credential state under locks and commits a minimal audit event before success.
+- **Limits** — Redis checks 15 attempts per subnet per five minutes and eight per canonical email per 15 minutes before database access or hashing. Email cooldown doubles from one second after the third admission. Redis, database and audit failures deny authentication. See `05-security-caching.md` for details.
+- **Verification** — 14 focused tests passed. `go test -p 1 -count=1 -v ./...` passed 109 top-level tests including 49 integrations, zero skips, using disposable PostgreSQL 16.14 and Redis 7.4.9. Verified generic denials, audit redaction, concurrent authentications, a block committed during verification, quota windows, outages, registration regression and a 404 on the login path.
+- **Checks** — Corrected an unused test import and two test assertions flagged by lint. Repeated focused tests, gofmt, `go vet ./...`, `go build ./...` and Gitleaks. All passed, as did focused lint, `go mod verify` and govulncheck. Full lint still reports the eight unrelated findings in unchanged files.
+
+- **Linux** — The first race runner disconnected. A fresh Docker run passed `go build -race ./...` and `go test -p 1 -race -count=1 ./...` with isolated PostgreSQL and Redis. Both temporary services were removed.
+- **GO for B07** — Keep public login disabled until session issuance is available. Recheck account eligibility and password revision within the issuance transaction. Dummy checks share the real Argon2 cost and concurrency limit. Production timing distributions and cooldown tuning remain unverified.
+
+### B06.3 files relative to the repository root
+
+- Added `backend/internal/identity/authenticate.go`, `backend/internal/identity/authentication_store.go`, `backend/internal/identity/authenticate_test.go`, `backend/cmd/api/authentication_integration_test.go`
+- Updated `backend/internal/identity/register.go`, `backend/internal/platform/password/password.go`, `backend/internal/platform/password/password_test.go`, `backend/internal/platform/redis/ratelimit.go`, `backend/internal/platform/redis/ratelimit_test.go`, `backend/internal/platform/redis/ratelimit_integration_test.go`
+- Updated `docs/backend/04-api-authentication.md`, `docs/backend/05-security-caching.md`, `docs/backend/PROGRESS.md`
+
+## 20 December 2026 · Phase 2 · B06.2
+
+- **Scope** — Local on `feat/task-10-refine-home-navigation` at `ac53661` with B06.1 preserved. Added only `POST /v1/auth/register`. No migration, login, JWT, OAuth, mail delivery or mobile changes.
+- **Behaviour** — Strict JSON and canonical email validation, unmodified 10–128 code-point passwords and optional `en`/`ml`/`hi` locale. Every admitted request hashes before PostgreSQL checks uniqueness. New, existing and Google-only accounts receive identical message-only 202 responses. No link, credential or session is issued to the caller. New accounts stay unverified. Existing accounts are unchanged.
+- **Safety** — Redis enforces five per subnet per hour, a 60-second cooldown and three per canonical email per day before hashing. Denials return 429 with Retry-After. Missing enforcement and saturated hash slots return 503. Email quota keys support 320 multibyte code points. Account, credential and minimal registration audit writes share a transaction. The optional B09 preparation hook is disabled.
+- **Verification** — 16 focused tests and `go test -p 1 -count=1 -v ./...` passed (102 top-level tests, 43 integrations, zero skips) with isolated PostgreSQL 16.14 and Redis 7.4.9. Across two API instances, eight concurrent requests for the same canonical address produced one 202, seven 429s and one account. Forced preparation and audit failures left no partial records. A temporary loopback HTTP test validated all eight response schemas against OpenAPI.
+- **Checks** — Changed-file gofmt, `go vet ./...`, `go build ./...`, `go mod verify`, focused lint, govulncheck and offline Gitleaks passed. Full lint reports three G101 warnings on synthetic test URLs and five spelling findings in unchanged files.
+
+- **Linux** — `go build -race ./...` and `go test -p 1 -race -count=1 ./...` passed with both live services. Disposable containers removed.
+- **GO for B06.3** — Keep the verified-email gate for future login. B09 must prepare challenges inside the transaction and dispatch after commit. Before release, provision audit partitions and size memory and quotas under realistic load. Quotas can be consumed even if a later step fails. Uniform responses and equal Argon2 work were checked, not production timing distributions.
+
+### B06.2 files relative to the repository root
+
+- Added `backend/internal/identity/register.go`, `backend/internal/identity/register_test.go`, `backend/cmd/api/register_integration_test.go`
+- Updated `backend/cmd/api/main.go`, `backend/internal/identity/module.go`, `backend/internal/identity/module_test.go`, `backend/internal/identity/store.go`, `backend/internal/httpapi/limits.go`, `backend/internal/platform/redis/ratelimit.go`
+- Updated `docs/backend/04-api-authentication.md`, `docs/backend/05-security-caching.md`, `docs/backend/PROGRESS.md`
+
+## 20 December 2026 · Phase 2 · B06.1
+
+- **Scope** — Local work on `feat/task-10-refine-home-navigation` at `ac53661`. B05.1 and B05.2 are committed in that checkpoint. No migration, endpoint, Redis or mobile changes.
+- **Storage** — `identity.NewStore` uses the existing PostgreSQL pool. Canonical email and ID lookups exclude deleted users. `CreateWithPassword` takes a digest and atomically inserts the user and credential under a five-second deadline. A missing credential is a distinct internal outcome. B05.2 emits generic errors without SQL, credentials or email. Database outages and hashing saturation map to 503.
+- **Passwords** — `password.Hash`, `Parse` and `Digest.Verify` use x/crypto v0.59.0, Argon2id v19, 65,536 KiB, three iterations, two lanes, a random 16-byte salt and a 32-byte key. Only canonical PHC at that cost is accepted. Constant-time comparison, 10–128 UTF-8 code points and two shared in-flight slots per process. No plaintext queue. Callers own clearing input bytes.
+- **Live verification** — 13 focused tests and `go test -p 1 -count=1 -v ./...` passed (94 top-level tests, 38 integrations, zero skips) with isolated PostgreSQL 16.14 and Redis 7.4.9. Six concurrent creates produced one account and one credential. Forced credential failure rolled back the user. Tests covered Google-only, blocked and deleted accounts, closed pools, malformed and excessive-cost hashes, salts, concurrency and redaction.
+- **Checks** — Changed-file gofmt, `go vet ./...`, `go build ./...`, `go mod verify`, govulncheck and Gitleaks passed. Fixed new lint findings for exported comments and explicit digest JSON redaction. Full lint still reports only the eight pre-existing findings listed under B05.1.
+- **Benchmark** — Go 1.27.5 on Windows amd64, Ryzen 5 5500U. Separate test processes with `-benchmem -benchtime=10x`. Hash averaged 118.45 ms, verify 110.70 ms, two simultaneous hashes 141.16 ms per pair. Allocations were about 64 MiB per operation or 128 MiB per pair. Peak process working sets were 173.57, 137.38 and 329.68 MiB respectively. Size deployment memory using workload measurements. The two-slot limit bounds active Argon2 workspaces only.
+
+- **Linux** — `go build -race ./...` and `go test -p 1 -race -count=1 ./...` passed with the live services. Both disposable containers were removed.
+- **GO for B06.2** — Repository and password primitives are ready for service integration. Keep endpoint validation, anti-enumeration behaviour, verified-email checks and production sizing for the appropriate follow-up tasks. No authentication routes were added.
+
+### B06.1 files relative to the repository root
+
+- Added `backend/internal/identity/store.go`, `backend/internal/identity/store_test.go`, `backend/internal/platform/password/password.go`, `backend/internal/platform/password/password_test.go`, `backend/internal/platform/postgres/availability.go`, `backend/internal/platform/postgres/identity_repository_integration_test.go`
+- Updated `backend/go.mod`, `backend/go.sum`, `backend/internal/httpapi/errors.go`, `backend/internal/httpapi/json_test.go`, `docs/backend/PROGRESS.md`
+
 ## 20 December 2026 · Phase 1 · B05.2
 
 - **Scope** — Local changes on top of uncommitted B05.1 at `8ca3f1b`. Added `DecodeJSON[T]`, `Validator`, `WriteJSON` and `WriteError`. Chi routing, CORS, quotas, body limits and panic recovery share one safe error envelope. Probe bodies and dependency checks are unchanged.

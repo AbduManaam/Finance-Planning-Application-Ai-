@@ -72,22 +72,30 @@ func rateLimit(limiter RateLimiter, trusted []netip.Prefix) func(http.Handler) h
 			r.Header.Del("X-Forwarded-For")
 			r.Header.Del("X-Real-IP")
 			r = r.WithContext(context.WithValue(r.Context(), clientIPKey{}, ip))
-			if limiter == nil {
-				WriteError(w, r, errUnavailable)
-				return
+			if AllowRequest(w, r, limiter, ip.String()) {
+				next.ServeHTTP(w, r)
 			}
-			d, err := limiter.Allow(r.Context(), ip.String())
-			if err != nil {
-				WriteError(w, r, errUnavailable)
-				return
-			}
-			if !d.Allowed {
-				seconds := max(1, (d.RetryAfter-1)/time.Second+1)
-				w.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
-				WriteError(w, r, errRateLimited)
-				return
-			}
-			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// AllowRequest charges one quota and writes the standard failure response
+// on denial. Callers must stop processing when it returns false.
+func AllowRequest(w http.ResponseWriter, r *http.Request, limiter RateLimiter, subject string) bool {
+	if limiter == nil {
+		WriteError(w, r, errUnavailable)
+		return false
+	}
+	d, err := limiter.Allow(r.Context(), subject)
+	if err != nil {
+		WriteError(w, r, errUnavailable)
+		return false
+	}
+	if !d.Allowed {
+		seconds := max(1, (d.RetryAfter-1)/time.Second+1)
+		w.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
+		WriteError(w, r, errRateLimited)
+		return false
+	}
+	return true
 }
