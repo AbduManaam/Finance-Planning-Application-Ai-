@@ -1,0 +1,266 @@
+# B01.4 — PayPlan V1 API Contract & Authentication Design
+
+- **Status:** Proposed V1 Contract Specification
+- **Scope:** Design only (Phase 2 — Backend Foundation)
+- **Companion Specification:** [docs/backend/openapi.v1.yaml](./openapi.v1.yaml) (Draft OpenAPI 3.1.0)
+- **Inputs Reviewed:**
+  - [docs/backend/01-audit.md](./01-audit.md)
+  - [docs/backend/02-architecture.md](./02-architecture.md)
+  - [docs/backend/03-database.md](./03-database.md)
+  - [backend/internal/httpapi/router.go](../../backend/internal/httpapi/router.go)
+  - Existing mobile auth & Keystore sources ([gateway.ts](../../mobile/src/core/auth/gateway.ts), [google.ts](../../mobile/src/core/auth/google.ts), [index.ts](../../mobile/src/core/auth/index.ts), [useSignIn.ts](../../mobile/src/features/auth/hooks/useSignIn.ts), [SignInScreen.tsx](../../mobile/src/features/auth/screens/SignInScreen.tsx), [PayPlanGoogleSignInModule.kt](../../mobile/android/app/src/main/java/app/payplan/mobile/google/PayPlanGoogleSignInModule.kt), [KeystoreKeyWrapper.kt](../../mobile/android/core-data/src/main/kotlin/app/payplan/core/data/security/KeystoreKeyWrapper.kt), [CheckedPreferences.kt](../../mobile/android/app/src/main/java/app/payplan/mobile/CheckedPreferences.kt), [AuthRepository.kt](../../mobile/android/core-data/src/main/kotlin/app/payplan/core/data/auth/AuthRepository.kt), [LocalAuthStores.kt](../../mobile/android/core-data/src/main/kotlin/app/payplan/core/data/auth/LocalAuthStores.kt))
+- **External Guidance Referenced:** OWASP Authentication & Session Management Cheat Sheets, OWASP JWT Cheat Sheet, IETF RFC 9700 (OAuth 2.0 Security BCP), Google OpenID Connect ID Token Verification guidance.
+
+---
+
+## 1. Policy Decisions Locked for V1
+
+1. **Independent Concurrent Multi-Device Sessions:** Logging in on a second Android device creates an independent `devices` + `user_sessions` record without revoking existing sessions on older devices.
+2. **Verified Email Required Before Authenticated Server Access:** Email/password registration sends a verification link (`24h` TTL) and issues **no** session tokens until redeemed. `POST /v1/auth/login` and all `[UserAuth]` endpoints require `email_verified = TRUE`.
+3. **Explicit Account Ownership Proof Before Google Linking:** `POST /v1/auth/google` never silently auto-links by matching email. Linking Google to an existing password account requires an authenticated verified session plus current-password verification via `POST /v1/account/link-google`.
+4. **Go-Based Audit Partition Maintenance:** Monthly `security_audit_logs` partition pre-creation and 365-day partition drop are managed by an internal Go maintenance job (no `pg_partman` dependency).
+5. **Optional Login & Offline Planning Preserved (`FR-1`):** All budgeting, SMS parsing, voice input, and Go `.aar` engine calculations remain fully functional offline with zero account. Server auth is invoked only when opting in to cloud features.
+6. **Zero Phone Auth / SMS OTP / MSG91:** Replaced globally by Email/Password (Argon2id + email links) and Google OIDC.
+
+---
+
+## 2. HTTP Endpoints & Transport Conventions
+
+- **Base URL:** HTTPS only (TLS 1.3 / AEAD-only TLS 1.2; mobile [network_security_config.xml](../../mobile/android/app/src/main/res/xml/network_security_config.xml) prohibits cleartext traffic).
+- **Middleware & Headers ([router.go](../../backend/internal/httpapi/router.go)):**
+  - `X-Request-Id` echoed/generated (`middleware.RequestID`).
+  - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Strict-Transport-Security: max-age=63072000; includeSubDomains`.
+  - Request body capped at `1 MiB` (`http.MaxBytesReader`) across `/v1/*`; JSON `Content-Type: application/json; charset=utf-8` strictly enforced on `POST`/`PATCH`/`DELETE` with JSON bodies.
+  - Access logs (`slog`) must scrub `Authorization`, `password`, `current_password`, `new_password`, `token`, `id_token`, `refresh_token`, and raw `email`.
+
+### Endpoint Inventory
+
+| Method & Path | Auth | Success | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /healthz` | Public | `200` | Liveness check (`{"status":"ok"}`; retained) |
+| `GET /readyz` | Public | `200` / `503` | Postgres + Redis connectivity probe |
+| `POST /v1/auth/register` | Public | `202` | Register email/password account & send verify link (uniform anti-enumeration response) |
+| `POST /v1/auth/login` | Public | `200` | Authenticate email/password (`email_verified=TRUE` required) → issue tokens |
+| `POST /v1/auth/google` | Public | `200` | Verify Google Credential Manager `id_token` → login or create Google account (`409` if email exists unlinked) |
+| `POST /v1/auth/verify-email` | Public | `200` | Redeem single-use verification token (`24h` TTL) |
+| `POST /v1/auth/resend-verification` | Public | `202` | Re-issue verification link (uniform anti-enumeration response) |
+| `POST /v1/auth/forgot-password` | Public | `202` | Request password reset link (`20m` TTL; uniform anti-enumeration response) |
+| `POST /v1/auth/reset-password` | Public | `200` | Redeem reset token, update Argon2id hash, revoke all `user_sessions` |
+| `POST /v1/auth/refresh` | Refresh token | `200` | Rotate opaque refresh token, enforce 15d cap & reuse detection |
+| `POST /v1/auth/logout` | `[UserAuth]` | `204` | Revoke caller's current `sid` session & ban current `jti` |
+| `POST /v1/auth/logout-all` | `[UserAuth]` | `204` | Revoke all active `user_sessions` for caller & set Redis cutoff |
+| `GET /v1/auth/sessions` | `[UserAuth]` | `200` | List active unrevoked, unexpired sessions for caller |
+| `DELETE /v1/auth/sessions/{sessionId}` | `[UserAuth]` | `204` | Revoke a specific session owned by caller |
+| `GET /v1/account/profile` | `[UserAuth]` | `200` | Fetch non-financial account metadata & linked auth methods |
+| `PATCH /v1/account/profile` | `[UserAuth]` | `200` | Update non-financial profile preferences (`preferred_locale`) |
+| `POST /v1/account/link-google` | `[UserAuth]` | `200` | Explicitly link Google OIDC (`sub`) after verifying current password |
+| `DELETE /v1/account` | `[UserAuth]` | `202` | Re-auth verified immediate credential wipe + 30-day DPDP deletion queue |
+
+> Full request/response JSON schemas and field constraints live in [openapi.v1.yaml](./openapi.v1.yaml).
+
+---
+
+## 3. Request & Response Contracts (Key Payloads)
+
+### Standard Session Token Bundle (`POST /v1/auth/login`, `/google`, `/refresh`)
+```json
+{
+  "token_type": "Bearer",
+  "access_token": "<EdDSA JWT>",
+  "access_expires_in": 900,
+  "access_expires_at": "2026-12-19T02:00:00Z",
+  "refresh_token": "<base64url 32-byte CSPRNG>",
+  "refresh_expires_at": "2027-01-03T01:45:00Z",
+  "session": {
+    "id": "01941234-...",
+    "device_id": "01945678-...",
+    "auth_method": "password",
+    "expires_at": "2027-01-03T01:45:00Z"
+  },
+  "user": {
+    "id": "0194abcd-...",
+    "email": "user@example.com",
+    "email_verified": true,
+    "preferred_locale": "en",
+    "auth_methods": {
+      "password": true,
+      "google_linked": false
+    },
+    "created_at": "2026-12-19T01:45:00Z"
+  }
+}
+```
+*(For `POST /v1/auth/refresh`, `session` & token fields return with updated `access_token`, new `refresh_token`, and unchanged immutable `refresh_expires_at` / `session.expires_at`; `access_expires_in` is `min(900, floor(session.expires_at - now))`.)*
+
+### Standardized Error Envelope
+All non-2xx responses return a single deterministic structure with zero stack traces, zero DB errors, and zero financial fields:
+```json
+{
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Invalid email or password.",
+    "request_id": "req_01J..."
+  }
+}
+```
+Optional `details` array (`[{"field":"new_password","reason":"min_length_10"}]`) is included **only** on `422 VALIDATION_ERROR`.
+
+---
+
+## 4. Status Codes & Standardized Error Taxonomy
+
+| HTTP | `error.code` | Returned On | Client Handling |
+| :--- | :--- | :--- | :--- |
+| `400` | `MALFORMED_JSON` | Unparseable JSON, trailing tokens, unknown JSON fields (`DisallowUnknownFields`), missing `Content-Type` | Show generic error / bug report |
+| `400` | `INVALID_OR_EXPIRED_TOKEN` | Verification or password reset token invalid, expired, used, or revoked | Prompt user to request a fresh link |
+| `401` | `INVALID_CREDENTIALS` | Wrong password or unknown email on `/login`, `/link-google`, or `DELETE /v1/account` | Prompt retry |
+| `401` | `INVALID_GOOGLE_TOKEN` | Google ID token failed signature, `iss`, `aud`, `exp`, or `email_verified != true` check | Retry Google Credential Manager |
+| `401` | `UNAUTHORIZED` | Missing/malformed `Authorization: Bearer` header or invalid JWT signature/claims | Refresh once or sign in |
+| `401` | `TOKEN_EXPIRED` | Access JWT `exp` elapsed | Trigger single-flight `/v1/auth/refresh` |
+| `401` | `TOKEN_REVOKED` | Access JWT blocked via `revoked_before`, `session_revoked`, or `jti_ban` | Trigger `/v1/auth/refresh` or clear session if refresh fails |
+| `401` | `INVALID_REFRESH_TOKEN` | Malformed, unknown, or device-mismatched refresh token | Clear local auth session; prompt login |
+| `401` | `SESSION_EXPIRED` | Refresh attempted past immutable 15-day `user_sessions.expires_at` | Clear local auth session; prompt re-auth |
+| `401` | `SESSION_REVOKED` | Session was logged out or revoked by password reset / support | Clear local auth session; prompt login |
+| `401` | `TOKEN_REUSE_DETECTED` | Already-rotated refresh token re-presented (family wiped immediately) | Clear local auth session immediately; alert user to re-login |
+| `403` | `EMAIL_NOT_VERIFIED` | Correct password entered on `/login`, or protected endpoint reached while `email_verified=FALSE` | Show "Verify your email" + Resend button |
+| `403` | `ACCOUNT_BLOCKED` | Account status is `blocked` (or `deleted`) | Clear local auth session; show support contact |
+| `404` | `SESSION_NOT_FOUND` | `DELETE /v1/auth/sessions/{sessionId}` ID missing or owned by another user | Refresh active sessions list |
+| `409` | `ACCOUNT_LINK_REQUIRED` | `/v1/auth/google` matched an existing email/password account without an OAuth link | Prompt password login then `POST /v1/account/link-google` |
+| `409` | `GOOGLE_ALREADY_LINKED` | `/v1/account/link-google` attempted when user already has Google linked or `sub` belongs to another account | Display linked state / error |
+| `409` | `EMAIL_MISMATCH` | Google `id_token` email differs from authenticated user's verified email during explicit link | Ask user to pick matching Google account |
+| `413` | `PAYLOAD_TOO_LARGE` | Request body > `1 MiB` | Fail cleanly |
+| `422` | `VALIDATION_ERROR` | Invalid email format, password `< 10` or `> 128` chars, invalid UUID, bad `preferred_locale` | Highlight field error |
+| `429` | `RATE_LIMITED` | Redis rate limit exceeded (`Retry-After` header set) | Show cooldown timer |
+| `503` | `SERVICE_UNAVAILABLE` | Postgres unreachable (or both Redis + Postgres failing on auth check) | Local offline planning keeps working |
+
+---
+
+## 5. Input Validation & Authorization Rules
+
+### Input Validation
+- **`email`:** Trim whitespace, Unicode NFKC + lowercase (`strings.ToLower`), require RFC-5322 single address (`net/mail.ParseAddress` + no display name + length `3..320` + domain contains `.`).
+- **`password` / `new_password`:** UTF-8 byte/rune policy: **minimum 10 characters, maximum 128 characters** (DoS bound before Argon2id; never truncate silently; preserve spaces/Unicode). Check optional weak/breached password reject list in Phase 3+.
+- **`device_fingerprint` (client `device_install_id`):** Required UUIDv4 string on `/login`, `/google`, `/refresh`; server computes `HMAC-SHA256(PAYPLAN_DEVICE_HMAC_KEY, device_install_id)` to key `devices`. Reject requests missing a valid UUID.
+- **`app_version`:** Optional string `1..32` chars matching `^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$`.
+- **`preferred_locale`:** Enum `'en' | 'ml' | 'hi'`.
+- **`token` (email verify / reset):** Base64url-encoded 32 bytes (43 unpadded chars, strict regex `^[A-Za-z0-9_-]{43}$`), hashed via `SHA-256` before DB lookup.
+- **`refresh_token`:** Base64url-encoded 32 bytes (`^[A-Za-z0-9_-]{43}$`).
+
+### Authorization (`[UserAuth]` Middleware)
+1. Extract `Authorization: Bearer <jwt>` (reject multiple headers or non-Bearer schemes).
+2. Verify signature strictly using **`EdDSA`** (`kid` lookup in configured public keyring; reject `alg=none`, `HS*`, `RS*`).
+3. Validate `iss`, `aud` (`payplan-api`), `nbf` (<= `now + 30s`), and `exp` (`> now - 30s` clock skew; or strict `exp > now`).
+4. Validate `sub`, `sid`, `did`, `jti` are well-formed UUIDs.
+5. Check revocation state (Redis fast path with PostgreSQL fallback — §7).
+6. Attach `AuthContext{UserID, SessionID, DeviceID, JTI, IssuedAt}` to `context.Context`. No endpoint trusts `user_id` from request bodies/query params.
+
+---
+
+## 6. JWT Signing, Claims & Key Rotation
+
+- **Algorithm:** **`EdDSA` (Ed25519)** via Go standard `crypto/ed25519`. Fast signing/verification (~30–60 µs), 64-byte signatures, and immune to HMAC secret-confusion attacks (`alg: HS256` vs public key).
+- **Header:** `{"alg":"EdDSA","typ":"JWT","kid":"pp-jwt-2026-12"}`
+- **Claims:**
+  - `iss`: configured API issuer URL (e.g. `https://api.payplan.in`)
+  - `aud`: `["payplan-api"]`
+  - `sub`: `users.id` (UUID)
+  - `sid`: `user_sessions.id` (UUID)
+  - `did`: `devices.id` (UUID)
+  - `jti`: unique random UUIDv4 per minted access token
+  - `iat`, `nbf`: Unix seconds
+  - `exp`: **`min(iat + 900, floor(user_sessions.expires_at))`** — **hard guarantee that an access JWT never remains valid past the 15-day maximum session expiry.**
+  - **Zero PII:** `email`, name, and financial data are never placed inside JWT claims.
+- **Key Rotation Procedure:**
+  1. Config supports one active signing keypair (`PAYPLAN_JWT_ACTIVE_KID` + private/public key) and a set of retired verification-only public keys (`PAYPLAN_JWT_VERIFY_KEYS`).
+  2. To rotate: deploy verification keyring containing **both** old and new public keys → wait for rollout → flip `PAYPLAN_JWT_ACTIVE_KID` to the new key → retain old public key for at least `16 minutes` (`15m` max access TTL + `1m` skew) → remove old public key cleanly with zero user logouts.
+
+---
+
+## 7. Token Revocation & Redis Failure Handling
+
+**Authoritative Source Invariant:** PostgreSQL (`user_sessions.revoked_at`, `user_sessions.expires_at`, `users.status`, `users.email_verified`) is the single source of truth for revocation. Redis accelerates hot-path access checks and never overrides or holds durable revocation state alone.
+
+### Write Path (Logout, Logout-All, Session Revoke, Reset Password, Reuse Detected, Account Delete)
+1. Commit revocation in PostgreSQL **first** inside the ACID transaction.
+2. Best-effort write Redis markers (`15m` TTL = max access token lifetime):
+   - Single session (`logout`, `DELETE /sessions/{id}`): `SET auth:session_revoked:{sid} 1 EX 900` + `SET auth:jti_ban:{jti} 1 EX <remaining_exp>`.
+   - All user sessions (`logout-all`, `reset-password`, `reuse_detected`, `DELETE /account`, admin block): `SET auth:revoked_before:{user_id} <unix_now> EX 900`.
+3. If Redis write fails: log structured warning/alert (`revocation_cache_write_failed`) and **succeed** the request because PostgreSQL already recorded revocation (and clients discard tokens locally).
+
+### Read Path (`UserAuth` Middleware) & Redis Failure Mode
+1. **Normal path (Redis healthy):** Check Redis pipeline `MGET auth:jti_ban:{jti} auth:session_revoked:{sid} auth:revoked_before:{sub}`.
+   - If `jti` banned, `sid` revoked, or `jwt.iat <= revoked_before` → return `401 TOKEN_REVOKED`.
+   - Note on high-risk actions (`DELETE /v1/account`, `POST /v1/account/link-google`, `POST /v1/auth/logout-all`): **always** verify live `users` + `user_sessions` state directly in PostgreSQL regardless of Redis cache, protecting against the brief window if a prior Redis write failed!
+2. **Redis Degraded / Timeout / Connection Error:**
+   - **Never bypass revocation checks.** Immediately execute the fast PK-indexed fallback query in PostgreSQL (`pgxpool`):
+     ```sql
+     SELECT u.status, u.email_verified, s.revoked_at, s.expires_at
+     FROM user_sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.id = $1 AND u.id = $2
+     ```
+   - Reject with `401` (`TOKEN_REVOKED` / `SESSION_EXPIRED`) or `403` (`ACCOUNT_BLOCKED` / `EMAIL_NOT_VERIFIED`) if invalid; reject `503 SERVICE_UNAVAILABLE` if PostgreSQL also fails.
+3. **Rate Limiter During Redis Failure:**
+   - Unauthenticated auth endpoints (`/register`, `/login`, `/google`, `/forgot-password`, `/resend-verification`) fall back to a strict per-instance in-memory token bucket (conservative limits) and emit high-severity Redis alerts—never leaving credential endpoints completely unthrottled.
+
+---
+
+## 8. Concurrent Refresh-Request Handling
+
+```text
+Android TokenManager (single-flight Mutex)
+   ├─ Coroutine A gets 401 ─┐
+   └─ Coroutine B gets 401 ─┼─► 1 HTTP call: POST /v1/auth/refresh ──► PostgreSQL TX:
+                                                                         SELECT ... FROM user_sessions WHERE id = $sid FOR UPDATE
+                                                                         ├─ rotated_at IS NULL & valid: mark rotated_at, mint R_next, COMMIT
+                                                                         └─ rotated_at IS NOT NULL: REVOKE session family, COMMIT, return 401
+```
+
+1. **Client Single-Flight Lock:** Android's network authenticator serializes token refresh inside a Kotlin `Mutex` (and JS bridge single-flight promise). Concurrent in-flight API calls encountering `401` wait on the single active refresh call; once it succeeds, queued callers retry with the newly rotated `access_token`.
+2. **Server Pessimistic Lock (`SELECT ... FROM user_sessions WHERE id = $sid FOR UPDATE`):** Guarantees two requests for the same session arriving simultaneously cannot both see `rotated_at IS NULL` or race-insert conflicting tokens.
+3. **Strict RFC 9700 Reuse Detection (No Grace Window):** Because the Android client serializes refreshes with a mutex and sessions are bound to `(user_id, device_id)`, any request arriving with `rotated_at IS NOT NULL` indicates replay/theft. The server revokes `user_sessions` (`revoked_reason = 'reuse_detected'`), **commits** the transaction before responding, writes `auth:revoked_before:{user_id}` to Redis, logs `refresh_reuse_detected`, and returns `401 TOKEN_REUSE_DETECTED`.
+
+---
+
+## 9. Android Authentication & Session Lifecycle
+
+### Mapping Existing Code to Phase 3 Targets
+- **Retained:** [PayPlanGoogleSignInModule.kt](../../mobile/android/app/src/main/java/app/payplan/mobile/google/PayPlanGoogleSignInModule.kt) (`CredentialManager` + `GetSignInWithGoogleOption`), [google.ts](../../mobile/src/core/auth/google.ts) (`GOOGLE_WEB_CLIENT_ID`), [KeystoreKeyWrapper.kt](../../mobile/android/core-data/src/main/kotlin/app/payplan/core/data/security/KeystoreKeyWrapper.kt), [CheckedPreferences.kt](../../mobile/android/app/src/main/java/app/payplan/mobile/CheckedPreferences.kt), [network_security_config.xml](../../mobile/android/app/src/main/res/xml/network_security_config.xml).
+- **Replaced / Retired in Phase 3:** [gateway.ts](../../mobile/src/core/auth/gateway.ts) (`devPreviewGateway`, `'123456'`, `requestOtp`, `verifyOtp`), [useSignIn.ts](../../mobile/src/features/auth/hooks/useSignIn.ts), [SignInScreen.tsx](../../mobile/src/features/auth/screens/SignInScreen.tsx), `OtpScreen.tsx`, `useOtp.ts`, plus legacy phone-OTP Kotlin files (`AuthRepository.kt`, `LocalAuthStores.kt`, `Login.kt`, `PhoneNumber.kt`, `AuthEntities.kt`).
+
+### Android Keystore-Backed Token Storage
+- Reuses `KeystoreKeyWrapper` with a dedicated AES-256-GCM alias (`payplan_auth_session_kek`) in `AndroidKeyStore` (no Jetpack `security-crypto` deprecated dependency; identical pattern to `payplan_db_kek` in [KeystoreKeyWrapper.kt](../../mobile/android/core-data/src/main/kotlin/app/payplan/core/data/security/KeystoreKeyWrapper.kt)).
+- Stores encrypted session blob in private `SharedPreferences` (committed synchronously and wiped via `clearAndCheckCommit()` in [CheckedPreferences.kt](../../mobile/android/app/src/main/java/app/payplan/mobile/CheckedPreferences.kt)) — **never** in React Native `AsyncStorage`, plain prefs, or logs.
+- Persists a separate random per-install `device_install_id` UUID (survives logout; wiped on uninstall or explicit account delete) sent as `device_fingerprint` during login/refresh.
+- `access_token` stays in native/authenticated client HTTP layer (or returned only as redacted session state `{ signedIn, email, authMethod, sessionExpiresAt }` to React Native UI where possible) so JS logs cannot accidentally leak tokens.
+
+### Session Lifecycle States on Phone
+1. **Anonymous (Default, `FR-1`):** Local Room/SQLCipher + Go `.aar` engine active; `AuthState = SignedOut`; zero auth network calls.
+2. **Sign-In / Verify:**
+   - Email/Password: `POST /v1/auth/register` → "Check your email" screen (`POST /v1/auth/resend-verification`) → deep link opens app (`https://payplan.in/verify-email#token=...`) → app submits `POST /v1/auth/verify-email` → user logs in via `POST /v1/auth/login`.
+   - Google: `PayPlanGoogleSignInModule.signIn(GOOGLE_WEB_CLIENT_ID)` → `POST /v1/auth/google` → if `409 ACCOUNT_LINK_REQUIRED`, prompt password login then offer explicit `POST /v1/account/link-google`.
+3. **Active Session (`<= 15 days`):** Proactive refresh when `access_expires_at - now <= 60s` or reactive single-flight refresh on `401 TOKEN_EXPIRED`/`TOKEN_REVOKED`.
+4. **Expired / Revoked / Reuse Detected (`401` from `/refresh`):** Wipe Keystore session blob via `clearAndCheckCommit()`, transition UI to `SessionExpired` banner ("Sign in again to resume backup/Plus sync"), **never touch or delete local financial Room DB**.
+5. **Logout / Account Delete:**
+   - `POST /v1/auth/logout` or `/logout-all` → wipe Keystore session blob (even if offline/network fails, local logout wipes tokens cleanly and queues/best-efforts server revocation).
+   - `DELETE /v1/account` → require `current_password` or fresh Google `id_token` → server queues 30d deletion → wipe Keystore session blob + local SQLCipher DB if user confirmed full device wipe.
+
+---
+
+## 10. Anti-Enumeration & Anti-Takeover Controls
+
+| Threat | Defense in V1 Contract |
+| :--- | :--- |
+| **Account Enumeration via `/register`, `/resend-verification`, `/forgot-password`** | Uniform `202 Accepted` status, identical JSON body/schema, constant-time dummy Argon2id/HMAC delay when absent, and out-of-band security notice emails instead of `409` or `404` HTTP differences. |
+| **Account Enumeration via `/login` Unverified Probe** | Verify Argon2id password **before** checking `email_verified`. Wrong password always returns `401 INVALID_CREDENTIALS` even if the account is unverified; `403 EMAIL_NOT_VERIFIED` only returns when the password is correct. |
+| **Pre-Hijacking via Unverified Email Squatting + Google Sign-In** | (1) Unverified password accounts cannot authenticate; (2) `POST /v1/auth/google` never auto-links onto any existing account (`409 ACCOUNT_LINK_REQUIRED`); (3) if an attacker squatted an unverified password row for `victim@gmail.com`, the real inbox owner proves inbox control via `POST /v1/auth/forgot-password` → `reset-password` (which atomically marks `email_verified = TRUE` upon verified reset token redemption and resets the password) before linking Google. |
+| **Google ID Token Forgery / Confused Deputy** | Server verifies RS256/ES256 signature via Google JWKS (`https://www.googleapis.com/oauth2/v3/certs`, cached by `Cache-Control` with `kid` miss refresh), strict `iss` (`https://accounts.google.com` or `accounts.google.com`), strict `aud == PAYPLAN_GOOGLE_WEB_CLIENT_ID`, `exp`, `email_verified == true`, and keys by immutable `sub`. |
+| **Verification / Reset Token Interception** | Tokens delivered in URL fragment (`#token=...`) so HTTP `Referer` / server access logs never capture raw secrets; web/app parses fragment and submits via `POST` body; server stores only `SHA-256(token)`, single-use `used_at`, short `20m` reset TTL, and kills all `user_sessions` on reset. |
+| **Refresh Token Theft & Replay** | 32-byte CSPRNG opaque tokens, SHA-256 hashed in DB, bound to `device_id`, strict single-use rotation with `FOR UPDATE` family lock, and full session family revocation on reuse. |
+| **Brute-Force / Credential Stuffing** | Multi-tier Redis sliding-window rate limits per IP subnet, per `HMAC(email)`, and progressive backoff; Argon2id (`64 MiB`, `t=3`, `p=2`) bounds attacker guess throughput. |
+
+---
+
+## 11. Readiness for B01.5
+
+- **Ready:** All REST contracts, standardized error codes, OpenAPI 3.1 schemas ([openapi.v1.yaml](./openapi.v1.yaml)), token lifecycles, Redis failure semantics, and Android Keystore client integration flows are completely specified and ready for **B01.5 (Security, Rate Limiting & Middleware/Observability Implementation Planning or Verification)**.
