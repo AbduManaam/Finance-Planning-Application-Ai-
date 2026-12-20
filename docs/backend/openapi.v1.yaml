@@ -1,11 +1,16 @@
 openapi: 3.1.0
 info:
   title: PayPlan V1 Backend API (Identity & Account Draft)
-  version: 1.0.0-draft.b01.4
+  version: 1.0.0-draft.b05.2
   description: >
     Draft OpenAPI 3.1.0 specification for PayPlan V1 health, authentication,
     session management, and non-financial account endpoints.
     All financial records and calculations remain strictly on-device.
+    API errors use ErrorEnvelope with the server's X-Request-ID.
+    Unknown paths return 404 NOT_FOUND. Unsupported methods on known
+    paths return 405 METHOD_NOT_ALLOWED with Allow. Middleware can reject
+    invalid forwarding or unreadable bodies (400), origins (403) and
+    oversized bodies (413) before an operation runs.
 servers:
   - url: https://api.payplan.in
     description: Production (India / ap-south-1)
@@ -76,10 +81,18 @@ paths:
                 $ref: '#/components/schemas/AcceptedNoticeResponse'
         '400':
           $ref: '#/components/responses/MalformedJson'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/login:
     post:
@@ -109,10 +122,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/google:
     post:
@@ -144,10 +165,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/verify-email:
     post:
@@ -173,10 +202,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/resend-verification:
     post:
@@ -198,10 +235,18 @@ paths:
                 $ref: '#/components/schemas/AcceptedNoticeResponse'
         '400':
           $ref: '#/components/responses/MalformedJson'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/forgot-password:
     post:
@@ -223,10 +268,18 @@ paths:
                 $ref: '#/components/schemas/AcceptedNoticeResponse'
         '400':
           $ref: '#/components/responses/MalformedJson'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/reset-password:
     post:
@@ -252,10 +305,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/refresh:
     post:
@@ -285,10 +346,18 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '403':
           $ref: '#/components/responses/AccountBlocked'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/logout:
     post:
@@ -302,6 +371,12 @@ paths:
           description: Current session revoked
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/logout-all:
     post:
@@ -315,6 +390,12 @@ paths:
           description: All sessions revoked
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/sessions:
     get:
@@ -332,6 +413,12 @@ paths:
                 $ref: '#/components/schemas/SessionListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/auth/sessions/{sessionId}:
     delete:
@@ -356,6 +443,12 @@ paths:
           $ref: '#/components/responses/SessionNotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/account/profile:
     get:
@@ -373,6 +466,12 @@ paths:
                 $ref: '#/components/schemas/UserProfile'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     patch:
       tags: [Account]
       summary: Update allowed non-financial profile preferences
@@ -396,8 +495,18 @@ paths:
           $ref: '#/components/responses/MalformedJson'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/account/link-google:
     post:
@@ -433,8 +542,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /v1/account:
     delete:
@@ -464,8 +583,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
 components:
   securitySchemes:
@@ -486,9 +615,12 @@ components:
         checks:
           type: object
           additionalProperties: false
-          required: [postgres, redis]
+          required: [postgres]
           properties:
             postgres:
+              type: string
+              enum: [ok, fail]
+            migrations:
               type: string
               enum: [ok, fail]
             redis:
@@ -861,14 +993,42 @@ components:
               type: string
             request_id:
               type: string
+              description: Server-generated value matching the X-Request-ID header
+              minLength: 1
             details:
               type: array
+              description: Only present for 422 VALIDATION_ERROR. Never contains submitted values.
+              minItems: 1
               items:
                 $ref: '#/components/schemas/FieldValidationError'
 
   responses:
     MalformedJson:
-      description: Malformed JSON or unsupported content type
+      description: Missing Content-Type or invalid JSON object, including unknown or duplicate keys, nulls, incorrect types or trailing data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE — request exceeds the configured body limit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    UnsupportedMediaType:
+      description: UNSUPPORTED_MEDIA_TYPE — expected uncompressed application/json with optional UTF-8 charset
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InternalError:
+      description: INTERNAL_ERROR — unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ServiceUnavailable:
+      description: SERVICE_UNAVAILABLE — required dependency or enforcement unavailable
       content:
         application/json:
           schema:
@@ -913,8 +1073,10 @@ components:
       description: Rate limit exceeded
       headers:
         Retry-After:
+          required: true
           schema:
             type: integer
+            minimum: 1
       content:
         application/json:
           schema:

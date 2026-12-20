@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -126,9 +127,12 @@ func (r RedisConfig) LogValue() slog.Value {
 
 // SecurityConfig holds runtime logging and transport/protection flags.
 type SecurityConfig struct {
-	LogLevel            slog.Level
-	TrustProxyHeaders   bool
-	RateLimitFailClosed bool
+	LogLevel             slog.Level
+	TrustProxyHeaders    bool
+	TrustedProxies       []netip.Prefix
+	AllowedOrigins       []string
+	APIRequestsPerMinute int
+	RateLimitFailClosed  bool
 }
 
 // Load reads configuration from process environment variables and validates invariants.
@@ -311,9 +315,10 @@ func loadRedisConfig(getenv func(string) string, env Environment) (RedisConfig, 
 
 func loadSecurityConfig(getenv func(string) string, env Environment) (SecurityConfig, error) {
 	cfg := SecurityConfig{
-		LogLevel:            slog.LevelInfo,
-		TrustProxyHeaders:   false,
-		RateLimitFailClosed: true,
+		LogLevel:             slog.LevelInfo,
+		TrustProxyHeaders:    false,
+		RateLimitFailClosed:  true,
+		APIRequestsPerMinute: 60,
 	}
 
 	if raw := strings.TrimSpace(getenv("PAYPLAN_LOG_LEVEL")); raw != "" {
@@ -342,6 +347,9 @@ func loadSecurityConfig(getenv func(string) string, env Environment) (SecurityCo
 	}
 	if env == EnvProduction && !cfg.RateLimitFailClosed {
 		return SecurityConfig{}, fmt.Errorf("PAYPLAN_RATE_LIMIT_FAIL_CLOSED must be true in production")
+	}
+	if err := cfg.loadHTTPPolicy(getenv, env); err != nil {
+		return SecurityConfig{}, err
 	}
 
 	return cfg, nil

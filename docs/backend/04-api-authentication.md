@@ -28,10 +28,13 @@
 
 - **Base URL:** HTTPS only (TLS 1.3 / AEAD-only TLS 1.2; mobile [network_security_config.xml](../../mobile/android/app/src/main/res/xml/network_security_config.xml) prohibits cleartext traffic).
 - **Middleware & Headers ([router.go](../../backend/internal/httpapi/router.go)):**
-  - `X-Request-Id` echoed/generated (`middleware.RequestID`).
+  - A server-generated `X-Request-ID` replaces inbound IDs and is available via Chi `middleware.GetReqID`. Middleware errors include the same ID.
   - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Strict-Transport-Security: max-age=63072000; includeSubDomains`.
-  - Request body capped at `1 MiB` (`http.MaxBytesReader`) across `/v1/*`; JSON `Content-Type: application/json; charset=utf-8` strictly enforced on `POST`/`PATCH`/`DELETE` with JSON bodies.
-  - Access logs (`slog`) must scrub `Authorization`, `password`, `current_password`, `new_password`, `token`, `id_token`, `refresh_token`, and raw `email`.
+  - Request bodies default to a `1 MiB` cap across `/v1/*`. Known oversize bodies are rejected immediately. Unknown-length bodies are read through `http.MaxBytesReader` before dispatch.
+  - JSON handlers call `httpapi.DecodeJSON[T]` after the body limit and before any side effects. Supply a tagged value struct with a `Validate(*httpapi.Validator)` method. Use pointer fields to distinguish omission from zero or false. Supply only static schema names to validators. Use `WriteJSON` for success and `WriteError` for failures.
+  - Accept one UTF-8 object with exact member names, `Content-Type: application/json` and optional UTF-8 charset. Omit optional fields instead of sending null. Content codings are unsupported. Routes without a JSON request schema do not require that header.
+  - Access logs contain the server request ID, allowlisted method, route template, status, duration and panic flag. They omit raw paths, query strings, headers, addresses, request bodies and panic text. A panic before response commitment returns a generic 500. A partial response is aborted.
+  - Health and readiness remain independent of CORS, proxy parsing, rate limits and body limits. See [HTTP policy](./05-security-caching.md#b051-http-enforcement).
 
 ### Endpoint Inventory
 
@@ -93,7 +96,7 @@
 *(For `POST /v1/auth/refresh`, `session` & token fields return with updated `access_token`, new `refresh_token`, and unchanged immutable `refresh_expires_at` / `session.expires_at`; `access_expires_in` is `min(900, floor(session.expires_at - now))`.)*
 
 ### Standardized Error Envelope
-All non-2xx responses return a single deterministic structure with zero stack traces, zero DB errors, and zero financial fields:
+API errors use the following envelope. The body request ID matches the server-generated `X-Request-ID`. A degraded `/readyz` keeps its existing 503 probe schema.
 ```json
 {
   "error": {
@@ -104,6 +107,7 @@ All non-2xx responses return a single deterministic structure with zero stack tr
 }
 ```
 Optional `details` array (`[{"field":"new_password","reason":"min_length_10"}]`) is included **only** on `422 VALIDATION_ERROR`.
+Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_format` and `invalid_choice`. Lengths count Unicode code points. Messages never include the input or underlying error. Unexpected database errors, including unique violations and missing rows, default to 500. Only an endpoint with sufficient context may translate these into an approved public outcome.
 
 ---
 
@@ -111,7 +115,7 @@ Optional `details` array (`[{"field":"new_password","reason":"min_length_10"}]`)
 
 | HTTP | `error.code` | Returned On | Client Handling |
 | :--- | :--- | :--- | :--- |
-| `400` | `MALFORMED_JSON` | Unparseable JSON, trailing tokens, unknown JSON fields (`DisallowUnknownFields`), missing `Content-Type` | Show generic error / bug report |
+| `400` | `MALFORMED_JSON` | Missing Content-Type, malformed JSON, trailing tokens, unknown or duplicate fields, nulls or type mismatches | Check request encoding and schema |
 | `400` | `INVALID_OR_EXPIRED_TOKEN` | Verification or password reset token invalid, expired, used, or revoked | Prompt user to request a fresh link |
 | `401` | `INVALID_CREDENTIALS` | Wrong password or unknown email on `/login`, `/link-google`, or `DELETE /v1/account` | Prompt retry |
 | `401` | `INVALID_GOOGLE_TOKEN` | Google ID token failed signature, `iss`, `aud`, `exp`, or `email_verified != true` check | Retry Google Credential Manager |
@@ -128,10 +132,16 @@ Optional `details` array (`[{"field":"new_password","reason":"min_length_10"}]`)
 | `409` | `ACCOUNT_LINK_REQUIRED` | `/v1/auth/google` matched an existing email/password account without an OAuth link | Prompt password login then `POST /v1/account/link-google` |
 | `409` | `GOOGLE_ALREADY_LINKED` | `/v1/account/link-google` attempted when user already has Google linked or `sub` belongs to another account | Display linked state / error |
 | `409` | `EMAIL_MISMATCH` | Google `id_token` email differs from authenticated user's verified email during explicit link | Ask user to pick matching Google account |
-| `413` | `PAYLOAD_TOO_LARGE` | Request body > `1 MiB` | Fail cleanly |
+| `400` | `INVALID_CLIENT_ADDRESS` / `INVALID_REQUEST` | Invalid trusted forwarding chain or unreadable body | Check the request or proxy |
+| `403` | `ORIGIN_DENIED` | Disallowed web origin or preflight | Check the web allowlist |
+| `404` | `NOT_FOUND` | Unknown route | Check API path |
+| `405` | `METHOD_NOT_ALLOWED` | Unsupported method on a known path | Check Allow header |
+| `413` | `PAYLOAD_TOO_LARGE` | Request exceeds configured body cap | Fail cleanly |
+| `415` | `UNSUPPORTED_MEDIA_TYPE` | Invalid, duplicate or unsupported Content-Type, charset or content coding | Send uncompressed UTF-8 JSON |
 | `422` | `VALIDATION_ERROR` | Invalid email format, password `< 10` or `> 128` chars, invalid UUID, bad `preferred_locale` | Highlight field error |
 | `429` | `RATE_LIMITED` | Redis rate limit exceeded (`Retry-After` header set) | Show cooldown timer |
-| `503` | `SERVICE_UNAVAILABLE` | Postgres unreachable (or both Redis + Postgres failing on auth check) | Local offline planning keeps working |
+| `500` | `INTERNAL_ERROR` | Unexpected internal error, serialization failure or panic before response commitment | Report request ID |
+| `503` | `SERVICE_UNAVAILABLE` | Required dependency or rate-limit enforcement unavailable | Local offline planning keeps working |
 
 ---
 
@@ -201,7 +211,7 @@ Optional `details` array (`[{"field":"new_password","reason":"min_length_10"}]`)
      ```
    - Reject with `401` (`TOKEN_REVOKED` / `SESSION_EXPIRED`) or `403` (`ACCOUNT_BLOCKED` / `EMAIL_NOT_VERIFIED`) if invalid; reject `503 SERVICE_UNAVAILABLE` if PostgreSQL also fails.
 3. **Rate Limiter During Redis Failure:**
-   - Unauthenticated auth endpoints (`/register`, `/login`, `/google`, `/forgot-password`, `/resend-verification`) fall back to a strict per-instance in-memory token bucket (conservative limits) and emit high-severity Redis alerts—never leaving credential endpoints completely unthrottled.
+   - Production fails closed with HTTP 503 when the limiter cannot decide. Only explicit development/testing configuration may use the bounded local fallback. Endpoint-specific authentication policies are future work.
 
 ---
 

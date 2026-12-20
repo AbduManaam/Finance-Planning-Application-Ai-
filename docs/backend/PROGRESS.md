@@ -1,5 +1,39 @@
 # PayPlan backend progress
 
+## 20 December 2026 · Phase 1 · B05.2
+
+- **Scope** — Local changes on top of uncommitted B05.1 at `8ca3f1b`. Added `DecodeJSON[T]`, `Validator`, `WriteJSON` and `WriteError`. Chi routing, CORS, quotas, body limits and panic recovery share one safe error envelope. Probe bodies and dependency checks are unchanged.
+- **Contract** — One strict UTF-8 JSON object per body. Missing Content-Type or invalid structure returns 400, unsupported media 415, and field validation 422 with schema names and fixed reasons. Errors include the server request ID. Database details stay private. Connection and availability failures map to 503. Unknown errors, duplicate rows and missing rows default to 500.
+- **Tests** — Nine focused tests passed with `go test -p 1 -count=1 -run 'Test(IntegrationHTTP|JSON|APIError|Middleware)' ./internal/httpapi ./cmd/api`. Full `go test -p 1 -count=1 -v ./...` passed 83 top-level tests including 33 integrations, zero skips, with isolated PostgreSQL 16.14 and Redis 7.4.9. Live Redis covered concurrent 404/429 responses, fail-closed 503 and recovery. A separate temporary test verified redaction of a real PostgreSQL input error. Six HTTP responses matched ErrorEnvelope. YAML parsing and all 151 local references passed across 16 draft API operations.
+- **Checks** — Changed Go files passed gofmt. `go vet ./...`, `go build ./...`, `go mod verify`, govulncheck and changed-line lint passed after correcting two new comment spellings. Full lint still flags the eight B05.1 backlog items below.
+- **Limits** — JSON routes are test-only until B06. Keep handlers behind the body cap, use tagged structs with explicit presence checks, and validate before side effects. Endpoint-specific normalisation, public account outcomes and anti-enumeration tests remain pending. No authentication, database, Redis platform or mobile changes.
+
+- **Linux** — Docker passed `go build -race ./...` and `go test -p 1 -race -count=1 ./...` with both live services. Disposable containers removed.
+- **GO for B06** — The HTTP foundation is ready. Start authentication only under separate approval.
+
+### B05.2 files relative to the repository root
+
+- Added `backend/internal/httpapi/errors.go`, `backend/internal/httpapi/json.go`, `backend/internal/httpapi/validation.go`, `backend/internal/httpapi/json_test.go`
+- Updated `backend/internal/httpapi/router.go`, `backend/internal/httpapi/middleware.go`, `backend/internal/httpapi/cors.go`, `backend/internal/httpapi/limits.go`, `backend/cmd/api/middleware_integration_test.go`
+- Updated `docs/backend/04-api-authentication.md`, `docs/backend/openapi.v1.yaml`, `docs/backend/PROGRESS.md`
+
+## 20 December 2026 · Phase 1 · B05.1
+
+- **Revision** — Local changes on `feat/task-10-refine-home-navigation` at `8ca3f1b`. B04.1–B04.3 are committed in that checkpoint. The Redis client, limiter, PostgreSQL implementation and mobile code are unchanged.
+- **Behaviour** — Server-generated IDs, safe structured request logs, panic containment and security headers cover all routes. Only `/v1` receives exact-origin CORS, trusted address resolution, the Redis subnet limiter and bounded request bodies, in that order. Quota denials return 429 with rounded-up Retry-After. Unavailable enforcement returns 503 by default. Probes retain their previous response bodies and dependency behaviour.
+- **Configuration** — Production serve requires `PAYPLAN_RATE_LIMIT_KEY` (standard base64 of 32 random bytes) shared across replicas. Local defaults use an ephemeral key. CORS and proxy trust default off. Configure approved origins and narrow ingress CIDRs before enabling either. See `.env.example` and `docs/backend/05-security-caching.md` §1.3.
+- **Limits** — The initial 60 requests/minute per /24 or /56 is configurable and needs tuning for shared mobile networks. Unknown-length bodies are buffered up to the configured cap (1 MiB default). HTTP integration tests use production enforcement settings with isolated loopback Redis, without production TLS or a live reverse proxy.
+- **Verification** — Ten focused tests passed. Two API instances admitted exactly 6 of 24 concurrent attempts despite forged forwarding headers. A paused Redis produced 503 and recovery restored access. With Redis 7.4.9, PostgreSQL 16.14 and the exclusive test settings below, `go test -p 1 -count=1 -v ./...` passed 77 top-level tests including 33 integration tests with zero skips. Linux Docker passed `go test -p 1 -race -count=1 ./...` before a test-only error comparison fix. Repeated the native tests after that fix. Changed-file gofmt and lint, `go vet ./...`, `go build ./...`, `go mod verify` and govulncheck passed.
+- **Separate lint backlog** — Full lint still reports three G101 warnings for pre-existing synthetic URL fixtures in `internal/config/config_test.go` and five UK spelling findings in `internal/platform/postgres`. No baseline suppressions or unrelated edits.
+- **GO for B05.2** — Continue with strict JSON decoding, content-type validation and consistent API errors on a separate prompt. Authentication, JWT and endpoint-specific policies remain pending.
+
+### B05.1 files relative to the repository root
+
+- `.env.example`, `backend/cmd/api/main.go`, `backend/cmd/api/main_test.go`, `backend/cmd/api/main_integration_test.go`, `backend/cmd/api/middleware_integration_test.go`
+- `backend/internal/config/config.go`, `backend/internal/config/config_test.go`, `backend/internal/config/http_security.go`, `backend/internal/config/http_security_test.go`
+- `backend/internal/httpapi/router.go`, `backend/internal/httpapi/router_test.go`, `backend/internal/httpapi/cors.go`, `backend/internal/httpapi/limits.go`, `backend/internal/httpapi/middleware.go`, `backend/internal/httpapi/middleware_test.go`
+- `docs/backend/02-architecture.md`, `docs/backend/04-api-authentication.md`, `docs/backend/05-security-caching.md`, `docs/backend/PROGRESS.md`
+
 ## 20 December 2026 · Phase 1 · B04.3
 
 - **Revision** — B04.1–B04.3 share one checkpoint on `feat/task-10-refine-home-navigation` based on `320fc12`. B04.1 and B04.2 Redis source and test hashes matched before and after B04.3.

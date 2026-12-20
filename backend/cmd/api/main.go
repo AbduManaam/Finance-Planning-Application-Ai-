@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	stdlog "log"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"payplan/backend/internal/config"
 	"payplan/backend/internal/httpapi"
@@ -77,9 +79,9 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 		log.Warn("database not configured; running in liveness-only mode", "env", cfg.Env)
 	}
 
-	var redisCheck httpapi.ReadinessChecker
+	var client *redis.Client
 	if cfg.Redis.URL != "" {
-		client, err := redis.New(cfg.Redis, cfg.Env)
+		client, err = redis.New(cfg.Redis, cfg.Env)
 		if err != nil {
 			return err
 		}
@@ -88,7 +90,6 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 				log.Warn("redis shutdown failed", "err", err)
 			}
 		}()
-		redisCheck = client
 		if err := client.Ping(context.Background()); err != nil {
 			log.Warn("redis unavailable, readiness degraded", "err", err)
 		} else {
@@ -96,7 +97,7 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 		}
 	}
 
-	srv, err := buildServer(cfg, dbPool, migChecker, redisCheck)
+	srv, err := buildServer(cfg, dbPool, migChecker, client, log)
 	if err != nil {
 		return err
 	}
@@ -164,9 +165,19 @@ func runMigrate(ctx context.Context, args []string, cfg config.Config, fsys fs.F
 	}
 }
 
-func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.MigrationChecker, redisCheck httpapi.ReadinessChecker) (*http.Server, error) {
-	if (cfg.Env == config.EnvProduction || cfg.Redis.URL != "") && redisCheck == nil {
+func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.MigrationChecker, client *redis.Client, log *slog.Logger) (*http.Server, error) {
+	if (cfg.Env == config.EnvProduction || cfg.Redis.URL != "") && client == nil {
 		return nil, errors.New("redis readiness check required")
+	}
+	key, err := config.LoadRateLimitKey(cfg.Env)
+	if err != nil {
+		return nil, err
+	}
+	limiter, err := redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "api", Scope: redis.LimitSubnet, Limit: cfg.Security.APIRequestsPerMinute, Window: time.Minute,
+	}, key, log)
+	if err != nil {
+		return nil, err
 	}
 	clk := clock.System{}
 	identityMod, err := identity.NewModule(identity.Dependencies{Clock: clk})
@@ -174,19 +185,39 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		return nil, err
 	}
 
-	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Identity:   identityMod,
-		Database:   db,
-		Migrations: mig,
-		Redis:      redisCheck,
-	})
+	deps := httpapi.Dependencies{
+		Identity:       identityMod,
+		Database:       db,
+		Migrations:     mig,
+		Logger:         log,
+		Limiter:        limiter,
+		AllowedOrigins: cfg.Security.AllowedOrigins,
+		MaxBodyBytes:   cfg.MaxBodyBytes,
+	}
+	if client != nil {
+		deps.Redis = client
+	}
+	if cfg.Security.TrustProxyHeaders {
+		deps.TrustedProxies = cfg.Security.TrustedProxies
+	}
 
 	return &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           handler,
+		Addr:    cfg.Addr,
+		Handler: httpapi.NewRouter(deps),
+		// net/http diagnostics can include raw peer addresses and transport input.
+		ErrorLog:          stdlog.New(transportLog{log}, "", 0),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 	}, nil
+}
+
+type transportLog struct{ logger *slog.Logger }
+
+func (l transportLog) Write(p []byte) (int, error) {
+	if l.logger != nil {
+		l.logger.Warn("HTTP transport error")
+	}
+	return len(p), nil
 }
