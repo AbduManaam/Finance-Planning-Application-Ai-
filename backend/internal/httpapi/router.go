@@ -3,6 +3,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -30,6 +31,7 @@ type Dependencies struct {
 	Identity   RouteRegistrar
 	Database   ReadinessChecker
 	Migrations MigrationChecker
+	Redis      ReadinessChecker
 }
 
 // NewRouter returns the API handler. Routes are added per milestone; the
@@ -45,7 +47,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	r.Get("/readyz", readyHandler(deps.Database, deps.Migrations))
+	r.Get("/readyz", readyHandler(deps))
 
 	r.Route("/v1", func(v1 chi.Router) {
 		if deps.Identity != nil {
@@ -55,33 +57,40 @@ func NewRouter(deps Dependencies) http.Handler {
 	return r
 }
 
-func readyHandler(db ReadinessChecker, mig MigrationChecker) http.HandlerFunc {
+type readinessChecks struct {
+	Postgres   string `json:"postgres"`
+	Migrations string `json:"migrations,omitempty"`
+	Redis      string `json:"redis,omitempty"`
+}
+
+func readyHandler(deps Dependencies) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if db == nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"status":"degraded","checks":{"postgres":"fail"}}`))
-			return
-		}
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		if err := db.Ping(ctx); err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"status":"degraded","checks":{"postgres":"fail"}}`))
-			return
-		}
-		if mig != nil {
-			if err := mig.VerifyReady(ctx); err != nil {
-				w.WriteHeader(http.StatusServiceUnavailable)
-				_, _ = w.Write([]byte(`{"status":"degraded","checks":{"postgres":"ok","migrations":"fail"}}`))
-				return
+
+		status, code := "ready", http.StatusOK
+		check := func(ok bool) string {
+			if !ok {
+				status, code = "degraded", http.StatusServiceUnavailable
+				return "fail"
 			}
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"status":"ready","checks":{"postgres":"ok","migrations":"ok"}}`))
-			return
+			return "ok"
 		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"status":"ready","checks":{"postgres":"ok"}}`))
+		dbOK := deps.Database != nil && deps.Database.Ping(ctx) == nil
+		checks := readinessChecks{Postgres: check(dbOK)}
+		if dbOK && deps.Migrations != nil {
+			checks.Migrations = check(deps.Migrations.VerifyReady(ctx) == nil)
+		}
+		if deps.Redis != nil {
+			checks.Redis = check(deps.Redis.Ping(ctx) == nil)
+		}
+		body, _ := json.Marshal(struct {
+			Status string          `json:"status"`
+			Checks readinessChecks `json:"checks"`
+		}{status, checks})
+		w.WriteHeader(code)
+		_, _ = w.Write(body)
 	}
 }
 

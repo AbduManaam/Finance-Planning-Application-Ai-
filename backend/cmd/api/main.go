@@ -19,6 +19,7 @@ import (
 	"payplan/backend/internal/identity"
 	"payplan/backend/internal/platform/clock"
 	"payplan/backend/internal/platform/postgres"
+	"payplan/backend/internal/platform/redis"
 	"payplan/backend/migrations"
 )
 
@@ -76,7 +77,26 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 		log.Warn("database not configured; running in liveness-only mode", "env", cfg.Env)
 	}
 
-	srv, err := buildServer(cfg, dbPool, migChecker)
+	var redisCheck httpapi.ReadinessChecker
+	if cfg.Redis.URL != "" {
+		client, err := redis.New(cfg.Redis, cfg.Env)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if err := client.Close(); err != nil {
+				log.Warn("redis shutdown failed", "err", err)
+			}
+		}()
+		redisCheck = client
+		if err := client.Ping(context.Background()); err != nil {
+			log.Warn("redis unavailable, readiness degraded", "err", err)
+		} else {
+			log.Info("redis connected", "redis", cfg.Redis)
+		}
+	}
+
+	srv, err := buildServer(cfg, dbPool, migChecker, redisCheck)
 	if err != nil {
 		return err
 	}
@@ -144,7 +164,10 @@ func runMigrate(ctx context.Context, args []string, cfg config.Config, fsys fs.F
 	}
 }
 
-func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.MigrationChecker) (*http.Server, error) {
+func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.MigrationChecker, redisCheck httpapi.ReadinessChecker) (*http.Server, error) {
+	if (cfg.Env == config.EnvProduction || cfg.Redis.URL != "") && redisCheck == nil {
+		return nil, errors.New("redis readiness check required")
+	}
 	clk := clock.System{}
 	identityMod, err := identity.NewModule(identity.Dependencies{Clock: clk})
 	if err != nil {
@@ -155,6 +178,7 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		Identity:   identityMod,
 		Database:   db,
 		Migrations: mig,
+		Redis:      redisCheck,
 	})
 
 	return &http.Server{

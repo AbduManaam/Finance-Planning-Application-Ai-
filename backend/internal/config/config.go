@@ -109,14 +109,14 @@ type RedisConfig struct {
 
 // String returns a redacted representation safe for diagnostic output.
 func (r RedisConfig) String() string {
-	return fmt.Sprintf("RedisConfig{URL:%q, DialTimeout:%s, ReadTimeout:%s, WriteTimeout:%s, PoolSize:%d}",
-		redactURLPassword(r.URL), r.DialTimeout, r.ReadTimeout, r.WriteTimeout, r.PoolSize)
+	return fmt.Sprintf("RedisConfig{Configured:%t, DialTimeout:%s, ReadTimeout:%s, WriteTimeout:%s, PoolSize:%d}",
+		r.URL != "", r.DialTimeout, r.ReadTimeout, r.WriteTimeout, r.PoolSize)
 }
 
 // LogValue ensures structured logs never emit Redis passwords.
 func (r RedisConfig) LogValue() slog.Value {
 	return slog.GroupValue(
-		slog.String("url", redactURLPassword(r.URL)),
+		slog.Bool("configured", r.URL != ""),
 		slog.Duration("dial_timeout", r.DialTimeout),
 		slog.Duration("read_timeout", r.ReadTimeout),
 		slog.Duration("write_timeout", r.WriteTimeout),
@@ -284,7 +284,7 @@ func loadRedisConfig(getenv func(string) string, env Environment) (RedisConfig, 
 		return RedisConfig{}, fmt.Errorf("REDIS_URL is required in %s", env)
 	}
 	if cfg.URL != "" {
-		if err := validateRedisURL(cfg.URL, env); err != nil {
+		if err := cfg.ValidateURL(env); err != nil {
 			return RedisConfig{}, err
 		}
 	}
@@ -372,10 +372,21 @@ func validatePostgresURL(raw string, env Environment) error {
 	return nil
 }
 
-func validateRedisURL(raw string, env Environment) error {
-	u, err := parseHostURL(raw, "REDIS_URL", "redis", "rediss")
+// ValidateURL checks a configured Redis endpoint before passing it to the driver.
+func (r RedisConfig) ValidateURL(env Environment) error {
+	u, err := parseHostURL(r.URL, "REDIS_URL", "redis", "rediss")
 	if err != nil {
-		return err
+		// net/url errors may include the entire input, including credentials.
+		return fmt.Errorf("REDIS_URL must be a valid redis:// or rediss:// endpoint")
+	}
+	// go-redis accepts driver overrides such as skip_verify in the query.
+	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return fmt.Errorf("REDIS_URL must not contain query options or fragments")
+	}
+	if db := strings.TrimPrefix(u.Path, "/"); db != "" {
+		if _, err := strconv.ParseUint(db, 10, 31); err != nil {
+			return fmt.Errorf("REDIS_URL database must be a non-negative integer")
+		}
 	}
 	if env == EnvProduction {
 		if !strings.EqualFold(u.Scheme, "rediss") {

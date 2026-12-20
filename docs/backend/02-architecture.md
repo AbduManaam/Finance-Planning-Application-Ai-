@@ -131,7 +131,7 @@ backend/
 | `PAYPLAN_DB_CONN_MAX_IDLE_TIME` | Optional | `5m` | Positive duration |
 | `PAYPLAN_DB_HEALTH_CHECK_PERIOD` | Optional | `30s` | Positive duration |
 | `PAYPLAN_DB_CONNECT_TIMEOUT` | Optional | `5s` | Positive duration |
-| `REDIS_URL` | **Required in `production`** (optional in dev/test until B04) | `""` | `redis://` or `rediss://`; `production` requires `rediss://` + non-placeholder password |
+| `REDIS_URL` | **Required in `production`** (optional in dev/test) | `""` | `redis://` or `rediss://` with optional numeric database path. No query options or fragments. Production requires verified TLS and a non-placeholder password. |
 | `PAYPLAN_REDIS_DIAL_TIMEOUT` | Optional | `1s` | Positive duration |
 | `PAYPLAN_REDIS_READ_TIMEOUT` | Optional | `250ms` | Positive duration |
 | `PAYPLAN_REDIS_WRITE_TIMEOUT` | Optional | `250ms` | Positive duration |
@@ -157,10 +157,7 @@ Driver: `github.com/jackc/pgx/v5/pgxpool`. Migrations embedded in binary and exe
 
 ### Redis 7 (Ephemeral Hot State Only)
 Driver: `github.com/redis/go-redis/v9`. Redis holds **only TTL-bound transient state** so Redis restarts/evictions cannot corrupt durability or silently restore revoked refresh sessions:
-1. **Rate Limiting (`ratelimit:*`):** Fixed/sliding window counters for:
-   - Login failures per IP and per `sha256(email)` (exponential backoff / lockout).
-   - Email verification / password-reset send requests per `sha256(email)` and IP.
-   - Google OIDC exchange & token refresh bursts per IP/device.
+1. **Rate limiting (`payplan:ratelimit:v1:*`)** uses an atomic sliding window per policy and HMAC-protected email, subnet or opaque identifier. See [B04.3 limits and failure behaviour](./05-security-caching.md#13-login-api-rate-limiting--email-abuse-prevention). Route wiring is deferred to B05.
 2. **Access Token Cutoff Cache (`auth:revoked_before:{user_id}` / `auth:jti_ban:{jti}`):** 15-minute TTL entry checked by `UserAuth` middleware when a user logs out, resets password, or is force-logged-out by support (with DB fallback if needed for forced block).
 3. **Config Read Cache (`cfg:latest:{kind}`):** Short TTL cache of signed config payloads to shield Postgres under cold-start spikes.
 

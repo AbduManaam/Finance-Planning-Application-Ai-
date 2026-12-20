@@ -63,6 +63,26 @@ type stubMigReady struct {
 
 func (s stubMigReady) VerifyReady(context.Context) error { return s.err }
 
+func TestReadyzReportsConfiguredRedis(t *testing.T) {
+	fail := stubReady{err: errors.New("private diagnostic")}
+	for _, tc := range []struct {
+		db, redis ReadinessChecker
+		code      int
+		body      string
+	}{
+		{stubReady{}, stubReady{}, 200, `{"status":"ready","checks":{"postgres":"ok","migrations":"ok","redis":"ok"}}`},
+		{stubReady{}, fail, 503, `{"status":"degraded","checks":{"postgres":"ok","migrations":"ok","redis":"fail"}}`},
+		{fail, stubReady{}, 503, `{"status":"degraded","checks":{"postgres":"fail","redis":"ok"}}`},
+	} {
+		rec := httptest.NewRecorder()
+		r := NewRouter(Dependencies{Database: tc.db, Migrations: stubMigReady{}, Redis: tc.redis})
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		if rec.Code != tc.code || rec.Body.String() != tc.body {
+			t.Errorf("readyz = %d %q, want %d %q", rec.Code, rec.Body.String(), tc.code, tc.body)
+		}
+	}
+}
+
 func TestReadyz(t *testing.T) {
 	cases := []struct {
 		name     string
