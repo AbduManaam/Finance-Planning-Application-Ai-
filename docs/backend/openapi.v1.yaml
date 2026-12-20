@@ -1,0 +1,921 @@
+openapi: 3.1.0
+info:
+  title: PayPlan V1 Backend API (Identity & Account Draft)
+  version: 1.0.0-draft.b01.4
+  description: >
+    Draft OpenAPI 3.1.0 specification for PayPlan V1 health, authentication,
+    session management, and non-financial account endpoints.
+    All financial records and calculations remain strictly on-device.
+servers:
+  - url: https://api.payplan.in
+    description: Production (India / ap-south-1)
+  - url: http://127.0.0.1:8080
+    description: Local development only
+
+tags:
+  - name: System
+  - name: Auth
+  - name: Sessions
+  - name: Account
+
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      operationId: getHealthz
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+
+  /readyz:
+    get:
+      tags: [System]
+      summary: Readiness probe (PostgreSQL and Redis)
+      operationId: getReadyz
+      responses:
+        '200':
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '503':
+          description: Required dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+
+  /v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register an email/password account (uniform anti-enumeration response)
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '202':
+          description: Uniform acceptance response regardless of prior registration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedNoticeResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password (requires verified email)
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          description: Email unverified (checked after valid password) or account blocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/google:
+    post:
+      tags: [Auth]
+      summary: Authenticate with Google OIDC ID token
+      operationId: loginWithGoogle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleAuthRequest'
+      responses:
+        '200':
+          description: Authenticated via existing OAuth link or newly provisioned Google user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          $ref: '#/components/responses/InvalidGoogleToken'
+        '403':
+          $ref: '#/components/responses/AccountBlocked'
+        '409':
+          description: Existing unlinked account matches email; explicit password-proven linking required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Redeem single-use email verification token
+      operationId: verifyEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenOnlyRequest'
+      responses:
+        '200':
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Malformed JSON or invalid/expired/used verification token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Re-send verification link (uniform anti-enumeration response)
+      operationId: resendVerification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailOnlyRequest'
+      responses:
+        '202':
+          description: Uniform acceptance response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedNoticeResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset email (uniform anti-enumeration response)
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailOnlyRequest'
+      responses:
+        '202':
+          description: Uniform acceptance response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedNoticeResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password with single-use token and revoke all active sessions
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Password updated and all existing sessions revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Malformed JSON or invalid/expired/used reset token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate opaque refresh token and issue bounded access JWT
+      operationId: refreshTokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Rotated refresh token and fresh access JWT (never exceeding 15d session max)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          description: Invalid, expired, revoked, or reused refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/AccountBlocked'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current authenticated session
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Current session revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Revoke all active sessions across all devices
+      operationId: logoutAll
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: All sessions revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/auth/sessions:
+    get:
+      tags: [Sessions]
+      summary: List active non-expired user sessions
+      operationId: listSessions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active sessions for authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/auth/sessions/{sessionId}:
+    delete:
+      tags: [Sessions]
+      summary: Revoke a specific session belonging to the authenticated user
+      operationId: revokeSession
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Target session revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/account/profile:
+    get:
+      tags: [Account]
+      summary: Fetch non-financial account profile
+      operationId: getProfile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Account profile metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Account]
+      summary: Update allowed non-financial profile preferences
+      operationId: updateProfile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Updated profile metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/account/link-google:
+    post:
+      tags: [Account]
+      summary: Explicitly link Google OIDC identity after verifying account ownership
+      operationId: linkGoogle
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkGoogleRequest'
+      responses:
+        '200':
+          description: Google account linked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          description: Invalid access JWT, wrong current password, or invalid Google ID token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Google identity already linked or email mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/account:
+    delete:
+      tags: [Account]
+      summary: Delete account immediately and enqueue 30-day DPDP artifact erasure
+      operationId: deleteAccount
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountRequest'
+      responses:
+        '202':
+          description: Account erased synchronously and deletion request queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          description: Invalid session or failed re-authentication proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: EdDSA JWT
+
+  schemas:
+    ReadinessResponse:
+      type: object
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, degraded]
+        checks:
+          type: object
+          additionalProperties: false
+          required: [postgres, redis]
+          properties:
+            postgres:
+              type: string
+              enum: [ok, fail]
+            redis:
+              type: string
+              enum: [ok, fail]
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          format: password
+          minLength: 10
+          maxLength: 128
+        preferred_locale:
+          type: string
+          enum: [en, ml, hi]
+          default: en
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, device_id]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+        device_id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum: [android]
+          default: android
+        app_version:
+          type: string
+          maxLength: 32
+          pattern: '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$'
+
+    GoogleAuthRequest:
+      type: object
+      additionalProperties: false
+      required: [id_token, device_id]
+      properties:
+        id_token:
+          type: string
+          minLength: 20
+          maxLength: 8192
+        device_id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum: [android]
+          default: android
+        app_version:
+          type: string
+          maxLength: 32
+          pattern: '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$'
+        preferred_locale:
+          type: string
+          enum: [en, ml, hi]
+          default: en
+
+    EmailOnlyRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+
+    TokenOnlyRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [token, new_password]
+      properties:
+        token:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        new_password:
+          type: string
+          format: password
+          minLength: 10
+          maxLength: 128
+
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token, device_id]
+      properties:
+        refresh_token:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+        device_id:
+          type: string
+          format: uuid
+
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [preferred_locale]
+      properties:
+        preferred_locale:
+          type: string
+          enum: [en, ml, hi]
+
+    LinkGoogleRequest:
+      type: object
+      additionalProperties: false
+      required: [id_token, current_password]
+      properties:
+        id_token:
+          type: string
+          minLength: 20
+          maxLength: 8192
+        current_password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+
+    DeleteAccountRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        current_password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+        google_id_token:
+          type: string
+          minLength: 20
+          maxLength: 8192
+      description: >
+        Must supply current_password (when password auth exists) or a fresh
+        google_id_token (for Google-only accounts).
+
+    AcceptedNoticeResponse:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    MessageResponse:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    UserProfile:
+      type: object
+      additionalProperties: false
+      required: [id, email, email_verified, preferred_locale, auth_methods, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        email_verified:
+          type: boolean
+        preferred_locale:
+          type: string
+          enum: [en, ml, hi]
+        auth_methods:
+          type: object
+          additionalProperties: false
+          required: [password, google_linked]
+          properties:
+            password:
+              type: boolean
+            google_linked:
+              type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    SessionSummary:
+      type: object
+      additionalProperties: false
+      required: [id, device_id, auth_method, platform, created_at, last_refreshed_at, expires_at, is_current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        auth_method:
+          type: string
+          enum: [password, google]
+        platform:
+          type: string
+          enum: [android]
+        app_version:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+        last_refreshed_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        is_current:
+          type: boolean
+
+    SessionListResponse:
+      type: object
+      additionalProperties: false
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionSummary'
+
+    RefreshResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - token_type
+        - access_token
+        - access_expires_in
+        - access_expires_at
+        - refresh_token
+        - refresh_expires_at
+        - session_id
+      properties:
+        token_type:
+          type: string
+          enum: [Bearer]
+        access_token:
+          type: string
+        access_expires_in:
+          type: integer
+          minimum: 1
+          maximum: 900
+        access_expires_at:
+          type: string
+          format: date-time
+        refresh_token:
+          type: string
+        refresh_expires_at:
+          type: string
+          format: date-time
+        session_id:
+          type: string
+          format: uuid
+
+    AuthSessionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - token_type
+        - access_token
+        - access_expires_in
+        - access_expires_at
+        - refresh_token
+        - refresh_expires_at
+        - session
+        - user
+      properties:
+        token_type:
+          type: string
+          enum: [Bearer]
+        access_token:
+          type: string
+        access_expires_in:
+          type: integer
+          minimum: 1
+          maximum: 900
+        access_expires_at:
+          type: string
+          format: date-time
+        refresh_token:
+          type: string
+        refresh_expires_at:
+          type: string
+          format: date-time
+        session:
+          type: object
+          additionalProperties: false
+          required: [id, device_id, auth_method, expires_at]
+          properties:
+            id:
+              type: string
+              format: uuid
+            device_id:
+              type: string
+              format: uuid
+            auth_method:
+              type: string
+              enum: [password, google]
+            expires_at:
+              type: string
+              format: date-time
+        user:
+          $ref: '#/components/schemas/UserProfile'
+
+    DeletionResponse:
+      type: object
+      additionalProperties: false
+      required: [deletion_request_id, status, due_at]
+      properties:
+        deletion_request_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued]
+        due_at:
+          type: string
+          format: date-time
+
+    FieldValidationError:
+      type: object
+      additionalProperties: false
+      required: [field, reason]
+      properties:
+        field:
+          type: string
+        reason:
+          type: string
+
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/FieldValidationError'
+
+  responses:
+    MalformedJson:
+      description: Malformed JSON or unsupported content type
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InvalidCredentials:
+      description: Invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InvalidGoogleToken:
+      description: Invalid Google ID token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked access token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    AccountBlocked:
+      description: Account is blocked or deleted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    SessionNotFound:
+      description: Session not found for user
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
