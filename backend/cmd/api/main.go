@@ -179,8 +179,11 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 	if err != nil {
 		return nil, err
 	}
-	clk := clock.System{}
-	identityMod, err := identity.NewModule(identity.Dependencies{Clock: clk})
+	reg, err := registrationDependencies(cfg, db, client, key, log)
+	if err != nil {
+		return nil, err
+	}
+	identityMod, err := identity.NewModule(identity.Dependencies{Clock: clock.System{}, Registration: reg})
 	if err != nil {
 		return nil, err
 	}
@@ -211,6 +214,39 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 	}, nil
+}
+
+func registrationDependencies(cfg config.Config, db httpapi.ReadinessChecker, client *redis.Client,
+	key []byte, log *slog.Logger) (identity.Registration, error) {
+	var reg identity.Registration
+	pool, ok := db.(*postgres.Pool)
+	if !ok || pool == nil {
+		// Liveness-only servers have no writable identity store.
+		return reg, nil
+	}
+	store, err := identity.NewStore(pool)
+	if err != nil {
+		return reg, err
+	}
+	reg.Store = store
+	// Registration must not fall back to independent per-replica quotas.
+	cfg.Security.RateLimitFailClosed = true
+	reg.Subnet, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "register", Scope: redis.LimitSubnet, Limit: 5, Window: time.Hour,
+	}, key, log)
+	if err != nil {
+		return reg, err
+	}
+	reg.Cooldown, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "register_cooldown", Scope: redis.LimitEmail, Limit: 1, Window: time.Minute,
+	}, key, log)
+	if err != nil {
+		return reg, err
+	}
+	reg.Daily, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "register", Scope: redis.LimitEmail, Limit: 3, Window: 24 * time.Hour,
+	}, key, log)
+	return reg, err
 }
 
 type transportLog struct{ logger *slog.Logger }

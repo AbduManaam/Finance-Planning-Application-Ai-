@@ -1,15 +1,15 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/jackc/pgx/v5/pgconn"
+
+	"payplan/backend/internal/platform/password"
+	"payplan/backend/internal/platform/postgres"
 )
 
 // Only server-defined errors may contribute fields to an API response.
@@ -38,21 +38,13 @@ var (
 func publicError(err error) *apiError {
 	var known *apiError
 	var tooLarge *http.MaxBytesError
-	var connect *pgconn.ConnectError
-	var pg *pgconn.PgError
 	switch {
 	case errors.As(err, &known) && known != nil:
 		return known
 	case errors.As(err, &tooLarge):
 		return errTooLarge
-	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &connect):
+	case postgres.IsUnavailable(err), errors.Is(err, password.ErrBusy):
 		return errUnavailable
-	case errors.As(err, &pg) && pg != nil:
-		// Connection exceptions, exhausted capacity and server shutdown/startup.
-		if strings.HasPrefix(pg.Code, "08") || strings.HasPrefix(pg.Code, "53") ||
-			pg.Code == "57P01" || pg.Code == "57P02" || pg.Code == "57P03" {
-			return errUnavailable
-		}
 	}
 	// A missing row or unique violation must not disclose account existence.
 	return errInternal

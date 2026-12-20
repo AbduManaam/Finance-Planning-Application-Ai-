@@ -163,6 +163,29 @@ func TestIntegrationRateLimitDriverRetry(t *testing.T) {
 	}
 }
 
+func TestIntegrationLoginProgressiveCooldown(t *testing.T) {
+	p, secret := isolatedPolicy(), limitSecret()
+	p.Limit, p.Window, p.CooldownAfter = 8, 15*time.Minute, 3
+	a, b := liveLimiter(t, p, secret, true, nil), liveLimiter(t, p, secret, true, nil)
+	const email = "quota@example.org"
+	ctx := t.Context()
+	for range 3 {
+		if d, err := a.Allow(ctx, email); err != nil || !d.Allowed {
+			t.Fatal("initial admissions failed")
+		}
+	}
+	if d, err := b.Allow(ctx, email); err != nil || d.Allowed || d.RetryAfter <= 0 || d.RetryAfter > time.Second {
+		t.Fatal("missing initial cooldown")
+	}
+	time.Sleep(1100 * time.Millisecond)
+	if d, err := b.Allow(ctx, email); err != nil || !d.Allowed || d.Remaining != 4 {
+		t.Fatal("denial consumed a slot")
+	}
+	if d, err := a.Allow(ctx, email); err != nil || d.Allowed || d.RetryAfter <= time.Second || d.RetryAfter > 2*time.Second {
+		t.Fatal("cooldown did not increase across instances")
+	}
+}
+
 func TestIntegrationRateLimitSlidingExpiry(t *testing.T) {
 	p := isolatedPolicy()
 	p.Limit, p.Window, p.TTL = 2, time.Second, 1500*time.Millisecond

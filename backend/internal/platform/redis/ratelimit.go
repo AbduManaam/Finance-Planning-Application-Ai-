@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	goredis "github.com/redis/go-redis/v9"
 
@@ -53,6 +54,9 @@ type RateLimitPolicy struct {
 	Window      time.Duration
 	TTL         time.Duration
 	MaxSubjects int
+	// CooldownAfter enables a Redis-only delay after this many admissions
+	// in the window. It doubles from one second up to one minute.
+	CooldownAfter int
 }
 
 // RateDecision describes one attempt. RetryAfter is positive for quota denials.
@@ -85,7 +89,8 @@ func NewRateLimiter(client *Client, cfg config.Config, p RateLimitPolicy, secret
 	if p.MaxSubjects == 0 {
 		p.MaxSubjects = maxSubjects
 	}
-	if !policyName.MatchString(p.Name) || (p.Scope != LimitEmail && p.Scope != LimitSubnet && p.Scope != LimitID) ||
+	if p.CooldownAfter < 0 || p.CooldownAfter >= p.Limit || (p.CooldownAfter > 0 && !cfg.Security.RateLimitFailClosed) ||
+		!policyName.MatchString(p.Name) || (p.Scope != LimitEmail && p.Scope != LimitSubnet && p.Scope != LimitID) ||
 		p.Limit < 1 || p.Limit > 1000 || p.MaxSubjects < 1 || p.MaxSubjects > maxSubjects ||
 		p.Window < time.Millisecond || p.Window > 24*time.Hour || p.Window%time.Millisecond != 0 ||
 		p.TTL < p.Window || p.TTL > 2*p.Window || p.TTL%time.Millisecond != 0 {
@@ -117,7 +122,12 @@ func NewRateLimiter(client *Client, cfg config.Config, p RateLimitPolicy, secret
 }
 
 func (l *RateLimiter) key(subject string) (string, error) {
-	if len(subject) > 1024 || strings.TrimSpace(subject) == "" {
+	// A canonical 320-code-point email can exceed the generic byte cap.
+	if len(subject) > 1024 && (l.policy.Scope != LimitEmail || len(subject) > 320*utf8.UTFMax ||
+		!utf8.ValidString(subject) || utf8.RuneCountInString(subject) > 320) {
+		return "", errors.New("invalid rate limit identifier")
+	}
+	if strings.TrimSpace(subject) == "" {
 		return "", errors.New("invalid rate limit identifier")
 	}
 	subject = strings.TrimSpace(subject)
@@ -157,6 +167,13 @@ if used >= limit then
     local first = redis.call('ZRANGE', bucket, used - limit, used - limit, 'WITHSCORES')
     return {0, 0, tonumber(first[2]) + window - now}
 end
+local after = tonumber(ARGV[6]) or 0
+if after > 0 and used >= after then
+    local last = redis.call('ZRANGE', bucket, -1, -1, 'WITHSCORES')
+    local delay = math.min(60, 2 ^ math.min(6, used - after)) * 1000
+    local retry = tonumber(last[2]) + math.min(window, delay) - now
+    if retry > 0 then return {0, 0, retry} end
+end
 redis.call('ZREMRANGEBYSCORE', subjects, '-inf', now)
 if redis.call('ZCARD', subjects) >= cap and not redis.call('ZSCORE', subjects, digest) then
     return {-1, 0, 0}
@@ -182,7 +199,7 @@ func (l *RateLimiter) Allow(ctx context.Context, subject string) (RateDecision, 
 		op, cancel := context.WithTimeout(ctx, limitTimeout)
 		p := l.policy
 		reply, err := takeRequest.Run(op, l.client.pool, []string{key, l.prefix + "subjects"},
-			p.Limit, p.Window.Milliseconds(), p.TTL.Milliseconds(), p.MaxSubjects, rand.Text()).Int64Slice()
+			p.Limit, p.Window.Milliseconds(), p.TTL.Milliseconds(), p.MaxSubjects, rand.Text(), p.CooldownAfter).Int64Slice()
 		cancel()
 		if ctx.Err() != nil {
 			return RateDecision{}, ctx.Err()

@@ -38,6 +38,12 @@
 
 ### Endpoint Inventory
 
+**B06.3 internal password verification** — `identity.NewPasswordAuthenticator` constructs the service for B07. Pass the middleware-validated address, email and caller-owned password bytes to `Authenticate`. Missing, deleted, passwordless and malformed credential records take a full dummy Argon2id check and return the same credential error as a mismatch. Only a match permits status checks. The service rechecks the email, hash, active status and verified flag under database locks, then commits the audit event before returning an internal user ID and credential update timestamp. `login_success` records a successful password authentication only. The login route is still unmounted.
+
+B07 must validate the remaining device fields, map the typed service errors including `LoginRateLimit.RetryAfter`, and recheck account eligibility and password revision inside the session transaction. Password replacements must update `password_updated_at` atomically. No session may be issued from an old authentication result.
+
+**B06.2 registration** — `POST /v1/auth/register` accepts `email`, `password` and optional `preferred_locale`. Admitted new and existing addresses receive `202` with `{"message":"Registration request accepted."}`. The transaction records an audit event and leaves new accounts unverified. Verification tokens and delivery are deferred to B09. No session or credentials are returned. The inventory below describes the target flows.
+
 | Method & Path | Auth | Success | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET /healthz` | Public | `200` | Liveness check (`{"status":"ok"}`; retained) |
@@ -127,7 +133,7 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
 | `401` | `SESSION_REVOKED` | Session was logged out or revoked by password reset / support | Clear local auth session; prompt login |
 | `401` | `TOKEN_REUSE_DETECTED` | Already-rotated refresh token re-presented (family wiped immediately) | Clear local auth session immediately; alert user to re-login |
 | `403` | `EMAIL_NOT_VERIFIED` | Correct password entered on `/login`, or protected endpoint reached while `email_verified=FALSE` | Show "Verify your email" + Resend button |
-| `403` | `ACCOUNT_BLOCKED` | Account status is `blocked` (or `deleted`) | Clear local auth session; show support contact |
+| `403` | `ACCOUNT_BLOCKED` | Correct password for a blocked account. Deleted accounts return generic invalid credentials during login. | Clear local auth session and show support contact |
 | `404` | `SESSION_NOT_FOUND` | `DELETE /v1/auth/sessions/{sessionId}` ID missing or owned by another user | Refresh active sessions list |
 | `409` | `ACCOUNT_LINK_REQUIRED` | `/v1/auth/google` matched an existing email/password account without an OAuth link | Prompt password login then `POST /v1/account/link-google` |
 | `409` | `GOOGLE_ALREADY_LINKED` | `/v1/account/link-google` attempted when user already has Google linked or `sub` belongs to another account | Display linked state / error |
@@ -149,7 +155,7 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
 
 ### Input Validation
 - **`email`:** Trim whitespace, Unicode NFKC + lowercase (`strings.ToLower`), require RFC-5322 single address (`net/mail.ParseAddress` + no display name + length `3..320` + domain contains `.`).
-- **`password` / `new_password`:** UTF-8 byte/rune policy: **minimum 10 characters, maximum 128 characters** (DoS bound before Argon2id; never truncate silently; preserve spaces/Unicode). Check optional weak/breached password reject list in Phase 3+.
+- New passwords require 10–128 UTF-8 code points. Login accepts 1–128 per `LoginRequest`, so short guesses follow the same verification path. Preserve whitespace and Unicode exactly. Reject invalid UTF-8 and never truncate passwords.
 - **`device_fingerprint` (client `device_install_id`):** Required UUIDv4 string on `/login`, `/google`, `/refresh`; server computes `HMAC-SHA256(PAYPLAN_DEVICE_HMAC_KEY, device_install_id)` to key `devices`. Reject requests missing a valid UUID.
 - **`app_version`:** Optional string `1..32` chars matching `^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$`.
 - **`preferred_locale`:** Enum `'en' | 'ml' | 'hi'`.

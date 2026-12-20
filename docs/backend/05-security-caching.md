@@ -21,7 +21,7 @@
 
 ### 1.1 Cache-Aside Use Cases, Keys & TTLs
 
-B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed limiter in §1.3. Route policies and the other module-specific uses below remain future work.
+B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed limiter in §1.3. The enforcement notes below distinguish implemented policies from planned ones.
 
 | Key Pattern | Value Shape | TTL | Owner / Purpose | Never Cached |
 | :--- | :--- | :--- | :--- | :--- |
@@ -75,7 +75,11 @@ B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed
 - The general `api` policy defaults to 60 requests per subnet per minute. It runs before reading the body. Tune for shared mobile networks. A quota denial returns 429 with Retry-After rounded up to whole seconds. Redis failure or capacity exhaustion returns 503 in production. Missing deployment keys prevent production serve startup. The migration CLI does not require the HTTP key.
 - The following proposed policies are additional controls for future endpoints. The general subnet limit does not replace them.
 
-#### Proposed route policies
+#### Route policies
+
+Registration is enforced as of B06.2. After validation, registration consumes the subnet budget, then the canonical email cooldown, then the daily email budget, before Argon2id. A cooldown denial does not consume a daily slot. These Redis checks fail closed even when development explicitly allows local fallback for the general API quota. Quotas are independent of account existence.
+
+The internal B06.3 password service charges the subnet and then the canonical email before any PostgreSQL lookup or hashing. The third through seventh admitted email attempts in the sliding window start cooldowns of 1, 2, 4, 8 and 16 seconds. The eighth exhausts the window. Redis checks the cooldown atomically using server time. Denied attempts do not extend the email cooldown. Quota failures deny access even in development. Public login integration is deferred to B07. Remaining endpoint policies are planned.
 
 | Endpoint / Scope | Limiter Keys | Limit & Window | Abuse Defense |
 | :--- | :--- | :--- | :--- |
