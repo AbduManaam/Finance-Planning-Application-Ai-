@@ -21,15 +21,16 @@
 
 ### 1.1 Cache-Aside Use Cases, Keys & TTLs
 
+B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed limiter in §1.3. Route policies and the other module-specific uses below remain future work.
+
 | Key Pattern | Value Shape | TTL | Owner / Purpose | Never Cached |
 | :--- | :--- | :--- | :--- | :--- |
-| `auth:sess_state:{session_id}` | `active:{user_id}:{verified}` | **`60s`** | Positive cache-aside gate written **only after** Postgres confirms `u.status='active'`, `u.email_verified=TRUE`, `s.revoked_at IS NULL`, and `s.expires_at > now()` | Refresh tokens, JWTs, emails |
 | `auth:session_revoked:{session_id}` | `"1"` | **`900s`** (15m) | Negative marker set immediately on `/logout` and `DELETE /v1/auth/sessions/{id}` | — |
 | `auth:jti_ban:{jti}` | `"1"` | **`<= 900s`** (remaining `exp`) | Bans the caller's exact current access JWT on `/logout` | — |
 | `auth:revoked_before:{user_id}` | Unix seconds (`int64`) | **`900s`** (15m) | Global user cutoff written on `/logout-all`, `/reset-password`, `reuse_detected`, `DELETE /v1/account`, admin block/force-logout | — |
 | `jwks:google:v3` | JSON JWKS public keys + ETag | Per `Cache-Control` (default `3600s`, max `21600s`) | Cache-aside Google OIDC public keys (`https://www.googleapis.com/oauth2/v3/certs`); singleflight refresh on unknown `kid` | Private keys |
-| `abuse:email_cooldown:{purpose}:{hmac_email}` | `"1"` | **`60s`** | Per-address resend cooldown preventing email bombing on `/register`, `/resend-verification`, `/forgot-password` | Raw email |
-| `ratelimit:{bucket}:{key_hash}` | Sliding-window / counter integer | `60s` – `86400s` | Per-IP-subnet, per-`HMAC(email)`, per-session, and per-user throttles (§1.3) | Raw IP / raw email |
+| `payplan:ratelimit:v1:{policy:scope}:<digest>` | Sorted set of admitted requests | One window by default | Per-subnet, email or opaque ID. A separate one-request policy implements a cooldown. | Raw identifiers, tokens |
+| `payplan:ratelimit:v1:{policy:scope}:subjects` | Bounded digest index scored by expiry | Same as bucket | Limits the number of live subjects per policy and scope | Raw identifiers |
 | `cfg:latest:{kind}` *(future)* | Signed config JSON | **`300s`** | Read-through cache for future `configdist` manifests | User-specific data |
 
 > **Why no profile cache in V1:** `GET /v1/account/profile` and `PATCH /v1/account/profile` are low-QPS actions; serving them directly from PostgreSQL avoids stale locale/link state and eliminates redundant invalidation logic.
@@ -38,34 +39,36 @@
 
 ### 1.2 Cache Invalidation, Consistency & Revocation Safety
 
-**Requirement Check:** *Revoked sessions must NEVER become valid due to a Redis cache miss, stale entry, Redis restart, key eviction, or failed invalidation.*
+#### B04.2 public cache contract
 
-How the combined **Positive Cache-Aside Gate (`auth:sess_state:{sid}`, 60s) + Negative Markers (`900s`) + PostgreSQL Authority** guarantees this under every failure mode:
+- Only reviewed, non-sensitive JSON objects implementing `PublicValue.ValidForCache` are eligible. Each value type must validate its own fields. Never use these helpers for authorisation, credentials, tokens, private keys, user profiles, balances or financial records. No module-specific caches are enabled in B04.2.
+- Use `payplan:cache:v1:<namespace>:<hex digest>`. Choose a fixed lowercase namespace per schema and deployment when sharing Redis. Pass an opaque 32-byte digest, never a raw email, IP, token or other personal identifier. Change the namespace for incompatible schemas.
+- Configure a positive TTL of at least 1 ms per cache. Redis stores the expiry atomically with each write. Reads do not extend it. Each Redis operation has a 250 ms deadline or the caller's earlier deadline. Bound source reads separately in the caller.
+- `Get` distinguishes a miss, invalid data, cancellation and unavailability. `GetOrLoad` uses the source on a miss, invalid data, disabled Redis or an outage. Source errors propagate. Cache write failures preserve a successful source response. Logs contain fixed messages and operation names only.
+- Commit the source change first, then call `Delete`. Deleting a missing entry succeeds. Treat a timeout as an uncertain outcome and retry invalidation or bypass the cache until expiry if freshness matters.
+- A Redis 7 `SET NX GET` reserves an absent key for at most five seconds. Other readers may consult the source independently. A single-key Lua comparison publishes only against the same marker or corrupt value, so a successful concurrent delete or replacement wins. A failed load releases its marker when possible. Lost markers expire. Redis ACLs for a future consumer must permit GET, SET, DEL and EVAL.
 
-1. **Normal Revocation Path (`/logout`, `logout-all`, `sessions/{id}`, `/reset-password`, reuse detection, `DELETE /account`):**
-   - **Step A:** Commit revocation in PostgreSQL **first** (`user_sessions.revoked_at = now()` or `users.status`).
-   - **Step B:** Execute one atomic Redis pipeline:
-     - Single session: `DEL auth:sess_state:{sid}` + `SET auth:session_revoked:{sid} "1" EX 900` + `SET auth:jti_ban:{jti} "1" EX <rem_ttl>`.
-     - All user sessions: `SET auth:revoked_before:{user_id} <now_unix> EX 900` (+ `DEL auth:sess_state:{sid}` for active sessions if known).
-2. **Redis Cache Miss (`auth:sess_state:{sid}` absent):**
-   - Middleware **never** assumes a missing key means valid. It queries PostgreSQL:
-     `SELECT u.status, u.email_verified, s.revoked_at, s.expires_at FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.id = $1 AND u.id = $2`.
-   - Only if PostgreSQL confirms valid & active (`revoked_at IS NULL`, `expires_at > now()`, `status = 'active'`, `email_verified = TRUE`) does it populate `auth:sess_state:{sid}` (`EX min(60, remaining_session_ttl)`).
-   - **Result:** A **cache miss**, **Redis restart**, or **eviction** always triggers authoritative PostgreSQL validation — an already-revoked session can never resurrect.
-3. **Stale Entry Prevention:**
-   - Every `[UserAuth]` check inspects **both** negative markers (`auth:jti_ban:{jti}`, `auth:session_revoked:{sid}`, `auth:revoked_before:{sub}`) AND `auth:sess_state:{sid}` in one pipelined `MGET`.
-   - Negative markers always override `auth:sess_state:{sid}`; any `jwt.iat <= revoked_before` is immediately rejected with `401 TOKEN_REVOKED`.
-4. **Failed Invalidation Handling (Redis write error after Postgres commit):**
-   - If the Redis revocation pipeline returns an error, retry once (short `50ms` budget). If still failing:
-     1. Emit high-severity metric/log (`revocation_cache_write_failed`).
-     2. Flip an in-process circuit flag (`bypassSessionAllowCacheUntil = now + 65s`, exceeding the `60s` `auth:sess_state` TTL) so this backend instance queries PostgreSQL directly on `[UserAuth]` until expired stale entries drain naturally.
-   - Additionally, **high-risk mutations** (`DELETE /v1/account`, `POST /v1/account/link-google`, `POST /v1/auth/logout-all`, `POST /v1/auth/refresh`, and future billing/backup endpoints) **always bypass `auth:sess_state` and verify PostgreSQL live state**, guaranteeing zero stale-cache window across multi-instance deployments even if another replica failed its Redis invalidation.
+#### Protected requests and revocation (future authentication work)
+
+1. **PostgreSQL decides every grant.** Remove the former 60-second positive session cache from the design. A negative Redis revocation hint may reject a request early. No Redis value or missing marker can grant access.
+2. Before granting access, verify the current session belongs to the user, remains unexpired and unrevoked, and the user is active, verified and not deleted. Check authoritative PostgreSQL state on every protected request. Fail closed if it cannot be confirmed.
+3. Commit revocations, blocks and deletions in PostgreSQL first. Future negative hints may be written afterwards with a TTL bounded by the remaining access-token lifetime. Report failed hint writes without exposing identifiers. A process-local bypass cannot protect other API instances.
+4. Future auth integration tests must cover two instances, failed invalidation, stale data, restart, eviction, Redis outage, PostgreSQL outage, blocked/deleted users and expired/revoked sessions. B04.2 tests only the generic cache.
 
 ---
 
 ### 1.3 Login, API Rate Limiting & Email Abuse Prevention
 
-All IP and email identifiers in Redis keys use keyed `HMAC-SHA256` with server-side secret keys (using `/24` IPv4 / `/56` IPv6 prefix hashing for subnet limits to mitigate NAT/carrier-grade CGNAT false positives in Indian mobile networks while blocking bot bursts).
+#### B04.3 limiter contract
+
+- **Exact sliding window.** A Redis 7 Lua script uses server time in milliseconds. It removes admissions at or before the cutoff, checks the limit, and records an allowed attempt in one atomic operation. This avoids a double burst at fixed-window boundaries. The cost is one sorted-set member per live admission. A random member ID is reused for a driver retry within the window. Denials consume no slots and do not extend expiry.
+- **Limits.** Construct one shared `RateLimiter` per fixed operation and scope. Set `RateLimitPolicy.Limit` to 1–1,000 and `Window` to 1 ms–24 h in whole milliseconds. `TTL` defaults to the window and may extend to twice the window. Longer retention does not change eligibility. Use distinct names for separate budgets such as daily email volume and a one-per-minute cooldown.
+- **Privacy.** Supply a dedicated random 32-byte secret via dependency injection, shared by replicas and unique per deployment. Only HMAC-SHA256 digests scoped by the key prefix enter Redis. `LimitEmail` trims and lowercases, `LimitSubnet` groups IPv4 /24 and IPv6 /56 addresses, and `LimitID` accepts a canonical opaque ID. Never use credentials or tokens as identifiers. Use static policy names, never client input. Obtain trusted addresses and configure secret delivery during B05 wiring.
+- **Bounds.** A second sorted set in the same Redis hash slot tracks expiry for at most `MaxSubjects` active digests (default and maximum 10,000). At capacity, deny new subjects without displacing active quotas. Both keys expire automatically. Each Redis decision has a 250 ms budget or the caller's earlier deadline. Set a no-eviction memory cap and size the service for peak policy cardinality before production.
+- **Consumption.** `Allow` returns `Allowed`, `Remaining`, `RetryAfter` and `Local`. A normal denial returns zero remaining and time until the next admission. B05 should round a positive retry duration up to whole seconds for HTTP 429. Unavailable or saturated enforcement returns a distinct error with access denied. Treat it as service unavailability, never a successful check. A timeout may have consumed a slot.
+- **Integration boundary.** One decision covers one policy and subject. Multiple checks consume separately. Check broad network quotas before higher-cardinality email or ID quotas. Keep settings and secrets consistent across instances. Changing a secret or losing Redis state resets the corresponding budgets. No middleware or endpoint uses the limiter yet.
+
+#### Proposed route policies
 
 | Endpoint / Scope | Limiter Keys | Limit & Window | Abuse Defense |
 | :--- | :--- | :--- | :--- |
@@ -87,12 +90,12 @@ All IP and email identifiers in Redis keys use keyed `HMAC-SHA256` with server-s
 
 ### 1.4 Redis Timeout, Outage, Restart & Eviction Behaviour
 
-- **Timeouts (`go-redis/v9`):** `DialTimeout: 1s`, `ReadTimeout: 250ms`, `WriteTimeout: 250ms`, `PoolTimeout: 300ms`, `MaxRetries: 1` (fast-fail rather than stalling worker goroutines).
+- **B04.1 connectivity:** One shared pool per API process. Defaults are 20 connections, 1s dial, 250ms read/write, 300ms pool wait, one dial attempt per try and at most one command retry. Startup PING and the complete readiness request each have a 2s deadline. The pool closes after HTTP shutdown.
 - **Outage / Timeout Behaviour:**
-  - `[UserAuth]` fails over cleanly to PostgreSQL `user_sessions JOIN users` PK lookup (logged + metered via `redis_fallback_total`).
-  - Rate limiter fails over to a conservative **in-process token bucket** (e.g. `5 req/min` per IP/key per instance) and emits critical alerts—never exposing unauthenticated auth endpoints without throttling.
-  - `/readyz` reports `checks.redis = "fail"` (or `503` if Redis is hard-down per ops readiness policy; note liveness `/healthz` remains `200`).
-- **Restart Behaviour:** Empty Redis simply forces cache misses → Postgres verification for `[UserAuth]` (`auth:sess_state` miss) and re-fetches Google JWKS (`jwks:google:v3` miss).
+  - An unavailable Redis instance removes an optional rejection hint. The PostgreSQL check remains mandatory.
+  - `PAYPLAN_RATE_LIMIT_FAIL_CLOSED=true` is the default and mandatory in production. Missing Redis, a timeout or a failed script denies the request. Only development and testing may explicitly select `false`, enabling a mutex-protected local sliding window capped at the smaller of 1,024 subjects and the configured policy cap. It uses the same request limit and window, rejects new subjects at capacity, and resumes shared decisions as soon as Redis responds. Local counts are independent per process and are never merged into Redis. Each limiter logs one fixed warning per outage without keys, identifiers or driver errors.
+  - Invalid configuration prevents startup. Development and test may omit Redis, preserving PostgreSQL-only readiness. Production requires a verified `rediss://` endpoint. With Redis configured, an unsuccessful startup PING leaves the process live. Each `/readyz` probes again and returns `503` with `checks.redis = "fail"` until recovery. A successful PING reports `"ok"` and all required checks must pass for `200`. Liveness `/healthz` stays independent.
+- **Restart behaviour** — A cold cache triggers fresh source reads. Protected requests retain the same PostgreSQL requirements.
 - **Eviction Policy:** `redis.conf` / managed Redis parameter group enforces `maxmemory-policy noeviction` with bounded memory cap (e.g. `256 MiB` local / sized prod instance) and alert threshold at `75%` memory utilization.
 
 ---
@@ -102,7 +105,7 @@ All IP and email identifiers in Redis keys use keyed `HMAC-SHA256` with server-s
 - **Key Metrics (OpenTelemetry / Prometheus / structured `slog`):**
   - `payplan_redis_cmd_duration_seconds` (`p50`, `p95`, `p99`)
   - `payplan_redis_errors_total{op}` & `payplan_redis_fallback_total{reason}`
-  - `payplan_auth_cache_hit_ratio` (`auth:sess_state` hits vs misses)
+  - `payplan_cache_requests_total{outcome}` for public cache hits, misses and errors
   - `payplan_ratelimit_rejected_total{endpoint}`
   - `payplan_revocation_sync_failures_total`
   - Redis server `used_memory / maxmemory`, `connected_clients`, `keyspace_hits/misses`, and `evicted_keys` (must always be `0`).

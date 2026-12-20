@@ -185,6 +185,24 @@ func TestLoadRejectsBadValues(t *testing.T) {
 	}
 }
 
+func TestRedisURLRejectsOverridesAndRedactsErrors(t *testing.T) {
+	for _, raw := range []string{
+		"rediss://:sentinel-test-only@cache:bad/0",
+		"rediss://:sentinel-test-only@cache/0?skip_verify=true",
+		"rediss://:sentinel-test-only@cache/0?read_timeout=-1",
+		"rediss://:sentinel-test-only@cache/0#sentinel",
+		"rediss://:sentinel-test-only@cache/-1",
+		"rediss://:sentinel-test-only@cache/sentinel",
+	} {
+		m := validProdEnv()
+		m["REDIS_URL"] = raw
+		_, err := load(env(m))
+		if err == nil || strings.Contains(err.Error(), "sentinel") {
+			t.Fatal("expected a sanitised REDIS_URL validation error")
+		}
+	}
+}
+
 func TestSecretRedaction(t *testing.T) {
 	m := validProdEnv()
 	cfg, err := load(env(m))

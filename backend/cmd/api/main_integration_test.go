@@ -16,6 +16,7 @@ import (
 
 	"payplan/backend/internal/config"
 	"payplan/backend/internal/platform/postgres"
+	"payplan/backend/internal/platform/redis"
 	"payplan/backend/migrations"
 )
 
@@ -79,6 +80,48 @@ func openCmdIsolatedSchema(t *testing.T) (string, *postgres.Pool) {
 	return schemaDSN, pool
 }
 
+func TestIntegrationReadinessWithRedisAndPostgres(t *testing.T) {
+	raw := os.Getenv("PAYPLAN_TEST_REDIS_URL")
+	if raw == "" {
+		t.Skip("PAYPLAN_TEST_REDIS_URL not set")
+	}
+	_, pool := openCmdIsolatedSchema(t)
+	mig, err := postgres.NewMigrator(pool, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mig.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testHTTPConfig()
+	cfg.Env = config.EnvTesting
+	cfg.Redis = config.RedisConfig{URL: raw, PoolSize: 2, DialTimeout: time.Second,
+		ReadTimeout: 250 * time.Millisecond, WriteTimeout: 250 * time.Millisecond}
+	client, err := redis.New(cfg.Redis, cfg.Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := buildServer(cfg, pool, mig, client)
+	if err != nil {
+		_ = client.Close()
+		t.Fatal(err)
+	}
+	check := func(path string, code int, body string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != code || rec.Body.String() != body {
+			t.Errorf("unexpected %s response (HTTP %d)", path, rec.Code)
+		}
+	}
+	check("/readyz", 200, `{"status":"ready","checks":{"postgres":"ok","migrations":"ok","redis":"ok"}}`)
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	check("/readyz", 503, `{"status":"degraded","checks":{"postgres":"ok","migrations":"ok","redis":"fail"}}`)
+	check("/healthz", 200, `{"status":"ok"}`)
+}
+
 func TestIntegrationServerLivenessAndReadinessWithLivePostgres(t *testing.T) {
 	dsn, pool := openCmdIsolatedSchema(t)
 
@@ -99,7 +142,7 @@ func TestIntegrationServerLivenessAndReadinessWithLivePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv, err := buildServer(cfg, pool, mig)
+	srv, err := buildServer(cfg, pool, mig, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +210,7 @@ func TestIntegrationCLIMigrateAndReadinessGateWithRequiredMigrations(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := buildServer(cfg, pool, mig)
+	srv, err := buildServer(cfg, pool, mig, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,7 +39,7 @@ func testHTTPConfig() config.Config {
 
 func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 	cfg := testHTTPConfig()
-	srv, err := buildServer(cfg, nil, nil)
+	srv, err := buildServer(cfg, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 		t.Fatalf("GET /readyz without DB = %d, want 503", recReady.Code)
 	}
 
-	srvMissingMig, err := buildServer(cfg, okChecker{}, migStub{err: errors.New("pending")})
+	srvMissingMig, err := buildServer(cfg, okChecker{}, migStub{err: errors.New("pending")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 		t.Fatalf("GET /readyz with pending migrations = %d, want 503", recMissingMig.Code)
 	}
 
-	srvReady, err := buildServer(cfg, okChecker{}, migStub{})
+	srvReady, err := buildServer(cfg, okChecker{}, migStub{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +84,14 @@ func TestBuildServerPreservesTimeoutsAndHealthz(t *testing.T) {
 	srvReady.Handler.ServeHTTP(recReadyOK, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if recReadyOK.Code != http.StatusOK {
 		t.Fatalf("GET /readyz with healthy DB and migrations = %d, want 200", recReadyOK.Code)
+	}
+}
+
+func TestBuildServerRequiresRedisProbeInProduction(t *testing.T) {
+	cfg := testHTTPConfig()
+	cfg.Env = config.EnvProduction
+	if _, err := buildServer(cfg, okChecker{}, migStub{}, nil); err == nil {
+		t.Fatal("production server accepted a missing Redis probe")
 	}
 }
 
