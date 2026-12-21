@@ -1,5 +1,50 @@
 # PayPlan backend progress
 
+## 21 December 2026 · Phase 2 · B07.3
+
+- **Scope** — Mounted `POST /v1/auth/login` and `POST /v1/auth/refresh` on the existing Chi router. Reused B06 password verification and B07 session/JWT services. Only committed results reach the client. Login returns its profile snapshot and session. Refresh returns `session_id` and rotated credentials. Both require the original installation UUID and return no-store headers. No schema or cryptographic changes.
+- **Enforcement** — Retained login quotas. Refresh charges 60 per subnet and 30 per family per five minutes using a server-resolved ID. Redis enforcement fails closed. `Module.UserAuth` accepts a single Bearer header, verifies the JWT and checks the account, credential revision, session and device together in PostgreSQL before attaching `identity.AuthContext`. A valid signature cannot override revocation. No production test route was added.
+- **Tests** — 13 focused HTTP integrations passed. `go test -p 1 -count=1 -v ./...` passed 141 top-level tests including 70 integrations with disposable PostgreSQL 16 and Redis 7, zero skips. Covered real password checks, unverified and disabled accounts, replay across instances, expiry, identity mismatches, revoked but valid JWTs, quotas, dependency outages, redaction, registration, health and readiness. A separate temporary test validated six live login and refresh request/response pairs against OpenAPI 3.1 in memory.
+- **Checks** — Changed-file gofmt, `go vet ./...`, `go build ./...`, Linux `go build -race ./...` and `go test -p 1 -race -count=1 ./...` passed. Scoped lint passed after addressing documentation, naming, wire spelling and fixture findings. Module verification and govulncheck passed.
+- **GO for B08 development** — Offline Gitleaks found no leaks in modified and untracked files. Production-mode tests used generated keys, including invalid device-key rejection. Deployment secrets were absent from this shell. Validate real key provisioning, shared rate-limit and device secrets, clock synchronisation and HTTPS ingress before release. A trusted TLS terminator must overwrite X-Forwarded-Proto. Test-only protected handlers exercised the middleware. The current grant query accepts password sessions only. B08 must add explicit provider eligibility checks for Google sessions. New registrations remain unverified pending B09.
+
+### B07.3 files relative to the repository root
+
+- Added `backend/internal/identity/auth_http.go`, `backend/internal/identity/authorization.go`, `backend/cmd/api/auth_http_integration_test.go`, `backend/cmd/api/auth_limits_integration_test.go` and `backend/cmd/api/authorization_integration_test.go`.
+- Updated `backend/cmd/api/main.go`, `backend/cmd/api/authentication_integration_test.go`, `backend/internal/identity/module.go`, `backend/internal/identity/session_store.go`, `backend/internal/httpapi/errors.go` and `backend/internal/httpapi/limits.go`.
+- Updated `docs/backend/04-api-authentication.md`, `docs/backend/05-security-caching.md`, `docs/backend/openapi.v1.yaml` and `docs/backend/PROGRESS.md`. The B07.1 and B07.2 changes remain local.
+
+## 21 December 2026 · Phase 2 · B07.2
+
+- **Scope** — Added internal password session creation and refresh rotation on top of the local B07.1 work. Reused the existing migrations, identity store, clock, Redis client and unchanged JWT signer. No public login or refresh handlers.
+- **Issuance** — Under lock, verify account eligibility, credential timestamp and a private proof bound to the authenticated user and password hash. Resolve an active installation by user and HMAC of its UUIDv4. Store only SHA-256 of each opaque 32-byte random credential in its canonical base64url representation. Access tokens remain capped at the original 360-hour session deadline.
+- **Concurrency** — Lock user, credential, device, session and token in order. Rotation consumes the parent and inserts its child atomically. Reuse, including a retry after a lost response, commits family revocation and an audit event before returning the replay error. Redis receives only a bounded session denial. The older account-wide replay marker would have affected unrelated sessions.
+- **Verification** — 10 focused tests passed. `go test -p 1 -count=1 -v ./...` passed 128 top-level tests including 57 integrations, zero skips, with disposable PostgreSQL 16 and Redis 7. Verified two independent pools, concurrent block and revision updates, device ownership, immutable expiry, replay, signing and persistence rollback, audit redaction and outages. Random-source failure was injected at the generator boundary.
+- **Checks** — Resolved an unused import during test construction and a goimports finding. Changed-file gofmt, `go vet ./...`, `go build ./...`, scoped lint, `go mod verify`, govulncheck and Gitleaks passed. Linux `go build -race ./...` and `go test -p 1 -race -count=1 ./...` passed against separate disposable PostgreSQL and Redis instances.
+- **GO for B07.3** — Keep public login and refresh disabled pending the next approved integration step.
+- **Operational risks** — Share one distinct, stable `PAYPLAN_DEVICE_HMAC_KEY` across production replicas. Changing it invalidates installation bindings. Production secret provisioning and clock synchronisation remain untested. Future reset writers must advance the password revision and revoke sessions atomically. B07.3 must query authoritative PostgreSQL state before granting access. Public endpoints still need their own fail-closed abuse controls.
+
+### B07.2 files relative to the repository root
+
+- Added `backend/internal/identity/sessions.go`, `backend/internal/identity/session_store.go`, `backend/internal/identity/sessions_test.go`, `backend/internal/platform/redis/revocation.go`, `backend/cmd/api/session_integration_test.go` and `backend/cmd/api/session_failure_integration_test.go`.
+- Updated `.env.example`, `backend/cmd/api/main.go`, `backend/cmd/api/middleware_integration_test.go`, `backend/internal/identity/authenticate.go`, `backend/internal/identity/authentication_store.go` and `backend/internal/identity/module.go`.
+- Updated `docs/backend/03-database.md`, `docs/backend/04-api-authentication.md`, `docs/backend/05-security-caching.md` and `docs/backend/PROGRESS.md`.
+
+## 21 December 2026 · Phase 2 · B07.1
+
+- **Scope** — Added `tokens.Service` and wired it into API startup and identity on base `c8a9c0d`. No route, schema, refresh-token, email, OAuth or mobile changes. Verification returns claims only. B07.3 must confirm every grant in PostgreSQL.
+- **Profile** — Ed25519 with `golang-jwt/jwt/v5`, fixed EdDSA method, strict header and exactly the eight requested claims. The older design included `nbf`. B07.1 uses `iat <= now < exp` with no grace and caps expiry at the earlier of 900 seconds after issuance and the whole-second session deadline.
+- **Configuration** — Production API startup requires all four `PAYPLAN_JWT_*` settings in `.env.example`. Publish both public keys before switching signers and retain the old public key at least 16 minutes after last use. See [rotation instructions](04-api-authentication.md#api-startup-and-rotation). Only development and testing can omit all four settings for a process-local key. Restarting loses that key.
+- **Verification** — Eight focused token tests passed with 94.7% statement coverage, including 128 concurrent calls, retirement, malformed keys and tokens, tampering, invalid claims, redaction and exact expiry boundaries. Production startup rejected an empty signing key. `go test -p 1 -count=1 -v ./...` passed 118 top-level tests including 49 integrations using disposable PostgreSQL 16 and Redis 7, zero skips.
+- **Checks** — Changed Go files passed gofmt. `go vet ./...`, `go build ./...`, `go mod tidy -diff`, `go mod verify`, govulncheck and Gitleaks passed. Scoped lint passed after correcting the new tests. Full lint still reports three G101 test URL findings and five spelling findings in unchanged files.
+- **Linux** — The first runner lost its module proxy connection before compilation. Retrying with a read-only download cache passed `go build -race ./...` and `go test -p 1 -race -count=1 ./...` against isolated PostgreSQL and Redis.
+- **GO for B07.2** — Keep public login disabled. Future issuance must supply the authoritative session deadline. Rotation was tested across independent service instances. Production secret provisioning, clock synchronisation and rolling restarts remain unverified.
+
+### B07.1 files relative to the repository root
+
+- Added `backend/internal/platform/tokens/access.go`, `backend/internal/platform/tokens/keys.go`, `backend/internal/platform/tokens/access_test.go` and `backend/internal/platform/tokens/keys_test.go`.
+- Updated `.env.example`, `backend/go.mod`, `backend/go.sum`, `backend/cmd/api/main.go`, `backend/cmd/api/middleware_integration_test.go`, `backend/internal/identity/module.go`, `docs/backend/02-architecture.md`, `docs/backend/04-api-authentication.md` and `docs/backend/PROGRESS.md`.
+
 ## 20 December 2026 · Phase 2 · B06.3
 
 - **Scope** — Added `identity.PasswordAuthenticator` locally on `feat/task-10-refine-home-navigation` at `ac53661` with B06.1–B06.2 preserved. No migration or public login route. No JWT, session, OAuth, email delivery or mobile changes.

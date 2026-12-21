@@ -22,6 +22,29 @@ type apiError struct {
 func (e *apiError) Error() string { return e.code }
 
 var (
+	// ErrCredentials covers both bad passwords and unknown accounts.
+	ErrCredentials = &apiError{status: http.StatusUnauthorized, code: "INVALID_CREDENTIALS"}
+	// ErrBlocked denies blocked accounts.
+	ErrBlocked = &apiError{status: http.StatusForbidden, code: "ACCOUNT_BLOCKED"}
+	// ErrUnverified requires a verified email.
+	ErrUnverified = &apiError{status: http.StatusForbidden, code: "EMAIL_NOT_VERIFIED"}
+	// ErrRefresh denies unknown or mismatched refresh tokens.
+	ErrRefresh = &apiError{status: http.StatusUnauthorized, code: "INVALID_REFRESH_TOKEN"}
+	// ErrSessionExpired indicates the family deadline passed.
+	ErrSessionExpired = &apiError{status: http.StatusUnauthorized, code: "SESSION_EXPIRED"}
+	// ErrSessionRevoked indicates a revoked family.
+	ErrSessionRevoked = &apiError{status: http.StatusUnauthorized, code: "SESSION_REVOKED"}
+	// ErrReuse follows a committed replay revocation.
+	ErrReuse = &apiError{status: http.StatusUnauthorized, code: "TOKEN_REUSE_DETECTED"}
+	// ErrUnauthorized requests a valid Bearer credential.
+	ErrUnauthorized = &apiError{status: http.StatusUnauthorized, code: "UNAUTHORIZED"} //nolint:misspell // OpenAPI wire code.
+	// ErrExpired indicates a signed but expired access token.
+	ErrExpired = &apiError{status: http.StatusUnauthorized, code: "TOKEN_EXPIRED"}
+	// ErrRevoked denies a token with no current grant.
+	ErrRevoked = &apiError{status: http.StatusUnauthorized, code: "TOKEN_REVOKED"}
+	// ErrBearerRequest rejects ambiguous token transport.
+	ErrBearerRequest = errInvalidRequest
+
 	errMalformed      = &apiError{status: http.StatusBadRequest, code: "MALFORMED_JSON"}
 	errInvalidRequest = &apiError{status: http.StatusBadRequest, code: "INVALID_REQUEST"}
 	errClientAddress  = &apiError{status: http.StatusBadRequest, code: "INVALID_CLIENT_ADDRESS"}

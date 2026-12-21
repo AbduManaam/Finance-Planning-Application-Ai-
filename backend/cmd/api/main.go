@@ -22,6 +22,7 @@ import (
 	"payplan/backend/internal/platform/clock"
 	"payplan/backend/internal/platform/postgres"
 	"payplan/backend/internal/platform/redis"
+	"payplan/backend/internal/platform/tokens"
 	"payplan/backend/migrations"
 )
 
@@ -183,7 +184,24 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 	if err != nil {
 		return nil, err
 	}
-	identityMod, err := identity.NewModule(identity.Dependencies{Clock: clock.System{}, Registration: reg})
+	clk := clock.System{}
+	access, err := tokens.Load(cfg.Env, clk)
+	if err != nil {
+		return nil, err
+	}
+	depsIdentity := identity.Dependencies{Clock: clk, Registration: reg, AccessTokens: access, RequireHTTPS: cfg.Env == config.EnvProduction}
+	if reg.Store != nil {
+		depsIdentity.Sessions, err = identity.NewSessionService(reg.Store, access, clk, client, log, cfg.Env)
+		if err != nil {
+			return nil, err
+		}
+		if client != nil {
+			if err := configureAuthentication(&depsIdentity, cfg, client, key, log); err != nil {
+				return nil, err
+			}
+		}
+	}
+	identityMod, err := identity.NewModule(depsIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +232,25 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 	}, nil
+}
+
+func configureAuthentication(deps *identity.Dependencies, cfg config.Config, client *redis.Client, key []byte, log *slog.Logger) error {
+	cfg.Security.RateLimitFailClosed = true
+	var err error
+	deps.Passwords, err = identity.NewPasswordAuthenticator(deps.Registration.Store, client, cfg, key, log)
+	if err != nil {
+		return err
+	}
+	deps.RefreshSubnet, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "refresh", Scope: redis.LimitSubnet, Limit: 60, Window: 5 * time.Minute,
+	}, key, log)
+	if err != nil {
+		return err
+	}
+	deps.RefreshFamily, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "refresh", Scope: redis.LimitID, Limit: 30, Window: 5 * time.Minute,
+	}, key, log)
+	return err
 }
 
 func registrationDependencies(cfg config.Config, db httpapi.ReadinessChecker, client *redis.Client,

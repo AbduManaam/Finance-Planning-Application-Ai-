@@ -18,6 +18,15 @@ type RateLimiter interface {
 }
 
 type clientIPKey struct{}
+type secureOriginKey struct{}
+
+// SecureOrigin uses only the socket's TLS state or a trusted ingress decision.
+func SecureOrigin(r *http.Request) bool {
+	if secure, ok := r.Context().Value(secureOriginKey{}).(bool); ok {
+		return secure
+	}
+	return r.TLS != nil
+}
 
 // ClientIP returns the validated address for downstream policies. Do not log it.
 func ClientIP(ctx context.Context) netip.Addr {
@@ -71,6 +80,15 @@ func rateLimit(limiter RateLimiter, trusted []netip.Prefix) func(http.Handler) h
 			r.Header.Del("Forwarded")
 			r.Header.Del("X-Forwarded-For")
 			r.Header.Del("X-Real-IP")
+			// A trusted ingress must replace the client's protocol header.
+			if proto := r.Header.Values("X-Forwarded-Proto"); len(proto) > 0 {
+				peer, _ := netip.ParseAddrPort(r.RemoteAddr) // validated by resolveIP
+				if slices.ContainsFunc(trusted, func(p netip.Prefix) bool { return p.Contains(peer.Addr().Unmap()) }) {
+					secure := len(proto) == 1 && strings.EqualFold(proto[0], "https")
+					r = r.WithContext(context.WithValue(r.Context(), secureOriginKey{}, secure))
+				}
+				r.Header.Del("X-Forwarded-Proto")
+			}
 			r = r.WithContext(context.WithValue(r.Context(), clientIPKey{}, ip))
 			if AllowRequest(w, r, limiter, ip.String()) {
 				next.ServeHTTP(w, r)
@@ -92,10 +110,15 @@ func AllowRequest(w http.ResponseWriter, r *http.Request, limiter RateLimiter, s
 		return false
 	}
 	if !d.Allowed {
-		seconds := max(1, (d.RetryAfter-1)/time.Second+1)
-		w.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
-		WriteError(w, r, errRateLimited)
+		WriteRateLimit(w, r, d.RetryAfter)
 		return false
 	}
 	return true
+}
+
+// WriteRateLimit rounds the cooldown up to the next full HTTP second.
+func WriteRateLimit(w http.ResponseWriter, r *http.Request, wait time.Duration) {
+	seconds := max(1, (wait-1)/time.Second+1)
+	w.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
+	WriteError(w, r, errRateLimited)
 }
