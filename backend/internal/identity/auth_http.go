@@ -111,7 +111,7 @@ func (m *Module) writeTokens(w http.ResponseWriter, r *http.Request, pair Sessio
 	if user == nil {
 		body.SessionID = pair.SessionID
 	} else {
-		body.Session = &loginSession{ID: pair.SessionID, Device: pair.DeviceID, Method: "password", Expires: body.RefreshExpiry}
+		body.Session = &loginSession{ID: pair.SessionID, Device: pair.DeviceID, Method: pair.method, Expires: body.RefreshExpiry}
 	}
 	httpapi.WriteJSON(w, r, http.StatusOK, body)
 }

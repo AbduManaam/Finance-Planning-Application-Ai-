@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PayPlan V1 Backend API (Identity & Account Draft)
-  version: 1.0.0-draft.b07.3
+  version: 1.0.0-draft.b08.3
   description: >
     Draft OpenAPI 3.1.0 specification for PayPlan V1 health, authentication,
     session management, and non-financial account endpoints.
@@ -149,11 +149,62 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /v1/auth/google/nonce:
+    post:
+      tags: [Auth]
+      summary: Begin Google sign-in or pending registration confirmation
+      operationId: issueGoogleNonce
+      description: |
+        Supply the returned nonce to Credential Manager. Keep the challenge ID
+        for the exchange on the same installation. This challenge cannot be
+        used for linking. Include verification_token only for verify-email.
+        That challenge is bound to the action token and cannot sign in.
+        Disabled deployments return 503.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleNonceRequest'
+      responses:
+        '200':
+          description: Single-use sign-in challenge valid for five minutes
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoogleNonceResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /v1/auth/google:
     post:
       tags: [Auth]
       summary: Authenticate with Google OIDC ID token
       operationId: loginWithGoogle
+      description: |
+        The Google token must include the signed nonce for this challenge.
+        A verified exchange consumes the nonce even if session persistence
+        fails. Start a fresh challenge before retrying. No email-based linking.
+        A new third-party address requires independent email verification
+        and fresh proof of the same Google subject before a separate login.
+        Disabled deployments return 503.
       requestBody:
         required: true
         content:
@@ -163,6 +214,11 @@ paths:
       responses:
         '200':
           description: Authenticated via existing OAuth link or newly provisioned Google user
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
           content:
             application/json:
               schema:
@@ -172,9 +228,13 @@ paths:
         '401':
           $ref: '#/components/responses/InvalidGoogleToken'
         '403':
-          $ref: '#/components/responses/AccountBlocked'
+          description: ACCOUNT_BLOCKED or EMAIL_NOT_VERIFIED when independent inbox proof is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '409':
-          description: Existing unlinked account matches email; explicit password-proven linking required
+          description: ACCOUNT_LINK_REQUIRED for an email collision without a matching Google subject
           content:
             application/json:
               schema:
@@ -195,14 +255,20 @@ paths:
   /v1/auth/verify-email:
     post:
       tags: [Auth]
-      summary: Redeem single-use email verification token
+      summary: Confirm email ownership and the original registration credential
+      description: |
+        Explicit POST only. Submit the 24-hour single-use fragment token and
+        either the current registration password or a fresh Google ID token
+        for the original subject and address. For Google, obtain a new nonce
+        with verification_token equal to token and use the same device_id.
+        Success issues no session. Sign in separately. Disabled deployments return 503.
       operationId: verifyEmail
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TokenOnlyRequest'
+              $ref: '#/components/schemas/VerifyEmailRequest'
       responses:
         '200':
           description: Email verified
@@ -211,7 +277,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
         '400':
-          description: Malformed JSON or invalid/expired/used verification token
+          description: Malformed JSON or INVALID_OR_EXPIRED_TOKEN for an invalid action or ownership proof
           content:
             application/json:
               schema:
@@ -234,6 +300,11 @@ paths:
       tags: [Auth]
       summary: Re-send verification link (uniform anti-enumeration response)
       operationId: resendVerification
+      description: |
+        Admitted requests return the same notice regardless of account or delivery
+        outcome. A replacement invalidates earlier verification links. Limit of
+        five per subnet per hour, three per address per day and a 60-second
+        address cooldown. Disabled deployments return 503.
       requestBody:
         required: true
         content:
@@ -267,6 +338,13 @@ paths:
       tags: [Auth]
       summary: Request password reset email (uniform anti-enumeration response)
       operationId: forgotPassword
+      description: |
+        Accepts a canonicalised email for asynchronous recovery. A 202 response
+        discloses neither account status nor delivery. Only active accounts
+        with a password can receive a 20-minute single-use link. A replacement
+        invalidates earlier recovery links. Limits are five requests per subnet
+        per hour and three per address per day with a 60-second cooldown.
+        Simulation only. Disabled deployments return 503.
       requestBody:
         required: true
         content:
@@ -300,6 +378,13 @@ paths:
       tags: [Auth]
       summary: Reset password with single-use token and revoke all active sessions
       operationId: resetPassword
+      description: |
+        Submit the fragment token by explicit POST with a different password.
+        Inbox proof also verifies an unverified password account. Consumption,
+        replacement, invalidation of outstanding email actions and revocation
+        of all session families commit together. Google identities do not change.
+        Sign in separately. Limit of ten attempts per subnet per 15 minutes.
+        Simulation only. Disabled deployments return 503.
       requestBody:
         required: true
         content:
@@ -314,7 +399,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
         '400':
-          description: Malformed JSON or invalid/expired/used reset token
+          description: Malformed JSON or INVALID_OR_EXPIRED_TOKEN for invalid, expired, revoked, used or mismatched recovery actions
           content:
             application/json:
               schema:
@@ -536,11 +621,61 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /v1/account/link-google/nonce:
+    post:
+      tags: [Account]
+      summary: Begin explicit Google linking for the current authenticated session
+      operationId: issueGoogleLinkNonce
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        description: Send an empty JSON object. Identity and device come from the authorised session.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Five-minute challenge usable once for linking in this user, session and device context
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoogleNonceResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/LinkAccountIneligible'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /v1/account/link-google:
     post:
       tags: [Account]
       summary: Explicitly link Google OIDC identity after verifying account ownership
       operationId: linkGoogle
+      description: |
+        Obtain explicit consent and request a fresh Google token using the
+        nonce from /v1/account/link-google/nonce. Use the same verified
+        PayPlan password session. The canonical verified emails must match.
+        A valid exchange consumes the challenge before password verification.
+        Begin again after a failed request. No tokens are issued.
       security:
         - bearerAuth: []
       requestBody:
@@ -552,6 +687,11 @@ paths:
       responses:
         '200':
           description: Google account linked
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
           content:
             application/json:
               schema:
@@ -559,13 +699,15 @@ paths:
         '400':
           $ref: '#/components/responses/MalformedJson'
         '401':
-          description: Invalid access JWT, wrong current password, or invalid Google ID token
+          description: Invalid bearer grant, INVALID_CREDENTIALS or INVALID_GOOGLE_TOKEN (including stale or replayed challenge)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/LinkAccountIneligible'
         '409':
-          description: Google identity already linked or email mismatch
+          description: GOOGLE_ALREADY_LINKED for either occupied identity or EMAIL_MISMATCH
           content:
             application/json:
               schema:
@@ -642,7 +784,7 @@ components:
     InstallationID:
       type: string
       format: uuid
-      description: Per-installation UUIDv4 sent on both login and refresh.
+      description: Per-installation UUIDv4 sent on login, Google nonce and exchange, and refresh.
       pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
     RefreshCredential:
       type: string
@@ -716,18 +858,47 @@ components:
           maxLength: 32
           pattern: '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$'
 
+    GoogleChallengePart:
+      type: string
+      description: 32 random bytes in canonical unpadded base64url
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
+
+    GoogleNonceRequest:
+      type: object
+      additionalProperties: false
+      required: [device_id]
+      properties:
+        verification_token:
+          $ref: '#/components/schemas/EmailVerificationToken'
+        device_id:
+          $ref: '#/components/schemas/InstallationID'
+
+    GoogleNonceResponse:
+      type: object
+      additionalProperties: false
+      required: [challenge_id, nonce, expires_in]
+      properties:
+        challenge_id:
+          $ref: '#/components/schemas/GoogleChallengePart'
+        nonce:
+          $ref: '#/components/schemas/GoogleChallengePart'
+        expires_in:
+          type: integer
+          const: 300
+
     GoogleAuthRequest:
       type: object
       additionalProperties: false
-      required: [id_token, device_id]
+      required: [id_token, challenge_id, device_id]
       properties:
+        challenge_id:
+          $ref: '#/components/schemas/GoogleChallengePart'
         id_token:
           type: string
           minLength: 20
           maxLength: 8192
         device_id:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/InstallationID'
         platform:
           type: string
           enum: [android]
@@ -751,14 +922,43 @@ components:
           format: email
           maxLength: 320
 
-    TokenOnlyRequest:
+    EmailVerificationToken:
+      type: string
+      writeOnly: true
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
+
+    VerifyEmailRequest:
       type: object
       additionalProperties: false
       required: [token]
+      oneOf:
+        - required: [current_password]
+          not:
+            anyOf:
+              - required: [id_token]
+              - required: [challenge_id]
+              - required: [device_id]
+        - required: [id_token, challenge_id, device_id]
+          not:
+            required: [current_password]
       properties:
         token:
+          $ref: '#/components/schemas/EmailVerificationToken'
+        current_password:
           type: string
-          pattern: '^[A-Za-z0-9_-]{43}$'
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+        id_token:
+          type: string
+          writeOnly: true
+          minLength: 20
+          maxLength: 8192
+        device_id:
+          $ref: '#/components/schemas/InstallationID'
+        challenge_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
 
     ResetPasswordRequest:
       type: object
@@ -767,9 +967,12 @@ components:
       properties:
         token:
           type: string
-          pattern: '^[A-Za-z0-9_-]{43}$'
+          writeOnly: true
+          pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
         new_password:
           type: string
+          writeOnly: true
+          description: Must differ from the current password. Reuse returns 422 VALIDATION_ERROR.
           format: password
           minLength: 10
           maxLength: 128
@@ -796,14 +999,22 @@ components:
     LinkGoogleRequest:
       type: object
       additionalProperties: false
-      required: [id_token, current_password]
+      required: [consent, challenge_id, id_token, current_password]
       properties:
+        consent:
+          type: boolean
+          const: true
+          description: The user explicitly agreed to add Google sign-in to this PayPlan account.
+        challenge_id:
+          $ref: '#/components/schemas/GoogleChallengePart'
         id_token:
           type: string
+          writeOnly: true
           minLength: 20
           maxLength: 8192
         current_password:
           type: string
+          writeOnly: true
           format: password
           minLength: 1
           maxLength: 128
@@ -1100,6 +1311,12 @@ components:
           required: true
           schema: { type: string }
           description: Bearer challenge with invalid_token for a rejected access JWT.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    LinkAccountIneligible:
+      description: ACCOUNT_BLOCKED or EMAIL_NOT_VERIFIED
       content:
         application/json:
           schema:

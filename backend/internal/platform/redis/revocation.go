@@ -5,7 +5,29 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	goredis "github.com/redis/go-redis/v9"
 )
+
+// Out-of-order post-commit notifications must never move the cutoff backwards.
+var advanceCutoff = goredis.NewScript(`
+local old = tonumber(redis.call("GET", KEYS[1]))
+if not old or old < tonumber(ARGV[1]) then
+ return redis.call("SET", KEYS[1], ARGV[1], "EX", 900)
+end
+return 0`)
+
+// MarkRevokedBefore publishes a denial hint. PostgreSQL alone decides eligibility.
+func (c *Client) MarkRevokedBefore(ctx context.Context, user uuid.UUID, at time.Time) error {
+	if c == nil || c.pool == nil || user == uuid.Nil || at.IsZero() {
+		return ErrCacheUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, cacheTimeout)
+	defer cancel()
+	if err := advanceCutoff.Run(ctx, c.pool, []string{"auth:revoked_before:" + user.String()}, at.Unix()).Err(); err != nil {
+		return ErrCacheUnavailable
+	}
+	return nil
+}
 
 // MarkSessionRevoked publishes a denial only after PostgreSQL commits.
 // PublicValue intentionally excludes session state. Never cache a grant.

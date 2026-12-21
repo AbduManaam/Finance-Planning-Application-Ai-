@@ -22,8 +22,20 @@ type apiError struct {
 func (e *apiError) Error() string { return e.code }
 
 var (
+	// ErrInvalidAction hides which verification proof or binding failed.
+	ErrInvalidAction = &apiError{status: http.StatusBadRequest, code: "INVALID_OR_EXPIRED_TOKEN"}
+	// ErrUnchangedPassword requires a replacement before recovering a password account.
+	ErrUnchangedPassword = &apiError{status: http.StatusUnprocessableEntity, code: "VALIDATION_ERROR", details: []fieldError{{"new_password", "must_differ"}}}
 	// ErrCredentials covers both bad passwords and unknown accounts.
 	ErrCredentials = &apiError{status: http.StatusUnauthorized, code: "INVALID_CREDENTIALS"}
+	// ErrInvalidGoogleToken also covers missing or spent server challenges.
+	ErrInvalidGoogleToken = &apiError{status: http.StatusUnauthorized, code: "INVALID_GOOGLE_TOKEN"}
+	// ErrAccountLinkRequired never grants access based on an email match.
+	ErrAccountLinkRequired = &apiError{status: http.StatusConflict, code: "ACCOUNT_LINK_REQUIRED"}
+	// ErrGoogleAlreadyLinked conceals which side of a link is occupied.
+	ErrGoogleAlreadyLinked = &apiError{status: http.StatusConflict, code: "GOOGLE_ALREADY_LINKED"}
+	// ErrEmailMismatch requires identical verified addresses for explicit linking.
+	ErrEmailMismatch = &apiError{status: http.StatusConflict, code: "EMAIL_MISMATCH"}
 	// ErrBlocked denies blocked accounts.
 	ErrBlocked = &apiError{status: http.StatusForbidden, code: "ACCOUNT_BLOCKED"}
 	// ErrUnverified requires a verified email.

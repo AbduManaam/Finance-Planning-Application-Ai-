@@ -22,6 +22,7 @@ import (
 	"payplan/backend/internal/httpapi"
 	"payplan/backend/internal/identity"
 	"payplan/backend/internal/platform/clock"
+	"payplan/backend/internal/platform/mailer"
 	"payplan/backend/internal/platform/password"
 	"payplan/backend/internal/platform/postgres"
 	"payplan/backend/internal/platform/redis"
@@ -44,6 +45,15 @@ func newRegisterFixture(t *testing.T) *registerFixture {
 		t.Skip("PAYPLAN_TEST_REDIS_URL not set")
 	}
 	sharedTestKey(t)
+	// Exercise production configuration validation. No route submits email.
+	t.Setenv("PAYPLAN_EMAIL_PROVIDER", "resend")
+	t.Setenv("PAYPLAN_RESEND_API_KEY", "re_"+rand.Text())
+	t.Setenv("PAYPLAN_EMAIL_FROM_NAME", "PayPlan")
+	t.Setenv("PAYPLAN_EMAIL_FROM_ADDRESS", "accounts@auth.payplan.in")
+	t.Setenv("PAYPLAN_EMAIL_VERIFIED_DOMAIN", "auth.payplan.in")
+	t.Setenv("PAYPLAN_EMAIL_TRACKING_DISABLED", "true")
+	t.Setenv("PAYPLAN_EMAIL_ACTION_ORIGIN", "https://payplan.in")
+	t.Setenv("PAYPLAN_EMAIL_TIMEOUT", "3s")
 	_, pool := openCmdIsolatedSchema(t)
 	mig, err := postgres.NewMigrator(pool, migrations.FS)
 	if err != nil {
@@ -64,6 +74,14 @@ func newRegisterFixture(t *testing.T) *registerFixture {
 	f := &registerFixture{pool: pool, client: client, cfg: cfg, mig: mig}
 	f.log = slog.New(slog.NewJSONHandler(&f.logs, nil))
 	return f
+}
+
+func TestIntegrationMailProductionConfig(t *testing.T) {
+	f := newRegisterFixture(t)
+	t.Setenv("PAYPLAN_EMAIL_TRACKING_DISABLED", "")
+	if srv, err := buildServer(f.cfg, f.pool, f.mig, f.client, f.log); srv != nil || !errors.Is(err, mailer.ErrConfiguration) {
+		t.Fatal("production accepted unconfirmed email tracking policy")
+	}
 }
 
 func (f *registerFixture) server(t *testing.T) http.Handler {
@@ -109,6 +127,32 @@ func checkAccepted(t *testing.T, r *httptest.ResponseRecorder) {
 		r.Header().Get("Content-Type") != "application/json" || r.Header().Get("X-Request-ID") == "" ||
 		r.Header().Get("Set-Cookie") != "" || r.Header().Get("Location") != "" || r.Header().Get("Retry-After") != "" {
 		t.Fatalf("unexpected registration response, status %d", r.Code)
+	}
+}
+
+func TestIntegrationRecoveryProductionHold(t *testing.T) {
+	f := newRegisterFixture(t)
+	h := f.server(t)
+	for _, path := range []string{"/v1/auth/forgot-password", "/v1/auth/reset-password"} {
+		r := httptest.NewRequest(http.MethodPost, "https://payplan.in"+path, strings.NewReader("{}"))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 503 || !strings.Contains(w.Body.String(), "SERVICE_UNAVAILABLE") {
+			t.Fatalf("production recovery route returned %d", w.Code)
+		}
+	}
+}
+
+func TestIntegrationVerificationServerSimulation(t *testing.T) {
+	f := newRegisterFixture(t)
+	f.cfg.Env = config.EnvTesting
+	t.Setenv("PAYPLAN_EMAIL_PROVIDER", "")
+	h := f.server(t)
+	checkAccepted(t, postRegistration(h, "192.0.2.1", "owner@example.org", rand.Text(), "en"))
+	var actions int
+	if err := f.pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM email_action_tokens WHERE purpose='email_verify'`).Scan(&actions); err != nil || actions != 1 {
+		t.Fatal("simulated server did not issue verification")
 	}
 }
 

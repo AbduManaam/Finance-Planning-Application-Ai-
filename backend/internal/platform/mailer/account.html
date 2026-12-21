@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Heading}}</title>
+<style>@media screen and (max-width:480px){.panel{padding:24px 18px!important}.cta{display:block!important;text-align:center}}</style></head>
+<body style="margin:0;background:#eff7f4;font:16px/1.55 Arial,sans-serif;color:#15352f">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:#fff;border-radius:18px">
+<tr><td class="panel" style="padding:36px;text-align:left">
+<div style="font-size:21px;font-weight:bold;color:#00664e">PayPlan</div>
+<h1 style="font-size:25px;line-height:1.25;margin:24px 0 12px">{{.Heading}}</h1>
+<p>{{.Body}}</p>
+{{if .Link}}<p style="margin:24px 0"><a class="cta" href="{{.Link}}" style="display:inline-block;background:#00664e;color:white;padding:13px 22px;border-radius:10px;text-decoration:none;font-weight:bold">{{.Button}}</a></p>
+<p style="font-size:13px">If the button doesn’t work, copy this private link into your browser.</p>
+<p style="font-size:13px;overflow-wrap:anywhere;word-break:break-all">{{.Link}}</p>{{end}}
+<p style="font-size:14px;color:#435d56">{{.Note}}</p>
+<p style="font-size:13px;border-top:1px solid #dceae5;padding-top:16px;color:#435d56">PayPlan will never ask you to share your password or a private link.</p>
+</td></tr></table></td></tr></table></body></html>

@@ -40,8 +40,8 @@ func validatedEmail(raw string) (string, error) {
 	return email, nil
 }
 
-func (in registerInput) Validate(v *httpapi.Validator) {
-	v.String("email", in.Email, httpapi.StringRule{
+func validateEmailField(v *httpapi.Validator, field *string) {
+	v.String("email", field, httpapi.StringRule{
 		Required: true, Min: 3, Max: 320,
 		Format: func(raw string) bool {
 			email, err := validatedEmail(raw)
@@ -49,10 +49,14 @@ func (in registerInput) Validate(v *httpapi.Validator) {
 				return false
 			}
 			// Quotas and persistence must use exactly the same canonical address.
-			*in.Email = email
+			*field = email
 			return true
 		},
 	})
+}
+
+func (in registerInput) Validate(v *httpapi.Validator) {
+	validateEmailField(v, in.Email)
 	v.String("password", in.Password, httpapi.StringRule{Required: true, Min: 10, Max: 128})
 	v.String("preferred_locale", in.Locale, httpapi.StringRule{OneOf: []string{"en", "ml", "hi"}})
 }
@@ -90,7 +94,24 @@ func (m *Module) register(w http.ResponseWriter, r *http.Request) {
 	if in.Locale != nil {
 		locale = *in.Locale
 	}
+	var pending EmailActionToken
+	if m.Email != nil {
+		prepare := reg.PrepareVerification
+		reg.PrepareVerification = func(ctx context.Context, tx pgx.Tx, user User) error {
+			if prepare != nil {
+				if err := prepare(ctx, tx, user); err != nil {
+					return err
+				}
+			}
+			var issueErr error
+			pending, issueErr = m.Email.actions.issueTx(ctx, tx, EmailVerification, user)
+			return issueErr
+		}
+	}
 	_, err = reg.Store.createWithPassword(r.Context(), email, locale, digest, reg.finish)
+	if err == nil && pending.raw != "" {
+		m.sendVerification(r.Context(), pending)
+	}
 	if err != nil && !errors.Is(err, ErrEmailExists) {
 		httpapi.WriteError(w, r, err)
 		return

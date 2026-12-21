@@ -12,8 +12,9 @@ import (
 )
 
 type passwordCandidate struct {
-	id     string
-	digest password.Digest
+	id      string
+	digest  password.Digest
+	updated time.Time
 }
 
 // A single indexed lookup covers missing, deleted and passwordless accounts.
@@ -23,9 +24,9 @@ func (s *Store) passwordCandidate(ctx context.Context, email string) (*passwordC
 	defer cancel()
 	var c passwordCandidate
 	var phc string
-	err := s.db.QueryRow(ctx, `SELECT u.id,c.password_hash FROM users u
+	err := s.db.QueryRow(ctx, `SELECT u.id,c.password_hash,c.password_updated_at FROM users u
 		JOIN user_credentials c ON c.user_id=u.id
-		WHERE u.email=$1 AND u.status <> 'deleted'`, email).Scan(&c.id, &phc)
+		WHERE u.email=$1 AND u.status <> 'deleted'`, email).Scan(&c.id, &phc, &c.updated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -79,14 +80,18 @@ func (s *Store) finishAuthentication(ctx context.Context, email string, matched 
 				target = &matched.id
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO security_audit_logs
-			(actor_type,event_type,outcome,target_user_id) VALUES ('system',$1,$2,$3)`, event, outcome, target)
-		return err
+		return auditAccount(ctx, tx, event, outcome, target)
 	})
 	if err != nil {
 		return AuthenticatedIdentity{}, storeError(err)
 	}
 	return identity, decision
+}
+
+func auditAccount(ctx context.Context, tx pgx.Tx, event, outcome string, target *string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO security_audit_logs
+			(actor_type,event_type,outcome,target_user_id) VALUES ('system',$1,$2,$3)`, event, outcome, target)
+	return err
 }
 
 // Bind the internal proof to the exact verified credential, including when

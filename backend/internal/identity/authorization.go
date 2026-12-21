@@ -19,7 +19,7 @@ import (
 // No bearer credential or personal profile is attached to the context.
 type AuthContext struct {
 	UserID, SessionID, DeviceID, JTI string    `json:"-"`
-	IssuedAt                         time.Time `json:"-"`
+	IssuedAt, ExpiresAt              time.Time `json:"-"`
 }
 
 func (AuthContext) String() string { return "identity.AuthContext[redacted]" }
@@ -104,7 +104,7 @@ func (m *Module) UserAuth(next http.Handler) http.Handler {
 			authError(w, r, err)
 			return
 		}
-		id := AuthContext{UserID: claims.UserID, SessionID: claims.SessionID, DeviceID: claims.DeviceID, JTI: claims.TokenID, IssuedAt: claims.IssuedAt}
+		id := AuthContext{UserID: claims.UserID, SessionID: claims.SessionID, DeviceID: claims.DeviceID, JTI: claims.TokenID, IssuedAt: claims.IssuedAt, ExpiresAt: claims.ExpiresAt}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), authKey{}, id)))
 	})
 }
@@ -120,29 +120,42 @@ func (s *SessionService) authorize(ctx context.Context, c tokens.VerifiedClaims)
    s.created_at,s.expires_at,s.revoked_at IS NOT NULL OR NOT d.is_active OR d.revoked_at IS NOT NULL
   FROM user_sessions s JOIN users u ON u.id=s.user_id
   JOIN devices d ON d.id=s.device_id AND d.user_id=s.user_id
-  JOIN user_credentials p ON p.user_id=u.id AND p.password_updated_at<=s.created_at
   WHERE s.user_id=$1 AND s.id=$2 AND s.device_id=$3 AND u.deleted_at IS NULL
-   AND s.auth_method='password'`, c.UserID, c.SessionID, c.DeviceID).Scan(&status, &verified, &blocked, &created, &deadline, &revoked)
+   AND ((s.auth_method='password' AND EXISTS (SELECT 1 FROM user_credentials p
+         WHERE p.user_id=u.id AND p.password_updated_at<=s.created_at))
+     OR (s.auth_method='google' AND EXISTS (SELECT 1 FROM oauth_identities o
+         WHERE o.user_id=u.id AND o.provider='google' AND o.provider_email_verified AND o.linked_at<=s.created_at)))`,
+		c.UserID, c.SessionID, c.DeviceID).Scan(&status, &verified, &blocked, &created, &deadline, &revoked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpapi.ErrRevoked
 	}
 	if err != nil {
 		return postgres.ErrUnavailable
 	}
+	if revoked {
+		return httpapi.ErrRevoked
+	}
+	if err := s.checkSessionTime(created, deadline, c.IssuedAt, c.ExpiresAt); err != nil {
+		return err
+	}
+	if status != "active" || blocked {
+		return ErrAccountBlocked
+	}
+	if !verified {
+		return ErrEmailNotVerified
+	}
+	return nil
+}
+
+func (s *SessionService) checkSessionTime(created, deadline, issued, expires time.Time) error {
 	now := s.clock.Now()
 	switch {
-	case revoked:
-		return httpapi.ErrRevoked
 	case !now.Before(deadline):
 		return ErrSessionExpired
-	case !now.Before(c.ExpiresAt):
+	case !now.Before(expires):
 		return httpapi.ErrExpired
-	case created.After(now) || created.Unix() > c.IssuedAt.Unix() || deadline.After(created.Add(sessionLifetime)) || c.ExpiresAt.After(deadline):
+	case created.After(now) || created.Unix() > issued.Unix() || deadline.After(created.Add(sessionLifetime)) || expires.After(deadline):
 		return httpapi.ErrUnauthorized
-	case status != "active" || blocked:
-		return ErrAccountBlocked
-	case !verified:
-		return ErrEmailNotVerified
 	}
 	return nil
 }

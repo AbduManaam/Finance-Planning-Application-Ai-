@@ -11,7 +11,7 @@ import (
 )
 
 // Lock order for issuance, refresh and future account/reset writers is user,
-// credential, device, family, token. Separate statements ensure the order does
+// credential or OAuth link, device, family, token. Separate statements ensure the order does
 // not depend on the query planner. Authorisation is checked after locking.
 type sessionAccount struct {
 	eligible            bool
@@ -20,7 +20,7 @@ type sessionAccount struct {
 	proof               [32]byte
 }
 
-func lockAccount(ctx context.Context, tx pgx.Tx, user string) (sessionAccount, error) {
+func lockUser(ctx context.Context, tx pgx.Tx, user string) (sessionAccount, error) {
 	var a sessionAccount
 	var status string
 	var verified, blocked bool
@@ -35,6 +35,25 @@ func lockAccount(ctx context.Context, tx pgx.Tx, user string) (sessionAccount, e
 	a.blocked = status == "blocked" || blocked
 	a.unverified = !verified
 	a.eligible = status == "active" && !blocked && verified
+	return a, nil
+}
+
+func lockAccount(ctx context.Context, tx pgx.Tx, user, method string) (sessionAccount, error) {
+	a, err := lockUser(ctx, tx, user)
+	if err != nil {
+		return a, err
+	}
+	if method == "google" {
+		err = tx.QueryRow(ctx, `SELECT linked_at FROM oauth_identities
+			WHERE user_id=$1 AND provider='google' AND provider_email_verified FOR SHARE`, user).Scan(&a.revision)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return sessionAccount{}, nil
+		}
+		return a, err
+	}
+	if method != "password" {
+		return sessionAccount{}, nil
+	}
 	var phc string
 	err = tx.QueryRow(ctx, `SELECT password_updated_at,password_hash FROM user_credentials WHERE user_id=$1 FOR SHARE`, user).Scan(&a.revision, &phc)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -64,14 +83,14 @@ func (s *SessionService) create(ctx context.Context, id AuthenticatedIdentity, i
 	defer cancel()
 	var result SessionTokens
 	err := pgx.BeginFunc(ctx, s.store.db, func(tx pgx.Tx) error {
-		a, err := lockAccount(ctx, tx, id.UserID)
+		a, err := lockAccount(ctx, tx, id.UserID, "password")
 		if err != nil {
 			return err
 		}
 		if !a.eligible || !a.revision.Equal(id.PasswordUpdatedAt) || !hmac.Equal(a.proof[:], id.credentialProof[:]) {
 			return ErrInvalidCredentials
 		}
-		f := family{user: id.UserID}
+		f := family{user: id.UserID, method: "password"}
 		var version *string
 		if login != nil {
 			// Read the response profile under the same user lock. A changed
@@ -86,25 +105,7 @@ func (s *SessionService) create(ctx context.Context, id AuthenticatedIdentity, i
 			}
 			login.profile.Methods.Password = true
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO devices(user_id,device_fingerprint_hash,app_version) VALUES ($1,$2,$3)
-   ON CONFLICT (user_id,device_fingerprint_hash) DO UPDATE SET last_seen_at=clock_timestamp(),
-   app_version=COALESCE(EXCLUDED.app_version, devices.app_version)
-   WHERE devices.user_id=$1 AND devices.is_active AND devices.revoked_at IS NULL
-   RETURNING id`, f.user, fingerprint, version).Scan(&f.device)
-		if err != nil {
-			return err
-		}
-		f.created = s.now()
-		if f.created.Before(a.revision) {
-			return ErrInvalidCredentials
-		}
-		f.expiry = f.created.Add(sessionLifetime)
-		err = tx.QueryRow(ctx, `INSERT INTO user_sessions(user_id,device_id,auth_method,created_at,last_refreshed_at,expires_at)
-   VALUES ($1,$2,'password',$3,$3,$4) RETURNING id`, f.user, f.device, f.created, f.expiry).Scan(&f.id)
-		if err != nil {
-			return err
-		}
-		result, err = s.issue(ctx, tx, f, nil, f.created)
+		result, err = s.startSession(ctx, tx, &f, fingerprint, version, a.revision)
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrInvalidCredentials) {
@@ -114,6 +115,29 @@ func (s *SessionService) create(ctx context.Context, id AuthenticatedIdentity, i
 		return SessionTokens{}, storeError(err)
 	}
 	return result, nil
+}
+
+// startSession runs only after the caller locks and validates the user's proof.
+func (s *SessionService) startSession(ctx context.Context, tx pgx.Tx, f *family, fingerprint []byte, version *string, revision time.Time) (SessionTokens, error) {
+	err := tx.QueryRow(ctx, `INSERT INTO devices(user_id,device_fingerprint_hash,app_version) VALUES ($1,$2,$3)
+   ON CONFLICT (user_id,device_fingerprint_hash) DO UPDATE SET last_seen_at=clock_timestamp(),
+   app_version=COALESCE(EXCLUDED.app_version, devices.app_version)
+   WHERE devices.user_id=$1 AND devices.is_active AND devices.revoked_at IS NULL
+   RETURNING id`, f.user, fingerprint, version).Scan(&f.device)
+	if err != nil {
+		return SessionTokens{}, err
+	}
+	f.created = s.now()
+	if f.created.Before(revision) {
+		return SessionTokens{}, ErrInvalidCredentials
+	}
+	f.expiry = f.created.Add(sessionLifetime)
+	err = tx.QueryRow(ctx, `INSERT INTO user_sessions(user_id,device_id,auth_method,created_at,last_refreshed_at,expires_at)
+   VALUES ($1,$2,$5,$3,$3,$4) RETURNING id`, f.user, f.device, f.created, f.expiry, f.method).Scan(&f.id)
+	if err != nil {
+		return SessionTokens{}, err
+	}
+	return s.issue(ctx, tx, *f, nil, f.created)
 }
 
 type lockedRefresh struct {
@@ -127,12 +151,12 @@ type lockedRefresh struct {
 func lockRefresh(ctx context.Context, tx pgx.Tx, hash [32]byte, fingerprint []byte) (lockedRefresh, error) {
 	var r lockedRefresh
 	// Discovery only. Recheck the complete binding and the token after waiting.
-	err := tx.QueryRow(ctx, `SELECT s.user_id,s.device_id,s.id FROM refresh_tokens t
-  JOIN user_sessions s ON s.id=t.session_id WHERE t.token_hash=$1`, hash[:]).Scan(&r.user, &r.device, &r.id)
+	err := tx.QueryRow(ctx, `SELECT s.user_id,s.device_id,s.id,s.auth_method FROM refresh_tokens t
+  JOIN user_sessions s ON s.id=t.session_id WHERE t.token_hash=$1`, hash[:]).Scan(&r.user, &r.device, &r.id, &r.method)
 	if err != nil {
 		return r, err
 	}
-	a, err := lockAccount(ctx, tx, r.user)
+	a, err := lockAccount(ctx, tx, r.user, r.method)
 	if err != nil {
 		return r, err
 	}
@@ -144,8 +168,8 @@ func lockRefresh(ctx context.Context, tx pgx.Tx, hash [32]byte, fingerprint []by
 		return r, err
 	}
 	err = tx.QueryRow(ctx, `SELECT created_at,expires_at,revoked_at IS NOT NULL FROM user_sessions
-  WHERE id=$1 AND user_id=$2 AND device_id=$3 AND auth_method='password' FOR UPDATE`,
-		r.id, r.user, r.device).Scan(&r.created, &r.expiry, &r.revoked)
+  WHERE id=$1 AND user_id=$2 AND device_id=$3 AND auth_method=$4 FOR UPDATE`,
+		r.id, r.user, r.device, r.method).Scan(&r.created, &r.expiry, &r.revoked)
 	if err != nil {
 		return r, err
 	}
