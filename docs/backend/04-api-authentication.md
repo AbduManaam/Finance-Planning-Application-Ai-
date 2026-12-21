@@ -38,9 +38,9 @@
 
 ### Endpoint Inventory
 
-**B06.3 internal password verification** — `identity.NewPasswordAuthenticator` constructs the service for B07. Pass the middleware-validated address, email and caller-owned password bytes to `Authenticate`. Missing, deleted, passwordless and malformed credential records take a full dummy Argon2id check and return the same credential error as a mismatch. Only a match permits status checks. The service rechecks the email, hash, active status and verified flag under database locks, then commits the audit event before returning an internal user ID and credential update timestamp. `login_success` records a successful password authentication only. The login route is still unmounted.
+**B06.3 internal password verification** — `identity.NewPasswordAuthenticator` constructs the service for B07. Pass the middleware-validated address, email and caller-owned password bytes to `Authenticate`. Missing, deleted, passwordless and malformed credential records take a full dummy Argon2id check and return the same credential error as a mismatch. Only a match permits status checks. The service rechecks the email, hash, active status and verified flag under database locks, then commits the audit event before returning an internal user ID and credential update timestamp. `login_success` records a successful password authentication only. B07.3 exposes this flow through `POST /v1/auth/login`.
 
-B07 must validate the remaining device fields, map the typed service errors including `LoginRateLimit.RetryAfter`, and recheck account eligibility and password revision inside the session transaction. Password replacements must update `password_updated_at` atomically. No session may be issued from an old authentication result.
+B07.3 validates the installation UUID and Android metadata, maps cooldowns to HTTP 429 and rechecks the email, account and credential revision under lock. The response profile is read during the same transaction. Only committed results reach the client. Password replacements must update `password_updated_at` atomically. No session may be issued from an old authentication result.
 
 **B06.2 registration** — `POST /v1/auth/register` accepts `email`, `password` and optional `preferred_locale`. Admitted new and existing addresses receive `202` with `{"message":"Registration request accepted."}`. The transaction records an audit event and leaves new accounts unverified. Verification tokens and delivery are deferred to B09. No session or credentials are returned. The inventory below describes the target flows.
 
@@ -99,7 +99,7 @@ B07 must validate the remaining device fields, map the typed service errors incl
   }
 }
 ```
-*(For `POST /v1/auth/refresh`, `session` & token fields return with updated `access_token`, new `refresh_token`, and unchanged immutable `refresh_expires_at` / `session.expires_at`; `access_expires_in` is `min(900, floor(session.expires_at - now))`.)*
+Refresh returns the six token fields and `session_id`, omitting the nested `session` and `user`. The replacement retains the original `refresh_expires_at`. Both responses include `Cache-Control: no-store` and `Pragma: no-cache`.
 
 ### Standardized Error Envelope
 API errors use the following envelope. The body request ID matches the server-generated `X-Request-ID`. A degraded `/readyz` keeps its existing 503 probe schema.
@@ -128,7 +128,7 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
 | `401` | `UNAUTHORIZED` | Missing/malformed `Authorization: Bearer` header or invalid JWT signature/claims | Refresh once or sign in |
 | `401` | `TOKEN_EXPIRED` | Access JWT `exp` elapsed | Trigger single-flight `/v1/auth/refresh` |
 | `401` | `TOKEN_REVOKED` | Access JWT blocked via `revoked_before`, `session_revoked`, or `jti_ban` | Trigger `/v1/auth/refresh` or clear session if refresh fails |
-| `401` | `INVALID_REFRESH_TOKEN` | Malformed, unknown, or device-mismatched refresh token | Clear local auth session; prompt login |
+| `401` | `INVALID_REFRESH_TOKEN` | Unknown or device-mismatched refresh token (malformed credentials fail schema validation with 422) | Clear local auth session; prompt login |
 | `401` | `SESSION_EXPIRED` | Refresh attempted past immutable 15-day `user_sessions.expires_at` | Clear local auth session; prompt re-auth |
 | `401` | `SESSION_REVOKED` | Session was logged out or revoked by password reset / support | Clear local auth session; prompt login |
 | `401` | `TOKEN_REUSE_DETECTED` | Already-rotated refresh token re-presented (family wiped immediately) | Clear local auth session immediately; alert user to re-login |
@@ -156,7 +156,7 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
 ### Input Validation
 - **`email`:** Trim whitespace, Unicode NFKC + lowercase (`strings.ToLower`), require RFC-5322 single address (`net/mail.ParseAddress` + no display name + length `3..320` + domain contains `.`).
 - New passwords require 10–128 UTF-8 code points. Login accepts 1–128 per `LoginRequest`, so short guesses follow the same verification path. Preserve whitespace and Unicode exactly. Reject invalid UTF-8 and never truncate passwords.
-- **`device_fingerprint` (client `device_install_id`):** Required UUIDv4 string on `/login`, `/google`, `/refresh`; server computes `HMAC-SHA256(PAYPLAN_DEVICE_HMAC_KEY, device_install_id)` to key `devices`. Reject requests missing a valid UUID.
+- **`device_id`** carries the client installation UUIDv4 on login and refresh. The server computes HMAC-SHA256 of its lowercase canonical form. Keep sending the installation UUID when refreshing. The returned `session.device_id` is a separate database identifier.
 - **`app_version`:** Optional string `1..32` chars matching `^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$`.
 - **`preferred_locale`:** Enum `'en' | 'ml' | 'hi'`.
 - **`token` (email verify / reset):** Base64url-encoded 32 bytes (43 unpadded chars, strict regex `^[A-Za-z0-9_-]{43}$`), hashed via `SHA-256` before DB lookup.
@@ -165,16 +165,16 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
 ### Authorization (`[UserAuth]` Middleware)
 1. Extract `Authorization: Bearer <jwt>` (reject multiple headers or non-Bearer schemes).
 2. Verify signature strictly using **`EdDSA`** (`kid` lookup in configured public keyring; reject `alg=none`, `HS*`, `RS*`).
-3. Validate `iss`, `aud` (`payplan-api`), `nbf` (<= `now + 30s`), and `exp` (`> now - 30s` clock skew; or strict `exp > now`).
+3. Require the configured issuer, exactly `["payplan-api"]` and `iat <= now < exp <= iat + 900`. Use synchronised clocks. There is no expiry grace period.
 4. Validate `sub`, `sid`, `did`, `jti` are well-formed UUIDs.
-5. Check revocation state (Redis fast path with PostgreSQL fallback — §7).
+5. B07.3 confirms account, device, session and revocation state in PostgreSQL before granting access (§7).
 6. Attach `AuthContext{UserID, SessionID, DeviceID, JTI, IssuedAt}` to `context.Context`. No endpoint trusts `user_id` from request bodies/query params.
 
 ---
 
 ## 6. JWT Signing, Claims & Key Rotation
 
-- **Algorithm:** **`EdDSA` (Ed25519)** via Go standard `crypto/ed25519`. Fast signing/verification (~30–60 µs), 64-byte signatures, and immune to HMAC secret-confusion attacks (`alg: HS256` vs public key).
+- B07.1 pins **EdDSA (Ed25519)** in `github.com/golang-jwt/jwt/v5`. Verification only returns claims. The service never authorises an operation.
 - **Header:** `{"alg":"EdDSA","typ":"JWT","kid":"pp-jwt-2026-12"}`
 - **Claims:**
   - `iss`: configured API issuer URL (e.g. `https://api.payplan.in`)
@@ -183,12 +183,26 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
   - `sid`: `user_sessions.id` (UUID)
   - `did`: `devices.id` (UUID)
   - `jti`: unique random UUIDv4 per minted access token
-  - `iat`, `nbf`: Unix seconds
+  - `iat` is the issuance time in whole Unix seconds and also the earliest valid time. B07.1 accepts exactly these eight claims, without a separate `nbf`.
   - `exp`: **`min(iat + 900, floor(user_sessions.expires_at))`** — **hard guarantee that an access JWT never remains valid past the 15-day maximum session expiry.**
   - **Zero PII:** `email`, name, and financial data are never placed inside JWT claims.
-- **Key Rotation Procedure:**
-  1. Config supports one active signing keypair (`PAYPLAN_JWT_ACTIVE_KID` + private/public key) and a set of retired verification-only public keys (`PAYPLAN_JWT_VERIFY_KEYS`).
-  2. To rotate: deploy verification keyring containing **both** old and new public keys → wait for rollout → flip `PAYPLAN_JWT_ACTIVE_KID` to the new key → retain old public key for at least `16 minutes` (`15m` max access TTL + `1m` skew) → remove old public key cleanly with zero user logouts.
+
+### API startup and rotation
+
+Production API servers require all four settings below. Development and testing generate an ephemeral per-process key only when all four are absent. Migrations need none of them.
+
+| Setting | Required value |
+| --- | --- |
+| `PAYPLAN_JWT_ISSUER` | Exact HTTPS origin without a trailing slash, path, query or fragment |
+| `PAYPLAN_JWT_ACTIVE_KID` | Unique public identifier matching `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` |
+| `PAYPLAN_JWT_PRIVATE_KEY` | Standard padded base64 of the 64-byte Ed25519 private key, injected from secret storage |
+| `PAYPLAN_JWT_VERIFY_KEYS` | JSON object mapping 1–16 distinct IDs to unique public keys in standard padded base64 (32 bytes each), including the matching active key |
+
+Use independently generated Ed25519 keys for each environment. Generate each new pair with a cryptographic random source and a fresh ID. Never log environment values or the compact bearer token.
+
+1. Roll out the old and new public keys to every verifier while the old signer is active.
+2. After every verifier has both keys, switch the active ID and private key together. Restart instances to reload settings.
+3. Retain the old public key for at least 16 minutes after the **last** old-key issuance. Then remove it from every verifier. This rollout margin does not extend JWT validity. If a key is compromised, remove it immediately and expect affected tokens to fail.
 
 ---
 
@@ -200,28 +214,29 @@ Validation reasons are `required`, `min_length_N`, `max_length_N`, `invalid_form
 1. Commit revocation in PostgreSQL **first** inside the ACID transaction.
 2. Best-effort write Redis markers (`15m` TTL = max access token lifetime):
    - Single session (`logout`, `DELETE /sessions/{id}`): `SET auth:session_revoked:{sid} 1 EX 900` + `SET auth:jti_ban:{jti} 1 EX <remaining_exp>`.
-   - All user sessions (`logout-all`, `reset-password`, `reuse_detected`, `DELETE /account`, admin block): `SET auth:revoked_before:{user_id} <unix_now> EX 900`.
+   - A replay writes only the affected session marker, bounded by 900 seconds and remaining session lifetime.
+   - Account-wide actions (`logout-all`, `reset-password`, `DELETE /account`, admin block) write `auth:revoked_before:{user_id}` for 900 seconds.
 3. If Redis write fails: log structured warning/alert (`revocation_cache_write_failed`) and **succeed** the request because PostgreSQL already recorded revocation (and clients discard tokens locally).
 
 ### Read Path (`UserAuth` Middleware) & Redis Failure Mode
-1. **Normal path (Redis healthy):** Check Redis pipeline `MGET auth:jti_ban:{jti} auth:session_revoked:{sid} auth:revoked_before:{sub}`.
-   - If `jti` banned, `sid` revoked, or `jwt.iat <= revoked_before` → return `401 TOKEN_REVOKED`.
-   - Note on high-risk actions (`DELETE /v1/account`, `POST /v1/account/link-google`, `POST /v1/auth/logout-all`): **always** verify live `users` + `user_sessions` state directly in PostgreSQL regardless of Redis cache, protecting against the brief window if a prior Redis write failed!
-2. **Redis Degraded / Timeout / Connection Error:**
-   - **Never bypass revocation checks.** Immediately execute the fast PK-indexed fallback query in PostgreSQL (`pgxpool`):
-     ```sql
-     SELECT u.status, u.email_verified, s.revoked_at, s.expires_at
-     FROM user_sessions s
-     JOIN users u ON u.id = s.user_id
-     WHERE s.id = $1 AND u.id = $2
-     ```
-   - Reject with `401` (`TOKEN_REVOKED` / `SESSION_EXPIRED`) or `403` (`ACCOUNT_BLOCKED` / `EMAIL_NOT_VERIFIED`) if invalid; reject `503 SERVICE_UNAVAILABLE` if PostgreSQL also fails.
+1. **Bearer verification** accepts a single Authorization header. Missing credentials receive a 401 challenge. Invalid JWTs receive a 401 challenge with `invalid_token`. Conflicting transports and duplicate headers return 400 with `invalid_request`.
+   - B07.3 reads no session state from Redis. The middleware checks the password revision and the user, device and session in one PostgreSQL snapshot. Only validated claims reach `identity.FromContext`.
+2. **PostgreSQL decides every grant** as specified in [the revocation design](05-security-caching.md). B07.3 binds `sub`, `sid` and `did` to the same live session and enforces account eligibility, revocation and expiry even if Redis is healthy. A missing marker or Redis outage cannot grant access.
+   - Reject invalid state with `401` (`TOKEN_REVOKED` / `SESSION_EXPIRED`) or `403` (`ACCOUNT_BLOCKED` / `EMAIL_NOT_VERIFIED`). Return `503 SERVICE_UNAVAILABLE` when PostgreSQL cannot confirm access.
 3. **Rate Limiter During Redis Failure:**
-   - Production fails closed with HTTP 503 when the limiter cannot decide. Only explicit development/testing configuration may use the bounded local fallback. Endpoint-specific authentication policies are future work.
+   - Production fails closed with HTTP 503 when the limiter cannot decide. Only explicit development/testing configuration may use the bounded local fallback. Login and refresh quotas always fail closed.
 
 ---
 
 ## 8. Concurrent Refresh-Request Handling
+
+### B07.2 internal service
+
+`SessionService.Create` accepts the password verifier's internal result and a canonical UUIDv4 installation ID. It rechecks the active, verified user, credential timestamp and proof of the verified password hash. Device ownership uses the unique user and installation HMAC pair. A disabled or revoked installation cannot be reactivated by login.
+
+Provision a separate, stable `PAYPLAN_DEVICE_HMAC_KEY` as standard padded base64 of 32 random bytes for every production API instance. Changing it breaks existing installation bindings. Development and test services generate a temporary key only when this setting is absent.
+
+`Rotate` accepts a 43-character canonical base64url token and the installation ID. PostgreSQL stores only SHA-256 of the encoded token. Each replacement points to its consumed parent. Every session retains its initial 360-hour deadline. Issuance, rotation and replay audit records contain opaque database IDs and fixed event names. B07.3 exposes both operations through the versioned API.
 
 ```text
 Android TokenManager (single-flight Mutex)
@@ -234,7 +249,7 @@ Android TokenManager (single-flight Mutex)
 
 1. **Client Single-Flight Lock:** Android's network authenticator serializes token refresh inside a Kotlin `Mutex` (and JS bridge single-flight promise). Concurrent in-flight API calls encountering `401` wait on the single active refresh call; once it succeeds, queued callers retry with the newly rotated `access_token`.
 2. **Server Pessimistic Lock (`SELECT ... FROM user_sessions WHERE id = $sid FOR UPDATE`):** Guarantees two requests for the same session arriving simultaneously cannot both see `rotated_at IS NULL` or race-insert conflicting tokens.
-3. **Strict RFC 9700 Reuse Detection (No Grace Window):** Because the Android client serializes refreshes with a mutex and sessions are bound to `(user_id, device_id)`, any request arriving with `rotated_at IS NOT NULL` indicates replay/theft. The server revokes `user_sessions` (`revoked_reason = 'reuse_detected'`), **commits** the transaction before responding, writes `auth:revoked_before:{user_id}` to Redis, logs `refresh_reuse_detected`, and returns `401 TOKEN_REUSE_DETECTED`.
+3. **[RFC 9700 rotation](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14.2)** has no retry grace period. Reuse of an already rotated credential in a live family revokes that family, even after a lost response. Commit the revocation and `refresh_reuse_detected` audit together before publishing a best-effort session denial and returning `ErrRefreshReuse`. The refresh handler maps that result to `401 TOKEN_REUSE_DETECTED`. Other sessions remain independent.
 
 ---
 
@@ -247,7 +262,7 @@ Android TokenManager (single-flight Mutex)
 ### Android Keystore-Backed Token Storage
 - Reuses `KeystoreKeyWrapper` with a dedicated AES-256-GCM alias (`payplan_auth_session_kek`) in `AndroidKeyStore` (no Jetpack `security-crypto` deprecated dependency; identical pattern to `payplan_db_kek` in [KeystoreKeyWrapper.kt](../../mobile/android/core-data/src/main/kotlin/app/payplan/core/data/security/KeystoreKeyWrapper.kt)).
 - Stores encrypted session blob in private `SharedPreferences` (committed synchronously and wiped via `clearAndCheckCommit()` in [CheckedPreferences.kt](../../mobile/android/app/src/main/java/app/payplan/mobile/CheckedPreferences.kt)) — **never** in React Native `AsyncStorage`, plain prefs, or logs.
-- Persists a separate random per-install `device_install_id` UUID (survives logout; wiped on uninstall or explicit account delete) sent as `device_fingerprint` during login/refresh.
+- Persists a separate random per-install `device_install_id` UUID (survives logout; wiped on uninstall or explicit account delete) sent as `device_id` during login/refresh.
 - `access_token` stays in native/authenticated client HTTP layer (or returned only as redacted session state `{ signedIn, email, authMethod, sessionExpiresAt }` to React Native UI where possible) so JS logs cannot accidentally leak tokens.
 
 ### Session Lifecycle States on Phone

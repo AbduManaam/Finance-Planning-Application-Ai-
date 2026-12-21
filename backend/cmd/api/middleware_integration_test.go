@@ -1,9 +1,11 @@
 package main
 
 import (
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,7 +21,19 @@ import (
 
 	"payplan/backend/internal/config"
 	"payplan/backend/internal/platform/redis"
+	"payplan/backend/internal/platform/tokens"
 )
+
+func TestProductionServerRejectsInvalidSigningKey(t *testing.T) {
+	sharedTestKey(t)
+	t.Setenv("PAYPLAN_JWT_PRIVATE_KEY", "")
+	cfg := testHTTPConfig()
+	cfg.Env = config.EnvProduction
+	srv, err := buildServer(cfg, okChecker{}, migStub{}, &redis.Client{}, slog.New(slog.DiscardHandler))
+	if srv != nil || !errors.Is(err, tokens.ErrConfiguration) {
+		t.Fatal("production startup did not reject a missing signing key")
+	}
+}
 
 func middlewareServer(t *testing.T, trusted bool) (http.Handler, *redis.Client) {
 	t.Helper()
@@ -55,9 +69,19 @@ func middlewareServer(t *testing.T, trusted bool) (http.Handler, *redis.Client) 
 
 func sharedTestKey(t *testing.T) {
 	t.Helper()
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PAYPLAN_JWT_ISSUER", "https://api.example.org")
+	t.Setenv("PAYPLAN_JWT_ACTIVE_KID", "test")
+	t.Setenv("PAYPLAN_JWT_PRIVATE_KEY", base64.StdEncoding.EncodeToString(priv))
+	t.Setenv("PAYPLAN_JWT_VERIFY_KEYS", fmt.Sprintf(`{"test":%q}`, base64.StdEncoding.EncodeToString(pub)))
 	key := make([]byte, 32)
 	rand.Read(key)
 	t.Setenv("PAYPLAN_RATE_LIMIT_KEY", base64.StdEncoding.EncodeToString(key))
+	rand.Read(key)
+	t.Setenv("PAYPLAN_DEVICE_HMAC_KEY", base64.StdEncoding.EncodeToString(key))
 }
 
 func hitAPI(h http.Handler, path, forwarded string) *httptest.ResponseRecorder {

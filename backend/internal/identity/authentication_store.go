@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"time"
 
@@ -71,7 +72,8 @@ func (s *Store) finishAuthentication(ctx context.Context, email string, matched 
 			case !verified:
 				decision = ErrEmailNotVerified
 			default:
-				identity = AuthenticatedIdentity{UserID: matched.id, PasswordUpdatedAt: updated}
+				identity = AuthenticatedIdentity{UserID: matched.id, PasswordUpdatedAt: updated,
+					credentialProof: credentialProof(matched.id, phc)}
 				decision = nil
 				event, outcome = "login_success", "success"
 				target = &matched.id
@@ -85,4 +87,10 @@ func (s *Store) finishAuthentication(ctx context.Context, email string, matched 
 		return AuthenticatedIdentity{}, storeError(err)
 	}
 	return identity, decision
+}
+
+// Bind the internal proof to the exact verified credential, including when
+// a writer accidentally replaces a password without advancing its revision.
+func credentialProof(id, phc string) [32]byte {
+	return sha256.Sum256([]byte(id + "\x00" + phc))
 }

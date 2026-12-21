@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PayPlan V1 Backend API (Identity & Account Draft)
-  version: 1.0.0-draft.b05.2
+  version: 1.0.0-draft.b07.3
   description: >
     Draft OpenAPI 3.1.0 specification for PayPlan V1 health, authentication,
     session management, and non-financial account endpoints.
@@ -11,6 +11,10 @@ info:
     paths return 405 METHOD_NOT_ALLOWED with Allow. Middleware can reject
     invalid forwarding or unreadable bodies (400), origins (403) and
     oversized bodies (413) before an operation runs.
+    Login and refresh require HTTPS outside local development. Send access
+    tokens only in one Authorization Bearer header. Duplicate or mixed
+    transports are rejected with 400 INVALID_REQUEST. A protected request
+    requires a current PostgreSQL grant and can fail with 403 or 503.
 servers:
   - url: https://api.payplan.in
     description: Production (India / ap-south-1)
@@ -99,6 +103,11 @@ paths:
       tags: [Auth]
       summary: Authenticate with email and password (requires verified email)
       operationId: login
+      description: >
+        Unknown accounts and bad passwords receive the same 401. Only a valid
+        credential can reveal a blocked account or an unverified email.
+        Use the client installation UUID for device_id, not the database
+        device UUID returned in session.device_id.
       requestBody:
         required: true
         content:
@@ -108,6 +117,11 @@ paths:
       responses:
         '200':
           description: Authenticated session created
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
           content:
             application/json:
               schema:
@@ -323,6 +337,11 @@ paths:
       tags: [Auth]
       summary: Rotate opaque refresh token and issue bounded access JWT
       operationId: refreshTokens
+      description: >
+        Send the original installation UUID. Rotate once per request.
+        Retrying a consumed credential after a lost response revokes that
+        session family. Limits are 60 requests per subnet and 30 per
+        session in five minutes.
       requestBody:
         required: true
         content:
@@ -332,6 +351,11 @@ paths:
       responses:
         '200':
           description: Rotated refresh token and fresh access JWT (never exceeding 15d session max)
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
           content:
             application/json:
               schema:
@@ -339,13 +363,17 @@ paths:
         '400':
           $ref: '#/components/responses/MalformedJson'
         '401':
-          description: Invalid, expired, revoked, or reused refresh token
+          description: INVALID_REFRESH_TOKEN, SESSION_EXPIRED, SESSION_REVOKED or TOKEN_REUSE_DETECTED
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '403':
-          $ref: '#/components/responses/AccountBlocked'
+          description: ACCOUNT_BLOCKED or EMAIL_NOT_VERIFIED for a bound refresh credential
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '415':
@@ -597,6 +625,13 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
 
 components:
+  headers:
+    NoStore:
+      required: true
+      schema: { type: string, const: no-store }
+    NoCache:
+      required: true
+      schema: { type: string, const: no-cache }
   securitySchemes:
     bearerAuth:
       type: http
@@ -604,6 +639,15 @@ components:
       bearerFormat: EdDSA JWT
 
   schemas:
+    InstallationID:
+      type: string
+      format: uuid
+      description: Per-installation UUIDv4 sent on both login and refresh.
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+    RefreshCredential:
+      type: string
+      description: Canonical unpadded base64url of 32 random bytes.
+      pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'
     ReadinessResponse:
       type: object
       additionalProperties: false
@@ -661,14 +705,14 @@ components:
           minLength: 1
           maxLength: 128
         device_id:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/InstallationID'
         platform:
           type: string
           enum: [android]
           default: android
         app_version:
           type: string
+          minLength: 1
           maxLength: 32
           pattern: '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$'
 
@@ -736,11 +780,9 @@ components:
       required: [refresh_token, device_id]
       properties:
         refresh_token:
-          type: string
-          pattern: '^[A-Za-z0-9_-]{43}$'
+          $ref: '#/components/schemas/RefreshCredential'
         device_id:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/InstallationID'
 
     UpdateProfileRequest:
       type: object
@@ -894,7 +936,7 @@ components:
           type: string
           format: date-time
         refresh_token:
-          type: string
+          $ref: '#/components/schemas/RefreshCredential'
         refresh_expires_at:
           type: string
           format: date-time
@@ -928,7 +970,7 @@ components:
           type: string
           format: date-time
         refresh_token:
-          type: string
+          $ref: '#/components/schemas/RefreshCredential'
         refresh_expires_at:
           type: string
           format: date-time
@@ -1053,6 +1095,11 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     Unauthorized:
       description: Missing, invalid, expired, or revoked access token
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema: { type: string }
+          description: Bearer challenge with invalid_token for a rejected access JWT.
       content:
         application/json:
           schema:

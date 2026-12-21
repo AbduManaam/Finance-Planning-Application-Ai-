@@ -32,6 +32,7 @@ func (*LoginRateLimit) Error() string { return "login rate limited" }
 type AuthenticatedIdentity struct {
 	UserID            string    `json:"-"`
 	PasswordUpdatedAt time.Time `json:"-"`
+	credentialProof   [32]byte
 }
 
 func (AuthenticatedIdentity) String() string { return "identity.AuthenticatedIdentity[redacted]" }

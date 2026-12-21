@@ -25,9 +25,9 @@ B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed
 
 | Key Pattern | Value Shape | TTL | Owner / Purpose | Never Cached |
 | :--- | :--- | :--- | :--- | :--- |
-| `auth:session_revoked:{session_id}` | `"1"` | **`900s`** (15m) | Negative marker set immediately on `/logout` and `DELETE /v1/auth/sessions/{id}` | — |
+| `auth:session_revoked:{session_id}` | `"1"` | Up to 900s, capped at session expiry | Negative marker after committed refresh replay, logout or single-session revocation | — |
 | `auth:jti_ban:{jti}` | `"1"` | **`<= 900s`** (remaining `exp`) | Bans the caller's exact current access JWT on `/logout` | — |
-| `auth:revoked_before:{user_id}` | Unix seconds (`int64`) | **`900s`** (15m) | Global user cutoff written on `/logout-all`, `/reset-password`, `reuse_detected`, `DELETE /v1/account`, admin block/force-logout | — |
+| `auth:revoked_before:{user_id}` | Unix seconds (`int64`) | **`900s`** (15m) | Global user cutoff written on `/logout-all`, `/reset-password`, `DELETE /v1/account`, admin block/force-logout | — |
 | `jwks:google:v3` | JSON JWKS public keys + ETag | Per `Cache-Control` (default `3600s`, max `21600s`) | Cache-aside Google OIDC public keys (`https://www.googleapis.com/oauth2/v3/certs`); singleflight refresh on unknown `kid` | Private keys |
 | `payplan:ratelimit:v1:{policy:scope}:<digest>` | Sorted set of admitted requests | One window by default | Per-subnet, email or opaque ID. A separate one-request policy implements a cooldown. | Raw identifiers, tokens |
 | `payplan:ratelimit:v1:{policy:scope}:subjects` | Bounded digest index scored by expiry | Same as bucket | Limits the number of live subjects per policy and scope | Raw identifiers |
@@ -73,13 +73,13 @@ B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed
 - `/v1` accepts native requests without an Origin. Web requests must match an exact configured origin. No wildcard or credentialed CORS. Approved preflights return 204 before charging quota. The allowed request headers are Authorization, Content-Type and X-Request-ID. Browsers may read Retry-After and X-Request-ID.
 - The socket peer is authoritative by default. Only enable proxy trust for known ingress CIDRs whose proxies overwrite or append the actual peer. The server walks a single X-Forwarded-For field from the right, through trusted hops only, stopping at the first untrusted address. Malformed trusted hops, duplicate fields or more than 16 entries are rejected. Forwarded and X-Real-IP never identify the client. Downstream policies use `httpapi.ClientIP`.
 - The general `api` policy defaults to 60 requests per subnet per minute. It runs before reading the body. Tune for shared mobile networks. A quota denial returns 429 with Retry-After rounded up to whole seconds. Redis failure or capacity exhaustion returns 503 in production. Missing deployment keys prevent production serve startup. The migration CLI does not require the HTTP key.
-- The following proposed policies are additional controls for future endpoints. The general subnet limit does not replace them.
+- Production login, refresh and protected routes require HTTPS. When terminating TLS at a configured trusted ingress, overwrite X-Forwarded-Proto with one https value and secure the backend hop. Untrusted peers cannot opt into HTTPS with a header.
 
 #### Route policies
 
 Registration is enforced as of B06.2. After validation, registration consumes the subnet budget, then the canonical email cooldown, then the daily email budget, before Argon2id. A cooldown denial does not consume a daily slot. These Redis checks fail closed even when development explicitly allows local fallback for the general API quota. Quotas are independent of account existence.
 
-The internal B06.3 password service charges the subnet and then the canonical email before any PostgreSQL lookup or hashing. The third through seventh admitted email attempts in the sliding window start cooldowns of 1, 2, 4, 8 and 16 seconds. The eighth exhausts the window. Redis checks the cooldown atomically using server time. Denied attempts do not extend the email cooldown. Quota failures deny access even in development. Public login integration is deferred to B07. Remaining endpoint policies are planned.
+The internal B06.3 password service charges the subnet and then the canonical email before any PostgreSQL lookup or hashing. The third through seventh admitted email attempts in the sliding window start cooldowns of 1, 2, 4, 8 and 16 seconds. The eighth exhausts the window. Redis checks the cooldown atomically using server time. Denied attempts do not extend the email cooldown. Quota failures deny access even in development. B07.3 applies this policy to public login. Refresh charges the subnet before decoding and then charges the family using the session ID from an indexed PostgreSQL lookup. The rate limiter HMACs this ID. Redis never receives the refresh credential or its digest. Rotation checks the bindings again under lock. Quota denials do not consume the token.
 
 | Endpoint / Scope | Limiter Keys | Limit & Window | Abuse Defense |
 | :--- | :--- | :--- | :--- |

@@ -135,9 +135,9 @@ func TestIntegrationAuthenticateAccounts(t *testing.T) {
 		t.Fatal("unexpected audit or session state")
 	}
 	rec := httptest.NewRecorder()
-	f.server(t).ServeHTTP(rec, httptest.NewRequest("POST", "/v1/auth/login", nil))
-	if rec.Code != 404 {
-		t.Fatal("public login exposed")
+	f.server(t).ServeHTTP(rec, httptest.NewRequest("POST", "https://api.example.org/v1/auth/login", nil))
+	if rec.Code != 400 {
+		t.Fatal("login did not reject missing JSON")
 	}
 	for _, secret := range []string{string(p), string(wrong), phc, "$argon2", "@example.org", ip.String(), u.ID} {
 		if strings.Contains(f.logs.String(), secret) {
