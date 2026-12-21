@@ -20,6 +20,7 @@ import (
 	"payplan/backend/internal/httpapi"
 	"payplan/backend/internal/identity"
 	"payplan/backend/internal/platform/clock"
+	"payplan/backend/internal/platform/mailer"
 	"payplan/backend/internal/platform/postgres"
 	"payplan/backend/internal/platform/redis"
 	"payplan/backend/internal/platform/tokens"
@@ -166,6 +167,11 @@ func runMigrate(ctx context.Context, args []string, cfg config.Config, fsys fs.F
 	}
 }
 
+// Simulation renders and discards messages. No recipient or secret leaves the process.
+type simulatedDelivery struct{}
+
+func (simulatedDelivery) Send(ctx context.Context, _ mailer.Message) error { return ctx.Err() }
+
 func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.MigrationChecker, client *redis.Client, log *slog.Logger) (*http.Server, error) {
 	if (cfg.Env == config.EnvProduction || cfg.Redis.URL != "") && client == nil {
 		return nil, errors.New("redis readiness check required")
@@ -194,6 +200,24 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		depsIdentity.Sessions, err = identity.NewSessionService(reg.Store, access, clk, client, log, cfg.Env)
 		if err != nil {
 			return nil, err
+		}
+		// Keep startup validation, but never attach Resend while residency is on hold.
+		if _, err := mailer.Load(cfg.Env); err != nil {
+			return nil, err
+		}
+		if cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvTesting {
+			mail, err := mailer.New(simulatedDelivery{}, "https://payplan.test")
+			if err != nil {
+				return nil, err
+			}
+			actions, err := identity.NewEmailActionService(reg.Store, clk)
+			if err != nil {
+				return nil, err
+			}
+			depsIdentity.Email, err = identity.NewEmailDelivery(actions, mail)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if client != nil {
 			if err := configureAuthentication(&depsIdentity, cfg, client, key, log); err != nil {
@@ -241,6 +265,10 @@ func configureAuthentication(deps *identity.Dependencies, cfg config.Config, cli
 	if err != nil {
 		return err
 	}
+	deps.Verification, err = identity.NewVerificationLimits(cfg, client, key, log)
+	if err != nil {
+		return err
+	}
 	deps.RefreshSubnet, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
 		Name: "refresh", Scope: redis.LimitSubnet, Limit: 60, Window: 5 * time.Minute,
 	}, key, log)
@@ -250,6 +278,10 @@ func configureAuthentication(deps *identity.Dependencies, cfg config.Config, cli
 	deps.RefreshFamily, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
 		Name: "refresh", Scope: redis.LimitID, Limit: 30, Window: 5 * time.Minute,
 	}, key, log)
+	if err != nil {
+		return err
+	}
+	deps.Google, err = identity.NewGoogleAuthentication(cfg, client, deps.Clock, key, log)
 	return err
 }
 

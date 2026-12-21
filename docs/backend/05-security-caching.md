@@ -28,7 +28,7 @@ B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed
 | `auth:session_revoked:{session_id}` | `"1"` | Up to 900s, capped at session expiry | Negative marker after committed refresh replay, logout or single-session revocation | — |
 | `auth:jti_ban:{jti}` | `"1"` | **`<= 900s`** (remaining `exp`) | Bans the caller's exact current access JWT on `/logout` | — |
 | `auth:revoked_before:{user_id}` | Unix seconds (`int64`) | **`900s`** (15m) | Global user cutoff written on `/logout-all`, `/reset-password`, `DELETE /v1/account`, admin block/force-logout | — |
-| `jwks:google:v3` | JSON JWKS public keys + ETag | Per `Cache-Control` (default `3600s`, max `21600s`) | Cache-aside Google OIDC public keys (`https://www.googleapis.com/oauth2/v3/certs`); singleflight refresh on unknown `kid` | Private keys |
+| `payplan:oidc:google:nonce:v1:<bound handle digest>` | SHA-256 nonce digest | 5 minutes | Bind to operation and Web audience plus installation for sign-in or authenticated user, session and device for linking. Use SET NX and atomic compare-and-delete after verification | Raw handles, user, session or device IDs, nonces and ID tokens |
 | `payplan:ratelimit:v1:{policy:scope}:<digest>` | Sorted set of admitted requests | One window by default | Per-subnet, email or opaque ID. A separate one-request policy implements a cooldown. | Raw identifiers, tokens |
 | `payplan:ratelimit:v1:{policy:scope}:subjects` | Bounded digest index scored by expiry | Same as bucket | Limits the number of live subjects per policy and scope | Raw identifiers |
 | `cfg:latest:{kind}` *(future)* | Signed config JSON | **`300s`** | Read-through cache for future `configdist` manifests | User-specific data |
@@ -38,6 +38,12 @@ B04.2 provides the public cache helpers in §1.2. B04.3 provides the distributed
 ---
 
 ### 1.2 Cache Invalidation, Consistency & Revocation Safety
+
+#### B08.1 provider keys and challenges
+
+The Google verifier keeps signing keys in process to prevent Redis writers from supplying verification keys. Fetch only from `https://www.googleapis.com/oauth2/v3/certs` over HTTPS with no redirects, a three-second timeout, a 64 KiB limit and at most 32 public keys. Honour ETag, Cache-Control and Age, defaulting to one hour and capping reuse at six hours. A shared in-flight request handles concurrent misses. Unknown-key refreshes are throttled for ten seconds after a miss refresh, and network failures back off for two seconds. Never validate with an expired key set during an outage.
+
+Redis holds the challenge digests only. Each operation has a 250 ms deadline. A mismatch leaves the real challenge intact. If the store is unavailable, return a service failure without releasing an identity. After an ambiguous timeout or lost success response, start a new challenge.
 
 #### B04.2 public cache contract
 
@@ -88,7 +94,9 @@ The internal B06.3 password service charges the subnet and then the canonical em
 | `POST /v1/auth/resend-verification` | `ip_subnet`, `hmac(email)` | `5 / 1h` per IP; `3 / 24h` per email + `60s` cooldown | Stops SMTP/SES quota exhaustion & user harassment |
 | `POST /v1/auth/forgot-password` | `ip_subnet`, `hmac(email)` | `5 / 1h` per IP; `3 / 24h` per email + `60s` cooldown | Uniform `202` + cooldown prevents reset spam & enumeration |
 | `POST /v1/auth/verify-email` / `reset-password` | `ip_subnet` | `10 / 15m` per IP | Stops token guessing against 256-bit CSPRNG hashes |
-| `POST /v1/auth/google` | `ip_subnet`, `device_hash` | `20 / 5m` per IP; `10 / 5m` per device | Protects JWKS/DB verification endpoints |
+| `POST /v1/auth/google/nonce` | `ip_subnet`, `device_hash` | `20 / 5m` per subnet and `10 / 5m` per device | Independent challenge quota, fail closed |
+| `POST /v1/auth/google` | `ip_subnet`, `device_hash` | `20 / 5m` per subnet and `10 / 5m` per device | Before JWKS and database access, fail closed |
+| `POST /v1/account/link-google/nonce` and `POST /v1/account/link-google` | `ip_subnet`, `device_hash` from the authorised device | Separate budgets of `20 / 5m` per subnet and `10 / 5m` per device for each route | Fail closed. Password checks also share login subnet, email and progressive cooldown limits |
 | `POST /v1/auth/refresh` | `session_id`, `ip_subnet` | `30 / 5m` per session; `60 / 5m` per IP | Prevents refresh floods |
 | Authenticated `/v1/auth/sessions*`, `/v1/account*` | `user_id` | `60 / 1m` per user | General API DoS shield |
 

@@ -17,7 +17,7 @@ import (
 )
 
 func TestSessionRefreshEncoding(t *testing.T) {
-	raw, err := newRefresh(rand.Reader)
+	raw, err := newOpaqueToken(rand.Reader)
 	if err != nil || len(raw) != 43 {
 		t.Fatal("invalid token length")
 	}
@@ -31,7 +31,7 @@ func TestSessionRefreshEncoding(t *testing.T) {
 		}
 	}
 	for _, src := range []io.Reader{bytes.NewReader(make([]byte, 31)), iotest.ErrReader(io.ErrUnexpectedEOF)} {
-		if v, err := newRefresh(src); v != "" || !errors.Is(err, ErrStore) {
+		if v, err := newOpaqueToken(src); v != "" || !errors.Is(err, ErrStore) {
 			t.Fatal("randomness failure ignored")
 		}
 	}

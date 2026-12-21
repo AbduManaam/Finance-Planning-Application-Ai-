@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"io"
 	"log/slog"
 	"os"
 	"time"
@@ -39,6 +38,7 @@ var (
 // SessionTokens is an internal result. Only an explicit response mapper may
 // extract the bearer secrets, and only after a successful commit.
 type SessionTokens struct {
+	method    string
 	Access    tokens.AccessToken `json:"-"`
 	SessionID string             `json:"-"`
 	DeviceID  string             `json:"-"`
@@ -121,28 +121,16 @@ func (s *SessionService) fingerprint(install string) []byte {
 	return mac.Sum(nil)
 }
 
-func newRefresh(source io.Reader) (string, error) {
-	var secret [32]byte
-	defer clear(secret[:])
-	if _, err := io.ReadFull(source, secret[:]); err != nil {
-		return "", ErrStore
-	}
-	return base64.RawURLEncoding.EncodeToString(secret[:]), nil
-}
-
 func refreshHash(raw string) ([32]byte, error) {
-	if len(raw) != 43 {
+	hash, ok := opaqueTokenHash(raw)
+	if !ok {
 		return [32]byte{}, ErrInvalidRefresh
 	}
-	buf, err := base64.RawURLEncoding.Strict().DecodeString(raw)
-	defer clear(buf)
-	if err != nil || len(buf) != 32 {
-		return [32]byte{}, ErrInvalidRefresh
-	}
-	return sha256.Sum256([]byte(raw)), nil
+	return hash, nil
 }
 
 type family struct {
+	method           string
 	user, device, id string
 	created, expiry  time.Time
 }
@@ -150,7 +138,7 @@ type family struct {
 // issue runs inside the caller's transaction, after all eligibility checks.
 // Generation, signing, insert and audit failures all roll back the mutation.
 func (s *SessionService) issue(ctx context.Context, tx pgx.Tx, f family, parent *string, now time.Time) (SessionTokens, error) {
-	raw, err := newRefresh(rand.Reader)
+	raw, err := newOpaqueToken(rand.Reader)
 	if err != nil {
 		return SessionTokens{}, err
 	}
@@ -171,7 +159,7 @@ func (s *SessionService) issue(ctx context.Context, tx pgx.Tx, f family, parent 
 	if err := f.audit(ctx, tx, event, "success"); err != nil {
 		return SessionTokens{}, err
 	}
-	return SessionTokens{Access: access, SessionID: f.id, DeviceID: f.device, ExpiresAt: f.expiry, refresh: raw}, nil
+	return SessionTokens{Access: access, SessionID: f.id, DeviceID: f.device, ExpiresAt: f.expiry, refresh: raw, method: f.method}, nil
 }
 
 func (f family) audit(ctx context.Context, tx pgx.Tx, event, outcome string) error {

@@ -18,23 +18,29 @@ import (
 
 // Dependencies lists the collaborators required to construct the identity module.
 type Dependencies struct {
+	Verification                 *VerificationLimits
+	Email                        *EmailDelivery
 	Clock                        clock.Clock
 	RequireHTTPS                 bool
 	Registration                 Registration
 	AccessTokens                 *tokens.Service
 	Sessions                     *SessionService
 	Passwords                    *PasswordAuthenticator
+	Google                       *GoogleAuthentication
 	RefreshSubnet, RefreshFamily httpapi.RateLimiter
 }
 
 // Module encapsulates the identity module's wired components and HTTP mount point.
 type Module struct {
+	verification                 *VerificationLimits
+	Email                        *EmailDelivery
 	clock                        clock.Clock
 	requireHTTPS                 bool
 	registration                 Registration
 	accessTokens                 *tokens.Service
 	sessions                     *SessionService
 	passwords                    *PasswordAuthenticator
+	google                       *GoogleAuthentication
 	refreshSubnet, refreshFamily httpapi.RateLimiter
 	hash                         func(context.Context, []byte) (password.Digest, error)
 }
@@ -44,8 +50,8 @@ func NewModule(deps Dependencies) (*Module, error) {
 	if deps.Clock == nil {
 		return nil, errors.New("identity: clock is required")
 	}
-	return &Module{clock: deps.Clock, requireHTTPS: deps.RequireHTTPS, registration: deps.Registration,
-		accessTokens: deps.AccessTokens, sessions: deps.Sessions, passwords: deps.Passwords,
+	return &Module{Email: deps.Email, verification: deps.Verification, clock: deps.Clock, requireHTTPS: deps.RequireHTTPS, registration: deps.Registration,
+		accessTokens: deps.AccessTokens, sessions: deps.Sessions, passwords: deps.Passwords, google: deps.Google,
 		refreshSubnet: deps.RefreshSubnet, refreshFamily: deps.RefreshFamily, hash: password.Hash}, nil
 }
 
@@ -53,8 +59,18 @@ func NewModule(deps Dependencies) (*Module, error) {
 func (m *Module) MountRoutes(r chi.Router) {
 	r.Route("/auth", func(auth chi.Router) {
 		auth.Post("/register", m.register)
+		auth.Post("/verify-email", m.verifyEmail)
+		auth.Post("/resend-verification", m.resendVerification)
+		auth.Post("/forgot-password", m.forgotPassword)
+		auth.Post("/reset-password", m.resetPassword)
 		auth.Post("/login", m.login)
+		auth.Post("/google/nonce", m.googleNonce)
+		auth.Post("/google", m.googleLogin)
 		auth.Post("/refresh", m.refresh)
 	})
-	r.Route("/account", func(account chi.Router) { account.Use(m.UserAuth) })
+	r.Route("/account", func(account chi.Router) {
+		account.Use(m.UserAuth)
+		account.Post("/link-google/nonce", m.googleLinkNonce)
+		account.Post("/link-google", m.googleLink)
+	})
 }

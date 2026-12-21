@@ -90,22 +90,32 @@ func (a *PasswordAuthenticator) Authenticate(ctx context.Context, ip netip.Addr,
 	if err != nil {
 		return zero, err
 	}
+	candidate, err := a.checkPassword(ctx, ip, email, plaintext)
+	if err != nil {
+		return zero, err
+	}
+	return a.store.finishAuthentication(ctx, email, candidate)
+}
+
+// checkPassword shares login quotas and bounded Argon2id work with reauthentication.
+// Its result must be rechecked under lock by the transaction it authorises.
+func (a *PasswordAuthenticator) checkPassword(ctx context.Context, ip netip.Addr, email string, plaintext []byte) (*passwordCandidate, error) {
 	if !password.ValidLoginInput(plaintext) {
-		return zero, password.ErrInvalidPassword
+		return nil, password.ErrInvalidPassword
 	}
 	if !ip.IsValid() || ip.Zone() != "" || ip.IsUnspecified() {
-		return zero, redis.ErrRateLimitUnavailable
+		return nil, redis.ErrRateLimitUnavailable
 	}
 	if err := chargeLogin(ctx, a.subnet, ip.String()); err != nil {
-		return zero, err
+		return nil, err
 	}
 	if err := chargeLogin(ctx, a.email, email); err != nil {
-		return zero, err
+		return nil, err
 	}
 
 	candidate, err := a.store.passwordCandidate(ctx, email)
 	if err != nil {
-		return zero, err
+		return nil, err
 	}
 	matched := false
 	if candidate == nil {
@@ -113,11 +123,8 @@ func (a *PasswordAuthenticator) Authenticate(ctx context.Context, ip netip.Addr,
 	} else {
 		matched, err = candidate.digest.Verify(ctx, plaintext)
 	}
-	if err != nil {
-		return zero, err
+	if err != nil || !matched {
+		return nil, err
 	}
-	if !matched {
-		candidate = nil
-	}
-	return a.store.finishAuthentication(ctx, email, candidate)
+	return candidate, nil
 }
