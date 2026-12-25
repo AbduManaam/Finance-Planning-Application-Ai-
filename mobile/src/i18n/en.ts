@@ -30,36 +30,75 @@ export const en = {
     body: 'Sign in to back up your plan and restore it on a new phone.',
     google: 'Continue with Google',
     or: 'or',
-    phoneLabel: 'Mobile number',
-    phonePlaceholder: '98765 43210',
-    getCode: 'Get code',
+    emailLabel: 'Email address',
+    emailPlaceholder: 'you@example.com',
+    passwordLabel: 'Password',
+    newPasswordLabel: 'New password (10+ characters)',
+    currentPasswordLabel: 'Current password',
+    tokenLabel: 'Verification or reset link / token',
+    tokenPlaceholder: 'Paste link or token from email',
+    signIn: 'Sign in',
+    createAccount: 'Create account',
+    haveAccount: 'Already have an account? Sign in',
+    forgotPassword: 'Forgot password?',
+    forgotTitle: 'Reset your password',
+    sendResetLink: 'Send reset link',
+    haveResetToken: 'I have a reset link',
+    resetPassword: 'Reset password',
+    verifyEmailTitle: 'Verify your email',
+    verifyEmail: 'Verify email',
+    verifyWithGoogle: 'Verify with Google',
+    haveVerifyToken: 'I have a verification link',
+    resendVerification: 'Resend verification email',
+    resendIn: (seconds: number) => `Resend available in ${seconds}s`,
+    backToSignIn: 'Back to sign in',
+    registerNotice:
+      'If this email can be registered, we sent a verification link. Check your inbox.',
+    forgotNotice:
+      'If an eligible password account exists, we sent a reset link. Check your inbox.',
+    verifiedNotice: 'Email verified. You can sign in now.',
+    resetSuccessNotice: 'Password updated. Sign in with your new password.',
+    resendNotice:
+      'If your account still needs verification, a fresh link was sent.',
     noAccount: 'Continue without an account',
     noAccountHint:
       'Everything works offline. You can sign in later from Settings.',
     legal: 'By continuing you agree to the Terms and Privacy Policy.',
     privacy: 'Your SMS and spending never leave this phone.',
-    otpTitle: 'Enter the code',
-    otpSentTo: (phone: string) => `Sent by SMS to +91 ${phone}`,
-    otpLabel: '6-digit code',
-    changeNumber: 'Change number',
-    resendIn: (seconds: number) => `Resend code in ${seconds}s`,
-    resend: 'Resend code',
-    verify: 'Verify',
-    verified: 'Verified',
-    devHint: 'Preview build: use code 123456.',
     errors: {
       unavailable:
         'Sign-in isn’t available in this version yet. You can continue without an account.',
       cancelled: 'Sign-in was cancelled.',
       no_google_account:
-        'There is no Google account on this phone. Add one in phone Settings, or continue with your mobile number.',
+        'There is no Google account on this phone. Add one in phone Settings, or sign in with email.',
       google_failed:
-        'Google sign-in didn’t work. Try again, or continue with your mobile number.',
+        'Google sign-in didn’t work. Try again, or sign in with email.',
       network: 'No connection. Check your internet and try again.',
-      invalid_phone: 'Enter a 10-digit mobile number.',
-      wrong_code: 'That code is not right. Check the SMS and try again.',
-      code_expired: 'That code has expired. Ask for a new one.',
-      too_many_attempts: 'Too many tries. Wait a few minutes and try again.',
+      invalid_email: 'Enter a valid email address.',
+      invalid_password: 'Password must be 10 to 128 characters.',
+      password_required: 'Enter your password.',
+      token_required: 'Paste the link or token from your email.',
+      invalid_credentials: 'Email or password is incorrect.',
+      email_not_verified: 'Verify your email address before signing in.',
+      account_link_required:
+        'An account with this email already uses a password. Sign in with your email and password first, then link Google in Account settings.',
+      google_already_linked:
+        'Google sign-in is already linked to this account or another PayPlan account.',
+      email_mismatch:
+        'The Google account email does not match your PayPlan email address.',
+      consent_required:
+        'Confirm you want to link Google sign-in to your account.',
+      account_blocked: 'This account is blocked. Contact support.',
+      invalid_token: 'This link is invalid or has expired. Request a new one.',
+      validation_error: 'Check your input and try again.',
+      password_reuse: 'Choose a new password you have not used currently.',
+      rate_limited: (seconds?: number) =>
+        seconds && seconds > 0
+          ? `Too many attempts. Try again in ${seconds}s.`
+          : 'Too many attempts. Wait a few minutes and try again.',
+      service_unavailable:
+        'Account service is temporarily unavailable. Your offline plan still works.',
+      unknown: 'Something went wrong. Please try again.',
     },
   },
 

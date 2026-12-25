@@ -38,7 +38,7 @@ export interface OtpRequest {
 }
 
 export interface AuthGateway {
-  signInWithGoogle(): Promise<AuthResult<Session>>;
+  signInWithGoogle(nonce?: string): Promise<AuthResult<Session>>;
   /** `phone` is 10 digits without +91. */
   requestOtp(phone: string): Promise<AuthResult<OtpRequest>>;
   verifyOtp(requestId: string, code: string): Promise<AuthResult<Session>>;

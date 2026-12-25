@@ -4,6 +4,7 @@ import { withGoogleSignIn } from './google';
 import { PREVIEW_BUILD } from './previewBuild';
 
 export * from './gateway';
+export * from './google';
 export * from './config';
 export * from './types';
 export * from './sessionStorage';

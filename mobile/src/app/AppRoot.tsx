@@ -20,7 +20,6 @@ import { Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
 import { onStoreChanged, store, StoreError } from '../core/store';
-import { OtpScreen } from '../features/auth/screens/OtpScreen';
 import { Alert } from 'react-native';
 import { SignInScreen } from '../features/auth/screens/SignInScreen';
 import { useAppLock } from '../features/lock';
@@ -134,9 +133,6 @@ import { replanAlerts, useAlertsSync } from './alertsSync';
 
 /** Our own SMS notifications open this (SmsNotifier.REVIEW_URL). */
 const SMS_REVIEW_URL = 'payplan://sms';
-
-/** Pause on the OTP "Verified" tick before moving on. */
-const VERIFIED_PAUSE_MS = 600;
 
 const Root = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -282,7 +278,6 @@ function AppRoot(): React.JSX.Element {
                             component={WelcomeRoute}
                           />
                           <Root.Screen name="signIn" component={SignInRoute} />
-                          <Root.Screen name="otp" component={OtpRoute} />
                           <Root.Screen
                             name="language"
                             component={LanguageRoute}
@@ -489,28 +484,7 @@ function PermissionsRoute({
 
 function SignInRoute({ navigation }: RootProps<'signIn'>): React.JSX.Element {
   const toLanguage = () => resetTo(navigation, 'language');
-  return (
-    <SignInScreen
-      onSignedIn={toLanguage}
-      onSkip={toLanguage}
-      onCodeSent={(phone, request) =>
-        navigation.push('otp', { phone, request })
-      }
-    />
-  );
-}
-
-function OtpRoute({ navigation, route }: RootProps<'otp'>): React.JSX.Element {
-  return (
-    <OtpScreen
-      phone={route.params.phone}
-      request={route.params.request}
-      onVerified={() =>
-        setTimeout(() => resetTo(navigation, 'language'), VERIFIED_PAUSE_MS)
-      }
-      onChangeNumber={navigation.goBack}
-    />
-  );
+  return <SignInScreen onSignedIn={toLanguage} onSkip={toLanguage} />;
 }
 
 function LanguageRoute({
@@ -768,11 +742,8 @@ function DebugScreensRoute({
       case 'support':
         navigation.navigate(id);
         return;
-      case 'otp':
-        navigation.navigate('otp', {
-          phone: '9876543210',
-          request: { kind: 'verify' } as never,
-        });
+      case 'verifyEmail':
+        navigation.navigate('signIn');
         return;
       case 'incomesList':
       case 'incomeEdit':

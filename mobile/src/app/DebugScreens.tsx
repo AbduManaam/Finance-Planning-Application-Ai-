@@ -38,14 +38,14 @@ export const MINT_75_CATALOG: MintCatalogItem[] = [
     id: 'signIn',
     title: 'Sign in',
     group: 'Getting started',
-    status: 'm10',
+    status: 'implemented',
   },
   {
     num: 3,
-    id: 'otp',
-    title: 'Phone verification',
+    id: 'verifyEmail',
+    title: 'Email verification & recovery',
     group: 'Getting started',
-    status: 'm10',
+    status: 'implemented',
   },
   {
     num: 4,
