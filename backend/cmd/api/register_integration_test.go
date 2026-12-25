@@ -47,6 +47,7 @@ func newRegisterFixture(t *testing.T) *registerFixture {
 	sharedTestKey(t)
 	// Exercise production configuration validation. No route submits email.
 	t.Setenv("PAYPLAN_EMAIL_PROVIDER", "resend")
+	t.Setenv("PAYPLAN_ZOHO_API_KEY", "")
 	t.Setenv("PAYPLAN_RESEND_API_KEY", "re_"+rand.Text())
 	t.Setenv("PAYPLAN_EMAIL_FROM_NAME", "PayPlan")
 	t.Setenv("PAYPLAN_EMAIL_FROM_ADDRESS", "accounts@auth.payplan.in")
@@ -153,6 +154,30 @@ func TestIntegrationVerificationServerSimulation(t *testing.T) {
 	var actions int
 	if err := f.pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM email_action_tokens WHERE purpose='email_verify'`).Scan(&actions); err != nil || actions != 1 {
 		t.Fatal("simulated server did not issue verification")
+	}
+}
+
+func TestIntegrationZohoServerSimulation(t *testing.T) {
+	f := newRegisterFixture(t)
+	t.Setenv("PAYPLAN_EMAIL_PROVIDER", "zoho")
+	t.Setenv("PAYPLAN_RESEND_API_KEY", "")
+	t.Setenv("PAYPLAN_ZOHO_API_KEY", rand.Text())
+	t.Setenv("PAYPLAN_ZOHO_DC", "IN")
+	t.Setenv("PAYPLAN_ZOHO_API_URL", "")
+	t.Setenv("PAYPLAN_ZOHO_CONTENT_RETENTION_DISABLED", "true")
+	if srv, err := buildServer(f.cfg, f.pool, f.mig, f.client, f.log); srv != nil || !errors.Is(err, mailer.ErrConfiguration) {
+		t.Fatal("production accepted Zoho")
+	}
+	f.cfg.Env = config.EnvTesting
+	t.Setenv("PAYPLAN_EMAIL_FROM_ADDRESS", "accounts@auth-staging.payplan.in")
+	t.Setenv("PAYPLAN_EMAIL_VERIFIED_DOMAIN", "auth-staging.payplan.in")
+	t.Setenv("PAYPLAN_EMAIL_ACTION_ORIGIN", "https://staging.payplan.in")
+	h := f.server(t)
+	checkAccepted(t, postRegistration(h, "192.0.2.1", "offline@example.org", rand.Text(), "en"))
+	var actions int
+	if err := f.pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM email_action_tokens a
+		JOIN users u ON u.id=a.user_id WHERE a.purpose='email_verify' AND NOT u.email_verified`).Scan(&actions); err != nil || actions != 1 {
+		t.Fatal("expected one pending registration after simulated submission")
 	}
 }
 

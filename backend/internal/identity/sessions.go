@@ -57,7 +57,7 @@ func (v SessionTokens) GoString() string { return v.String() }
 func (v SessionTokens) LogValue() slog.Value { return slog.StringValue(v.String()) }
 
 // SessionService uses PostgreSQL for every decision. Redis receives only a
-// bounded negative hint after a replay revocation has committed.
+// bounded negative hint after a revocation has committed.
 type SessionService struct {
 	store     *Store
 	access    *tokens.Service

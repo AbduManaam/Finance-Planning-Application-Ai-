@@ -25,6 +25,7 @@ type Dependencies struct {
 	Registration                 Registration
 	AccessTokens                 *tokens.Service
 	Sessions                     *SessionService
+	SessionLimit                 httpapi.RateLimiter
 	Passwords                    *PasswordAuthenticator
 	Google                       *GoogleAuthentication
 	RefreshSubnet, RefreshFamily httpapi.RateLimiter
@@ -39,6 +40,7 @@ type Module struct {
 	registration                 Registration
 	accessTokens                 *tokens.Service
 	sessions                     *SessionService
+	sessionLimit                 httpapi.RateLimiter
 	passwords                    *PasswordAuthenticator
 	google                       *GoogleAuthentication
 	refreshSubnet, refreshFamily httpapi.RateLimiter
@@ -51,7 +53,7 @@ func NewModule(deps Dependencies) (*Module, error) {
 		return nil, errors.New("identity: clock is required")
 	}
 	return &Module{Email: deps.Email, verification: deps.Verification, clock: deps.Clock, requireHTTPS: deps.RequireHTTPS, registration: deps.Registration,
-		accessTokens: deps.AccessTokens, sessions: deps.Sessions, passwords: deps.Passwords, google: deps.Google,
+		accessTokens: deps.AccessTokens, sessions: deps.Sessions, sessionLimit: deps.SessionLimit, passwords: deps.Passwords, google: deps.Google,
 		refreshSubnet: deps.RefreshSubnet, refreshFamily: deps.RefreshFamily, hash: password.Hash}, nil
 }
 
@@ -67,9 +69,21 @@ func (m *Module) MountRoutes(r chi.Router) {
 		auth.Post("/google/nonce", m.googleNonce)
 		auth.Post("/google", m.googleLogin)
 		auth.Post("/refresh", m.refresh)
+		auth.Group(func(protected chi.Router) {
+			protected.Use(m.UserAuth, m.limitAccountRequests)
+			protected.Post("/logout", m.logout)
+			protected.Post("/logout-all", m.logoutAll)
+			protected.Get("/sessions", m.listSessions)
+			protected.Delete("/sessions/{sessionId}", m.revokeSession)
+		})
 	})
 	r.Route("/account", func(account chi.Router) {
 		account.Use(m.UserAuth)
+		profile := account.With(m.limitAccountRequests)
+		profile.Get("/profile", m.getProfile)
+		profile.Patch("/profile", m.patchProfile)
+		profile.Post("/delete/nonce", m.googleDeleteNonce)
+		profile.Delete("/", m.deleteAccount)
 		account.Post("/link-google/nonce", m.googleLinkNonce)
 		account.Post("/link-google", m.googleLink)
 	})

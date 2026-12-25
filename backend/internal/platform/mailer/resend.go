@@ -33,12 +33,16 @@ func (r resend) GoString() string     { return r.String() }
 func (r resend) LogValue() slog.Value { return slog.StringValue(r.String()) }
 
 func newResend(key, from string, timeout time.Duration) *resend {
-	return &resend{key: key, from: from, wait: sleepContext, client: &http.Client{
+	return &resend{key: key, from: from, wait: sleepContext, client: providerClient(timeout)}
+}
+
+func providerClient(timeout time.Duration) *http.Client {
+	return &http.Client{
 		Timeout:       timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			MaxIdleConnsPerHost: 4, IdleConnTimeout: 60 * time.Second, MaxResponseHeaderBytes: 32 << 10},
-	}}
+	}
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {
@@ -68,24 +72,38 @@ func (r *resend) Send(ctx context.Context, m Message) error {
 	if err != nil {
 		return ErrMessage
 	}
-	// Keep bytes immutable. The HTTP transport can still be reading a
-	// request body after a timeout, even as the next attempt starts.
+	return submit(ctx, r.wait, 0, func() (time.Duration, bool, error) {
+		return r.attempt(ctx, m.IdempotencyKey, payload)
+	})
+}
+
+// Keep payload bytes immutable across attempts. The HTTP transport can
+// still be reading a request body after a timeout. The caller's deadline
+// includes the remaining lifetime of the action token.
+func submit(ctx context.Context, wait func(context.Context, time.Duration) error, jitter time.Duration, send func() (time.Duration, bool, error)) error {
 	for attempt := 0; attempt < maxAttempts; attempt++ {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		delay, retry, err := r.attempt(ctx, m.IdempotencyKey, payload)
+		deadline, limited := ctx.Deadline()
+		if limited && time.Until(deadline) <= 0 {
+			return context.DeadlineExceeded
+		}
+		delay, retry, err := send()
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if !retry || attempt == maxAttempts-1 {
 			return err
 		}
-		delay = max(delay, (200*time.Millisecond)<<attempt)
+		delay = max(delay, ((200*time.Millisecond)<<attempt)+jitter)
 		if delay > maxWait {
 			return err
 		}
-		if err = r.wait(ctx, delay); err != nil {
+		if limited && time.Until(deadline) <= delay {
+			return context.DeadlineExceeded
+		}
+		if err = wait(ctx, delay); err != nil {
 			return err
 		}
 	}

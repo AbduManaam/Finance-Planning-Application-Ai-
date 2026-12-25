@@ -46,6 +46,10 @@ var (
 	ErrSessionExpired = &apiError{status: http.StatusUnauthorized, code: "SESSION_EXPIRED"}
 	// ErrSessionRevoked indicates a revoked family.
 	ErrSessionRevoked = &apiError{status: http.StatusUnauthorized, code: "SESSION_REVOKED"}
+	// ErrSessionNotFound hides whether a session belongs to another account.
+	ErrSessionNotFound = &apiError{status: http.StatusNotFound, code: "SESSION_NOT_FOUND"}
+	// ErrInvalidSessionID never reflects the submitted path segment.
+	ErrInvalidSessionID = &apiError{status: http.StatusUnprocessableEntity, code: "VALIDATION_ERROR", details: []fieldError{{"sessionId", "invalid_format"}}}
 	// ErrReuse follows a committed replay revocation.
 	ErrReuse = &apiError{status: http.StatusUnauthorized, code: "TOKEN_REUSE_DETECTED"}
 	// ErrUnauthorized requests a valid Bearer credential.

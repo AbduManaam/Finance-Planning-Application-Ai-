@@ -98,16 +98,29 @@ func (m *Module) UserAuth(next http.Handler) http.Handler {
 			err = m.sessions.authorize(r.Context(), claims)
 		}
 		if err != nil {
-			if errors.Is(err, httpapi.ErrUnauthorized) || errors.Is(err, httpapi.ErrRevoked) || errors.Is(err, httpapi.ErrExpired) || errors.Is(err, ErrSessionExpired) {
-				w.Header().Set("WWW-Authenticate", challengeRealm+`, error="invalid_token"`)
-			}
-			authError(w, r, err)
+			grantError(w, r, err)
 			return
 		}
 		id := AuthContext{UserID: claims.UserID, SessionID: claims.SessionID, DeviceID: claims.DeviceID, JTI: claims.TokenID, IssuedAt: claims.IssuedAt, ExpiresAt: claims.ExpiresAt}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), authKey{}, id)))
 	})
 }
+
+func grantError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, httpapi.ErrUnauthorized) || errors.Is(err, httpapi.ErrRevoked) || errors.Is(err, httpapi.ErrExpired) || errors.Is(err, ErrSessionExpired) {
+		w.Header().Set("WWW-Authenticate", challengeRealm+`, error="invalid_token"`)
+	}
+	authError(w, r, err)
+}
+
+// Reuse the same ownership and credential freshness checks in session management.
+const grantSource = ` FROM user_sessions s JOIN users u ON u.id=s.user_id
+  JOIN devices d ON d.id=s.device_id AND d.user_id=s.user_id
+  WHERE s.user_id=$1 AND u.deleted_at IS NULL
+   AND ((s.auth_method='password' AND EXISTS (SELECT 1 FROM user_credentials p
+         WHERE p.user_id=u.id AND p.password_updated_at<=s.created_at))
+     OR (s.auth_method='google' AND EXISTS (SELECT 1 FROM oauth_identities o
+         WHERE o.user_id=u.id AND o.provider='google' AND o.provider_email_verified AND o.linked_at<=s.created_at)))`
 
 func (s *SessionService) authorize(ctx context.Context, c tokens.VerifiedClaims) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -118,13 +131,7 @@ func (s *SessionService) authorize(ctx context.Context, c tokens.VerifiedClaims)
 	// One statement provides a consistent snapshot of all three relationships.
 	err := s.store.db.QueryRow(ctx, `SELECT u.status,u.email_verified,u.blocked_at IS NOT NULL,
    s.created_at,s.expires_at,s.revoked_at IS NOT NULL OR NOT d.is_active OR d.revoked_at IS NOT NULL
-  FROM user_sessions s JOIN users u ON u.id=s.user_id
-  JOIN devices d ON d.id=s.device_id AND d.user_id=s.user_id
-  WHERE s.user_id=$1 AND s.id=$2 AND s.device_id=$3 AND u.deleted_at IS NULL
-   AND ((s.auth_method='password' AND EXISTS (SELECT 1 FROM user_credentials p
-         WHERE p.user_id=u.id AND p.password_updated_at<=s.created_at))
-     OR (s.auth_method='google' AND EXISTS (SELECT 1 FROM oauth_identities o
-         WHERE o.user_id=u.id AND o.provider='google' AND o.provider_email_verified AND o.linked_at<=s.created_at)))`,
+  `+grantSource+` AND s.id=$2 AND s.device_id=$3`,
 		c.UserID, c.SessionID, c.DeviceID).Scan(&status, &verified, &blocked, &created, &deadline, &revoked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpapi.ErrRevoked

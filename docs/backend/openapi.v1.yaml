@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: PayPlan V1 Backend API (Identity & Account Draft)
-  version: 1.0.0-draft.b08.3
+  version: 1.0.0-draft.b10.2
   description: >
     Draft OpenAPI 3.1.0 specification for PayPlan V1 health, authentication,
     session management, and non-financial account endpoints.
@@ -15,6 +15,10 @@ info:
     tokens only in one Authorization Bearer header. Duplicate or mixed
     transports are rejected with 400 INVALID_REQUEST. A protected request
     requires a current PostgreSQL grant and can fail with 403 or 503.
+    The four session management operations take no request body. They share
+    a limit of 60 requests per user per minute with profile reads and updates.
+    Subnet limits also apply. Redis admission failure returns 503. Revocation
+    takes effect in PostgreSQL on commit even if a later Redis hint fails.
 servers:
   - url: https://api.payplan.in
     description: Production (India / ap-south-1)
@@ -477,13 +481,18 @@ paths:
       tags: [Auth]
       summary: Revoke current authenticated session
       operationId: logout
+      description: Revoke only the caller's session and all its refresh descendants. Other sessions remain active.
       security:
         - bearerAuth: []
       responses:
         '204':
           description: Current session revoked
+        '400':
+          $ref: '#/components/responses/InvalidBearerRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -496,13 +505,18 @@ paths:
       tags: [Auth]
       summary: Revoke all active sessions across all devices
       operationId: logoutAll
+      description: Revoke every existing session and refresh family of the caller. New access requires fresh authentication.
       security:
         - bearerAuth: []
       responses:
         '204':
           description: All sessions revoked
+        '400':
+          $ref: '#/components/responses/InvalidBearerRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -515,6 +529,7 @@ paths:
       tags: [Sessions]
       summary: List active non-expired user sessions
       operationId: listSessions
+      description: Return only eligible sessions owned by the caller, newest first. Exactly one row identifies the calling session. Responses use Cache-Control no-store.
       security:
         - bearerAuth: []
       responses:
@@ -524,8 +539,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionListResponse'
+        '400':
+          $ref: '#/components/responses/InvalidBearerRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -538,6 +557,7 @@ paths:
       tags: [Sessions]
       summary: Revoke a specific session belonging to the authenticated user
       operationId: revokeSession
+      description: The caller may also revoke the current session. Missing, foreign, expired and already revoked targets return the same 404.
       security:
         - bearerAuth: []
       parameters:
@@ -550,8 +570,12 @@ paths:
       responses:
         '204':
           description: Target session revoked
+        '400':
+          $ref: '#/components/responses/InvalidBearerRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '404':
           $ref: '#/components/responses/SessionNotFound'
         '422':
@@ -568,17 +592,28 @@ paths:
       tags: [Account]
       summary: Fetch non-financial account profile
       operationId: getProfile
+      description: >
+        Return only the authenticated account's profile and linked sign-in methods.
+        Only the validated Bearer identity determines the account. Query parameters cannot select another user.
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Account profile metadata
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, const: no-store }
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/InvalidBearerRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -589,6 +624,11 @@ paths:
       tags: [Account]
       summary: Update allowed non-financial profile preferences
       operationId: updateProfile
+      description: >
+        Update only preferred_locale on the authenticated account. Recheck eligibility
+        under the account lock and commit the preference and audit event together.
+        Concurrent updates are serialised. The last committed preference wins.
+        Sessions, credentials and sign-in methods are preserved.
       security:
         - bearerAuth: []
       requestBody:
@@ -600,14 +640,24 @@ paths:
       responses:
         '200':
           description: Updated profile metadata
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, const: no-store }
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserProfile'
         '400':
-          $ref: '#/components/responses/MalformedJson'
+          description: INVALID_REQUEST for invalid Bearer transport or MALFORMED_JSON for malformed, unknown, restricted, duplicate, null or incorrectly typed fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '415':
@@ -725,6 +775,50 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /v1/account/delete/nonce:
+    post:
+      tags: [Account]
+      summary: Issue a single-use Google nonce for account deletion re-authentication
+      operationId: issueDeleteAccountNonce
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyObjectRequest'
+      responses:
+        '200':
+          description: Single-use Google challenge bound to the authenticated account, session and device
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Pragma:
+              $ref: '#/components/headers/NoCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoogleNonceResponse'
+        '400':
+          $ref: '#/components/responses/MalformedJson'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /v1/account:
     delete:
       tags: [Account]
@@ -741,18 +835,28 @@ paths:
       responses:
         '202':
           description: Account erased synchronously and deletion request queued
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, const: no-store }
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeletionResponse'
         '400':
-          $ref: '#/components/responses/MalformedJson'
+          description: INVALID_REQUEST for invalid Bearer transport or MALFORMED_JSON for malformed, unknown, duplicate, null or incorrectly typed fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           description: Invalid session or failed re-authentication proof
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          $ref: '#/components/responses/SessionAccountIneligible'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '415':
@@ -989,6 +1093,7 @@ components:
 
     UpdateProfileRequest:
       type: object
+      description: The only editable field is preferred_locale. A missing or unsupported language returns 422.
       additionalProperties: false
       required: [preferred_locale]
       properties:
@@ -1022,7 +1127,11 @@ components:
     DeleteAccountRequest:
       type: object
       additionalProperties: false
+      required: [confirm]
       properties:
+        confirm:
+          type: boolean
+          const: true
         current_password:
           type: string
           format: password
@@ -1032,9 +1141,13 @@ components:
           type: string
           minLength: 20
           maxLength: 8192
+        challenge_id:
+          type: string
+          minLength: 20
+          maxLength: 128
       description: >
-        Must supply current_password (when password auth exists) or a fresh
-        google_id_token (for Google-only accounts).
+        Must supply confirm=true plus either current_password (when password auth exists)
+        or a fresh google_id_token and challenge_id (for Google-only or linked accounts).
 
     AcceptedNoticeResponse:
       type: object
@@ -1054,6 +1167,7 @@ components:
 
     UserProfile:
       type: object
+      description: Account metadata visible to its owner. Sign-in flags describe linked methods independently of provider availability.
       additionalProperties: false
       required: [id, email, email_verified, preferred_locale, auth_methods, created_at]
       properties:
@@ -1083,6 +1197,7 @@ components:
 
     SessionSummary:
       type: object
+      description: Active session with display metadata only. The expiry is fixed at creation and never extended by refresh.
       additionalProperties: false
       required: [id, device_id, auth_method, platform, created_at, last_refreshed_at, expires_at, is_current]
       properties:
@@ -1092,6 +1207,7 @@ components:
         device_id:
           type: string
           format: uuid
+          description: Server-assigned device row ID. No installation identifier or fingerprint is returned.
         auth_method:
           type: string
           enum: [password, google]
@@ -1111,6 +1227,7 @@ components:
           format: date-time
         is_current:
           type: boolean
+          description: True only for the session identified by this request's validated Bearer token.
 
     SessionListResponse:
       type: object
@@ -1119,6 +1236,14 @@ components:
       properties:
         sessions:
           type: array
+          minItems: 1
+          contains:
+            type: object
+            required: [is_current]
+            properties:
+              is_current: { const: true }
+          minContains: 1
+          maxContains: 1
           items:
             $ref: '#/components/schemas/SessionSummary'
 
@@ -1327,8 +1452,20 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+    InvalidBearerRequest:
+      description: INVALID_REQUEST for ambiguous Bearer transport or insecure production request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    SessionAccountIneligible:
+      description: ACCOUNT_BLOCKED or EMAIL_NOT_VERIFIED
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     SessionNotFound:
-      description: Session not found for user
+      description: SESSION_NOT_FOUND for any absent, foreign, expired or revoked target
       content:
         application/json:
           schema:
