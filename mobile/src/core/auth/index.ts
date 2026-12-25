@@ -4,6 +4,10 @@ import { withGoogleSignIn } from './google';
 import { PREVIEW_BUILD } from './previewBuild';
 
 export * from './gateway';
+export * from './config';
+export * from './types';
+export * from './sessionStorage';
+export * from './client';
 
 // The native variant gates Google. Only debug and explicitly flagged CI
 // previews can use the demo phone flow. Local previews keep phone OTP off.

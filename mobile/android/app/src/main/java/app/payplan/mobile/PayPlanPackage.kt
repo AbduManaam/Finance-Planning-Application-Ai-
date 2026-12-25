@@ -1,6 +1,7 @@
 package app.payplan.mobile
 
 import app.payplan.mobile.alerts.PayPlanAlertsModule
+import app.payplan.mobile.auth.PayPlanAuthStorageModule
 import app.payplan.mobile.engine.PayPlanEngineModule
 import app.payplan.mobile.google.PayPlanGoogleSignInModule
 import app.payplan.mobile.lock.PayPlanLockModule
@@ -8,6 +9,7 @@ import app.payplan.mobile.receipts.PayPlanReceiptModule
 import app.payplan.mobile.scanpay.PayPlanScanPayModule
 import app.payplan.mobile.share.PayPlanShareModule
 import app.payplan.mobile.specs.NativePayPlanAlertsSpec
+import app.payplan.mobile.specs.NativePayPlanAuthStorageSpec
 import app.payplan.mobile.specs.NativePayPlanEngineSpec
 import app.payplan.mobile.specs.NativePayPlanGoogleSignInSpec
 import app.payplan.mobile.specs.NativePayPlanLockSpec
@@ -43,6 +45,7 @@ class PayPlanPackage : BaseReactPackage() {
             NativePayPlanSpeechSpec.NAME -> PayPlanSpeechModule(reactContext)
             NativePayPlanShareSpec.NAME -> PayPlanShareModule(reactContext)
             NativePayPlanAlertsSpec.NAME -> PayPlanAlertsModule(reactContext)
+            NativePayPlanAuthStorageSpec.NAME -> PayPlanAuthStorageModule(reactContext)
             NativePayPlanScanPaySpec.NAME -> PayPlanScanPayModule(reactContext)
             NativePayPlanWidgetSpec.NAME -> PayPlanWidgetModule(reactContext)
             NativePayPlanReceiptSpec.NAME -> PayPlanReceiptModule(reactContext)
@@ -60,6 +63,7 @@ class PayPlanPackage : BaseReactPackage() {
                 NativePayPlanSpeechSpec.NAME to PayPlanSpeechModule::class.java.name,
                 NativePayPlanShareSpec.NAME to PayPlanShareModule::class.java.name,
                 NativePayPlanAlertsSpec.NAME to PayPlanAlertsModule::class.java.name,
+                NativePayPlanAuthStorageSpec.NAME to PayPlanAuthStorageModule::class.java.name,
                 NativePayPlanScanPaySpec.NAME to PayPlanScanPayModule::class.java.name,
                 NativePayPlanWidgetSpec.NAME to PayPlanWidgetModule::class.java.name,
                 NativePayPlanReceiptSpec.NAME to PayPlanReceiptModule::class.java.name,
