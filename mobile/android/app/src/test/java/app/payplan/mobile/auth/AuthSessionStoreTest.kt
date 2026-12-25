@@ -1,6 +1,5 @@
 package app.payplan.mobile.auth
 
-import android.content.Context
 import app.payplan.core.data.security.KeyWrapper
 import app.payplan.core.data.security.WrappedKey
 import org.junit.Assert.assertEquals
@@ -9,7 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.lang.reflect.Proxy
 import java.nio.file.Files
 
 class AuthSessionStoreTest {
@@ -24,19 +22,11 @@ class AuthSessionStoreTest {
             ByteArray(wrapped.ciphertext.size) { i -> (wrapped.ciphertext[i].toInt() xor 0x5A).toByte() }
     }
 
-    private fun testContext(dir: File): Context =
-        Proxy.newProxyInstance(Context::class.java.classLoader, arrayOf(Context::class.java)) { _, method, _ ->
-            when (method.name) {
-                "getNoBackupFilesDir" -> dir
-                else -> error("Unexpected Context call: ${method.name}")
-            }
-        } as Context
-
     @Test
     fun `installation id is canonical lowercase UUIDv4 and persists across clearSession`() {
         val dir = Files.createTempDirectory("payplan-auth-test").toFile()
         try {
-            val store = AuthSessionStore(testContext(dir), FakeKeyWrapper())
+            val store = AuthSessionStore(dir, FakeKeyWrapper())
             val id1 = store.getOrCreateInstallationId()
             val id2 = store.getOrCreateInstallationId()
             assertEquals(id1, id2)
@@ -67,7 +57,7 @@ class AuthSessionStoreTest {
     fun `corrupted session file returns null cleanly`() {
         val dir = Files.createTempDirectory("payplan-auth-corrupt").toFile()
         try {
-            val store = AuthSessionStore(testContext(dir), FakeKeyWrapper())
+            val store = AuthSessionStore(dir, FakeKeyWrapper())
             File(dir, "auth_session.bin").writeBytes(byteArrayOf(1, 2, 3, 4))
             assertNull(store.loadSession())
         } finally {

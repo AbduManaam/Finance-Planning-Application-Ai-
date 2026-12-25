@@ -18,10 +18,14 @@ import java.util.UUID
  * Auto Backup, and strictly isolated from the SQLCipher financial database.
  */
 class AuthSessionStore(
-    context: Context,
+    private val dir: File,
     private val wrapper: KeyWrapper = KeystoreKeyWrapper(KEY_ALIAS),
 ) {
-    private val dir = context.noBackupFilesDir
+    constructor(
+        context: Context,
+        wrapper: KeyWrapper = KeystoreKeyWrapper(KEY_ALIAS),
+    ) : this(context.noBackupFilesDir, wrapper)
+
     private val sessionFile = File(dir, SESSION_FILE)
     private val sessionTmpFile = File(dir, "$SESSION_FILE.tmp")
     private val installFile = File(dir, INSTALL_FILE)
