@@ -1,4 +1,5 @@
 import {
+  createUnavailableAuthClient,
   devPreviewGateway,
   isIndianMobile,
   unavailableGateway,
@@ -41,5 +42,19 @@ test('the dev preview gateway checks the number and the code', async () => {
   expect(await devPreviewGateway.verifyOtp('dev', '123456')).toEqual({
     ok: true,
     value: { method: 'phone' },
+  });
+});
+
+test('unavailable auth client rejects cleanly with SERVICE_UNAVAILABLE', async () => {
+  const client = createUnavailableAuthClient();
+  await expect(client.getProfile()).rejects.toMatchObject({
+    kind: 'api',
+    status: 503,
+    code: 'SERVICE_UNAVAILABLE',
+  });
+  await expect(client.deleteAccount({ confirm: true })).rejects.toMatchObject({
+    kind: 'api',
+    status: 503,
+    code: 'SERVICE_UNAVAILABLE',
   });
 });

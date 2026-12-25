@@ -102,6 +102,72 @@ export const en = {
     },
   },
 
+  account: {
+    sectionTitle: 'Account',
+    signInTitle: 'Sign in or create account',
+    signInBody:
+      'Back up your plan and sync settings across devices. Everything works offline without an account.',
+    myAccountTitle: 'My account',
+    myAccountBody: 'Profile, sign-in methods, devices and log out',
+    title: 'My account',
+    verifiedBadge: 'Email verified',
+    unverifiedBadge: 'Email not verified',
+    preferredLanguage: 'Preferred language',
+    langEn: 'English',
+    langMl: 'Malayalam',
+    langHi: 'Hindi',
+    signInMethods: 'Sign-in methods',
+    methodPassword: 'Email & password',
+    methodGoogle: 'Google',
+    linkGoogleTitle: 'Link Google account',
+    linkGoogleBody: 'Add Google sign-in using your current password.',
+    linkGoogleConsent: 'I confirm I want to link Google sign-in to my account',
+    linkGooglePasswordLabel: 'Current password',
+    linkGoogleButton: 'Link Google account',
+    linkGoogleSuccess: 'Google sign-in linked to your account.',
+    manageDevicesTitle: 'Manage devices',
+    manageDevicesBody: 'Active sessions signed in to your account',
+    currentDeviceBadge: 'Current device',
+    revokeDevice: 'Revoke',
+    revokeConfirmTitle: 'Revoke this device?',
+    revokeConfirmBody:
+      'This session will be signed out. Your financial data on this phone stays untouched.',
+    revokeCurrentConfirmBody:
+      'This is your current device. You will be signed out without affecting your offline financial plan.',
+    logout: 'Log out',
+    logoutAll: 'Log out of all devices',
+    deleteAccount: 'Delete account',
+    logoutAllConfirmTitle: 'Log out everywhere?',
+    logoutAllConfirmBody:
+      'All active sessions on every device will be signed out. Your local financial data stays safe.',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    loading: 'Loading account…',
+    retry: 'Retry',
+    noSessions: 'No active sessions found.',
+    sessionRevokedNotice: 'Device session revoked.',
+    errors: {
+      session_not_found: 'That session is no longer active.',
+      rate_limited: (seconds?: number) =>
+        seconds && seconds > 0
+          ? `Too many attempts. Try again in ${seconds}s.`
+          : 'Too many attempts. Wait a moment and try again.',
+      network: 'No connection. Check your internet and try again.',
+      service_unavailable: 'Account service is temporarily unavailable.',
+      unauthorized: 'Your session ended. Sign in again.',
+      account_blocked: 'This account is blocked.',
+      invalid_credentials: 'Current password is incorrect.',
+      google_already_linked:
+        'Google sign-in is already linked to this account or another PayPlan account.',
+      email_mismatch:
+        'The Google account email does not match your PayPlan email address.',
+      google_failed: 'Google sign-in did not work. Try again.',
+      consent_required: 'Confirm you want to link Google sign-in first.',
+      password_required: 'Enter your current password.',
+      unknown: 'Could not update account. Try again.',
+    },
+  },
+
   welcome: {
     title: 'Plan your salary',
     titleAccent: 'in 2 minutes',
@@ -1949,12 +2015,54 @@ export const en = {
     },
     deleteScreen: {
       title: 'Delete your data?',
-      subtitle: 'This erases all PayPlan records stored on this phone.',
+      subtitle: 'Erase phone data or permanently delete your PayPlan account.',
       warning:
-        'Your encrypted local database, spends, plans, and keys on this phone will be permanently wiped. Cloud server deletion (M10) is separate once accounts launch.',
+        'Your encrypted local database, spends, plans, and keys on this phone will be permanently wiped. Your PayPlan cloud account (if any) is separate.',
+      localTitle: 'Erase local data on this phone',
       typeHint: 'Type DELETE to confirm',
       confirmBtn: 'Erase all phone data',
       cancelBtn: 'Cancel',
+      serverTitle: 'Delete PayPlan account',
+      serverSubtitle:
+        'Permanently delete your backend account and sign-in credentials.',
+      serverWarning:
+        'Your email, password, Google link, and active sessions are erased immediately. Backup artifacts are scheduled for deletion within 30 days (DPDP Act).',
+      proofMethodLabel: 'Confirm with',
+      proofPassword: 'Current password',
+      proofGoogle: 'Google sign-in',
+      googleProofHint:
+        'You will be asked to confirm with your linked Google account when submitting.',
+      confirmServerCheck:
+        'I understand this permanently deletes my PayPlan account',
+      wipeLocalCheck: 'Also erase all financial data stored on this phone',
+      serverConfirmBtn: 'Delete PayPlan account',
+      successTitle: 'Account deletion queued',
+      successBody:
+        'Your PayPlan account and active sessions have been deleted. Scheduled artifact cleanup completes within 30 days.',
+      ticketLabel: 'Request ID',
+      dueAtLabel: 'Completion due by',
+      localPreservedNotice:
+        'Your offline financial data on this phone was preserved.',
+      localWipedNotice:
+        'Your local financial data on this phone was also erased.',
+      doneBtn: 'Done',
+      errors: {
+        confirm_required: 'Confirm that you want to delete your account.',
+        password_required: 'Enter your current password.',
+        invalid_credentials: 'Current password is incorrect.',
+        google_failed: 'Google verification failed. Try again.',
+        account_blocked: 'This account is blocked.',
+        validation_error: 'Check your verification details and try again.',
+        rate_limited: (seconds?: number) =>
+          seconds && seconds > 0
+            ? `Too many attempts. Try again in ${seconds}s.`
+            : 'Too many attempts. Wait a moment and try again.',
+        network: 'No connection. Check your internet and try again.',
+        service_unavailable: 'Account deletion service is unavailable.',
+        unauthorized:
+          'Your session ended. Sign in again to delete your account.',
+        unknown: 'Could not delete account. Try again.',
+      },
     },
     supportScreen: {
       title: 'How can we help?',

@@ -1,11 +1,15 @@
+import { AuthClientError } from './types';
+import type { AuthClient } from './client';
+
 /**
  * Sign-in (FR-1). Login is only needed for cloud backup, restore and paid
- * plans; the app works fully without it. Google sign-in is real
- * (Credential Manager, google.ts); phone OTP waits for the backend (M10).
+ * plans; the app works fully without it. Google sign-in uses Android
+ * Credential Manager (google.ts) and account auth uses the backend HTTP
+ * client when a valid backend URL is configured.
  */
 
 export type AuthFailure =
-  /** This build has no sign-in backend yet. */
+  /** No sign-in backend is configured for this build. */
   | 'unavailable'
   | 'cancelled'
   /** The phone has no Google account to sign in with. */
@@ -39,7 +43,7 @@ export interface OtpRequest {
 
 export interface AuthGateway {
   signInWithGoogle(nonce?: string): Promise<AuthResult<Session>>;
-  /** `phone` is 10 digits without +91. */
+  /** Legacy OTP contract kept unavailable (phone OTP removed in B11.2). */
   requestOtp(phone: string): Promise<AuthResult<OtpRequest>>;
   verifyOtp(requestId: string, code: string): Promise<AuthResult<Session>>;
 }
@@ -49,7 +53,7 @@ export function isIndianMobile(phone: string): boolean {
   return /^[6-9]\d{9}$/.test(phone);
 }
 
-/** Release builds until the backend is wired: every call says "unavailable". */
+/** Fallback gateway when no backend URL is configured: every call says "unavailable". */
 export const unavailableGateway: AuthGateway = {
   signInWithGoogle: async () => ({ ok: false, reason: 'unavailable' }),
   requestOtp: async () => ({ ok: false, reason: 'unavailable' }),
@@ -57,9 +61,44 @@ export const unavailableGateway: AuthGateway = {
 };
 
 /**
- * Debug and preview (demo) builds only, so the screens can be reviewed end
- * to end: Google succeeds, any valid number gets a code, and the code
- * "123456" verifies. Never reaches a release build.
+ * Fallback AuthClient used when no valid backend URL is configured.
+ * Preserves offline-first planning (FR-1) without making network calls.
+ */
+export function createUnavailableAuthClient(): AuthClient {
+  const fail = async (): Promise<never> => {
+    throw new AuthClientError({
+      kind: 'api',
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Account backend is not configured.',
+    });
+  };
+  return {
+    register: fail,
+    verifyEmail: fail,
+    resendVerification: fail,
+    forgotPassword: fail,
+    resetPassword: fail,
+    login: fail,
+    googleNonce: fail,
+    googleLogin: fail,
+    refresh: fail,
+    logout: fail,
+    logoutAll: fail,
+    listSessions: fail,
+    revokeSession: fail,
+    getProfile: fail,
+    updateProfile: fail,
+    linkGoogleNonce: fail,
+    linkGoogle: fail,
+    deleteAccountNonce: fail,
+    deleteAccount: fail,
+    authenticatedRequest: fail,
+  };
+}
+
+/**
+ * @deprecated Legacy test fixture only; never wired into release or runtime auth.
  */
 export const devPreviewGateway: AuthGateway = {
   signInWithGoogle: async () => ({ ok: true, value: { method: 'google' } }),

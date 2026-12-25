@@ -1,5 +1,69 @@
 # PayPlan backend progress
 
+## 25 December 2026 · Phase 2 · B11.5 & B11.6
+
+### Summary
+Completed **B11.5 (Secure Account Deletion UI)** and **B11.6 (Release Auth Gate & Environment Config Readiness)** — completing **B11 (Android Authentication Integration)**:
+- **Server Account Deletion (`mobile/src/features/settings/hooks/useDeleteAccount.ts`, `mobile/src/features/settings/screens/DeleteAccountScreen.tsx`, `mobile/src/features/settings/screens/MyAccountScreen.tsx`, `mobile/src/app/AppRoot.tsx`, `mobile/src/i18n/en.ts`, `mobile/src/i18n/ml.ts`)**:
+  - Clearly separated **Delete PayPlan account** (`DELETE /v1/account`, shown when signed in) from **Erase local data on this phone** (offline SQLCipher wipe via `useLocalData`, always available under `FR-1`).
+  - Added explicit confirmation (`confirm: true`) plus re-authentication matching the account's linked methods: `current_password` for password/linked accounts or `POST /v1/account/delete/nonce` → Android Google Sign-In (`challenge.nonce`) → `{ confirm: true, google_id_token, challenge_id }` for Google-only/linked accounts.
+  - On `202 Accepted` (`DeletionResponse`), immediately clears `PayPlanAuthStorage` tokens, wipes local SQLCipher financial data only when the user explicitly toggles **Also erase all financial data stored on this phone** (default off, preserving `FR-1`), and displays the DPDP 30-day confirmation (`deletion_request_id` and `due_at`).
+  - Wired **Delete account** entry on `MyAccountScreen` (`MyAccountRoute`) and safe post-deletion navigation back to `Settings` (`DeleteAccountRoute`).
+  - Localized all prompts, confirmations, notices, and error mappings (`INVALID_CREDENTIALS`, `INVALID_GOOGLE_TOKEN`, `ACCOUNT_BLOCKED`, `VALIDATION_ERROR`, `RATE_LIMITED` + `Retry-After`, `SERVICE_UNAVAILABLE`, offline/unauthorized) in `en.ts` and `ml.ts` with zero secret/email logging.
+- **Release Auth Gate & HTTPS Config Readiness (`mobile/src/core/auth/config.ts`, `mobile/src/core/auth/gateway.ts`, `mobile/src/core/auth/index.ts`, `mobile/src/features/auth/hooks/useSignIn.ts`, `mobile/src/features/settings/hooks/useAccount.ts`)**:
+  - Replaced legacy `devPreviewGateway` / `PREVIEW_BUILD` gating in `mobile/src/core/auth/index.ts` with environment-driven wiring (`createEnvironmentAuthClient` & `createEnvironmentAuthGateway` reading `PAYPLAN_API_BASE_URL` via `getConfiguredApiBaseUrl`).
+  - When a valid URL is configured (strictly `https://` in release builds per `network_security_config.xml` `cleartextTrafficPermitted="false"`, or loopback/emulator HTTP only in `__DEV__`), auth hooks wire the real B11.1–B11.5 `createAuthClient` + `nativeAuthSessionStorage` + Android Credential Manager Google Sign-In.
+  - When no backend URL is configured (or cleartext HTTP is given in release), falls back cleanly to `unavailableGateway` / `createUnavailableAuthClient()` (`503 SERVICE_UNAVAILABLE`) so offline-first planning (`FR-1`) continues working cleanly.
+
+### Test evidence
+- **Unit tests**:
+  - `mobile/src/core/auth/variant.test.ts` & `mobile/src/core/auth/gateway.test.ts`: Verified release-vs-dev `PAYPLAN_API_BASE_URL` enforcement (cleartext HTTP rejected in release, loopback HTTP allowed only in `__DEV__`, unconfigured release fallback to `unavailableGateway` + `SERVICE_UNAVAILABLE`, valid HTTPS release wiring to Credential Manager + `createAuthClient`).
+  - `mobile/src/features/settings/useDeleteAccount.test.ts`: Verified `mapDeleteAccountError`, password & Google nonce deletion flows, missing-confirm/missing-password validation, `202` token wipe + conditional local DB wipe, and `401`/`403`/`422`/`429`/offline error preservation.
+- **RNTL UI tests (`mobile/src/features/settings/settings.test.tsx`)**: Verified `DeleteAccountScreen` password deletion, missing-confirmation/wrong-password rejection, local-data-preserved vs full-wipe toggle, Google-only deletion flow, `202` ticket/`due_at` rendering, and redaction of passwords, tokens, and emails from logs.
+- **Real HTTP integration tests (`mobile/src/features/settings/account.integration.test.tsx`)**: Verified `POST /v1/account/delete/nonce` + `DELETE /v1/account` end-to-end against a loopback Node `http.createServer` for both password and Google-only flows (`DeleteAccountRequest` JSON, `Bearer` header, `202` `DeletionResponse`, post-deletion token wipe).
+- **Full mobile verification (`cd mobile`)**:
+  - `npx prettier --check --end-of-line auto` on all B11.5–B11.6 files: passed.
+  - `npm run typecheck` (`tsc --noEmit`): passed.
+  - `npm run lint` (`eslint .`): passed (0 errors; 13 pre-existing warnings in Gradle `android/*/build/reports/.../report.js`).
+  - `npm test -- --ci`: **48/48 suites, 436/436 tests passed**.
+
+### Remaining risks
+- Backend production email delivery (`B09.5.3` live test) and production Google OAuth flags remain **HOLD** independently of mobile B11 completion.
+- Release APK builds must supply a valid `https://` `PAYPLAN_API_BASE_URL` at bundle/build time when backend auth is enabled; without it, the app intentionally runs in offline-only mode (`FR-1`).
+- Repo-wide `npm run format:check` on Windows still flags pre-existing CRLF/LF differences in untouched files (`--end-of-line auto` passes on all B11.5–B11.6 files).
+
+### Decision
+- **B11 (B11.1–B11.6) COMPLETE — GO for post-B11 release checks** (end-to-end QA on staging/release build once backend production flags and HTTPS base URL are enabled).
+
+## 25 December 2026 · Phase 2 · B11.4
+
+### Summary
+Completed **B11.4 — Account Profile, Logout & Manage Devices UI**:
+- **Settings Account entry (`mobile/src/features/settings/screens/SettingsScreen.tsx`, `mobile/src/app/routes.ts`, `mobile/src/app/AppRoot.tsx`)**: Added an **Account** section to Settings showing **Sign in / Create account** (`settings-sign-in`) when signed out/offline (`FR-1`) and **My account** (`settings-my-account`) when signed in (rechecked via `nativeAuthSessionStorage.loadSession()` on focus), routing to the dedicated `myAccount` screen without modifying `MINT_75_CATALOG`.
+- **My Account & Manage Devices (`mobile/src/features/settings/hooks/useAccount.ts`, `mobile/src/features/settings/screens/MyAccountScreen.tsx`, `mobile/src/i18n/en.ts`, `mobile/src/i18n/ml.ts`)**:
+  - Fetches and renders `email`, `email_verified` status badge, linked `auth_methods` (`password`, `google_linked`), and `preferred_locale` selector (`en`, `ml`, `hi`) synced via `PATCH /v1/account/profile`.
+  - Wires explicit **Link Google Account** (reusing B11.3's `POST /v1/account/link-google/nonce` → `POST /v1/account/link-google` with `consent: true` and `current_password`) when `password && !google_linked`.
+  - Lists active sessions from `GET /v1/auth/sessions` (`platform`, `app_version`, `auth_method`, dates, `Current device` badge) and supports confirmed session revocation (`DELETE /v1/auth/sessions/{sessionId}`), clearing local auth tokens and transitioning to signed-out when the current session is revoked.
+  - Implements **Log out** (`POST /v1/auth/logout`) and confirmed **Log out of all devices** (`POST /v1/auth/logout-all`), always clearing `PayPlanAuthStorage` tokens even on offline/server failure while preserving local SQLCipher financial data.
+  - Keeps all user-facing strings localized in `en` and `ml` and never logs tokens, passwords, or emails.
+
+### Test evidence
+- **Unit tests (`mobile/src/features/settings/useAccount.test.ts`)**: Verified `mapAccountError` and `useAccount` hook transitions (profile/sessions load, signed-out load, `401`/`403` terminal session clear, `PATCH` locale update, Google linking validation/success, remote/current session revocation, `404 SESSION_NOT_FOUND`, and offline `logout`/`logoutAll` token clearing).
+- **RNTL UI tests (`mobile/src/features/settings/settings.test.tsx`)**: Verified signed-out vs signed-in `SettingsScreen` entry points and `MyAccountScreen` profile rendering, language update, Google linking, session revocation confirmation, `logoutAll` confirmation, and sensitive-data redaction.
+- **Real HTTP integration tests (`mobile/src/features/settings/account.integration.test.tsx`)**: Verified `MyAccountScreen` + `createAuthClient` against a loopback Node `http.createServer` across `GET/PATCH /v1/account/profile`, `POST /v1/account/link-google/nonce`, `POST /v1/account/link-google`, `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{sessionId}`, `POST /v1/auth/logout`, and `POST /v1/auth/logout-all`.
+- **Full mobile verification (`cd mobile`)**:
+  - `npx prettier --check --end-of-line auto` on all B11.4 files: passed.
+  - `npm run typecheck` (`tsc --noEmit`): passed.
+  - `npm run lint` (`eslint .`): passed (0 errors; 13 pre-existing warnings in Gradle `android/*/build/reports/.../report.js`).
+  - `npm test -- --ci`: **47/47 suites, 427/427 tests passed**.
+
+### Remaining risks
+- Release builds still keep the `unavailableGateway` guard until B11.6 (`AuthGateway` release wiring) is completed.
+- `mobile/src/i18n/hi.ts` does not exist in this repository (`en.ts` and `ml.ts` are the active i18n bundles); Hindi account strings will need to be added if a `hi` bundle is introduced later.
+
+### Decision
+- **GO for B11.5** (Secure Account Deletion UI & final release auth wiring).
+
 ## 25 December 2026 · Phase 2 · B11.3
 
 - **GO for B11.4 development.** Mobile TypeScript checks, ESLint (0 errors), Prettier (on B11.3 files), and all 45 Jest suites (414 tests, 0 failures) passed in `--ci` mode.

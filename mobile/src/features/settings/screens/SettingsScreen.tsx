@@ -57,6 +57,12 @@ export interface SettingsScreenProps {
   /** Opens DEV-only 75-screen Mint reviewer. */
   onDebugScreens?: () => void;
   onErased?: () => void;
+  /** Whether a backend auth session is currently stored. */
+  signedIn?: boolean;
+  /** Opens Sign in / Create account when signed out (FR-1). */
+  onSignIn?: () => void;
+  /** Opens My account when signed in (B11.4). */
+  onMyAccount?: () => void;
 }
 
 /** Settings: language (FR-4), font, plan inputs, app lock (FR-3), alerts (FR-44) and bank SMS tracking (FR-27). */
@@ -79,6 +85,9 @@ export function SettingsScreen({
   onSupport,
   onDebugScreens,
   onErased,
+  signedIn = false,
+  onSignIn,
+  onMyAccount,
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
@@ -106,6 +115,21 @@ export function SettingsScreen({
 
   return (
     <Screen testID="settings" title={s.settings.title} onBack={onBack}>
+      {signedIn && onMyAccount ? (
+        <NavRow
+          testID="settings-my-account"
+          title={s.account.myAccountTitle}
+          body={s.account.myAccountBody}
+          onPress={onMyAccount}
+        />
+      ) : onSignIn ? (
+        <NavRow
+          testID="settings-sign-in"
+          title={s.account.signInTitle}
+          body={s.account.signInBody}
+          onPress={onSignIn}
+        />
+      ) : null}
       <AppText variant="titleMedium" accessibilityRole="header">
         {s.settings.language}
       </AppText>

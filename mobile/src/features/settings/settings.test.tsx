@@ -4,8 +4,18 @@ import { store } from '../../core/store';
 import { phoneSharer } from '../../core/share';
 import type { LockTransport } from '../../core/lock';
 import type { Font, Language } from '../../core/store';
+import type {
+  AuthClient,
+  AuthSessionStorage,
+  GoogleTokenProvider,
+  SessionSummary,
+  StoredSession,
+  UserProfile,
+} from '../../core/auth';
 import { I18nProvider } from '../../i18n';
 import { useSettings, type SettingsDeps } from './hooks/useSettings';
+import { DeleteAccountScreen } from './screens/DeleteAccountScreen';
+import { MyAccountScreen } from './screens/MyAccountScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
 jest.mock(
@@ -32,6 +42,23 @@ jest.mock('../../core/specs/NativePayPlanStore', () => ({
       }),
     ),
     onChanged: jest.fn(),
+  },
+}));
+jest.mock('../../core/specs/NativePayPlanAuthStorage', () => ({
+  __esModule: true,
+  default: {
+    getOrCreateInstallationId: jest.fn(
+      async () => '11111111-2222-4333-8444-abcdef123456',
+    ),
+    saveSession: jest.fn(async () => {}),
+    loadSession: jest.fn(async () => null),
+    clearSession: jest.fn(async () => {}),
+  },
+}));
+jest.mock('../../core/specs/NativePayPlanGoogleSignIn', () => ({
+  __esModule: true,
+  default: {
+    signIn: jest.fn(async () => ({ status: 'cancelled' })),
   },
 }));
 
@@ -336,3 +363,469 @@ async function dataSettings(onErased: () => void) {
   };
   return { tree, tap };
 }
+
+test('SettingsScreen shows Sign in CTA when signed out and My account when signed in', async () => {
+  const onSignIn = jest.fn();
+  const onMyAccount = jest.fn();
+  let signedOutTree!: ReactTestRenderer.ReactTestRenderer;
+  await rtlAct(async () => {
+    signedOutTree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <SettingsScreen
+          onErased={jest.fn()}
+          onLanguage={jest.fn()}
+          onBack={jest.fn()}
+          signedIn={false}
+          onSignIn={onSignIn}
+          onMyAccount={onMyAccount}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(signedOutTree);
+  });
+  await rtlAct(async () => {
+    signedOutTree.root
+      .findByProps({ testID: 'settings-sign-in' })
+      .props.onPress();
+  });
+  expect(onSignIn).toHaveBeenCalledTimes(1);
+
+  let signedInTree!: ReactTestRenderer.ReactTestRenderer;
+  await rtlAct(async () => {
+    signedInTree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <SettingsScreen
+          onErased={jest.fn()}
+          onLanguage={jest.fn()}
+          onBack={jest.fn()}
+          signedIn={true}
+          onSignIn={onSignIn}
+          onMyAccount={onMyAccount}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(signedInTree);
+  });
+  await rtlAct(async () => {
+    signedInTree.root
+      .findByProps({ testID: 'settings-my-account' })
+      .props.onPress();
+  });
+  expect(onMyAccount).toHaveBeenCalledTimes(1);
+});
+
+test('MyAccountScreen renders profile, updates language, links Google, revokes session & logs out', async () => {
+  const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  let stored: StoredSession | null = {
+    accessToken: 'secret-access-token',
+    refreshToken: 'secret-refresh-token',
+    sessionId: 'sess-current',
+    expiresAt: '2026-12-30T00:00:00Z',
+    authMethod: 'password',
+  };
+  const storage: AuthSessionStorage = {
+    async getOrCreateInstallationId() {
+      return '11111111-2222-4333-8444-abcdef123456';
+    },
+    async saveSession(s) {
+      stored = { ...s };
+    },
+    async loadSession() {
+      return stored ? { ...stored } : null;
+    },
+    async clearSession() {
+      stored = null;
+    },
+  };
+  let profile: UserProfile = {
+    id: 'usr-1',
+    email: 'user@example.com',
+    email_verified: true,
+    preferred_locale: 'en',
+    auth_methods: { password: true, google_linked: false },
+    created_at: '2026-12-01T00:00:00Z',
+  };
+  const sessions: SessionSummary[] = [
+    {
+      id: 'sess-current',
+      device_id: 'dev-current',
+      platform: 'android',
+      app_version: '1.0.0',
+      auth_method: 'password',
+      created_at: '2026-12-20T00:00:00Z',
+      last_refreshed_at: '2026-12-25T00:00:00Z',
+      expires_at: '2027-01-20T00:00:00Z',
+      is_current: true,
+    },
+    {
+      id: 'sess-other',
+      device_id: 'dev-other',
+      platform: 'android',
+      app_version: '1.0.0',
+      auth_method: 'google',
+      created_at: '2026-12-19T00:00:00Z',
+      last_refreshed_at: '2026-12-24T00:00:00Z',
+      expires_at: '2027-01-19T00:00:00Z',
+      is_current: false,
+    },
+  ];
+  const client: AuthClient = {
+    register: jest.fn(),
+    login: jest.fn(),
+    verifyEmail: jest.fn(),
+    resendVerification: jest.fn(),
+    forgotPassword: jest.fn(),
+    resetPassword: jest.fn(),
+    googleNonce: jest.fn(),
+    googleLogin: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(async () => {
+      stored = null;
+    }),
+    logoutAll: jest.fn(async () => {
+      stored = null;
+    }),
+    listSessions: jest.fn(async () => ({ sessions })),
+    revokeSession: jest.fn(async () => {}),
+    getProfile: jest.fn(async () => profile),
+    updateProfile: jest.fn(async req => {
+      profile = { ...profile, preferred_locale: req.preferred_locale };
+      return profile;
+    }),
+    linkGoogleNonce: jest.fn(async () => ({
+      challenge_id: 'ch-1',
+      nonce: 'nonce-1',
+      expires_in: 300,
+    })),
+    linkGoogle: jest.fn(async () => {
+      profile = {
+        ...profile,
+        auth_methods: { password: true, google_linked: true },
+      };
+      return profile;
+    }),
+    deleteAccountNonce: jest.fn(),
+    deleteAccount: jest.fn(),
+    authenticatedRequest: jest.fn(),
+  };
+  const googleProvider: GoogleTokenProvider = jest.fn(async () => ({
+    ok: true as const,
+    value: {
+      method: 'google' as const,
+      email: 'user@example.com',
+      idToken: 'secret-google-id-token',
+    },
+  }));
+  const onSignedOut = jest.fn();
+
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await rtlAct(async () => {
+    tree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <MyAccountScreen
+          onBack={jest.fn()}
+          onSignedOut={onSignedOut}
+          accountOptions={{ client, storage, googleProvider }}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(tree);
+  });
+
+  expect(
+    tree.root.findByProps({ testID: 'account-email' }).props.children,
+  ).toBe('user@example.com');
+  expect(
+    tree.root.findByProps({ testID: 'account-verified-badge' }),
+  ).toBeTruthy();
+  expect(
+    tree.root.findByProps({ testID: 'session-current-badge-sess-current' }),
+  ).toBeTruthy();
+
+  // Update preferred language
+  await rtlAct(async () => {
+    await tree.root
+      .findByProps({ testID: 'account-locale-ml' })
+      .props.onPress();
+  });
+  expect(client.updateProfile).toHaveBeenCalledWith({ preferred_locale: 'ml' });
+
+  // Link Google account
+  await rtlAct(async () => {
+    tree.root.findByProps({ testID: 'link-google-consent' }).props.onPress();
+    tree.root
+      .findByProps({ testID: 'link-google-password' })
+      .props.onChangeText('MySecretPass1!');
+  });
+  await rtlAct(async () => {
+    await tree.root
+      .findByProps({ testID: 'link-google-submit' })
+      .props.onPress();
+  });
+  expect(client.linkGoogle).toHaveBeenCalled();
+  expect(
+    tree.root.findAllByProps({ testID: 'link-google-submit' }),
+  ).toHaveLength(0);
+
+  // Revoke other session via confirmation dialog
+  await rtlAct(async () => {
+    tree.root
+      .findByProps({ testID: 'session-revoke-sess-other' })
+      .props.onPress();
+  });
+  await rtlAct(async () => {
+    await tree.root.findByProps({ testID: 'dialog-confirm' }).props.onPress();
+  });
+  expect(client.revokeSession).toHaveBeenCalledWith('sess-other');
+
+  // Logout all via confirmation dialog
+  await rtlAct(async () => {
+    tree.root.findByProps({ testID: 'account-logout-all' }).props.onPress();
+  });
+  await rtlAct(async () => {
+    await tree.root.findByProps({ testID: 'dialog-confirm' }).props.onPress();
+  });
+  expect(client.logoutAll).toHaveBeenCalledTimes(1);
+  expect(stored).toBeNull();
+  expect(onSignedOut).toHaveBeenCalledTimes(1);
+
+  const logged = [
+    ...logSpy.mock.calls.flat(),
+    ...warnSpy.mock.calls.flat(),
+  ].join(' ');
+  expect(logged).not.toContain('secret-access-token');
+  expect(logged).not.toContain('secret-refresh-token');
+  expect(logged).not.toContain('MySecretPass1!');
+  expect(logged).not.toContain('secret-google-id-token');
+  logSpy.mockRestore();
+  warnSpy.mockRestore();
+});
+
+test('DeleteAccountScreen handles password deletion, validation errors, Google deletion & local wipe toggle without logging secrets', async () => {
+  const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const deleteAll = jest.spyOn(store, 'deleteAllData').mockResolvedValue(true);
+
+  let stored: StoredSession | null = {
+    accessToken: 'secret-del-access',
+    refreshToken: 'secret-del-refresh',
+    sessionId: 'sess-del-ui',
+    expiresAt: '2026-12-30T00:00:00Z',
+    authMethod: 'password',
+  };
+  const storage: AuthSessionStorage = {
+    async getOrCreateInstallationId() {
+      return '11111111-2222-4333-8444-abcdef123456';
+    },
+    async saveSession(s) {
+      stored = { ...s };
+    },
+    async loadSession() {
+      return stored ? { ...stored } : null;
+    },
+    async clearSession() {
+      stored = null;
+    },
+  };
+
+  const client: AuthClient = {
+    register: jest.fn(),
+    login: jest.fn(),
+    verifyEmail: jest.fn(),
+    resendVerification: jest.fn(),
+    forgotPassword: jest.fn(),
+    resetPassword: jest.fn(),
+    googleNonce: jest.fn(),
+    googleLogin: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(),
+    logoutAll: jest.fn(),
+    listSessions: jest.fn(),
+    revokeSession: jest.fn(),
+    getProfile: jest.fn(async () => ({
+      id: 'usr-1',
+      email: 'delete-me@example.com',
+      email_verified: true,
+      preferred_locale: 'en' as const,
+      auth_methods: { password: true, google_linked: false },
+      created_at: '2026-12-01T00:00:00Z',
+    })),
+    updateProfile: jest.fn(),
+    linkGoogleNonce: jest.fn(),
+    linkGoogle: jest.fn(),
+    deleteAccountNonce: jest.fn(async () => ({
+      challenge_id: 'ch-del-ui',
+      nonce: 'nonce-del-ui',
+      expires_in: 300,
+    })),
+    deleteAccount: jest.fn(async req => {
+      if (req.current_password === 'WrongPassword1!') {
+        const { AuthClientError } = require('../../core/auth');
+        throw new AuthClientError({
+          kind: 'api',
+          status: 401,
+          code: 'INVALID_CREDENTIALS',
+          message: 'wrong password',
+        });
+      }
+      stored = null;
+      return {
+        deletion_request_id: 'del-ticket-99',
+        status: 'queued' as const,
+        due_at: '2027-01-24T00:00:00Z',
+      };
+    }),
+    authenticatedRequest: jest.fn(),
+  };
+
+  const onErased = jest.fn();
+  const onDone = jest.fn();
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await rtlAct(async () => {
+    tree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <DeleteAccountScreen
+          onErased={onErased}
+          onBack={jest.fn()}
+          onDone={onDone}
+          deleteAccountOptions={{ client, storage }}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(tree);
+  });
+
+  // Missing confirmation check surfaces validation error
+  await rtlAct(async () => {
+    await tree.root
+      .findByProps({ testID: 'server-delete-submit' })
+      .props.onPress();
+  });
+  expect(
+    tree.root.findByProps({ testID: 'server-delete-error' }).props.children,
+  ).toContain('Confirm');
+
+  // Check confirm + wrong password
+  await rtlAct(async () => {
+    tree.root
+      .findByProps({ testID: 'server-delete-confirm-check' })
+      .props.onPress();
+    tree.root
+      .findByProps({ testID: 'server-delete-password' })
+      .props.onChangeText('WrongPassword1!');
+  });
+  await rtlAct(async () => {
+    await tree.root
+      .findByProps({ testID: 'server-delete-submit' })
+      .props.onPress();
+  });
+  expect(
+    tree.root.findByProps({ testID: 'server-delete-error' }).props.children,
+  ).toContain('incorrect');
+
+  // Correct password, local wipe left OFF -> preserves local financial DB
+  await rtlAct(async () => {
+    tree.root
+      .findByProps({ testID: 'server-delete-password' })
+      .props.onChangeText('CorrectPass99!');
+  });
+  await rtlAct(async () => {
+    await tree.root
+      .findByProps({ testID: 'server-delete-submit' })
+      .props.onPress();
+  });
+  expect(stored).toBeNull();
+  expect(deleteAll).not.toHaveBeenCalled();
+  expect(
+    tree.root.findByProps({ testID: 'server-delete-ticket-id' }).props.children,
+  ).toBe('del-ticket-99');
+  expect(
+    tree.root.findByProps({ testID: 'server-delete-due-at' }).props.children,
+  ).toBe('2027-01-24T00:00:00Z');
+  expect(
+    tree.root.findByProps({ testID: 'server-delete-local-status' }).props
+      .children,
+  ).toContain('preserved');
+  await rtlAct(async () => {
+    tree.root.findByProps({ testID: 'server-delete-done' }).props.onPress();
+  });
+  expect(onDone).toHaveBeenCalledTimes(1);
+
+  // Google-only deletion with wipeLocal toggled ON
+  stored = {
+    accessToken: 'secret-del-google-access',
+    refreshToken: 'secret-del-google-refresh',
+    sessionId: 'sess-del-g',
+    expiresAt: '2026-12-30T00:00:00Z',
+    authMethod: 'google',
+  };
+  (client.getProfile as jest.Mock).mockResolvedValueOnce({
+    id: 'usr-2',
+    email: 'google-del@example.com',
+    email_verified: true,
+    preferred_locale: 'en',
+    auth_methods: { password: false, google_linked: true },
+    created_at: '2026-12-01T00:00:00Z',
+  });
+  const googleProvider: GoogleTokenProvider = jest.fn(async () => ({
+    ok: true as const,
+    value: {
+      method: 'google' as const,
+      email: 'google-del@example.com',
+      idToken: 'secret-google-del-token',
+    },
+  }));
+
+  let googleTree!: ReactTestRenderer.ReactTestRenderer;
+  await rtlAct(async () => {
+    googleTree = ReactTestRenderer.create(
+      <I18nProvider language="en">
+        <DeleteAccountScreen
+          onErased={onErased}
+          onBack={jest.fn()}
+          deleteAccountOptions={{ client, storage, googleProvider }}
+        />
+      </I18nProvider>,
+    );
+    mounted.push(googleTree);
+  });
+
+  await rtlAct(async () => {
+    googleTree.root
+      .findByProps({ testID: 'server-delete-confirm-check' })
+      .props.onPress();
+    googleTree.root
+      .findByProps({ testID: 'server-delete-wipe-local-check' })
+      .props.onPress();
+  });
+  await rtlAct(async () => {
+    await googleTree.root
+      .findByProps({ testID: 'server-delete-submit' })
+      .props.onPress();
+  });
+  expect(client.deleteAccount).toHaveBeenLastCalledWith({
+    confirm: true,
+    google_id_token: 'secret-google-del-token',
+    challenge_id: 'ch-del-ui',
+  });
+  expect(deleteAll).toHaveBeenCalledTimes(1);
+  expect(onErased).toHaveBeenCalledTimes(1);
+  expect(
+    googleTree.root.findByProps({ testID: 'server-delete-local-status' }).props
+      .children,
+  ).toContain('erased');
+
+  const logged = [
+    ...logSpy.mock.calls.flat(),
+    ...warnSpy.mock.calls.flat(),
+  ].join(' ');
+  expect(logged).not.toContain('WrongPassword1!');
+  expect(logged).not.toContain('CorrectPass99!');
+  expect(logged).not.toContain('secret-google-del-token');
+  expect(logged).not.toContain('delete-me@example.com');
+  expect(logged).not.toContain('google-del@example.com');
+  deleteAll.mockRestore();
+  logSpy.mockRestore();
+  warnSpy.mockRestore();
+});

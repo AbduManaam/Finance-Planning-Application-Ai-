@@ -28,6 +28,7 @@ export type Route =
   | { name: 'payer' }
   | { name: 'permissions' }
   | { name: 'settings' }
+  | { name: 'myAccount' }
   | { name: 'setupAge' }
   | { name: 'setupOccupation' }
   | { name: 'setupIncome' }

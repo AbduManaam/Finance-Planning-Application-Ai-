@@ -79,6 +79,8 @@ import { SubscriptionsScreen } from '../features/insights/screens/SubscriptionsS
 import { DeleteAccountScreen } from '../features/settings/screens/DeleteAccountScreen';
 import { FloorScreen } from '../features/settings/screens/FloorScreen';
 import { PrivacyDataScreen } from '../features/settings/screens/PrivacyDataScreen';
+import { nativeAuthSessionStorage } from '../core/auth';
+import { MyAccountScreen } from '../features/settings/screens/MyAccountScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { WidgetPreviewScreen } from '../features/settings/screens/WidgetPreviewScreen';
 import { useAlertSettings } from '../features/alerts/hooks/useAlertSettings';
@@ -300,6 +302,10 @@ function AppRoot(): React.JSX.Element {
                           <Root.Screen
                             name="settings"
                             component={SettingsRoute}
+                          />
+                          <Root.Screen
+                            name="myAccount"
+                            component={MyAccountRoute}
                           />
                           <Root.Screen name="floor" component={FloorRoute} />
                           <Root.Screen
@@ -553,12 +559,36 @@ function SettingsRoute({
 }: RootProps<'settings'>): React.JSX.Element {
   const setLanguage = React.useContext(LanguageSetter);
   const setFont = React.useContext(FontSetter);
+  const [signedIn, setSignedIn] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      nativeAuthSessionStorage
+        .loadSession()
+        .then(sess => {
+          if (active) {
+            setSignedIn(sess !== null);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setSignedIn(false);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
   return (
     <SettingsScreen
       onErased={React.useContext(AppData).reload}
       onLanguage={setLanguage}
       onFont={setFont}
       onBack={navigation.goBack}
+      signedIn={signedIn}
+      onSignIn={() => navigation.push('signIn')}
+      onMyAccount={() => navigation.push('myAccount')}
       onIncomes={() => navigation.push('setupIncome')}
       onFixedCosts={() => navigation.push('setupFixed')}
       onGoals={() => navigation.push('setupGoal')}
@@ -575,6 +605,18 @@ function SettingsRoute({
       onDebugScreens={
         __DEV__ ? () => navigation.push('debugScreens') : undefined
       }
+    />
+  );
+}
+
+function MyAccountRoute({
+  navigation,
+}: RootProps<'myAccount'>): React.JSX.Element {
+  return (
+    <MyAccountScreen
+      onBack={navigation.goBack}
+      onSignedOut={navigation.goBack}
+      onDeleteAccount={() => navigation.push('deleteAccount')}
     />
   );
 }
@@ -666,6 +708,7 @@ function DeleteAccountRoute({
     <DeleteAccountScreen
       onErased={React.useContext(AppData).reload}
       onBack={navigation.goBack}
+      onDone={() => navigation.navigate('settings')}
       onNotifications={() => navigation.navigate('alerts')}
       onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
     />

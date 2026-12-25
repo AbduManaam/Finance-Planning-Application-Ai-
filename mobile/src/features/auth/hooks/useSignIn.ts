@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AuthClientError,
-  createAuthClient,
+  createEnvironmentAuthClient,
   nativeAuthSessionStorage,
   requestGoogleIdToken,
   type AuthClient,
@@ -176,7 +176,7 @@ export function useSignIn(
 ) {
   const clientRef = useRef<AuthClient | null>(options.client ?? null);
   if (!clientRef.current) {
-    clientRef.current = createAuthClient();
+    clientRef.current = createEnvironmentAuthClient();
   }
   const client = options.client ?? clientRef.current;
   const storage = options.storage ?? nativeAuthSessionStorage;
