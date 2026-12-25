@@ -39,8 +39,16 @@ class PayPlanGoogleSignInModule(
 
     override fun signIn(
         serverClientId: String,
+        nonce: String,
         promise: Promise,
     ) {
+        val option =
+            try {
+                buildGoogleSignInOption(serverClientId, nonce)
+            } catch (_: IllegalArgumentException) {
+                promise.resolve(result(STATUS_ERROR, errorType = "invalid_nonce"))
+                return
+            }
         val activity = context.currentActivity
         if (activity == null || busy) {
             promise.resolve(result(STATUS_BUSY))
@@ -50,7 +58,7 @@ class PayPlanGoogleSignInModule(
         val request =
             GetCredentialRequest
                 .Builder()
-                .addCredentialOption(GetSignInWithGoogleOption.Builder(serverClientId).build())
+                .addCredentialOption(option)
                 .build()
         scope.launch {
             val answer =
@@ -101,11 +109,33 @@ class PayPlanGoogleSignInModule(
         super.invalidate()
     }
 
-    private companion object {
+    internal companion object {
         const val STATUS_OK = "ok"
         const val STATUS_CANCELLED = "cancelled"
         const val STATUS_NO_ACCOUNT = "no_account"
         const val STATUS_BUSY = "busy"
         const val STATUS_ERROR = "error"
+
+        internal fun validateSignInInputs(
+            serverClientId: String,
+            nonce: String,
+        ): Pair<String, String> {
+            val clientId = serverClientId.trim()
+            val cleanNonce = nonce.trim()
+            require(clientId.isNotBlank()) { "serverClientId must not be blank" }
+            require(cleanNonce.isNotBlank()) { "nonce must not be blank" }
+            return clientId to cleanNonce
+        }
+
+        internal fun buildGoogleSignInOption(
+            serverClientId: String,
+            nonce: String,
+        ): GetSignInWithGoogleOption {
+            val (clientId, cleanNonce) = validateSignInInputs(serverClientId, nonce)
+            return GetSignInWithGoogleOption
+                .Builder(clientId)
+                .setNonce(cleanNonce)
+                .build()
+        }
     }
 }

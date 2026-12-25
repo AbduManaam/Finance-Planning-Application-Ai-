@@ -21,7 +21,7 @@ export interface GoogleSignInResult {
  */
 export interface Spec extends TurboModule {
   isPreview(): boolean;
-  signIn(serverClientId: string): Promise<GoogleSignInResult>;
+  signIn(serverClientId: string, nonce: string): Promise<GoogleSignInResult>;
 }
 
 // The picker is unavailable on hosts without this module.

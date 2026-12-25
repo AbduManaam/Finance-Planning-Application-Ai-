@@ -9,4 +9,6 @@ stopwords = [
   "strong-prod-db-secret-987",
   "unreachable-secret-999",
   "mig-unreachable-secret-999",
+  "abc123def456",
+  "verify-tok-123",
 ]

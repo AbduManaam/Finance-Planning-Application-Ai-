@@ -3,7 +3,6 @@ import type {
   PartialState,
   NavigationState,
 } from '@react-navigation/native';
-import type { OtpRequest } from '../features/auth/hooks/useSignIn';
 import type { ChosenPlan } from '../features/plan/components/ChooseRule';
 import type { PlanChoice } from '../features/plan/hooks/useChangePlan';
 import type { DatedGoalCheck } from '../features/plan/hooks/useGoalCheck';
@@ -19,7 +18,6 @@ import type { TimingChoice } from '../features/plan/screens/ChangeTimingScreen';
 export type Route =
   | { name: 'welcome' }
   | { name: 'signIn' }
-  | { name: 'otp'; phone: string; request: OtpRequest }
   | { name: 'language' }
   | { name: 'font' }
   | { name: 'age' }
@@ -30,6 +28,7 @@ export type Route =
   | { name: 'payer' }
   | { name: 'permissions' }
   | { name: 'settings' }
+  | { name: 'myAccount' }
   | { name: 'setupAge' }
   | { name: 'setupOccupation' }
   | { name: 'setupIncome' }

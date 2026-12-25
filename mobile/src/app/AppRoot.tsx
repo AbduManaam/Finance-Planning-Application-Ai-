@@ -20,7 +20,6 @@ import { Linking, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { engine, EngineContractMismatch } from '../core/engine';
 import { onStoreChanged, store, StoreError } from '../core/store';
-import { OtpScreen } from '../features/auth/screens/OtpScreen';
 import { Alert } from 'react-native';
 import { SignInScreen } from '../features/auth/screens/SignInScreen';
 import { useAppLock } from '../features/lock';
@@ -80,6 +79,8 @@ import { SubscriptionsScreen } from '../features/insights/screens/SubscriptionsS
 import { DeleteAccountScreen } from '../features/settings/screens/DeleteAccountScreen';
 import { FloorScreen } from '../features/settings/screens/FloorScreen';
 import { PrivacyDataScreen } from '../features/settings/screens/PrivacyDataScreen';
+import { nativeAuthSessionStorage } from '../core/auth';
+import { MyAccountScreen } from '../features/settings/screens/MyAccountScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { WidgetPreviewScreen } from '../features/settings/screens/WidgetPreviewScreen';
 import { useAlertSettings } from '../features/alerts/hooks/useAlertSettings';
@@ -134,9 +135,6 @@ import { replanAlerts, useAlertsSync } from './alertsSync';
 
 /** Our own SMS notifications open this (SmsNotifier.REVIEW_URL). */
 const SMS_REVIEW_URL = 'payplan://sms';
-
-/** Pause on the OTP "Verified" tick before moving on. */
-const VERIFIED_PAUSE_MS = 600;
 
 const Root = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -282,7 +280,6 @@ function AppRoot(): React.JSX.Element {
                             component={WelcomeRoute}
                           />
                           <Root.Screen name="signIn" component={SignInRoute} />
-                          <Root.Screen name="otp" component={OtpRoute} />
                           <Root.Screen
                             name="language"
                             component={LanguageRoute}
@@ -305,6 +302,10 @@ function AppRoot(): React.JSX.Element {
                           <Root.Screen
                             name="settings"
                             component={SettingsRoute}
+                          />
+                          <Root.Screen
+                            name="myAccount"
+                            component={MyAccountRoute}
                           />
                           <Root.Screen name="floor" component={FloorRoute} />
                           <Root.Screen
@@ -489,28 +490,7 @@ function PermissionsRoute({
 
 function SignInRoute({ navigation }: RootProps<'signIn'>): React.JSX.Element {
   const toLanguage = () => resetTo(navigation, 'language');
-  return (
-    <SignInScreen
-      onSignedIn={toLanguage}
-      onSkip={toLanguage}
-      onCodeSent={(phone, request) =>
-        navigation.push('otp', { phone, request })
-      }
-    />
-  );
-}
-
-function OtpRoute({ navigation, route }: RootProps<'otp'>): React.JSX.Element {
-  return (
-    <OtpScreen
-      phone={route.params.phone}
-      request={route.params.request}
-      onVerified={() =>
-        setTimeout(() => resetTo(navigation, 'language'), VERIFIED_PAUSE_MS)
-      }
-      onChangeNumber={navigation.goBack}
-    />
-  );
+  return <SignInScreen onSignedIn={toLanguage} onSkip={toLanguage} />;
 }
 
 function LanguageRoute({
@@ -579,12 +559,36 @@ function SettingsRoute({
 }: RootProps<'settings'>): React.JSX.Element {
   const setLanguage = React.useContext(LanguageSetter);
   const setFont = React.useContext(FontSetter);
+  const [signedIn, setSignedIn] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      nativeAuthSessionStorage
+        .loadSession()
+        .then(sess => {
+          if (active) {
+            setSignedIn(sess !== null);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setSignedIn(false);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
   return (
     <SettingsScreen
       onErased={React.useContext(AppData).reload}
       onLanguage={setLanguage}
       onFont={setFont}
       onBack={navigation.goBack}
+      signedIn={signedIn}
+      onSignIn={() => navigation.push('signIn')}
+      onMyAccount={() => navigation.push('myAccount')}
       onIncomes={() => navigation.push('setupIncome')}
       onFixedCosts={() => navigation.push('setupFixed')}
       onGoals={() => navigation.push('setupGoal')}
@@ -601,6 +605,18 @@ function SettingsRoute({
       onDebugScreens={
         __DEV__ ? () => navigation.push('debugScreens') : undefined
       }
+    />
+  );
+}
+
+function MyAccountRoute({
+  navigation,
+}: RootProps<'myAccount'>): React.JSX.Element {
+  return (
+    <MyAccountScreen
+      onBack={navigation.goBack}
+      onSignedOut={navigation.goBack}
+      onDeleteAccount={() => navigation.push('deleteAccount')}
     />
   );
 }
@@ -692,6 +708,7 @@ function DeleteAccountRoute({
     <DeleteAccountScreen
       onErased={React.useContext(AppData).reload}
       onBack={navigation.goBack}
+      onDone={() => navigation.navigate('settings')}
       onNotifications={() => navigation.navigate('alerts')}
       onMore={() => navigation.navigate('plan', { screen: 'moreTools' })}
     />
@@ -768,11 +785,8 @@ function DebugScreensRoute({
       case 'support':
         navigation.navigate(id);
         return;
-      case 'otp':
-        navigation.navigate('otp', {
-          phone: '9876543210',
-          request: { kind: 'verify' } as never,
-        });
+      case 'verifyEmail':
+        navigation.navigate('signIn');
         return;
       case 'incomesList':
       case 'incomeEdit':
