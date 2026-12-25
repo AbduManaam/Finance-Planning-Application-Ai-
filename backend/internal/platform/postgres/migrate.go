@@ -126,20 +126,20 @@ func LoadMigrations(fsys fs.FS) ([]Migration, error) {
 		if readErr != nil {
 			return nil, fmt.Errorf("postgres: read migration %s: %w", filename, readErr)
 		}
-		normalized := strings.ReplaceAll(string(rawBytes), "\r\n", "\n")
-		if strings.TrimSpace(normalized) == "" {
+		normalised := strings.ReplaceAll(string(rawBytes), "\r\n", "\n")
+		if strings.TrimSpace(normalised) == "" {
 			return nil, fmt.Errorf("postgres: migration %s is empty", filename)
 		}
 
-		sum := sha256.Sum256([]byte(normalized))
-		firstLine, _, _ := strings.Cut(normalized, "\n")
+		sum := sha256.Sum256([]byte(normalised))
+		firstLine, _, _ := strings.Cut(normalised, "\n")
 		noTx := strings.TrimSpace(firstLine) == noTxDirective
 
 		list = append(list, Migration{
 			Version:       version,
 			Name:          name,
 			Checksum:      hex.EncodeToString(sum[:]),
-			SQL:           normalized,
+			SQL:           normalised,
 			NoTransaction: noTx,
 		})
 	}

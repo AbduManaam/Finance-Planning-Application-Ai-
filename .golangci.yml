@@ -30,6 +30,9 @@ linters:
       # for non-money concerns.
       - path: '^backend/'
         linters: [forbidigo]
+      - path: 'internal/(config/config_test|platform/postgres/postgres_test)\.go$'
+        linters: [gosec]
+        text: 'G101'
 
 formatters:
   enable:

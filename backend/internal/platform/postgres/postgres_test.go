@@ -57,7 +57,7 @@ func TestOpenSanitizesCredentialsInErrors(t *testing.T) {
 
 	wrapped := sanitizeError("op", errors.New("failed connecting to "+rawURL+" with "+secret), rawURL)
 	if strings.Contains(wrapped.Error(), secret) || strings.Contains(wrapped.Error(), rawURL) {
-		t.Fatalf("secret leaked in sanitized error: %v", wrapped)
+		t.Fatalf("secret leaked in sanitised error: %v", wrapped)
 	}
 }
 

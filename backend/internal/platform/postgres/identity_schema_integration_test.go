@@ -549,7 +549,7 @@ func TestIntegrationRollbackAndConcurrentWrites(t *testing.T) {
 		t.Fatalf("concurrent signups wins=%d dupRejects=%d, want 1 and %d", wins.Load(), dupRejects.Load(), signups-1)
 	}
 
-	// Concurrent refresh rotation serialized by SELECT ... FOR UPDATE on user_sessions.
+	// Concurrent refresh rotation serialised by SELECT ... FOR UPDATE on user_sessions.
 	var uid, did, sid string
 	var sExp time.Time
 	if err := db.QueryRow(ctx, `INSERT INTO users (email, email_verified, email_verified_at) VALUES ('rot@example.com', TRUE, now()) RETURNING id`).Scan(&uid); err != nil {
