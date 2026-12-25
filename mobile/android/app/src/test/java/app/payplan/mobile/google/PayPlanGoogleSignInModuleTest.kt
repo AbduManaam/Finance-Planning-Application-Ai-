@@ -6,16 +6,16 @@ import org.junit.Test
 
 class PayPlanGoogleSignInModuleTest {
     @Test
-    fun `buildGoogleSignInOption requires non-blank clientId and nonce`() {
+    fun `validateSignInInputs requires non-blank clientId and nonce`() {
         assertThrows(IllegalArgumentException::class.java) {
-            PayPlanGoogleSignInModule.buildGoogleSignInOption("", "server-nonce-123")
+            PayPlanGoogleSignInModule.validateSignInInputs("", "server-nonce-123")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            PayPlanGoogleSignInModule.buildGoogleSignInOption("web-client-id", "   ")
+            PayPlanGoogleSignInModule.validateSignInInputs("web-client-id", "   ")
         }
 
-        val option = PayPlanGoogleSignInModule.buildGoogleSignInOption("web-client-id", "server-nonce-123")
-        assertEquals("web-client-id", option.serverClientId)
-        assertEquals("server-nonce-123", option.nonce)
+        val (clientId, nonce) = PayPlanGoogleSignInModule.validateSignInInputs(" web-client-id ", " server-nonce-123 ")
+        assertEquals("web-client-id", clientId)
+        assertEquals("server-nonce-123", nonce)
     }
 }

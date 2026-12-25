@@ -116,15 +116,25 @@ class PayPlanGoogleSignInModule(
         const val STATUS_BUSY = "busy"
         const val STATUS_ERROR = "error"
 
+        internal fun validateSignInInputs(
+            serverClientId: String,
+            nonce: String,
+        ): Pair<String, String> {
+            val clientId = serverClientId.trim()
+            val cleanNonce = nonce.trim()
+            require(clientId.isNotBlank()) { "serverClientId must not be blank" }
+            require(cleanNonce.isNotBlank()) { "nonce must not be blank" }
+            return clientId to cleanNonce
+        }
+
         internal fun buildGoogleSignInOption(
             serverClientId: String,
             nonce: String,
         ): GetSignInWithGoogleOption {
-            require(serverClientId.isNotBlank()) { "serverClientId must not be blank" }
-            require(nonce.isNotBlank()) { "nonce must not be blank" }
+            val (clientId, cleanNonce) = validateSignInInputs(serverClientId, nonce)
             return GetSignInWithGoogleOption
-                .Builder(serverClientId)
-                .setNonce(nonce)
+                .Builder(clientId)
+                .setNonce(cleanNonce)
                 .build()
         }
     }
