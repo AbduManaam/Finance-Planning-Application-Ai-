@@ -130,6 +130,11 @@ func (v *GoogleVerifier) linkBinding(auth AuthContext) string {
 	return "google/link/android/v1\x00" + v.audience + "\x00" + auth.UserID + "\x00" + auth.SessionID + "\x00" + auth.DeviceID + "\x00"
 }
 
+// Delete challenges are scoped to the authenticated user, session and device.
+func (v *GoogleVerifier) deleteBinding(auth AuthContext) string {
+	return "google/delete/android/v1\x00" + v.audience + "\x00" + auth.UserID + "\x00" + auth.SessionID + "\x00" + auth.DeviceID + "\x00"
+}
+
 func (g GoogleIdentity) freshForLink(now time.Time) bool {
 	return g.issued <= now.Unix() && now.Unix() < g.expires && now.Unix()-g.issued < int64(redis.GoogleNonceTTL/time.Second)
 }

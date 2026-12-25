@@ -50,7 +50,19 @@ func runArgs(args []string, log *slog.Logger, level *slog.LevelVar, out io.Write
 		}
 		return runMigrate(context.Background(), args[1:], cfg, migrations.FS, out)
 	}
-	return fmt.Errorf("unknown command %q (usage: api [serve | migrate <up|status>])", args[0])
+	if args[0] == "maintain" {
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
+		if level != nil {
+			level.Set(cfg.Security.LogLevel)
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runMaintain(ctx, args[1:], cfg, log, out)
+	}
+	return fmt.Errorf("unknown command %q (usage: api [serve | migrate <up|status> | maintain <once|worker>])", args[0])
 }
 
 func runServe(log *slog.Logger, level *slog.LevelVar) error {
@@ -107,6 +119,23 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var maintDone chan struct{}
+	if dbPool != nil && os.Getenv("PAYPLAN_MAINTENANCE_ENABLED") == "true" {
+		svc, merr := identity.NewMaintenanceService(dbPool, clock.System{}, log)
+		if merr != nil {
+			return merr
+		}
+		interval, ierr := maintenanceInterval()
+		if ierr != nil {
+			return ierr
+		}
+		maintDone = make(chan struct{})
+		go func() {
+			defer close(maintDone)
+			runMaintenanceLoop(ctx, svc, interval, log)
+		}()
+	}
+
 	errCh := make(chan error, 1)
 	go func() {
 		log.Info("listening", "addr", cfg.Addr, "env", cfg.Env)
@@ -118,6 +147,10 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 
 	select {
 	case err := <-errCh:
+		stop()
+		if maintDone != nil {
+			<-maintDone
+		}
 		return err
 	case <-ctx.Done():
 	}
@@ -125,7 +158,77 @@ func runServe(log *slog.Logger, level *slog.LevelVar) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	log.Info("shutting down")
-	return srv.Shutdown(shutdownCtx)
+	err = srv.Shutdown(shutdownCtx)
+	if maintDone != nil {
+		<-maintDone
+	}
+	return err
+}
+
+func runMaintain(ctx context.Context, args []string, cfg config.Config, log *slog.Logger, out io.Writer) error {
+	if len(args) != 1 || (args[0] != "once" && args[0] != "worker") {
+		return errors.New("usage: api maintain <once|worker>")
+	}
+	if cfg.Postgres.URL == "" {
+		return errors.New("DATABASE_URL is required to run maintenance")
+	}
+	requireTLS := cfg.Env == config.EnvProduction
+	dbPool, err := postgres.Open(ctx, cfg.Postgres, requireTLS)
+	if err != nil {
+		return err
+	}
+	defer dbPool.Close()
+
+	svc, err := identity.NewMaintenanceService(dbPool, clock.System{}, log)
+	if err != nil {
+		return err
+	}
+	if args[0] == "once" {
+		rep, err := svc.RunAll(ctx)
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(rep)
+	}
+	interval, err := maintenanceInterval()
+	if err != nil {
+		return err
+	}
+	runMaintenanceLoop(ctx, svc, interval, log)
+	return nil
+}
+
+func maintenanceInterval() (time.Duration, error) {
+	raw := os.Getenv("PAYPLAN_MAINTENANCE_INTERVAL")
+	if raw == "" {
+		return time.Hour, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d < time.Second {
+		return 0, errors.New("PAYPLAN_MAINTENANCE_INTERVAL must be a duration >= 1s")
+	}
+	return d, nil
+}
+
+func runMaintenanceLoop(ctx context.Context, svc *identity.MaintenanceService, interval time.Duration, log *slog.Logger) {
+	runOnce := func() {
+		if _, err := svc.RunAll(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			log.Error("maintenance cycle failed", "err", err)
+		}
+	}
+	runOnce()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			runOnce()
+		}
+	}
 }
 
 func runMigrate(ctx context.Context, args []string, cfg config.Config, fsys fs.FS, out io.Writer) error {
@@ -201,14 +304,17 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		if err != nil {
 			return nil, err
 		}
-		// Keep startup validation, but never attach Resend while residency is on hold.
-		if _, err := mailer.Load(cfg.Env); err != nil {
+		// No live provider may be attached during the residency hold.
+		mail, err := mailer.Load(cfg.Env)
+		if err != nil {
 			return nil, err
 		}
 		if cfg.Env == config.EnvDevelopment || cfg.Env == config.EnvTesting {
-			mail, err := mailer.New(simulatedDelivery{}, "https://payplan.test")
-			if err != nil {
-				return nil, err
+			if mail == nil {
+				mail, err = mailer.New(simulatedDelivery{}, "https://payplan.test")
+				if err != nil {
+					return nil, err
+				}
 			}
 			actions, err := identity.NewEmailActionService(reg.Store, clk)
 			if err != nil {
@@ -277,6 +383,12 @@ func configureAuthentication(deps *identity.Dependencies, cfg config.Config, cli
 	}
 	deps.RefreshFamily, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
 		Name: "refresh", Scope: redis.LimitID, Limit: 30, Window: 5 * time.Minute,
+	}, key, log)
+	if err != nil {
+		return err
+	}
+	deps.SessionLimit, err = redis.NewRateLimiter(client, cfg, redis.RateLimitPolicy{
+		Name: "sessions", Scope: redis.LimitID, Limit: 60, Window: time.Minute,
 	}, key, log)
 	if err != nil {
 		return err
