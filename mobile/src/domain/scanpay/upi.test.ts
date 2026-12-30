@@ -4,6 +4,7 @@ import {
   paiseToUpiAmount,
   parseUpiQr,
   upiAmountToPaise,
+  upiPayeeAddress,
   upiPayLink,
 } from './upi';
 
@@ -87,4 +88,67 @@ test('Scan & Pay is in Plus and the trial, not in Free (FR-68, FR-88, FR-92)', (
   expect(includes('plus', 'scan_pay')).toBe(true);
   expect(includes('trial', 'scan_pay')).toBe(true);
   expect(includes('free', 'scan_pay')).toBe(false);
+  expect(upiPayeeAddress(FRESH_MART)).toBe('freshmart@okaxis');
+});
+
+test('C01.1A.7.1 regression: duplicate/conflicting params, non-INR currencies, malformed VPA, and URL fragments are rejected', () => {
+  for (const invalid of [
+    // Duplicate or conflicting recipient UPI IDs (`pa`), including case & encoded variants
+    'upi://pay?pa=shop@ybl&pa=other@ybl',
+    'upi://pay?pa=shop@ybl&PA=shop@ybl',
+    'upi://pay?pa=shop@ybl&%70%61=other@ybl',
+    'upi://pay?%70%61=shop@ybl&am=10.00',
+    // Duplicate or conflicting amounts (`am`)
+    'upi://pay?pa=shop@ybl&am=10.00&am=20.00',
+    'upi://pay?pa=shop@ybl&am=10.00&AM=10.00',
+    'upi://pay?pa=shop@ybl&am=&am=10.00',
+    'upi://pay?pa=shop@ybl&%61%6d=10.00',
+    // Unsupported currencies other than INR or duplicate `cu`
+    'upi://pay?pa=shop@ybl&am=10.00&cu=USD',
+    'upi://pay?pa=shop@ybl&am=10.00&cu=EUR',
+    'upi://pay?pa=shop@ybl&am=10.00&cu=',
+    'upi://pay?pa=shop@ybl&cu=INR&CU=USD',
+    // Duplicate other critical parameters (pn, tr, mc, mode, sign)
+    'upi://pay?pa=shop@ybl&pn=A&PN=B',
+    'upi://pay?pa=shop@ybl&tr=1&tr=2',
+    'upi://pay?pa=shop@ybl&sign=abc&SIGN=def',
+    // Unexpected URL fragments & extra unencoded query marks
+    'upi://pay?pa=shop@ybl&am=10.00#fragment',
+    'upi://pay?pa=shop@ybl#&pa=evil@ybl',
+    'upi://pay?pa=shop@ybl&pn=Shop?extra=1',
+    // Malformed VPAs
+    'upi://pay?pa=.shop@ybl',
+    'upi://pay?pa=shop.@ybl',
+    'upi://pay?pa=shop@.ybl',
+    'upi://pay?pa=shop@ybl.',
+    'upi://pay?pa=shop..k@ybl',
+    'upi://pay?pa=shop@a/b',
+    'upi://pay?pa=a@@b',
+  ]) {
+    expect(parseUpiQr(invalid)).toBeNull();
+    expect(upiPayeeAddress(invalid)).toBeNull();
+  }
+
+  // Case-insensitive valid INR + signed merchant QR link preserved unchanged
+  const signedLower =
+    'upi://pay?pa=freshmart@okaxis&pn=Fresh%20Mart&am=540.00&cu=inr&sign=SIG123';
+  const parsed = parseUpiQr(signedLower)!;
+  expect(parsed).toEqual({
+    raw: signedLower,
+    payeeName: 'Fresh Mart',
+    amountPaise: 54000,
+  });
+  expect(upiPayLink(parsed, 54000)).toBe(signedLower);
+
+  // `upiPayLink` rejects tampered `UpiQr` with duplicate params even if passed directly
+  expect(
+    upiPayLink(
+      {
+        raw: 'upi://pay?pa=shop@ybl&pa=evil@ybl',
+        payeeName: 'Shop',
+        amountPaise: null,
+      },
+      1000,
+    ),
+  ).toBeNull();
 });

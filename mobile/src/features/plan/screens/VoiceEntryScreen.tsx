@@ -25,6 +25,7 @@ import {
 export interface VoiceEntryScreenProps {
   speech?: Speech;
   onParsed: (spend: NewSpend, preview: Afford | null) => void;
+  onEditDraft?: (draft: SpokenSpend) => void;
   onManual: () => void;
   onBack?: () => void;
   onNotifications?: () => void;
@@ -39,6 +40,7 @@ export interface VoiceEntryScreenProps {
 export function VoiceEntryScreen({
   speech,
   onParsed,
+  onEditDraft,
   onManual,
   onBack,
   onNotifications,
@@ -57,30 +59,45 @@ export function VoiceEntryScreen({
   const [draft, setDraft] = useState<SpokenSpend | null>(null);
 
   const listen = async () => {
-    const result = await voice.listen(language);
+    const defaultSpeechLang =
+      language === 'ml' ? 'auto-ml' : language === 'hi' ? 'auto-hi' : 'auto-en';
+    const result = await voice.listen(defaultSpeechLang);
     if (result) {
       setDraft(result);
     }
   };
 
   const reviewDraft = async () => {
+    // Do not invent missing amounts or payment methods; route ambiguous speech to manual review.
+    if (
+      draft === null ||
+      draft.amountPaise === null ||
+      draft.amountPaise <= 0
+    ) {
+      if (draft && onEditDraft) {
+        onEditDraft(draft);
+      } else {
+        onManual();
+      }
+      return;
+    }
     const spendBucket =
-      home.buckets.find(b => b.kind === (draft?.bucket ?? 'spend')) ??
+      home.buckets.find(b => b.kind === (draft.bucket ?? 'spend')) ??
       home.buckets[0];
-    const amountPaise = draft?.amountPaise ?? 20000;
     if (!spendBucket) {
       onManual();
       return;
     }
     const preview =
-      spendBucket.kind === 'spend' ? await home.check(amountPaise) : null;
+      spendBucket.kind === 'spend' ? await home.check(draft.amountPaise) : null;
+    const category = draft.category ?? 'other';
     onParsed(
       {
-        amount: amountPaise,
+        amount: draft.amountPaise,
         bucket: spendBucket,
-        category: draft?.category ?? 'food',
-        note: draft?.note ?? 'Tea',
-        paymentMethod: draft?.paymentMethod ?? 'cash',
+        category,
+        note: draft.note ?? s.home.categories[category],
+        paymentMethod: draft.paymentMethod ?? null,
       },
       preview,
     );
@@ -134,6 +151,8 @@ export function VoiceEntryScreen({
         <MintCallout tone="warning">
           {s.home.voiceErrors[voice.problem]}
         </MintCallout>
+      ) : draft && draft.amountPaise === null ? (
+        <MintCallout tone="warning">{s.home.voiceCheck}</MintCallout>
       ) : (
         <MintCallout>{t.callout}</MintCallout>
       )}
@@ -165,6 +184,8 @@ export function VoiceEntryScreen({
           visible
           hint={s.home.listening}
           partial={voice.partial}
+          voiceLanguage={voice.voiceLanguage}
+          onVoiceLanguage={voice.switchVoiceLanguage}
           onStop={voice.stop}
           onCancel={voice.cancel}
         />

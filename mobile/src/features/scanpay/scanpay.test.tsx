@@ -62,6 +62,7 @@ function fakes(
     payments: [] as ScanPayment[],
     spends: [] as Spend[],
     links: [] as string[],
+    copied: [] as string[],
     starts: [] as ScanStart[],
     openedSettings: 0,
     listener: null as ((area: StoreArea) => void) | null,
@@ -91,6 +92,9 @@ function fakes(
       },
       openSettings: async () => {
         db.openedSettings += 1;
+      },
+      copyText: (text: string) => {
+        db.copied.push(text);
       },
     },
     store: {
@@ -374,4 +378,116 @@ test('an unanswered hand-off waits in the list; a bank SMS then confirms it (FR-
   db.payments[0].status = 'matched';
   await act(async () => db.listener?.('ledger'));
   expect(shown(tree, 'scan-status-1')).toBe('Spend · Confirmed by SMS');
+});
+
+test('UPI ID can be copied before paying and when a UPI app declines or leaves outcome unknown', async () => {
+  const { deps, db } = fakes({ scanned: RAVI, outcome: 'failure' });
+  const tree = await render(deps);
+  await press(tree, 'scan-qr');
+  expect(shown(tree, 'scan-upi-id')).toBe('UPI ID: ravi@ybl');
+  await press(tree, 'scan-copy-upi');
+  expect(db.copied).toEqual(['ravi@ybl']);
+
+  await type(tree, 'scan-amount', '150');
+  await press(tree, 'scan-pay-now');
+  expect(shown(tree, 'scan-app-said')).toBe('Your UPI app says it failed.');
+  expect(has(tree, 'scan-direct-fallback')).toBe(true);
+  await press(tree, 'scan-copy-upi');
+  expect(db.copied).toEqual(['ravi@ybl', 'ravi@ybl']);
+});
+
+test('rejected payment promise preserves unknown outcome and requires explicit user confirmation', async () => {
+  const { deps, db } = fakes();
+  deps.device.pay = async link => {
+    db.links.push(link);
+    throw new Error('chooser interrupted');
+  };
+  const tree = await render(deps);
+  await press(tree, 'scan-qr');
+  await press(tree, 'scan-pay-now');
+
+  // Never auto-confirmed as unpaid ('no_app') and never auto-records an expense.
+  expect(shown(tree, 'scan-app-said')).toBe('Your UPI app did not say.');
+  expect(has(tree, 'scan-direct-fallback')).toBe(true);
+  expect(has(tree, 'scan-paid')).toBe(true);
+  expect(db.payments[0].status).toBe('opened');
+  expect(db.spends).toHaveLength(0);
+
+  // Explicit confirmation records exactly one expense.
+  await press(tree, 'scan-paid');
+  expect(db.spends).toHaveLength(1);
+});
+
+test('duplicate hand-offs and repeated confirmations never create duplicate payments or expenses', async () => {
+  const { deps, db } = fakes({ outcome: 'unknown' });
+  let resolvePay!: (v: 'unknown') => void;
+  deps.device.pay = jest.fn(
+    link =>
+      new Promise<'unknown'>(res => {
+        db.links.push(link);
+        resolvePay = res;
+      }),
+  );
+  const tree = await render(deps);
+  await press(tree, 'scan-qr');
+
+  const payBtn = tree.root.findAll(
+    n =>
+      n.props.testID === 'scan-pay-now' &&
+      typeof n.props.onPress === 'function',
+  )[0];
+  await act(async () => {
+    payBtn.props.onPress();
+    payBtn.props.onPress();
+  });
+  // Only one scanStart / device.pay invocation while handoff is in-flight.
+  expect(db.starts).toHaveLength(1);
+  expect(db.links).toHaveLength(1);
+
+  await act(async () => {
+    resolvePay('unknown');
+  });
+  expect(has(tree, 'scan-paid')).toBe(true);
+
+  const paidBtn = tree.root.findAll(
+    n =>
+      n.props.testID === 'scan-paid' && typeof n.props.onPress === 'function',
+  )[0];
+  await act(async () => {
+    paidBtn.props.onPress();
+    paidBtn.props.onPress();
+  });
+  // Repeated confirmation never creates duplicate spend entries.
+  expect(db.spends).toHaveLength(1);
+});
+
+test('C01.1A.7.1 regression: invalid duplicate/non-INR/fragment QRs are refused cleanly and valid signed merchant QR matches handoff exactly', async () => {
+  for (const badQr of [
+    'upi://pay?pa=shop@ybl&pa=attacker@ybl&am=50.00',
+    'upi://pay?pa=shop@ybl&am=50.00&am=500.00',
+    'upi://pay?pa=shop@ybl&am=50.00&cu=USD',
+    'upi://pay?pa=shop@ybl&am=50.00#fragment',
+  ]) {
+    const { deps, db } = fakes({ scanned: badQr });
+    const tree = await render(deps);
+    await press(tree, 'scan-qr');
+    expect(shown(tree, 'scan-problem')).toContain('not a UPI payment code');
+    expect(db.starts).toHaveLength(0);
+    expect(db.links).toHaveLength(0);
+  }
+
+  const signedQr =
+    'upi://pay?pa=freshmart@okaxis&pn=Fresh%20Mart&am=540.00&cu=INR&sign=MERCHSIG';
+  const { deps, db } = fakes({ scanned: signedQr, outcome: 'unknown' });
+  const tree = await render(deps);
+  await press(tree, 'scan-qr');
+  expect(shown(tree, 'scan-upi-id')).toBe('UPI ID: freshmart@okaxis');
+  await press(tree, 'scan-pay-now');
+
+  expect(db.links).toEqual([signedQr]);
+  expect(db.starts[0]).toMatchObject({
+    payeeName: 'Fresh Mart',
+    amountPaise: 54000,
+  });
+  expect(shown(tree, 'scan-upi-id')).toBe('UPI ID: freshmart@okaxis');
 });

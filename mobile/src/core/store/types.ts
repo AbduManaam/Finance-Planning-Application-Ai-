@@ -3,7 +3,7 @@
  * integer paise, dates are "YYYY-MM-DD", target months are YYYYMM numbers.
  */
 
-export type Language = 'en' | 'ml';
+export type Language = 'en' | 'ml' | 'hi';
 export type OnboardingStep =
   | 'about_you'
   | 'income'
@@ -39,6 +39,8 @@ export interface Profile {
   planPerSource: boolean;
   /** One of Font; other stored values read as "system". */
   font: string;
+  /** Optional display name shown on Home & Profile sheet. */
+  displayName?: string | null;
 }
 
 export type IncomeType =
@@ -505,7 +507,23 @@ export interface ScanStart {
 }
 
 /** A compressed bill or receipt photo stored on-device (FR-106, M13). */
+export interface ReceiptLine {
+  name: string;
+  quantity: string | null;
+  unitPricePaise: number | null;
+  totalPricePaise: number | null;
+}
+
+export interface ReceiptDetails {
+  version: 1;
+  date: string | null;
+  barcode: string | null;
+  items: ReceiptLine[];
+  taxes: ReceiptLine[];
+}
+
 export interface Receipt {
+  details?: ReceiptDetails | null;
   id: number;
   spendId: number | null;
   title: string;
@@ -521,6 +539,7 @@ export interface Receipt {
 }
 
 export interface NewReceipt {
+  details?: ReceiptDetails | null;
   spendId?: number | null;
   title: string;
   merchant?: string | null;

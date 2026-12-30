@@ -193,6 +193,35 @@ export function MonthEndScreen({
         <AppText variant="bodyMedium" color="onSurfaceVariant">
           {s.monthEnd.toGoals(formatRupees(review.toGoals))}
         </AppText>
+        {review.goalsRecorded !== null ? (
+          <AppText
+            testID="month-goals-recorded"
+            variant="bodyMedium"
+            color="onSurfaceVariant"
+          >
+            {review.goalsMissed > 0
+              ? s.monthEnd.goalsRecorded(
+                  formatRupees(review.goalsRecorded),
+                  formatRupees(review.toGoals),
+                  formatRupees(review.goalsMissed),
+                )
+              : s.monthEnd.goalsRecordedExact(
+                  formatRupees(review.goalsRecorded),
+                  formatRupees(review.toGoals),
+                )}
+          </AppText>
+        ) : null}
+        {review.historicalInputsQualified ? (
+          <AppText
+            testID="month-history-note"
+            variant="labelMedium"
+            color="onSurfaceVariant"
+          >
+            {review.incomeFromCycleRecord
+              ? s.monthEnd.historyQualifiedSalary
+              : s.monthEnd.historyQualifiedCurrent}
+          </AppText>
+        ) : null}
       </Card>
 
       <AppText variant="titleMedium">{s.monthEnd.whereItWent}</AppText>

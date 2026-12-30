@@ -59,6 +59,14 @@ interface PlanInputsRepository {
         limit: Int = GoalSavingsLedger.DEFAULT_HISTORY_LIMIT,
     ): List<GoalContribution>
 
+    /** Lists immutable ledger history strictly before ([beforeEpochMs], [beforeId]), newest first. */
+    suspend fun goalContributionsBefore(
+        goalId: Long? = null,
+        limit: Int = GoalSavingsLedger.DEFAULT_HISTORY_LIMIT,
+        beforeEpochMs: Long,
+        beforeId: Long,
+    ): List<GoalContribution> = emptyList()
+
     /** Recorded net/contributed/withdrawn totals for the running cycle (or [cycleId]). */
     suspend fun currentCycleGoalSummary(
         goalId: Long? = null,
@@ -246,15 +254,35 @@ class LocalPlanInputsRepository(
     override suspend fun goalContributions(
         goalId: Long?,
         limit: Int,
+    ): List<GoalContribution> = queryContributions(goalId, limit, null, null)
+
+    override suspend fun goalContributionsBefore(
+        goalId: Long?,
+        limit: Int,
+        beforeEpochMs: Long,
+        beforeId: Long,
+    ): List<GoalContribution> = queryContributions(goalId, limit, beforeEpochMs, beforeId)
+
+    private suspend fun queryContributions(
+        goalId: Long?,
+        limit: Int,
+        beforeEpochMs: Long?,
+        beforeId: Long?,
     ): List<GoalContribution> {
         val bounded = limit.coerceIn(1, 500)
         val db = database()
         val names = db.goalDao().allIncludingArchived().associate { it.id to it.name }
+        val dao = db.goalContributionDao()
         val rows =
-            if (goalId != null) {
-                db.goalContributionDao().forGoal(goalId, bounded)
-            } else {
-                db.goalContributionDao().recentAll(bounded)
+            when {
+                goalId != null && beforeEpochMs != null && beforeId != null ->
+                    dao.forGoalBefore(goalId, beforeEpochMs, beforeId, bounded)
+                beforeEpochMs != null && beforeId != null ->
+                    dao.recentAllBefore(beforeEpochMs, beforeId, bounded)
+                goalId != null ->
+                    dao.forGoal(goalId, bounded)
+                else ->
+                    dao.recentAll(bounded)
             }
         return rows.map { it.toModel(names[it.goalId].orEmpty()) }
     }

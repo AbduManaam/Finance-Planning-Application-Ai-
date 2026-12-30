@@ -6,6 +6,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import app.payplan.mobile.MainActivity
 import app.payplan.mobile.specs.NativePayPlanLockSpec
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -38,6 +39,19 @@ class PayPlanLockModule(
         BiometricManager.from(context).canAuthenticate(ALLOWED) == BiometricManager.BIOMETRIC_SUCCESS
 
     override fun isLocked(): Boolean = AppLock.locked.value
+
+    override fun isPrivacyScreenEnabled(): Boolean = MainActivity.isAppLockPrivacyEnabled(context)
+
+    override fun setPrivacyScreen(enabled: Boolean) {
+        MainActivity.setAppLockPrivacy(context, enabled)
+    }
+
+    override fun getThemeMode(): String =
+        readThemeMode(context.getSharedPreferences(PREFS_APPEARANCE, android.content.Context.MODE_PRIVATE))
+
+    override fun setThemeMode(mode: String) {
+        writeThemeMode(context.getSharedPreferences(PREFS_APPEARANCE, android.content.Context.MODE_PRIVATE), mode)
+    }
 
     override fun authenticate(
         title: String,
@@ -80,7 +94,25 @@ class PayPlanLockModule(
         super.invalidate()
     }
 
-    private companion object {
+    internal companion object {
         const val ALLOWED = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+        const val PREFS_APPEARANCE = "payplan_appearance"
+        const val KEY_THEME_MODE = "theme_mode"
+
+        internal fun normalizeThemeMode(raw: String?): String =
+            when (raw) {
+                "light", "dark" -> raw
+                else -> "system"
+            }
+
+        internal fun readThemeMode(prefs: android.content.SharedPreferences): String =
+            normalizeThemeMode(prefs.getString(KEY_THEME_MODE, "system"))
+
+        internal fun writeThemeMode(
+            prefs: android.content.SharedPreferences,
+            mode: String,
+        ) {
+            prefs.edit().putString(KEY_THEME_MODE, normalizeThemeMode(mode)).apply()
+        }
     }
 }

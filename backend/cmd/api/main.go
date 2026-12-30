@@ -16,6 +16,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"payplan/backend/internal/admin"
 	"payplan/backend/internal/config"
 	"payplan/backend/internal/httpapi"
 	"payplan/backend/internal/identity"
@@ -344,6 +347,34 @@ func buildServer(cfg config.Config, db httpapi.ReadinessChecker, mig httpapi.Mig
 		Limiter:        limiter,
 		AllowedOrigins: cfg.Security.AllowedOrigins,
 		MaxBodyBytes:   cfg.MaxBodyBytes,
+	}
+	var adminDB *pgxpool.Pool
+	if pool, ok := db.(*postgres.Pool); ok && pool != nil {
+		adminDB = pool.Pool()
+	}
+	operators, err := admin.Load(adminDB)
+	if err != nil {
+		return nil, err
+	}
+	if operators != nil {
+		if cfg.Security.TrustProxyHeaders {
+			if err := operators.ValidateProxies(cfg.Security.TrustedProxies); err != nil {
+				return nil, err
+			}
+		}
+		if client == nil {
+			return nil, errors.New("admin requires Redis")
+		}
+		adminCfg := cfg
+		adminCfg.Security.RateLimitFailClosed = true
+		deps.AdminLimiter, err = redis.NewRateLimiter(client, adminCfg, redis.RateLimitPolicy{
+			Name: "admin", Scope: redis.LimitSubnet, Limit: 30, Window: time.Minute,
+		}, key, log)
+		if err != nil {
+			return nil, err
+		}
+		deps.Admin = operators
+		deps.Updates = operators.Updates
 	}
 	if client != nil {
 		deps.Redis = client

@@ -7,8 +7,10 @@ import {
   type PlanVersion,
 } from '../../../core/store';
 import { isoDay } from '../../../domain/cycle';
-import { buildExportCsv } from '../../../domain/exportCsv';
-import { buildWorkbook } from '../../../domain/exportWorkbook';
+import {
+  collectExportSnapshot,
+  shareExportSnapshot,
+} from '../../../domain/exportSnapshot';
 
 export interface WeddingPackPreview {
   budget: string;
@@ -168,9 +170,9 @@ export function useToolsSnapshot() {
   const [incomes, setIncomes] = useState<IncomeSource[]>([]);
   const [history, setHistory] = useState<PlanVersion[]>([]);
   const [busy, setBusy] = useState<'csv' | 'excel' | null>(null);
-  const [exportStatus, setExportStatus] = useState<'ok' | 'failed' | null>(
-    null,
-  );
+  const [exportStatus, setExportStatus] = useState<
+    'ok' | 'failed' | 'incomplete' | null
+  >(null);
 
   useEffect(() => {
     let live = true;
@@ -197,36 +199,18 @@ export function useToolsSnapshot() {
     setExportStatus(null);
     try {
       const day = isoDay(new Date());
-      const [inc, costs, goals, spends, cycle, scanPayments] =
-        await Promise.all([
-          store.incomes(),
-          store.fixedCosts(),
-          store.goals(),
-          store.spends('0001-01-01', '9999-12-31'),
-          store.currentCycle(),
-          store.scanPayments(),
-        ]);
-      const snapshot = {
-        exportedOn: day,
-        incomes: inc,
-        fixedCosts: costs,
-        goals,
-        spends,
-        currentCycle: cycle,
-        scanPayments,
-      };
-      const ok =
-        kind === 'excel'
-          ? await phoneSharer.workbook(
-              JSON.stringify(buildWorkbook(snapshot)),
-              `payplan-${day}.xlsx`,
-              title,
-            )
-          : await phoneSharer.csv(
-              buildExportCsv(snapshot),
-              `payplan-${day}.csv`,
-              title,
-            );
+      const { snapshot, complete } = await collectExportSnapshot(store, day);
+      if (!complete) {
+        setExportStatus('incomplete');
+        return;
+      }
+      const ok = await shareExportSnapshot(
+        phoneSharer,
+        snapshot,
+        day,
+        title,
+        kind,
+      );
       setExportStatus(ok ? 'ok' : 'failed');
     } catch {
       setExportStatus('failed');

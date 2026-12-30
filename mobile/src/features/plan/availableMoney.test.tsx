@@ -8,6 +8,7 @@ import { I18nProvider } from '../../i18n';
 import recorded from '../../test/arjunEngine.json';
 import { recordedEngineTransport } from '../../test/fakeEngine';
 import { ARJUN, fakeStoreTransport } from '../../test/fakeStore';
+import { useHome } from './hooks/useHome';
 import { PlanProvider } from './hooks/usePlan';
 import { AddExpenseScreen } from './screens/AddExpenseScreen';
 import { AskScreen } from './screens/AskScreen';
@@ -393,3 +394,101 @@ test('Ask and AddExpense advise against Funded ₹7,500 cash cap rather than sta
     dailyAfter: 0,
   });
 });
+
+// All rows share a recording timestamp so the page boundary depends on the ID.
+// The oldest entry moves ₹500 outside the tracked balance, all others move ₹10.
+async function ledgerHome(count: number, failure?: 'repeat' | 'reject') {
+  const at = NOV_15.getTime();
+  const seed = arjunCycleSeed({
+    snapshots: [
+      {
+        id: 1,
+        cycleId: 1,
+        asOfEpochMs: at,
+        asOfDate: '2026-11-15',
+        scope: 'bank_only',
+        reportedBalancePaise: 1_000_000,
+        incomeState: 'received',
+        billsState: 'all_paid',
+        unpaidBillsIncludedPaise: 0,
+        periodicReservesIncludedPaise: 0,
+        savedInScopePaise: 0,
+        cycleGoalCommitmentState: 'none',
+        plannedGoalCommitmentPaise: 0,
+        source: 'checkin',
+        status: 'active',
+        supersedesSnapshotId: null,
+        note: null,
+        createdAtEpochMs: at,
+        billItems: [],
+      },
+    ],
+    goalContributions: Array.from({ length: count }, (_, index) => ({
+      id: index + 1,
+      goalId: 1,
+      goalName: 'Travel',
+      cycleId: 1,
+      type: 'contribution' as const,
+      source: 'manual' as const,
+      deltaPaise: index === 0 ? 50000 : 1000,
+      balanceAfterPaise: 50000 + index * 1000,
+      occurredOn: '2026-11-15',
+      occurredAtEpochMs: at + 1,
+      recordedOn: '2026-11-15',
+      recordedAtEpochMs: at + 1,
+      cashImpact: 'outside_scope' as const,
+      note: null,
+      sourceRef: null,
+      reversedEntryId: null,
+    })),
+  });
+  const fake = fakeStoreTransport(seed);
+  const store = new PayPlanStore(fake.transport);
+  const read = store.goalContributions;
+  if (failure) {
+    store.goalContributions = async (id, limit, cursor) => {
+      if (cursor && failure === 'reject') throw new Error('page unavailable');
+      return read(id, limit);
+    };
+  }
+  let home!: ReturnType<typeof useHome>;
+  function Probe() {
+    home = useHome();
+    return null;
+  }
+  let tree!: Renderer;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <PlanProvider
+        store={store}
+        math={new PlanMath(testEngine())}
+        today={NOV_15}
+      >
+        <Probe />
+      </PlanProvider>,
+    );
+  });
+  await act(async () => {
+    tree.unmount();
+  });
+  return home;
+}
+
+test.each([
+  [100, 851000],
+  [101, 850000],
+  [201, 750000],
+])('Home reconciles all %i goal contributions', async (count, expected) => {
+  const home = await ledgerHome(count);
+  expect(home.failed).toBe(false);
+  expect(home.accounting?.adjustedFunds).toBe(expected);
+  expect(home.spendLeft).toBe(expected);
+});
+
+test.each(['repeat', 'reject'] as const)(
+  'Home rejects incomplete goal history on %s',
+  async failure => {
+    const home = await ledgerHome(101, failure);
+    expect(home.failed).toBe(true);
+  },
+);

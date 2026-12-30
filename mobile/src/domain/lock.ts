@@ -32,11 +32,13 @@ export function createAppLockController(
         return 'not_confirmed';
       }
       await store.setAppLock(true);
+      lock.setPrivacyScreen?.(true);
       return 'enabled';
     },
 
     disable: async (): Promise<void> => {
       await store.setAppLock(false);
+      lock.setPrivacyScreen?.(false);
     },
   };
 }

@@ -47,6 +47,7 @@ function makeStore(initial: Receipt[] = []): {
         rows.unshift({
           id,
           spendId: draft.spendId ?? null,
+          details: draft.details,
           title: draft.title,
           merchant: draft.merchant ?? null,
           amountPaise: draft.amountPaise ?? null,
@@ -104,12 +105,21 @@ function makeDevice(): ReceiptDevice & {
   };
 }
 
-async function renderScreen(deps: ReceiptsDeps, spendId?: number) {
+async function renderScreen(
+  deps: ReceiptsDeps,
+  spendId?: number,
+  prefillAmountPaise?: number,
+) {
   let tree!: Renderer;
   await act(async () => {
     tree = ReactTestRenderer.create(
       <I18nProvider language="en">
-        <ReceiptsScreen onBack={() => {}} spendId={spendId} deps={deps} />
+        <ReceiptsScreen
+          onBack={() => {}}
+          spendId={spendId}
+          prefillAmountPaise={prefillAmountPaise}
+          deps={deps}
+        />
       </I18nProvider>,
     );
   });
@@ -203,4 +213,142 @@ test('shows camera error when permission is denied', async () => {
 
   await press(tree, 'receipt-camera');
   expect(has(tree, 'receipt-problem')).toBe(true);
+});
+
+test('review a scan and correct an item before saving a linked receipt', async () => {
+  const { store, rows } = makeStore();
+  const device = makeDevice();
+  device.scanDocument = async () => ({
+    filePath: '/local.jpg',
+    width: 700,
+    height: 900,
+    fileSizeBytes: 555,
+    draft: {
+      kind: 'receipt',
+      version: 1,
+      title: 'Cafe',
+      merchant: 'Cafe',
+      category: null,
+      barcode: null,
+      totalPaise: null,
+      date: '2026-06-05',
+      items: [
+        {
+          name: 'Rice',
+          quantity: '1',
+          unitPricePaise: null,
+          totalPricePaise: 4000,
+        },
+      ],
+      taxes: [],
+      mismatch: true,
+      upiDetected: true,
+    },
+  });
+  const tree = await renderScreen(
+    { entitlement: { tier: async () => 'plus' }, store, device },
+    7,
+  );
+  await press(tree, 'receipt-scan');
+  expect(rows).toHaveLength(0);
+  expect(has(tree, 'receipt-mismatch')).toBe(true);
+  await type(tree, 'receipt-items-0-total', '45.50');
+  await type(tree, 'receipt-amount-input', '45.50');
+  await type(tree, 'receipt-date', '2026-02-30');
+  await press(tree, 'receipt-save');
+  expect(rows).toHaveLength(0);
+  await type(tree, 'receipt-date', '2026-02-28');
+  await press(tree, 'receipt-save');
+  expect(rows[0]).toMatchObject({
+    title: 'Cafe',
+    spendId: 7,
+    amountPaise: 4550,
+    details: {
+      date: '2026-02-28',
+      items: [{ name: 'Rice', totalPricePaise: 4550 }],
+    },
+  });
+  expect(rows[0].details).not.toHaveProperty('upiDetected');
+});
+
+test('scanner unavailable keeps gallery usable and preserves the linked amount', async () => {
+  const { store, rows } = makeStore();
+  const device = makeDevice();
+  device.scanDocument = async () => {
+    throw new Error('model unavailable');
+  };
+  device.pickPhoto = async () => ({
+    filePath: '/local.jpg',
+    width: 700,
+    height: 900,
+    fileSizeBytes: 555,
+    draft: {
+      kind: 'receipt',
+      version: 1,
+      title: 'Cafe',
+      merchant: 'Cafe',
+      category: null,
+      barcode: null,
+      totalPaise: 2300,
+      date: null,
+      items: [],
+      taxes: [],
+      mismatch: false,
+      upiDetected: false,
+    },
+  });
+  const tree = await renderScreen(
+    { entitlement: { tier: async () => 'plus' }, store, device },
+    9,
+    4200,
+  );
+  await press(tree, 'receipt-scan');
+  expect(has(tree, 'receipt-problem')).toBe(true);
+  await press(tree, 'receipt-gallery');
+  expect(has(tree, 'receipt-mismatch')).toBe(true);
+  await press(tree, 'receipt-save');
+  expect(rows[0]).toMatchObject({ amountPaise: 4200, spendId: 9 });
+});
+
+test('a product photo suggests a category but no merchant, date or price', async () => {
+  const { store, rows } = makeStore();
+  const device = makeDevice();
+  device.capturePhoto = async () => ({
+    filePath: '/local.jpg',
+    width: 700,
+    height: 900,
+    fileSizeBytes: 555,
+    draft: {
+      status: 'product',
+      kind: 'product',
+      version: 1,
+      title: 'Coffee',
+      merchant: null,
+      category: 'food',
+      barcode: '12345670',
+      totalPaise: null,
+      date: null,
+      items: [],
+      taxes: [],
+      mismatch: false,
+      upiDetected: false,
+    },
+  });
+  const tree = await renderScreen({
+    entitlement: { tier: async () => 'plus' },
+    store,
+    device,
+  });
+  await press(tree, 'receipt-camera');
+  expect(
+    tree.root.findByProps({ testID: 'receipt-recognition' }).props.children,
+  ).toContain('suggested product');
+  await press(tree, 'receipt-save');
+  expect(rows[0]).toMatchObject({
+    title: 'Coffee',
+    merchant: null,
+    amountPaise: null,
+    category: 'food',
+    details: { date: null, barcode: '12345670' },
+  });
 });

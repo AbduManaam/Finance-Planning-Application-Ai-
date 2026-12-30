@@ -8,7 +8,6 @@ import {
   MintCallout,
   MintHeader,
   MintHero,
-  MintStatusBanner,
   Screen,
   formatRupees,
 } from '../../../ui';
@@ -18,6 +17,8 @@ export interface WidgetPreviewScreenProps {
   dailyPaise: number;
   spendLeftPaise: number;
   daysLeft: number;
+  locked?: boolean;
+  ready?: boolean;
   onBack: () => void;
   onNotifications?: () => void;
   onMore?: () => void;
@@ -28,15 +29,29 @@ export function WidgetPreviewScreen({
   dailyPaise,
   spendLeftPaise,
   daysLeft,
+  locked = false,
+  ready = true,
   onBack,
   onNotifications,
   onMore,
 }: WidgetPreviewScreenProps): React.JSX.Element {
   const s = useStrings();
   const t = s.mint.widgetScreen;
-  const widget = useWidgetPreview({ dailyPaise, spendLeftPaise, daysLeft });
+  const widget = useWidgetPreview({
+    dailyPaise,
+    spendLeftPaise,
+    daysLeft,
+    locked,
+    ready,
+  });
+  const canShow = !locked && ready;
 
-  const sub = `${formatRupees(spendLeftPaise)} · ${daysLeft}d`;
+  const amountText = canShow ? formatRupees(dailyPaise) : '—';
+  const sub = canShow
+    ? `${formatRupees(spendLeftPaise)} · ${daysLeft}d`
+    : locked
+    ? t.lockedHidden
+    : t.unavailableHidden;
 
   return (
     <Screen
@@ -52,17 +67,11 @@ export function WidgetPreviewScreen({
       title={t.title}
       subtitle={t.subtitle}
     >
-      <MintStatusBanner status="implemented" />
-
-      <MintHero
-        eyebrow={t.heroEyebrow}
-        amount={formatRupees(dailyPaise)}
-        subtitle={sub}
-      />
+      <MintHero eyebrow={t.heroEyebrow} amount={amountText} subtitle={sub} />
 
       <MintCallout>{t.callout}</MintCallout>
 
-      {widget.refreshed ? (
+      {widget.refreshed && canShow ? (
         <Card style={styles.card}>
           <AppText
             testID="widget-refreshed"
@@ -77,6 +86,7 @@ export function WidgetPreviewScreen({
       <Button
         testID="widget-refresh"
         label={t.refresh}
+        disabled={!canShow}
         onPress={() => widget.refresh(t.heroEyebrow, sub)}
       />
     </Screen>

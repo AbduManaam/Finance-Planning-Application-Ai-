@@ -14,6 +14,7 @@ import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.mobile.alerts.AlertScheduler
 import app.payplan.mobile.alerts.AlertStore
 import app.payplan.mobile.specs.NativePayPlanStoreSpec
+import app.payplan.mobile.updates.UpdateStore
 import app.payplan.mobile.widget.PayPlanWidgetProvider
 import app.payplan.mobile.widget.WidgetPrefs
 import com.facebook.react.bridge.Promise
@@ -60,6 +61,7 @@ class PayPlanStoreModule(
                     AlertScheduler(appContext).replace(scheduled, emptyList())
                 }
                 alerts.clearAll()
+                UpdateStore(appContext).clear()
                 appContext.getSystemService(android.app.NotificationManager::class.java).cancelAll()
                 for (dir in listOf(
                     File(appContext.filesDir, "receipts"),

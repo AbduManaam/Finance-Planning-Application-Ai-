@@ -1,9 +1,30 @@
 import { PermissionsAndroid } from 'react-native';
 import NativeReceipt from '../specs/NativePayPlanReceipt';
 
+import type { ReceiptDetails } from '../store';
+
+export interface ScanDraft extends ReceiptDetails {
+  status?:
+    | 'partial'
+    | 'ocrUnavailable'
+    | 'labelUnavailable'
+    | 'noText'
+    | 'unstructured'
+    | 'receipt'
+    | 'product';
+  kind: 'unknown' | 'receipt' | 'product';
+  title: string | null;
+  merchant: string | null;
+  category: string | null;
+  totalPaise: number | null;
+  mismatch: boolean;
+  upiDetected: boolean;
+}
+
 const NativePayPlanReceipt = NativeReceipt ?? null;
 
 export interface CapturedReceiptFile {
+  draft?: ScanDraft;
   filePath: string;
   fileSizeBytes: number;
   width: number;
@@ -11,6 +32,7 @@ export interface CapturedReceiptFile {
 }
 
 export interface ReceiptDevice {
+  scanDocument?(): Promise<CapturedReceiptFile | null>;
   capturePhoto(): Promise<CapturedReceiptFile | null>;
   pickPhoto(): Promise<CapturedReceiptFile | null>;
   shareReceipt(filePath: string, chooserTitle: string): Promise<boolean>;
@@ -45,6 +67,11 @@ function parseCaptured(raw: string): CapturedReceiptFile | null {
     throw new ReceiptUnavailable();
   }
   return {
+    ...(parsed.draft?.version === 1 &&
+    Array.isArray(parsed.draft.items) &&
+    Array.isArray(parsed.draft.taxes)
+      ? { draft: parsed.draft }
+      : {}),
     filePath: parsed.filePath,
     fileSizeBytes: parsed.fileSizeBytes,
     width: typeof parsed.width === 'number' ? parsed.width : 0,
@@ -53,6 +80,10 @@ function parseCaptured(raw: string): CapturedReceiptFile | null {
 }
 
 export const receiptDevice: ReceiptDevice = {
+  scanDocument: async () => {
+    if (!NativePayPlanReceipt) throw new ReceiptUnavailable();
+    return parseCaptured(await NativePayPlanReceipt.scanDocument());
+  },
   capturePhoto: async () => {
     if (NativePayPlanReceipt === null) {
       throw new ReceiptUnavailable();

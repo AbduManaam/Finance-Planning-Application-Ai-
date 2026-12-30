@@ -160,6 +160,7 @@ export function useSettings(
     chooseFont,
     saveDailyFloor,
     setLock,
+    setThemeMode: (mode: string) => lock.setThemeMode?.(mode),
     closeExplain: () => patch({ explaining: false }),
     openSecuritySettings: () => {
       patch({ explaining: false });

@@ -38,7 +38,11 @@ export function LocalDataActions({ onErased }: { onErased: () => void }) {
       />
       {failure ? (
         <AppText testID="data-failed" variant="bodyMedium" color="error">
-          {failure === 'erase' ? t.eraseFailed : t.exportFailed}
+          {failure === 'erase'
+            ? t.eraseFailed
+            : failure === 'incomplete'
+            ? t.exportIncomplete
+            : t.exportFailed}
         </AppText>
       ) : null}
       {action ? (

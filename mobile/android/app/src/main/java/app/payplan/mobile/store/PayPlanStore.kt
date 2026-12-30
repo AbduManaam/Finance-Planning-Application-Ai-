@@ -135,6 +135,10 @@ class PayPlanStore(
                 profile.setNoFixedCosts(r.requiredBoolean("none"))
                 null
             },
+            "profile.setDisplayName" to h { r ->
+                profile.setDisplayName(r.optionalString("displayName"))
+                null
+            },
             // Incomes, fixed costs and goals. Saving validates first and
             // returns the problems instead of a half-saved row.
             "inputs.incomes" to h { _ -> inputs.incomes().first().toJsonArray { it.toJson() } },
@@ -186,7 +190,15 @@ class PayPlanStore(
             "goals.contributions" to h { r ->
                 val goalId = r.optionalLong("goalId")
                 val limit = r.optionalInt("limit") ?: GoalSavingsLedger.DEFAULT_HISTORY_LIMIT
-                inputs.goalContributions(goalId, limit).toJsonArray { it.toJson(zone) }
+                val beforeEpochMs = r.optionalLong("beforeEpochMs")
+                val beforeId = r.optionalLong("beforeId")
+                val rows =
+                    if (beforeEpochMs != null && beforeId != null) {
+                        inputs.goalContributionsBefore(goalId, limit, beforeEpochMs, beforeId)
+                    } else {
+                        inputs.goalContributions(goalId, limit)
+                    }
+                rows.toJsonArray { it.toJson(zone) }
             },
             "goals.currentCycleSaved" to h { r ->
                 inputs.currentCycleGoalSummary(r.optionalLong("goalId"), r.optionalLong("cycleId"))?.toJson()
@@ -334,7 +346,16 @@ class PayPlanStore(
             // User-reported available money snapshots (Task 06, ADR-0011)
             "cycle.snapshot" to h { _ -> cycles.currentSnapshot()?.toJson() },
             "cycle.snapshots" to h { r ->
-                cycles.snapshots(r.optionalInt("limit") ?: 50).toJsonArray { it.toJson() }
+                val limit = r.optionalInt("limit") ?: 50
+                val beforeEpochMs = r.optionalLong("beforeEpochMs")
+                val beforeId = r.optionalLong("beforeId")
+                val rows =
+                    if (beforeEpochMs != null && beforeId != null) {
+                        cycles.snapshotsBefore(limit, beforeEpochMs, beforeId)
+                    } else {
+                        cycles.snapshots(limit)
+                    }
+                rows.toJsonArray { it.toJson() }
             },
             "cycle.saveSnapshot" to h { r ->
                 cycles.saveSnapshot(r.requiredObject("snapshot").toNewBalanceSnapshot()).toJson()
@@ -443,7 +464,20 @@ class PayPlanStore(
                 saved(start.validate()) { scans.start(start) }
             },
             "scan.confirm" to h { r -> scans.confirm(r.requiredLong("id"), r.requiredBoolean("paid")).toJson(zone) },
-            "scan.recent" to h { _ -> scans.recent().toJsonArray { it.toJson(zone) } },
+            "scan.recent" to h { r ->
+                val limit = r.optionalInt("limit")
+                val beforeEpochMs = r.optionalLong("beforeEpochMs")
+                val beforeId = r.optionalLong("beforeId")
+                val rows =
+                    if (beforeEpochMs != null && beforeId != null) {
+                        scans.recentBefore(limit ?: 50, beforeEpochMs, beforeId)
+                    } else if (limit != null) {
+                        scans.recentBefore(limit, null, null)
+                    } else {
+                        scans.recent()
+                    }
+                rows.toJsonArray { it.toJson(zone) }
+            },
             "sms.rules" to h { _ -> sms.rules().toJsonArray { JSONObject().put("id", it.id).put("match", it.match) } },
             "sms.deleteRule" to h { r ->
                 sms.deleteRule(r.requiredLong("id"))

@@ -26,11 +26,13 @@ data class NewReceipt(
     val filePath: String,
     val fileSizeBytes: Long,
     val capturedOn: LocalDate? = null,
+    val detailsJson: String? = null,
 ) {
     fun validate(): List<ReceiptProblem> =
         buildList {
             if (title.isBlank()) add(ReceiptProblem.TitleMissing)
             if (
+                (detailsJson?.length ?: 0) > 32_768 ||
                 title.length > MAX_TITLE ||
                 (merchant?.length ?: 0) > Spend.MAX_NAME ||
                 (category?.length ?: 0) > Spend.MAX_NAME ||
@@ -67,6 +69,7 @@ data class Receipt(
     val fileSizeBytes: Long,
     val capturedOn: LocalDate,
     val createdAtEpochMs: Long,
+    val detailsJson: String? = null,
 )
 
 /**
@@ -130,6 +133,7 @@ class LocalReceiptRepository(
                 fileSizeBytes = item.fileSizeBytes,
                 capturedOnEpochDay = day.toEpochDay(),
                 createdAtEpochMs = clock.millis(),
+                detailsJson = item.detailsJson,
             ),
         )
     }
@@ -156,4 +160,5 @@ private fun ReceiptEntity.toDomain(): Receipt =
         fileSizeBytes = fileSizeBytes,
         capturedOn = LocalDate.ofEpochDay(capturedOnEpochDay),
         createdAtEpochMs = createdAtEpochMs,
+        detailsJson = detailsJson,
     )

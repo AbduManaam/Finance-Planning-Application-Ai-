@@ -9,7 +9,7 @@ import {
   parseSpokenSpend,
   type SpokenSpend,
 } from '../../../domain/spokenSpend';
-import { useSpeechCapture } from './useSpeechCapture';
+import { useSpeechCapture, type VoiceLanguageChoice } from './useSpeechCapture';
 
 export type { Speech, SpeechProblem } from '../../../core/speech';
 export type { SpokenSpend } from '../../../domain/spokenSpend';
@@ -24,6 +24,8 @@ export interface VoiceSpend {
   problem: SpeechProblem | null;
   /** Backward-compatible boolean alias for `problem === 'no_speech'`. */
   missed: boolean;
+  voiceLanguage: VoiceLanguageChoice;
+  switchVoiceLanguage(next: VoiceLanguageChoice): void;
   /**
    * Listens once and reads the spend; null when cancelled or nothing was heard.
    * Nothing is saved: the Add spend sheet opens filled in (FR-26).
@@ -52,6 +54,8 @@ export function useVoiceSpend(speech: Speech = phoneSpeech): VoiceSpend {
     partial: cap.partial,
     problem: cap.problem,
     missed: cap.problem === 'no_speech',
+    voiceLanguage: cap.voiceLanguage,
+    switchVoiceLanguage: cap.switchVoiceLanguage,
     listen,
     stop: cap.stop,
     cancel: cap.cancel,

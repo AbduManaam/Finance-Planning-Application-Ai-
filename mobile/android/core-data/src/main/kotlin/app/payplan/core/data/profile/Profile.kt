@@ -9,6 +9,7 @@ enum class AppLanguage(
 ) {
     English("en"),
     Malayalam("ml"),
+    Hindi("hi"),
     ;
 
     companion object {
@@ -55,6 +56,8 @@ data class Profile(
     val planPerSource: Boolean = false,
     /** The text font, one of [FONTS]; "system" uses the phone's own font. */
     val font: String = DEFAULT_FONT,
+    /** Optional user-facing name displayed on Home & Profile sheet. */
+    val displayName: String? = null,
 ) {
     companion object {
         /** Assistant style (FR-56: pro or buddy) until the user picks one. */
@@ -74,5 +77,12 @@ data class Profile(
 
         /** Upper bound matching the engine's MaxAmount (₹10 lakh crore). */
         const val MAX_DAILY_FLOOR_PAISE = 1_000_000_000_000_000L
+
+        /** Approved maximum length for optional local display names. */
+        const val MAX_DISPLAY_NAME_LENGTH = 60
+
+        /** Trims whitespace, treats blank input as null, and caps at [MAX_DISPLAY_NAME_LENGTH]. */
+        fun normalizeDisplayName(name: String?): String? =
+            name?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_DISPLAY_NAME_LENGTH)
     }
 }

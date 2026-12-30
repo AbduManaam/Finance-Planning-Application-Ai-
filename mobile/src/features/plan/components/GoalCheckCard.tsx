@@ -1,7 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useStrings } from '../../../i18n';
-import { AppText, Button, Card, formatRupees, spacing } from '../../../ui';
+import {
+  AppText,
+  Button,
+  Card,
+  MintPill,
+  formatRupees,
+  radius,
+  spacing,
+  useColors,
+} from '../../../ui';
 import {
   customSharesFromApprox,
   type DatedGoalCheck,
@@ -21,7 +30,7 @@ export interface GoalCheckCardProps {
 
 /**
  * Checks goals with target dates against a plan rule and explains any shortfall
- * with safe fixes or a later-date / floor warning (FR-17, FR-18).
+ * with structured comparison metrics and safe fixes (FR-17, FR-18).
  */
 export function GoalCheckCard({
   checks,
@@ -33,6 +42,7 @@ export function GoalCheckCard({
   onEditGoal,
 }: GoalCheckCardProps): React.JSX.Element | null {
   const s = useStrings();
+  const colors = useColors();
   if (checks.length === 0) {
     return null;
   }
@@ -50,9 +60,12 @@ export function GoalCheckCard({
         if (check.outcome === 'on_track') {
           return (
             <Card key={goal.id} style={styles.card}>
-              <AppText variant="labelLarge" color="primary">
-                {s.goalCheck.title}
-              </AppText>
+              <View style={styles.headRow}>
+                <AppText variant="labelLarge" color="primary">
+                  {s.goalCheck.title}
+                </AppText>
+                <MintPill label={s.goalCheck.onTrackBadge} />
+              </View>
               <AppText testID={`goal-check-${goalIndex}`} variant="bodyMedium">
                 {s.goalCheck.onTrack(goal.name, targetLabel, readyNowLabel)}
               </AppText>
@@ -74,103 +87,175 @@ export function GoalCheckCard({
           );
         }
 
-        if (check.outcome === 'standard_rule' && check.rule) {
-          const suggested = check.rule;
-          const suggestedName = ruleName(s, suggested);
-          return (
-            <Card key={goal.id} style={styles.card}>
-              <AppText variant="labelLarge" color="warning">
-                {s.goalCheck.title}
-              </AppText>
-              <AppText testID={`goal-check-${goalIndex}`} variant="bodyMedium">
-                {s.goalCheck.shortStandard(
-                  goal.name,
-                  targetLabel,
-                  formatRupees(check.neededPerMonth),
-                  formatRupees(check.currentPerMonth),
-                )}
-              </AppText>
-              <AppText variant="bodyMedium" color="onSurfaceVariant">
-                {s.goalCheck.suggestStandard(
-                  suggestedName,
-                  formatRupees(check.dailySpend ?? 0),
-                  targetLabel,
-                  readyNowLabel,
-                )}
-              </AppText>
-              <View style={styles.actions}>
-                {onApplyRule ? (
-                  <Button
-                    testID={`goal-check-apply-${goalIndex}`}
-                    variant="secondary"
-                    label={s.goalCheck.switchTo(suggestedName)}
-                    onPress={() => onApplyRule(suggested, suggestedName)}
-                  />
-                ) : null}
-                <Button
-                  testID={`goal-check-keep-${goalIndex}`}
-                  variant="text"
-                  label={s.goalCheck.keepCurrent}
-                  onPress={() => onKeep(goal.id)}
-                />
-              </View>
-            </Card>
-          );
-        }
-
-        if (check.outcome === 'custom_split' && check.rule) {
+        if (
+          (check.outcome === 'standard_rule' ||
+            check.outcome === 'custom_split') &&
+          check.rule
+        ) {
+          const isCustom = check.outcome === 'custom_split';
           const suggested = check.rule;
           const approx = check.approxPercent
             ? check.approxPercent.join('·')
             : '';
-          const approxName = approx
-            ? `${s.plan.rules.custom.name} ${approx}`
-            : s.plan.rules.custom.name;
-          const shares = customSharesFromApprox(check.approxPercent);
+          const suggestedName = isCustom
+            ? approx
+              ? `${s.plan.rules.custom.name} ${approx}`
+              : s.plan.rules.custom.name
+            : ruleName(s, suggested);
+          const shares = isCustom
+            ? customSharesFromApprox(check.approxPercent)
+            : null;
+          const monthlyGap = Math.max(
+            0,
+            check.neededPerMonth - check.currentPerMonth,
+          );
+          const summaryText = isCustom
+            ? s.goalCheck.shortCustom(
+                goal.name,
+                targetLabel,
+                formatRupees(check.neededPerMonth),
+                formatRupees(check.currentPerMonth),
+              )
+            : s.goalCheck.shortStandard(
+                goal.name,
+                targetLabel,
+                formatRupees(check.neededPerMonth),
+                formatRupees(check.currentPerMonth),
+              );
+          const suggestNote = isCustom
+            ? s.goalCheck.suggestCustom(
+                approx || suggestedName,
+                formatRupees(check.dailySpend ?? 0),
+                targetLabel,
+                readyNowLabel,
+              )
+            : s.goalCheck.suggestStandard(
+                suggestedName,
+                formatRupees(check.dailySpend ?? 0),
+                targetLabel,
+                readyNowLabel,
+              );
+
           return (
             <Card key={goal.id} style={styles.card}>
-              <AppText variant="labelLarge" color="warning">
-                {s.goalCheck.title}
+              <View style={styles.headRow}>
+                <View style={styles.headTitle}>
+                  <AppText variant="labelLarge" color="warning">
+                    {s.goalCheck.title}
+                  </AppText>
+                  <AppText variant="titleMedium">{goal.name}</AppText>
+                </View>
+                <MintPill
+                  tone="warn"
+                  label={s.goalCheck.needsMoreBadge(formatRupees(monthlyGap))}
+                />
+              </View>
+
+              <AppText
+                testID={`goal-check-${goalIndex}`}
+                variant="bodyMedium"
+                color="onSurfaceVariant"
+              >
+                {summaryText}
               </AppText>
-              <AppText testID={`goal-check-${goalIndex}`} variant="bodyMedium">
-                {s.goalCheck.shortCustom(
-                  goal.name,
-                  targetLabel,
-                  formatRupees(check.neededPerMonth),
-                  formatRupees(check.currentPerMonth),
-                )}
-              </AppText>
-              <AppText variant="bodyMedium" color="onSurfaceVariant">
-                {s.goalCheck.suggestCustom(
-                  approx || approxName,
-                  formatRupees(check.dailySpend ?? 0),
-                  targetLabel,
-                  readyNowLabel,
-                )}
-              </AppText>
+
+              <View style={styles.metricGrid}>
+                <View
+                  style={[
+                    styles.metricBox,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: colors.surfaceVariant,
+                    },
+                  ]}
+                >
+                  <AppText variant="labelMedium" color="onSurfaceVariant">
+                    {s.goalCheck.thisPlanLabel}
+                  </AppText>
+                  <AppText variant="titleMedium">
+                    {s.goalCheck.perMonth(formatRupees(check.currentPerMonth))}
+                  </AppText>
+                  {readyNowLabel !== targetLabel ? (
+                    <AppText variant="labelMedium" color="onSurfaceVariant">
+                      {s.goalCheck.readyNote(readyNowLabel)}
+                    </AppText>
+                  ) : null}
+                </View>
+
+                <View
+                  style={[
+                    styles.metricBox,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: colors.surfaceVariant,
+                    },
+                  ]}
+                >
+                  <AppText variant="labelMedium" color="onSurfaceVariant">
+                    {s.goalCheck.neededLabel(targetLabel)}
+                  </AppText>
+                  <AppText variant="titleMedium" color="warning">
+                    {s.goalCheck.perMonth(formatRupees(check.neededPerMonth))}
+                  </AppText>
+                  {isCustom ? (
+                    <AppText variant="labelMedium" color="onSurfaceVariant">
+                      {s.goalCheck.noStandardNote}
+                    </AppText>
+                  ) : null}
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.suggestBox,
+                  {
+                    backgroundColor: colors.primaryContainer,
+                    borderColor: colors.surfaceVariant,
+                  },
+                ]}
+              >
+                <View style={styles.suggestTop}>
+                  <AppText variant="labelLarge" color="primary">
+                    {suggestedName}
+                  </AppText>
+                  <AppText variant="labelMedium" color="primary">
+                    {s.goalCheck.dailyNote(formatRupees(check.dailySpend ?? 0))}
+                  </AppText>
+                </View>
+                <AppText variant="bodyMedium" color="onSurfaceVariant">
+                  {suggestNote}
+                </AppText>
+              </View>
+
               <View style={styles.actions}>
                 {onApplyRule ? (
                   <Button
                     testID={`goal-check-apply-${goalIndex}`}
                     variant="secondary"
-                    label={s.goalCheck.applyCustom(approx || approxName)}
-                    onPress={() => onApplyRule(suggested, approxName)}
+                    label={
+                      isCustom
+                        ? s.goalCheck.applyCustom(approx || suggestedName)
+                        : s.goalCheck.switchTo(suggestedName)
+                    }
+                    onPress={() => onApplyRule(suggested, suggestedName)}
                   />
                 ) : null}
-                {onEditCustom && shares ? (
+                <View style={styles.secondaryActions}>
+                  {onEditCustom && shares ? (
+                    <Button
+                      testID={`goal-check-custom-${goalIndex}`}
+                      variant="text"
+                      label={s.goalCheck.editCustom}
+                      onPress={() => onEditCustom(shares)}
+                    />
+                  ) : null}
                   <Button
-                    testID={`goal-check-custom-${goalIndex}`}
+                    testID={`goal-check-keep-${goalIndex}`}
                     variant="text"
-                    label={s.goalCheck.editCustom}
-                    onPress={() => onEditCustom(shares)}
+                    label={s.goalCheck.keepCurrent}
+                    onPress={() => onKeep(goal.id)}
                   />
-                ) : null}
-                <Button
-                  testID={`goal-check-keep-${goalIndex}`}
-                  variant="text"
-                  label={s.goalCheck.keepCurrent}
-                  onPress={() => onKeep(goal.id)}
-                />
+                </View>
               </View>
             </Card>
           );
@@ -178,13 +263,16 @@ export function GoalCheckCard({
 
         return (
           <Card key={goal.id} style={styles.card}>
-            <AppText variant="labelLarge" color="error">
-              {s.goalCheck.floorTitle(
-                goal.name,
-                targetLabel,
-                formatRupees(dailyFloor),
-              )}
-            </AppText>
+            <View style={styles.headRow}>
+              <AppText variant="labelLarge" color="error">
+                {s.goalCheck.floorTitle(
+                  goal.name,
+                  targetLabel,
+                  formatRupees(dailyFloor),
+                )}
+              </AppText>
+              <MintPill tone="danger" label={s.goalCheck.floorBadge} />
+            </View>
             <AppText testID={`goal-check-${goalIndex}`} variant="bodyMedium">
               {check.readyByNow.reachable
                 ? s.goalCheck.floorBody(formatRupees(dailyFloor), readyNowLabel)
@@ -215,6 +303,42 @@ export function GoalCheckCard({
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
-  card: { gap: spacing.xs },
+  card: { gap: spacing.sm },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  headTitle: { flex: 1, gap: 2 },
+  metricGrid: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  metricBox: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 2,
+  },
+  suggestBox: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 4,
+  },
+  suggestTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   actions: { gap: spacing.xs, marginTop: spacing.xs },
+  secondaryActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
 });

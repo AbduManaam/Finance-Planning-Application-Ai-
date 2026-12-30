@@ -10,8 +10,8 @@ import app.payplan.core.data.sms.CapturedSms
 import app.payplan.core.data.sms.LocalSmsInbox
 import app.payplan.core.data.sms.SmsHistory
 import app.payplan.core.data.sms.SmsTxn
+import app.payplan.mobile.updates.UpdateStore
 import app.payplan.sms.Sms
-import app.payplan.sms.SmsParser
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -51,7 +51,7 @@ class SmsCatchUp(
         val since = maxOf(settings.readUpToEpochMs, monthStart ?: (clock.millis() - FIRST_READ_MS))
         val messages = mutableListOf<Sms>()
         val newest = read(since, MAX_PER_RUN) { messages.add(it) } ?: return emptyList()
-        val pending = SmsCapture(inbox).capture(messages)
+        val pending = SmsCapture(inbox, UpdateStore(context).parser()).capture(messages)
         if (newest > since) inbox.markReadUpTo(newest)
         return pending
     }
@@ -63,7 +63,7 @@ class SmsCatchUp(
         val inbox = LocalSmsInbox({ db }, clock)
         check(inbox.settings().enabled)
         val accounts = inbox.ownAccounts()
-        val parser = SmsParser()
+        val parser = UpdateStore(context).parser()
         val rows = mutableListOf<CapturedSms>()
         val start = historyStart(days, clock)
         val now = clock.millis()

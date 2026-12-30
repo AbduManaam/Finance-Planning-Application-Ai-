@@ -2,7 +2,8 @@ import React from 'react';
 import ReactTestRenderer, { act as rtlAct } from 'react-test-renderer';
 import { store } from '../../core/store';
 import { phoneSharer } from '../../core/share';
-import type { LockTransport } from '../../core/lock';
+import { lock, type LockTransport } from '../../core/lock';
+import { ThemeProvider } from '../../ui';
 import type { Font, Language } from '../../core/store';
 import type {
   AuthClient,
@@ -68,7 +69,7 @@ function fakes(opts: {
   lockOn?: boolean;
 }) {
   const calls: string[] = [];
-  const lock: LockTransport = {
+  const transport: LockTransport = {
     isAvailable: () => opts.available,
     isLocked: () => false,
     authenticate: async title => {
@@ -105,7 +106,7 @@ function fakes(opts: {
     },
   };
   const deps: SettingsDeps = {
-    lock,
+    lock: transport,
     store: fakeStore,
     openSecuritySettings: async () => {
       calls.push('security');
@@ -828,4 +829,88 @@ test('DeleteAccountScreen handles password deletion, validation errors, Google d
   deleteAll.mockRestore();
   logSpy.mockRestore();
   warnSpy.mockRestore();
+});
+
+test('C01.1A.5: appearance selector persists theme, App Lock shows automatic FLAG_SECURE protection without disable toggle, and B11/tools routes remain', async () => {
+  jest.spyOn(store, 'profile').mockResolvedValue({
+    language: 'en',
+    font: 'system',
+    persona: '',
+    dailyFloorPaise: 20_000,
+    appLockEnabled: true,
+    ageBand: null,
+    occupation: null,
+    onboardingStep: 'done',
+    noFixedCosts: false,
+    planPerSource: false,
+  });
+  const themeSpy = jest
+    .spyOn(lock, 'setThemeMode')
+    .mockImplementation(() => {});
+  const setLangSpy = jest.spyOn(store, 'setLanguage').mockResolvedValue(null);
+  jest.spyOn(lock, 'isAvailable').mockReturnValue(true);
+  const onLanguage = jest.fn();
+  const onThemeMode = jest.fn();
+  const onMyAccount = jest.fn();
+  const onBackup = jest.fn();
+  const onDeleteAccount = jest.fn();
+  const onSupport = jest.fn();
+  const onWidget = jest.fn();
+  let tree: ReactTestRenderer.ReactTestRenderer | undefined;
+
+  await rtlAct(async () => {
+    tree = ReactTestRenderer.create(
+      <ThemeProvider mode="light">
+        <I18nProvider language="en">
+          <SettingsScreen
+            signedIn
+            onLanguage={onLanguage}
+            onThemeMode={onThemeMode}
+            onBack={jest.fn()}
+            onMyAccount={onMyAccount}
+            onBackup={onBackup}
+            onDeleteAccount={onDeleteAccount}
+            onSupport={onSupport}
+            onWidget={onWidget}
+          />
+        </I18nProvider>
+      </ThemeProvider>,
+    );
+    mounted.push(tree);
+  });
+
+  await rtlAct(async () => {
+    tree!.root.findByProps({ testID: 'settings-theme-dark' }).props.onPress();
+  });
+  expect(themeSpy).toHaveBeenCalledWith('dark');
+  expect(onThemeMode).toHaveBeenCalledWith('dark');
+
+  // App Lock automatically explains FLAG_SECURE protection and provides no separate disable switch.
+  expect(
+    tree!.root.findAll(n => n.props.testID === 'hide-in-recents'),
+  ).toHaveLength(0);
+  const treeJson = JSON.stringify(tree!.toJSON());
+  expect(treeJson).toContain('blocks screenshots and Recent Apps previews');
+
+  // Hindi display language option switches UI language cleanly without touching voice prefs.
+  await rtlAct(async () => {
+    tree!.root.findByProps({ testID: 'settings-lang-hi' }).props.onPress();
+  });
+  expect(setLangSpy).toHaveBeenCalledWith('hi');
+  expect(onLanguage).toHaveBeenCalledWith('hi');
+
+  // All preserved routes (B11 account + Backup + DeleteAccount + Support + Widget) remain accessible.
+  for (const [id, fn] of [
+    ['settings-my-account', onMyAccount],
+    ['open-backup-screen', onBackup],
+    ['open-delete-account', onDeleteAccount],
+    ['open-support', onSupport],
+    ['open-widget-preview', onWidget],
+  ] as const) {
+    await rtlAct(async () => {
+      tree!.root.findByProps({ testID: id }).props.onPress();
+    });
+    expect(fn).toHaveBeenCalledTimes(1);
+  }
+  jest.restoreAllMocks();
 });

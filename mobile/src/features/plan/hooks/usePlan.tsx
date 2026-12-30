@@ -17,6 +17,7 @@ import {
   type PayPlanStore,
   type PlanChangeReason,
   type PlanVersion,
+  type Profile,
   type StoreArea,
 } from '../../../core/store';
 import {
@@ -83,6 +84,8 @@ export interface PlanState {
   scheduled: PlanVersion | null;
   /** Every saved version, oldest first (FR-50). */
   history: PlanVersion[];
+  /** Encrypted user profile on this phone. */
+  profile: Profile | null;
   /** The user's lowest comfortable spend a day, in paise. */
   dailyFloor: number;
   /** Today, fixed while the screens are open so every figure uses one date. */
@@ -93,6 +96,8 @@ export interface PlanState {
   /** The store the plan was read from; Home saves spends to it. */
   store: PayPlanStore;
   reload(): Promise<void>;
+  /** Saves the optional display name on the encrypted local profile. */
+  saveDisplayName(name: string | null): Promise<boolean>;
   /** Saves the rule as the plan from today (FR-77 does not count onboarding, Q-N). */
   choose(rule: Rule, splitJson: string): Promise<ChooseResult | null>;
   /**
@@ -145,6 +150,7 @@ export function PlanProvider({
       | 'current'
       | 'scheduled'
       | 'history'
+      | 'profile'
       | 'dailyFloor'
     >
   >({
@@ -159,12 +165,15 @@ export function PlanProvider({
     current: null,
     scheduled: null,
     history: [],
+    profile: null,
     dailyFloor: SPEND_FLOOR,
   });
   const [fixedToday] = useState(today);
   const [fixedMath] = useState(math);
+  const reloadSeqRef = React.useRef(0);
 
   const reload = useCallback(async () => {
+    const seq = ++reloadSeqRef.current;
     try {
       const [profile, incomes, costs, goals, planId] = await Promise.all([
         store.profile(),
@@ -173,15 +182,24 @@ export function PlanProvider({
         store.goals(),
         store.planId(),
       ]);
+      if (reloadSeqRef.current !== seq) {
+        return;
+      }
       const history = [...(await store.planHistory(planId))].sort(
         (a, b) => a.id - b.id,
       );
+      if (reloadSeqRef.current !== seq) {
+        return;
+      }
       const day = isoDate(fixedToday);
       const current = planAt(history, day);
       const scheduled = scheduledChange(history, day);
       const dailyFloor = profile?.dailyFloorPaise ?? SPEND_FLOOR;
       const ordered = [...goals].sort((a, b) => a.priority - b.priority);
       const base = await fixedMath.base(incomes, costs);
+      if (reloadSeqRef.current !== seq) {
+        return;
+      }
       if (!base.ok) {
         setState(s => ({
           ...s,
@@ -195,6 +213,7 @@ export function PlanProvider({
           current,
           scheduled,
           history,
+          profile,
           dailyFloor,
         }));
         return;
@@ -203,6 +222,9 @@ export function PlanProvider({
         fixedMath.recommend(profile?.occupation ?? null, incomes),
         fixedMath.standardRules(),
       ]);
+      if (reloadSeqRef.current !== seq) {
+        return;
+      }
       if (rules === null) {
         setState(s => ({
           ...s,
@@ -216,6 +238,9 @@ export function PlanProvider({
           fixedMath.summary(base.value.toPlan, r, ordered, fixedToday),
         ),
       );
+      if (reloadSeqRef.current !== seq) {
+        return;
+      }
       const failed = summaries.find(r => !r.ok);
       if (failed && !failed.ok) {
         setState(s => ({ ...s, loading: false, error: failed.error }));
@@ -245,9 +270,13 @@ export function PlanProvider({
         current,
         scheduled,
         history,
+        profile,
         dailyFloor,
       });
     } catch (e) {
+      if (reloadSeqRef.current !== seq) {
+        return;
+      }
       if (e instanceof StoreError) {
         setState(s => ({
           ...s,
@@ -361,6 +390,30 @@ export function PlanProvider({
     );
   }, [save, state]);
 
+  const saveDisplayName = useCallback(
+    async (name: string | null): Promise<boolean> => {
+      const cleaned = name ? name.trim().slice(0, 60) : '';
+      const next = cleaned.length > 0 ? cleaned : null;
+      try {
+        if (typeof store.setDisplayName === 'function') {
+          await store.setDisplayName(next);
+        }
+        setState(s => ({
+          ...s,
+          profile: s.profile ? { ...s.profile, displayName: next } : s.profile,
+        }));
+        await reload();
+        return true;
+      } catch (e) {
+        if (e instanceof StoreError) {
+          return false;
+        }
+        throw e;
+      }
+    },
+    [store, reload],
+  );
+
   const value = useMemo<PlanState>(
     () => ({
       ...state,
@@ -369,6 +422,7 @@ export function PlanProvider({
       math: fixedMath,
       store,
       reload,
+      saveDisplayName,
       choose,
       change,
       cancelScheduled,
@@ -379,6 +433,7 @@ export function PlanProvider({
       fixedMath,
       store,
       reload,
+      saveDisplayName,
       choose,
       change,
       cancelScheduled,

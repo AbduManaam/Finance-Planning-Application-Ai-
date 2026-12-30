@@ -636,7 +636,9 @@ export class PlanMath {
         saved: g.savedPaise,
       })),
     });
-    return r.ok ? (r.result as unknown as { goals: GoalDate[] }).goals : null;
+    return r.ok
+      ? (r.result as unknown as { goals?: GoalDate[] }).goals ?? null
+      : null;
   }
 
   /**

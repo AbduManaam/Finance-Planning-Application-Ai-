@@ -154,6 +154,51 @@ class PayPlanStoreTest {
         }
 
     @Test
+    fun `display name defaults to null, trims, caps at 60 chars, supports Malayalam and Unicode, clears on blank, and preserves other profile fields`() =
+        runTest {
+            call("profile.setLanguage", """{"language":"ml"}""")
+            call("profile.setPersona", """{"persona":"buddy"}""")
+            call("profile.setFont", """{"font":"inter"}""")
+            call("profile.setDailyFloor", """{"paise":35000}""")
+            assertTrue(call("profile.get").getJSONObject("result").isNull("displayName"))
+
+            call("profile.setDisplayName", """{"displayName":"  Arjun Menon  "}""")
+            val p1 = call("profile.get").getJSONObject("result")
+            assertEquals("Arjun Menon", p1.getString("displayName"))
+            assertEquals("ml", p1.getString("language"))
+            assertEquals("buddy", p1.getString("persona"))
+            assertEquals("inter", p1.getString("font"))
+            assertEquals(35_000L, p1.getLong("dailyFloorPaise"))
+
+            call("profile.setDisplayName", """{"displayName":"  അർജുൻ കെ പി  "}""")
+            assertEquals("അർജുൻ കെ പി", call("profile.get").getJSONObject("result").getString("displayName"))
+
+            val overLimit = "A".repeat(75)
+            call("profile.setDisplayName", """{"displayName":"$overLimit"}""")
+            assertEquals(
+                Profile.MAX_DISPLAY_NAME_LENGTH,
+                call("profile.get").getJSONObject("result").getString("displayName").length,
+            )
+
+            call("profile.setDisplayName", """{"displayName":"   "}""")
+            assertTrue(call("profile.get").getJSONObject("result").isNull("displayName"))
+
+            call("profile.setDisplayName", """{"displayName":"Meera"}""")
+            assertEquals("Meera", call("profile.get").getJSONObject("result").getString("displayName"))
+            call("profile.setDisplayName", """{"displayName":null}""")
+            val cleared = call("profile.get").getJSONObject("result")
+            assertTrue(cleared.isNull("displayName"))
+            assertEquals("ml", cleared.getString("language"))
+            assertEquals("buddy", cleared.getString("persona"))
+            assertEquals(35_000L, cleared.getLong("dailyFloorPaise"))
+
+            profiles.failWith = IOException("/data/user/0/in.payplan.app/databases/payplan.db: Meera write failed")
+            val err = call("profile.setDisplayName", """{"displayName":"Meera"}""").getJSONObject("error")
+            assertEquals("storage", err.getString("code"))
+            assertEquals("storage failure", err.getString("message"))
+        }
+
+    @Test
     fun `a valid income is saved with exact paise`() =
         runTest {
             val r =
@@ -467,6 +512,63 @@ class PayPlanStoreTest {
         }
 
     @Test
+    fun `goals contributions, cycle snapshots, and scan recent support keyset cursor pagination`() =
+        runTest {
+            val goalId =
+                call("inputs.saveGoal", """{"goal":{"preset":"trip","name":"Manali","targetPaise":4000000}}""")
+                    .getJSONObject("result")
+                    .getLong("id")
+            for (i in 1..4) {
+                call(
+                    "goals.recordSaving",
+                    """{"goalId":$goalId,"amountPaise":10000,"occurredAtEpochMs":${1_700_000_000_000L + i}}""",
+                )
+            }
+            val contribPage1 = call("goals.contributions", """{"goalId":$goalId,"limit":2}""").getJSONArray("result")
+            assertEquals(2, contribPage1.length())
+            val lastContrib = contribPage1.getJSONObject(1)
+            val contribPage2 =
+                call(
+                    "goals.contributions",
+                    """{"goalId":$goalId,"limit":2,"beforeEpochMs":${lastContrib.getLong("recordedAtEpochMs")},"beforeId":${lastContrib.getLong("id")}}""",
+                ).getJSONArray("result")
+            assertEquals(2, contribPage2.length())
+            assertTrue(contribPage2.getJSONObject(0).getLong("id") != lastContrib.getLong("id"))
+
+            for (i in 1..3) {
+                call(
+                    "cycle.saveSnapshot",
+                    """{"snapshot":{"scope":"bank_only","reportedBalancePaise":${100_000 + i},"incomeState":"received","billsState":"all_paid","unpaidBillsIncludedPaise":0,"periodicReservesIncludedPaise":0,"savedInScopePaise":0,"cycleGoalCommitmentState":"none","source":"checkin"}}""",
+                )
+            }
+            val snapPage1 = call("cycle.snapshots", """{"limit":2}""").getJSONArray("result")
+            assertEquals(2, snapPage1.length())
+            val lastSnap = snapPage1.getJSONObject(1)
+            val snapPage2 =
+                call(
+                    "cycle.snapshots",
+                    """{"limit":2,"beforeEpochMs":${lastSnap.getLong("asOfEpochMs")},"beforeId":${lastSnap.getLong("id")}}""",
+                ).getJSONArray("result")
+            assertEquals(1, snapPage2.length())
+
+            for (i in 1..3) {
+                call(
+                    "scan.start",
+                    """{"payeeName":"Shop $i","amountPaise":${10_000 + i},"bucketName":"Spend","bucketKind":"spend"}""",
+                )
+            }
+            val scanPage1 = call("scan.recent", """{"limit":2}""").getJSONArray("result")
+            assertEquals(2, scanPage1.length())
+            val lastScan = scanPage1.getJSONObject(1)
+            val scanPage2 =
+                call(
+                    "scan.recent",
+                    """{"limit":2,"beforeEpochMs":${lastScan.getLong("handedOffAtEpochMs")},"beforeId":${lastScan.getLong("id")}}""",
+                ).getJSONArray("result")
+            assertEquals(1, scanPage2.length())
+        }
+
+    @Test
     fun `sms items carry only the allowed fields and their day in local time`() =
         runTest {
             // 2026-12-09T20:00Z is 10 Dec in India.
@@ -738,7 +840,10 @@ private class FakeProfiles : ProfileRepository {
 
     override suspend fun setPlanPerSource(perSource: Boolean) = update { it.copy(planPerSource = perSource) }
 
+    override suspend fun setDisplayName(name: String?) = update { it.copy(displayName = Profile.normalizeDisplayName(name)) }
+
     private fun update(change: (Profile) -> Profile) {
+        failWith?.let { throw it }
         state.value = change(checkNotNull(state.value))
     }
 }
@@ -820,6 +925,19 @@ private class FakeInputs : PlanInputsRepository {
         limit: Int,
     ): List<GoalContribution> =
         ledger.filter { goalId == null || it.goalId == goalId }.reversed().take(limit)
+
+    override suspend fun goalContributionsBefore(
+        goalId: Long?,
+        limit: Int,
+        beforeEpochMs: Long,
+        beforeId: Long,
+    ): List<GoalContribution> =
+        ledger
+            .asSequence()
+            .filter { (goalId == null || it.goalId == goalId) && (it.recordedAtEpochMs < beforeEpochMs || (it.recordedAtEpochMs == beforeEpochMs && it.id < beforeId)) }
+            .sortedWith(compareByDescending<GoalContribution> { it.recordedAtEpochMs }.thenByDescending { it.id })
+            .take(limit)
+            .toList()
 
     override suspend fun currentCycleGoalSummary(
         goalId: Long?,
@@ -1033,6 +1151,18 @@ private class FakeCycles : CycleRepository {
 
     override suspend fun snapshots(limit: Int): List<BalanceSnapshot> = snaps.reversed().take(limit)
 
+    override suspend fun snapshotsBefore(
+        limit: Int,
+        beforeEpochMs: Long,
+        beforeId: Long,
+    ): List<BalanceSnapshot> =
+        snaps
+            .asSequence()
+            .filter { it.asOfEpochMs < beforeEpochMs || (it.asOfEpochMs == beforeEpochMs && it.id < beforeId) }
+            .sortedWith(compareByDescending<BalanceSnapshot> { it.asOfEpochMs }.thenByDescending { it.id })
+            .take(limit)
+            .toList()
+
     override suspend fun saveSnapshot(snapshot: NewBalanceSnapshot): BalanceSnapshot {
         val priorId = currentSnapshot()?.id
         snaps.replaceAll { if (it.status == SnapshotStatus.Active) it.copy(status = SnapshotStatus.Superseded) else it }
@@ -1153,6 +1283,23 @@ private class FakeScans : ScanPayments {
     }
 
     override suspend fun recent(): List<ScanPayment> = rows.reversed()
+
+    override suspend fun recentBefore(
+        limit: Int,
+        beforeEpochMs: Long?,
+        beforeId: Long?,
+    ): List<ScanPayment> =
+        rows
+            .asSequence()
+            .filter {
+                beforeEpochMs == null ||
+                    beforeId == null ||
+                    it.handedOffAtEpochMs < beforeEpochMs ||
+                    (it.handedOffAtEpochMs == beforeEpochMs && it.id < beforeId)
+            }
+            .sortedWith(compareByDescending<ScanPayment> { it.handedOffAtEpochMs }.thenByDescending { it.id })
+            .take(limit)
+            .toList()
 }
 
 private class FakeReceipts : ReceiptRepository {

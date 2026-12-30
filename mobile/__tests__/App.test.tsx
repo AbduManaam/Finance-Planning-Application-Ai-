@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState, StatusBar } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 
@@ -54,6 +55,8 @@ jest.mock('../src/core/specs/NativePayPlanStore', () => ({
 const mockLock = {
   locked: true,
   asked: 0,
+  themeMode: 'system',
+  privacyCalls: [] as boolean[],
   listener: null as ((locked: boolean) => void) | null,
 };
 jest.mock('../src/core/specs/NativePayPlanLock', () => ({
@@ -61,6 +64,15 @@ jest.mock('../src/core/specs/NativePayPlanLock', () => ({
   default: {
     isAvailable: () => true,
     isLocked: () => mockLock.locked,
+    isPrivacyScreenEnabled: () =>
+      mockLock.privacyCalls[mockLock.privacyCalls.length - 1] ?? false,
+    setPrivacyScreen: (enabled: boolean) => {
+      mockLock.privacyCalls.push(enabled);
+    },
+    getThemeMode: () => mockLock.themeMode,
+    setThemeMode: (mode: string) => {
+      mockLock.themeMode = mode;
+    },
     authenticate: async () => {
       mockLock.asked += 1;
       return false;
@@ -100,6 +112,8 @@ beforeEach(() => {
   mockOpenFails = 0;
   mockLock.locked = true;
   mockLock.asked = 0;
+  mockLock.themeMode = 'system';
+  mockLock.privacyCalls = [];
 });
 
 test('a fresh install opens on sign-in', async () => {
@@ -143,4 +157,51 @@ test('data that cannot be opened is said so, never replaced by a fresh start', a
   await ReactTestRenderer.act(async () => retry.props.onPress());
   expect(has(tree, 'data-unavailable')).toBe(false);
   expect(has(tree, 'age')).toBe(true);
+});
+
+test('FLAG_SECURE follows App Lock automatically, does not clear on key_unavailable, and AppState masks immediately within 60s grace', async () => {
+  let stateChange: ((state: string) => void) | undefined;
+  const spy = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, cb) => {
+      stateChange = cb as (state: string) => void;
+      return { remove: jest.fn() } as unknown as ReturnType<
+        typeof AppState.addEventListener
+      >;
+    });
+
+  try {
+    // 1. With App Lock disabled, screenshots are allowed (setPrivacyScreen(false)).
+    mockProfile = returning(false);
+    await render();
+    expect(mockLock.privacyCalls).toEqual([false]);
+
+    // 2. When DB fails with key_unavailable, FLAG_SECURE is never reset to false.
+    mockLock.privacyCalls = [];
+    mockOpenFails = 1;
+    await render();
+    expect(mockLock.privacyCalls).toEqual([]);
+
+    // 3. With App Lock enabled + dark theme saved: FLAG_SECURE turns ON and StatusBar uses light-content.
+    mockLock.themeMode = 'dark';
+    mockProfile = returning(true);
+    mockLock.locked = false;
+    const lockedTree = await render();
+    expect(mockLock.privacyCalls).toEqual([true]);
+    expect(lockedTree.root.findByType(StatusBar).props.barStyle).toBe(
+      'light-content',
+    );
+    expect(has(lockedTree, 'lock-screen')).toBe(false);
+
+    // 4. Going inactive/background masks immediately without re-prompting inside 60s grace period.
+    const asksBefore = mockLock.asked;
+    await ReactTestRenderer.act(async () => stateChange?.('background'));
+    expect(has(lockedTree, 'lock-screen')).toBe(true);
+    expect(mockLock.asked).toBe(asksBefore);
+
+    await ReactTestRenderer.act(async () => stateChange?.('active'));
+    expect(has(lockedTree, 'lock-screen')).toBe(false);
+  } finally {
+    spy.mockRestore();
+  }
 });

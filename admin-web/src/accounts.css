@@ -1,0 +1,147 @@
+.directory .filters {
+  display: grid;
+  grid-template-columns: minmax(13rem, 2fr) repeat(2, minmax(9rem, 1fr)) auto;
+  align-items: end;
+  gap: 1rem;
+  background: white;
+  padding: 1.15rem;
+  border: 1px solid #dce7e1;
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1.4rem;
+}
+.directory .filters label {
+  color: #415c54;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+.directory .filters :is(input, select, button) {
+  height: 2.85rem;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.9rem;
+}
+.directory .filters :is(input, select) {
+  border-color: #c3d4ce;
+  color: #163a30;
+}
+.directory .bar {
+  margin-bottom: 0.8rem;
+}
+.directory .bar strong {
+  font-size: 1.08rem;
+}
+.directory .bar button {
+  padding: 0.5rem 0.9rem;
+  min-height: 2.4rem;
+}
+.directory .table {
+  max-height: 68dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.directory table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.directory th,
+.directory td {
+  min-width: auto;
+  max-width: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  padding: 0.45rem 0.75rem;
+}
+.directory th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #e5f0eb;
+}
+.directory th button,
+.directory .email {
+  font: inherit;
+  font-weight: 600;
+  min-height: 2.35rem;
+  text-align: left;
+  padding: 0;
+  background: transparent;
+  color: #234d40;
+}
+.directory th button {
+  font-size: 0.82rem;
+}
+.directory th[aria-sort="none"] span {
+  opacity: 0.5;
+}
+.directory th:not([aria-sort="none"]) button {
+  color: #086a4b;
+}
+.directory .email {
+  color: #11664f;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 16rem;
+}
+.directory .email:hover {
+  text-decoration: underline;
+}
+.directory code {
+  font-size: 0.79rem;
+  color: #587065;
+}
+.directory .state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.24rem 0.65rem;
+  border-radius: 2rem;
+  font-weight: 600;
+  font-size: 0.79rem;
+  background: #def6e9;
+  color: #156444;
+}
+.directory .state::before {
+  content: "";
+  border-radius: 50%;
+  width: 0.43rem;
+  height: 0.43rem;
+  background: currentColor;
+}
+.directory .blocked {
+  background: #fce9e5;
+  color: #a1372b;
+}
+.directory .pagination {
+  margin: 1rem 0;
+  justify-content: center;
+}
+@media (max-width: 1040px) {
+  .directory .filters {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .directory .find {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 620px) {
+  .directory .filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+    padding: 0.9rem;
+  }
+  .directory .filters button {
+    grid-column: 1/-1;
+  }
+  .directory .filters select {
+    padding: 0.4rem;
+    font-size: 0.83rem;
+  }
+  .directory .table {
+    max-height: 58dvh;
+  }
+  .directory .email {
+    max-width: 9rem;
+  }
+}

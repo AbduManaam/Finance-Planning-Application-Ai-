@@ -102,8 +102,20 @@ export function ReportsScreen({
       </Card>
 
       {tools.exportStatus === 'failed' ? (
-        <AppText variant="bodyMedium" color="error">
+        <AppText
+          testID="report-export-failed"
+          variant="bodyMedium"
+          color="error"
+        >
           {s.common.somethingWrong}
+        </AppText>
+      ) : tools.exportStatus === 'incomplete' ? (
+        <AppText
+          testID="report-export-incomplete"
+          variant="bodyMedium"
+          color="error"
+        >
+          {s.localData.exportIncomplete}
         </AppText>
       ) : null}
     </Screen>

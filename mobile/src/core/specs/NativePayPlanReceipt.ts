@@ -18,6 +18,8 @@ export interface Spec extends TurboModule {
    * `filesDir/receipts`. Resolves to JSON or "" when cancelled.
    */
   pickPhoto(): Promise<string>;
+  /** Single-page document crop with camera or gallery import. */
+  scanDocument(): Promise<string>;
   /** Shares a stored receipt JPEG through Android's share sheet. */
   shareReceipt(filePath: string, chooserTitle: string): Promise<boolean>;
   /** Deletes a stored receipt file owned by the app. */

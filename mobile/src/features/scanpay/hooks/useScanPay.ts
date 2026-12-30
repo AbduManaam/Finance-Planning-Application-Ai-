@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { entitlement, type EntitlementSource } from '../../../core/entitlement';
 import {
   CameraPermissionDenied,
@@ -21,6 +21,7 @@ import { includes } from '../../../domain/entitlement';
 import type { Afford } from '../../../domain/plan';
 import {
   parseUpiQr,
+  upiPayeeAddress,
   upiPayLink,
   type UpiQr,
 } from '../../../domain/scanpay/upi';
@@ -72,7 +73,7 @@ export type ScanStep =
   /** Free plan: an upgrade prompt instead of the feature (FR-68, FR-92). */
   | { kind: 'upgrade' }
   | { kind: 'start' }
-  | { kind: 'details'; qr: UpiQr }
+  | { kind: 'details'; qr: UpiQr; payeeAddress: string | null }
   /** The UPI app is open. */
   | { kind: 'paying' }
   /** Back from the UPI app: only the user says whether they paid. */
@@ -81,6 +82,7 @@ export type ScanStep =
       id: number;
       amountPaise: number;
       payeeName: string | null;
+      payeeAddress: string | null;
       outcome: UpiOutcome;
     }
   | { kind: 'done'; payment: ScanPayment };
@@ -103,6 +105,8 @@ export interface ScanPayState {
 export function useScanPay(deps: ScanPayDeps = defaults) {
   const { store, device, subscribe } = deps;
   const source = deps.entitlement;
+  const payInFlight = useRef(false);
+  const confirmingIds = useRef(new Set<number>());
   const [state, setState] = useState<ScanPayState>({
     step: { kind: 'loading' },
     problem: null,
@@ -176,7 +180,15 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     setState(s =>
       qr === null
         ? { ...s, problem: 'not_upi' }
-        : { ...s, problem: null, step: { kind: 'details', qr } },
+        : {
+            ...s,
+            problem: null,
+            step: {
+              kind: 'details',
+              qr,
+              payeeAddress: upiPayeeAddress(qr.raw),
+            },
+          },
     );
   }, []);
 
@@ -200,62 +212,85 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
       bucket: PayBucket,
       chooserTitle: string,
     ) => {
-      const link = upiPayLink(qr, amountPaise);
-      if (link === null) {
-        return fail('amount');
-      }
-      if (!(await device.hasUpiApp())) {
-        return fail('no_upi_app');
-      }
-      let id: number;
-      try {
-        const saved = await store.scanStart({
-          payeeName: qr.payeeName,
-          amountPaise,
-          bucketName: bucket.name,
-          bucketKind: bucket.kind,
-          category: null,
-        });
-        if ('problems' in saved) {
-          return fail(
-            saved.problems.includes('AmountNotPositive') ||
-              saved.problems.includes('AmountTooLarge')
-              ? 'amount'
-              : 'not_saved',
-          );
-        }
-        id = saved.id;
-      } catch (e) {
-        if (!(e instanceof StoreError)) {
-          throw e;
-        }
-        return fail('not_saved');
-      }
-      setState(s => ({ ...s, problem: null, step: { kind: 'paying' } }));
-      const outcome = await device
-        .pay(link, chooserTitle)
-        .catch((): UpiOutcome => 'unknown');
-      if (outcome === 'no_app') {
-        // Nothing was paid: the hand-off is closed as not paid.
-        await store.scanConfirm(id, false).catch(() => null);
-        setState(s => ({
-          ...s,
-          problem: 'no_upi_app',
-          step: { kind: 'start' },
-        }));
-        load();
+      if (payInFlight.current) {
         return;
       }
-      setState(s => ({
-        ...s,
-        step: {
-          kind: 'ask',
-          id,
-          amountPaise,
-          payeeName: qr.payeeName,
-          outcome,
-        },
-      }));
+      const link = upiPayLink(qr, amountPaise);
+      const handoff = link === null ? null : parseUpiQr(link);
+      const payeeAddress = link === null ? null : upiPayeeAddress(link);
+      if (
+        link === null ||
+        handoff === null ||
+        handoff.amountPaise !== amountPaise ||
+        payeeAddress === null
+      ) {
+        return fail(
+          qr.amountPaise !== null && qr.amountPaise !== amountPaise
+            ? 'amount'
+            : Number.isSafeInteger(amountPaise) && amountPaise > 0
+            ? 'not_upi'
+            : 'amount',
+        );
+      }
+      payInFlight.current = true;
+      try {
+        if (!(await device.hasUpiApp())) {
+          return fail('no_upi_app');
+        }
+        let id: number;
+        try {
+          const saved = await store.scanStart({
+            payeeName: handoff.payeeName,
+            amountPaise: handoff.amountPaise,
+            bucketName: bucket.name,
+            bucketKind: bucket.kind,
+            category: null,
+          });
+          if ('problems' in saved) {
+            return fail(
+              saved.problems.includes('AmountNotPositive') ||
+                saved.problems.includes('AmountTooLarge')
+                ? 'amount'
+                : 'not_saved',
+            );
+          }
+          id = saved.id;
+        } catch (e) {
+          if (!(e instanceof StoreError)) {
+            throw e;
+          }
+          return fail('not_saved');
+        }
+        setState(s => ({ ...s, problem: null, step: { kind: 'paying' } }));
+        // Preserve uncertain outcomes on rejected promises; never mark unknown payment failures unpaid.
+        const outcome = await device
+          .pay(link, chooserTitle)
+          .catch((): UpiOutcome => 'unknown');
+        if (outcome === 'no_app') {
+          // Only when launch definitively failed with no compatible UPI app: close as not paid.
+          await store.scanConfirm(id, false).catch(() => null);
+          setState(s => ({
+            ...s,
+            problem: 'no_upi_app',
+            step: { kind: 'start' },
+          }));
+          load();
+          return;
+        }
+        setState(s => ({
+          ...s,
+          step: {
+            kind: 'ask',
+            id,
+            amountPaise: handoff.amountPaise!,
+            payeeName: handoff.payeeName,
+            payeeAddress,
+            outcome,
+          },
+        }));
+      } finally {
+        payInFlight.current = false;
+      }
     },
     [device, store, load],
   );
@@ -263,6 +298,10 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
   /** The user's answer: "I paid" adds the spend; "not paid" adds nothing. */
   const answer = useCallback(
     async (id: number, paid: boolean) => {
+      if (confirmingIds.current.has(id)) {
+        return;
+      }
+      confirmingIds.current.add(id);
       try {
         const payment = await store.scanConfirm(id, paid);
         setState(s => ({
@@ -280,6 +319,8 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
           problem: e.code === 'rejected' ? null : 'not_saved',
           step: { kind: 'start' },
         }));
+      } finally {
+        confirmingIds.current.delete(id);
       }
       load();
     },
@@ -295,6 +336,13 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     device.openSettings().catch(() => {});
   }, [device]);
 
+  const copyUpiId = useCallback(
+    (upiId: string) => {
+      device.copyText?.(upiId);
+    },
+    [device],
+  );
+
   return {
     ...state,
     scan,
@@ -303,6 +351,7 @@ export function useScanPay(deps: ScanPayDeps = defaults) {
     answer,
     restart,
     openSettings,
+    copyUpiId,
   };
 }
 

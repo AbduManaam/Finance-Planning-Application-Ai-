@@ -16,6 +16,23 @@ class UpiHandOffTest {
         assertFalse(UpiHandOff.isPayLink("intent://pay?pa=shop@ybl#Intent;end"))
         assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl\n&am=1"))
         assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&tn=" + "x".repeat(UpiHandOff.MAX_LENGTH)))
+        // Duplicate/conflicting params, encoded critical params, non-INR currencies, malformed VPA & URL fragments
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&pa=other@ybl"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&PA=shop@ybl"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&%70%61=other@ybl"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=10.00&am=20.00"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=10.00&AM=10.00"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&%61%6d=10.00"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=10.00&cu=USD"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=10.00&cu="))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&cu=INR&CU=INR"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&pn=A&PN=B"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=10.00#fragment"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=0"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&am=1.234"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@.com&am=10.00"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=.shop@ybl&am=10.00"))
+        assertFalse(UpiHandOff.isPayLink("upi://pay?pa=shop@ybl&pn=%E0%A4"))
     }
 
     @Test

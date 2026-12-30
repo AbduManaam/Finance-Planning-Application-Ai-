@@ -57,6 +57,17 @@ interface ScanPaymentDao {
     @Query("SELECT * FROM scan_payments ORDER BY handedOffAtEpochMs DESC, id DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<ScanPaymentEntity>
 
+    @Query(
+        "SELECT * FROM scan_payments WHERE " +
+            "(handedOffAtEpochMs < :beforeMs OR (handedOffAtEpochMs = :beforeMs AND id < :beforeId)) " +
+            "ORDER BY handedOffAtEpochMs DESC, id DESC LIMIT :limit",
+    )
+    suspend fun recentBefore(
+        beforeMs: Long,
+        beforeId: Long,
+        limit: Int,
+    ): List<ScanPaymentEntity>
+
     @Query("SELECT * FROM scan_payments WHERE spendId = :spendId LIMIT 1")
     suspend fun bySpend(spendId: Long): ScanPaymentEntity?
 

@@ -313,6 +313,13 @@ interface CycleRepository {
     /** Returns recent snapshots (newest first) for history/audit/export. */
     suspend fun snapshots(limit: Int = 50): List<BalanceSnapshot>
 
+    /** Returns snapshots strictly before ([beforeEpochMs], [beforeId]), newest first. */
+    suspend fun snapshotsBefore(
+        limit: Int = 50,
+        beforeEpochMs: Long,
+        beforeId: Long,
+    ): List<BalanceSnapshot> = emptyList()
+
     /** Saves a new active balance snapshot, superseding any earlier active snapshot atomically. */
     suspend fun saveSnapshot(snapshot: NewBalanceSnapshot): BalanceSnapshot
 
@@ -432,6 +439,18 @@ class LocalCycleRepository(
         val db = database()
         val dao = db.balanceSnapshotDao()
         return dao.recent(limit.coerceIn(1, 200)).map { row ->
+            row.toModel(dao.billItems(row.id))
+        }
+    }
+
+    override suspend fun snapshotsBefore(
+        limit: Int,
+        beforeEpochMs: Long,
+        beforeId: Long,
+    ): List<BalanceSnapshot> {
+        val db = database()
+        val dao = db.balanceSnapshotDao()
+        return dao.recentBefore(beforeEpochMs, beforeId, limit.coerceIn(1, 200)).map { row ->
             row.toModel(dao.billItems(row.id))
         }
     }
