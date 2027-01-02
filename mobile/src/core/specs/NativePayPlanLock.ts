@@ -11,6 +11,14 @@ export interface Spec extends TurboModule {
   isAvailable(): boolean;
   /** True when the app was just started or has been away for a minute or more. */
   isLocked(): boolean;
+  /** True when Android FLAG_SECURE is enforced for App Lock. */
+  isPrivacyScreenEnabled(): boolean;
+  /** Enables or disables Android FLAG_SECURE to match App Lock state. */
+  setPrivacyScreen(enabled: boolean): void;
+  /** Returns saved appearance theme preference: 'system' | 'light' | 'dark'. */
+  getThemeMode(): string;
+  /** Saves appearance theme preference: 'system' | 'light' | 'dark'. */
+  setThemeMode(mode: string): void;
   /** Shows the phone's unlock prompt; true if the user passed it. */
   authenticate(title: string): Promise<boolean>;
   /** Fires whenever an unlock becomes due or is done. */

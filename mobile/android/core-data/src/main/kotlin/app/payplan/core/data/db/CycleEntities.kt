@@ -155,6 +155,17 @@ interface BalanceSnapshotDao {
     @Query("SELECT * FROM balance_snapshots ORDER BY asOfEpochMs DESC, id DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<BalanceSnapshotEntity>
 
+    @Query(
+        "SELECT * FROM balance_snapshots WHERE " +
+            "(asOfEpochMs < :beforeMs OR (asOfEpochMs = :beforeMs AND id < :beforeId)) " +
+            "ORDER BY asOfEpochMs DESC, id DESC LIMIT :limit",
+    )
+    suspend fun recentBefore(
+        beforeMs: Long,
+        beforeId: Long,
+        limit: Int,
+    ): List<BalanceSnapshotEntity>
+
     @Insert
     suspend fun insert(snapshot: BalanceSnapshotEntity): Long
 

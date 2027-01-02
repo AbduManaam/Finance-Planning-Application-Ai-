@@ -54,7 +54,7 @@ export function ExpenseConfirmScreen({
 
   const methodText = spend.paymentMethod
     ? s.home.paymentMethods[spend.paymentMethod]
-    : s.home.paymentMethods.upi;
+    : s.home.notSet;
   const categoryKey = spend.category as keyof typeof s.home.categories | null;
   const categoryLabel =
     categoryKey && categoryKey in s.home.categories

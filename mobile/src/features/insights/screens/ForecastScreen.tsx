@@ -91,10 +91,12 @@ export function ForecastScreen({
 
       <MintHero
         eyebrow={t.projectedTitle}
-        amount={formatRupees(
-          lastPoint ? lastPoint.projectedSavings : planContext.goalsPerMonth,
-        )}
-        subtitle={lastPoint?.month}
+        amount={lastPoint ? formatRupees(lastPoint.projectedSavings) : '—'}
+        subtitle={
+          forecast.length > 0 && lastPoint
+            ? `${forecast[0].month} – ${lastPoint.month}`
+            : undefined
+        }
       />
 
       {forecast.length > 0 ? (

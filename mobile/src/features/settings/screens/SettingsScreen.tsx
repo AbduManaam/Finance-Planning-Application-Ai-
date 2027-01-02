@@ -4,6 +4,7 @@ import { useStrings, type Language } from '../../../i18n';
 import {
   AppText,
   Button,
+  Chip,
   ChoiceRow,
   Dialog,
   FontChoices,
@@ -17,7 +18,9 @@ import {
   sizes,
   spacing,
   useColors,
+  useThemeMode,
   type FontChoice,
+  type ThemeMode,
 } from '../../../ui';
 import { LocalDataActions } from './LocalDataActions';
 import { DEFAULT_DAILY_FLOOR_PAISE, useSettings } from '../hooks/useSettings';
@@ -27,6 +30,8 @@ export interface SettingsScreenProps {
   onLanguage: (language: Language) => void;
   /** Redraws the app in the font right away. */
   onFont?: (font: FontChoice) => void;
+  /** Switches appearance mode immediately (`system` | `light` | `dark`). */
+  onThemeMode?: (mode: ThemeMode) => void;
   onBack: () => void;
   /** Opens Income sources to add, edit or remove them after onboarding. */
   onIncomes?: () => void;
@@ -69,6 +74,7 @@ export interface SettingsScreenProps {
 export function SettingsScreen({
   onLanguage,
   onFont,
+  onThemeMode,
   onBack,
   onIncomes,
   onFixedCosts,
@@ -91,11 +97,17 @@ export function SettingsScreen({
 }: SettingsScreenProps): React.JSX.Element {
   const s = useStrings();
   const colors = useColors();
+  const activeThemeMode = useThemeMode();
   const settings = useSettings(onLanguage, undefined, onFont);
   const hasPlanInputs = Boolean(onIncomes || onFixedCosts || onGoals);
   const [editingFloor, setEditingFloor] = useState(false);
   const [floorText, setFloorText] = useState('');
   const [floorError, setFloorError] = useState<string | null>(null);
+
+  const chooseTheme = (mode: ThemeMode) => {
+    settings.setThemeMode(mode);
+    onThemeMode?.(mode);
+  };
 
   const openFloor = () => {
     setFloorText(paiseToInput(settings.dailyFloorPaise));
@@ -131,6 +143,25 @@ export function SettingsScreen({
         />
       ) : null}
       <AppText variant="titleMedium" accessibilityRole="header">
+        {s.settings.appearance}
+      </AppText>
+      <View style={styles.chips}>
+        {(['system', 'light', 'dark'] as const).map(mode => (
+          <Chip
+            key={mode}
+            testID={`settings-theme-${mode}`}
+            label={s.settings.themes[mode]}
+            selected={activeThemeMode === mode}
+            onPress={() => chooseTheme(mode)}
+          />
+        ))}
+      </View>
+
+      <AppText
+        variant="titleMedium"
+        accessibilityRole="header"
+        style={styles.section}
+      >
         {s.settings.language}
       </AppText>
       <ChoiceRow
@@ -146,6 +177,13 @@ export function SettingsScreen({
         detail={s.language.ml}
         selected={settings.language === 'ml'}
         onPress={() => settings.chooseLanguage('ml')}
+      />
+      <ChoiceRow
+        testID="settings-lang-hi"
+        label={s.language.hiNative}
+        detail={s.language.hi}
+        selected={settings.language === 'hi'}
+        onPress={() => settings.chooseLanguage('hi')}
       />
 
       <AppText
@@ -163,9 +201,17 @@ export function SettingsScreen({
         onChoose={settings.chooseFont}
       />
 
+      <AppText
+        variant="titleMedium"
+        accessibilityRole="header"
+        style={styles.section}
+      >
+        {s.settings.securitySection}
+      </AppText>
       {/*
         The row is the one touch target. With no screen lock the switch still
         reacts: a disabled switch ignores the tap and the user cannot tell why.
+        When App lock is enabled, Android FLAG_SECURE is enforced automatically.
       */}
       <Pressable
         testID="app-lock"
@@ -185,7 +231,9 @@ export function SettingsScreen({
           <AppText variant="titleMedium">{s.settings.appLock}</AppText>
           <AppText variant="bodyMedium" color="onSurfaceVariant">
             {settings.lockAvailable
-              ? s.settings.appLockBody
+              ? settings.lockEnabled
+                ? `${s.settings.appLockBody} ${s.settings.appLockPrivacyNote}`
+                : s.settings.appLockBody
               : s.settings.noScreenLock}
           </AppText>
         </View>
@@ -435,4 +483,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, gap: spacing.xs },
   section: { marginTop: spacing.lg },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

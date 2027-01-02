@@ -16,6 +16,7 @@ import type {
   MonthReview,
   NewBalanceSnapshot,
   Profile,
+  ScanPayment,
   SnapshotBillItem,
   Spend,
 } from '../core/store/types';
@@ -30,6 +31,7 @@ interface Seed {
   spends?: Spend[];
   cycles?: Cycle[];
   snapshots?: BalanceSnapshot[];
+  scanPayments?: ScanPayment[];
   reviews?: MonthReview[];
 }
 
@@ -132,6 +134,7 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
   let spends: Spend[] = seed.spends ?? [];
   let cycles: Cycle[] = seed.cycles ?? [];
   let snapshots: BalanceSnapshot[] = seed.snapshots ?? [];
+  let scanPayments: ScanPayment[] = seed.scanPayments ?? [];
   let reviews: MonthReview[] = seed.reviews ?? [];
   const latestCycle = () =>
     cycles.reduce<Cycle | null>(
@@ -274,6 +277,13 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
     },
     'profile.setNoFixedCosts': r => {
       ensureProfile().noFixedCosts = r.none;
+    },
+    'profile.setDisplayName': r => {
+      const cleaned =
+        typeof r.displayName === 'string' && r.displayName.trim().length > 0
+          ? r.displayName.trim().slice(0, 60)
+          : null;
+      ensureProfile().displayName = cleaned;
     },
     'inputs.incomes': () => incomes,
     'inputs.saveIncome': r => {
@@ -463,10 +473,22 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       goals = goals.filter(g => g.id !== r.id);
       return { outcome: 'deleted' };
     },
-    'goals.contributions': r => {
+    'goals.contributions': (r: {
+      goalId?: number;
+      limit?: number;
+      beforeEpochMs?: number;
+      beforeId?: number;
+    }) => {
       const limit = r.limit ?? 100;
       return [...goalContributions]
-        .filter(c => r.goalId === undefined || c.goalId === r.goalId)
+        .filter(
+          c =>
+            (r.goalId === undefined || c.goalId === r.goalId) &&
+            (r.beforeEpochMs === undefined ||
+              r.beforeId === undefined ||
+              c.recordedAtEpochMs < r.beforeEpochMs ||
+              (c.recordedAtEpochMs === r.beforeEpochMs && c.id < r.beforeId)),
+        )
         .sort((a, b) =>
           b.recordedAtEpochMs === a.recordedAtEpochMs
             ? b.id - a.id
@@ -630,8 +652,44 @@ export function fakeStoreTransport(seed: Partial<Seed> = {}) {
       }
       return active;
     },
-    'cycle.snapshots': (r: { limit?: number }) =>
-      [...snapshots].reverse().slice(0, r?.limit ?? 50),
+    'cycle.snapshots': (r: {
+      limit?: number;
+      beforeEpochMs?: number;
+      beforeId?: number;
+    }) =>
+      [...snapshots]
+        .filter(
+          s =>
+            r?.beforeEpochMs === undefined ||
+            r?.beforeId === undefined ||
+            s.asOfEpochMs < r.beforeEpochMs ||
+            (s.asOfEpochMs === r.beforeEpochMs && s.id < r.beforeId),
+        )
+        .sort((a, b) =>
+          b.asOfEpochMs === a.asOfEpochMs
+            ? b.id - a.id
+            : b.asOfEpochMs - a.asOfEpochMs,
+        )
+        .slice(0, r?.limit ?? 50),
+    'scan.recent': (r: {
+      limit?: number;
+      beforeEpochMs?: number;
+      beforeId?: number;
+    }) =>
+      [...scanPayments]
+        .filter(
+          s =>
+            r?.beforeEpochMs === undefined ||
+            r?.beforeId === undefined ||
+            s.handedOffAtEpochMs < r.beforeEpochMs ||
+            (s.handedOffAtEpochMs === r.beforeEpochMs && s.id < r.beforeId),
+        )
+        .sort((a, b) =>
+          b.handedOffAtEpochMs === a.handedOffAtEpochMs
+            ? b.id - a.id
+            : b.handedOffAtEpochMs - a.handedOffAtEpochMs,
+        )
+        .slice(0, r?.limit ?? 50),
     'cycle.saveSnapshot': (r: { snapshot: NewBalanceSnapshot }) => {
       const s = r.snapshot;
       if (s.reportedBalancePaise < 0) {

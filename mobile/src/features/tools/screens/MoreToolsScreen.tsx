@@ -82,6 +82,8 @@ export function MoreToolsScreen({
             active="home"
             onHome={onNavHome}
             onPlan={onNavPlan}
+            onScanPay={onScanPay}
+            scanPayLabel={s.scanPay.open}
             onAsk={onNavAsk}
             onGoals={onNavGoals}
             labels={{

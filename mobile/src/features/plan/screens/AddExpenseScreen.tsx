@@ -60,12 +60,18 @@ export function AddExpenseScreen({
   const t = s.mint.addExpense;
   const home = useHome();
   const [amountText, setAmountText] = useState(
-    initialAmountPaise ? String(Math.round(initialAmountPaise / 100)) : '200',
+    initialAmountPaise !== undefined &&
+      initialAmountPaise !== null &&
+      initialAmountPaise > 0
+      ? String(Math.round(initialAmountPaise / 100))
+      : '',
   );
   const [bucketIndex, setBucketIndex] = useState(0);
   const [category, setCategory] = useState<string>(initialCategory ?? 'food');
   const [note, setNote] = useState(initialNote ?? '');
-  const [method, setMethod] = useState<PaymentMethod>(initialMethod ?? 'cash');
+  const [method, setMethod] = useState<PaymentMethod | null>(
+    initialMethod ?? null,
+  );
   const [busy, setBusy] = useState(false);
   const [invalid, setInvalid] = useState(false);
 
@@ -184,7 +190,7 @@ export function AddExpenseScreen({
               testID={`add-exp-method-${m}`}
               label={s.home.paymentMethods[m]}
               selected={method === m}
-              onPress={() => setMethod(m)}
+              onPress={() => setMethod(cur => (cur === m ? null : m))}
             />
           ))}
         </View>

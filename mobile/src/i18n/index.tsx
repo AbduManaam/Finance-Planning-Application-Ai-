@@ -1,14 +1,21 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { en, type Strings } from './en';
+import { hi } from './hi';
 import { ml } from './ml';
 
 export type { Strings } from './en';
 export { en } from './en';
+export { hi } from './hi';
 export { ml } from './ml';
 
-export type Language = 'en' | 'ml';
+export type Language = 'en' | 'ml' | 'hi';
 
-const tables: Record<Language, Strings> = { en, ml };
+const tables: Record<Language, Strings> = { en, ml, hi };
+
+/** Returns the static translation table for `language`. */
+export function stringsFor(language: Language): Strings {
+  return tables[language];
+}
 
 const LanguageContext = createContext<Language>('en');
 

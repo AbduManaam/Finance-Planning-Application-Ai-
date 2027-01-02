@@ -20,6 +20,7 @@ internal data class StoredReceiptFile(
     val fileSizeBytes: Long,
     val width: Int,
     val height: Int,
+    val draft: org.json.JSONObject? = null,
 )
 
 internal object ReceiptImageProcessor {
@@ -76,6 +77,7 @@ internal object ReceiptImageProcessor {
     ): StoredReceiptFile {
         destDir.mkdirs()
         var bitmap = decodeScaledBitmap(context, uri)
+        val draft = try { ReceiptExtractor.extract(bitmap) } catch (_: Exception) { null }
         val out = File(destDir, "receipt-${UUID.randomUUID()}.jpg")
         var saved = false
         try {
@@ -89,7 +91,7 @@ internal object ReceiptImageProcessor {
                     val size = out.length()
                     if (size in 1L..NewReceipt.MAX_BYTES) {
                         saved = true
-                        return StoredReceiptFile(out.absolutePath, size, bitmap.width, bitmap.height)
+                        return StoredReceiptFile(out.absolutePath, size, bitmap.width, bitmap.height, draft)
                     }
                 }
                 val edge = max(bitmap.width, bitmap.height)

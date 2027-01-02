@@ -10,6 +10,8 @@ jest.mock('../specs/NativePayPlanSpeech', () => ({
     stopListening: jest.fn(),
     cancelListening: jest.fn(),
     onPartial: jest.fn(() => ({ remove: jest.fn() })),
+    getVoiceLanguage: jest.fn(() => 'auto'),
+    setVoiceLanguage: jest.fn(),
     speak: jest.fn(),
     stopSpeaking: jest.fn(),
   },
@@ -78,5 +80,33 @@ describe('speech', () => {
     await expect(speech.listen('en')).rejects.toEqual(
       new SpeechError('unavailable'),
     );
+  });
+
+  it('supports auto, Malayalam, and Hindi language modes and voice preference persistence', async () => {
+    jest
+      .spyOn(PermissionsAndroid, 'request')
+      .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+
+    for (const lang of [
+      'auto',
+      'auto-en',
+      'auto-ml',
+      'auto-hi',
+      'ml',
+      'hi',
+    ] as const) {
+      mockNative.listen.mockResolvedValueOnce(`heard-${lang}`);
+      await expect(speech.listen(lang)).resolves.toBe(`heard-${lang}`);
+      expect(mockNative.listen).toHaveBeenCalledWith(lang);
+    }
+
+    mockNative.getVoiceLanguage.mockReturnValueOnce('hi');
+    expect(speech.getVoiceLanguage?.()).toBe('hi');
+
+    mockNative.getVoiceLanguage.mockReturnValueOnce('invalid-code');
+    expect(speech.getVoiceLanguage?.()).toBe('auto');
+
+    speech.setVoiceLanguage?.('ml');
+    expect(mockNative.setVoiceLanguage).toHaveBeenCalledWith('ml');
   });
 });

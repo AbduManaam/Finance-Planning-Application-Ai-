@@ -278,7 +278,12 @@ test('ask: Buy anyway adds the spend; Wait adds nothing (FR-58)', async () => {
 test('ask: Show more asks the next question; Change plan opens the rules', async () => {
   const onChangePlan = jest.fn();
   const { tree } = await render(screen(onChangePlan));
-  // Starters are offered before the first question.
+  // Prompt templates are kept inside the templates menu rather than inline on screen.
+  expect(pressable(tree, 'ask-starter-0')).toHaveLength(0);
+  expect(tree.root.findByProps({ testID: 'ask-input' }).props.placeholder).toBe(
+    '',
+  );
+  await press(tree, 'ask-templates-btn');
   await press(tree, 'ask-starter-0');
   expect(texts(tree, 'ask-q-1')).toEqual(['What can I spend today?']);
   await press(tree, 'ask-chip-more-2');
@@ -297,6 +302,8 @@ test('ask: advice is refused politely; unknown questions get suggestions (FR-60)
   expect(lastAnswer(tree)).toEqual([
     'I can’t help with investments, tax, loans or legal questions. Please ask a registered adviser. I can tell you how much your plan leaves free each month.',
   ]);
+  expect(pressable(tree, 'ask-open-templates').length).toBeGreaterThan(0);
+  await press(tree, 'ask-open-templates');
   expect(pressable(tree, 'ask-starter-0').length).toBeGreaterThan(0);
   // Answered, but there is nothing to review in the first month.
   await type(tree, 'How was last month?');
@@ -553,7 +560,7 @@ test('ask: a spoken question is answered and the reply read aloud (FR-59)', asyn
   const voice = fakeSpeech('what can I spend today');
   const { tree } = await render(screen(jest.fn(), voice.speech));
   await press(tree, 'ask-voice');
-  expect(voice.speech.listen).toHaveBeenCalledWith('en');
+  expect(voice.speech.listen).toHaveBeenCalledWith('auto-en');
   expect(texts(tree, 'ask-q-1')).toEqual(['what can I spend today']);
   expect(voice.spoken).toEqual([
     'You can spend ₹622 today. That keeps your Spend even over the 22 days left this month.',
@@ -561,6 +568,24 @@ test('ask: a spoken question is answered and the reply read aloud (FR-59)', asyn
   // Typed questions are not read aloud.
   await type(tree, 'When does my salary come?');
   expect(voice.spoken).toHaveLength(1);
+});
+
+test('ask: speaking Malayalam or Hindi answers and speaks back in the spoken language', async () => {
+  const mlVoice = fakeSpeech('ഇന്ന് എത്ര ചെലവാക്കാം?');
+  const mlScreen = await render(screen(jest.fn(), mlVoice.speech));
+  await press(mlScreen.tree, 'ask-voice');
+  expect(texts(mlScreen.tree, 'ask-q-1')).toEqual(['ഇന്ന് എത്ര ചെലവാക്കാം?']);
+  expect(mlVoice.spoken[0]).toContain('₹622');
+  expect(mlVoice.spoken[0]).toMatch(/[\u0D00-\u0D7F]/);
+
+  const hiVoice = fakeSpeech('आज कितना खर्च कर सकते हैं?');
+  const hiScreen = await render(screen(jest.fn(), hiVoice.speech));
+  await press(hiScreen.tree, 'ask-voice');
+  expect(texts(hiScreen.tree, 'ask-q-1')).toEqual([
+    'आज कितना खर्च कर सकते हैं?',
+  ]);
+  expect(hiVoice.spoken[0]).toContain('₹622');
+  expect(hiVoice.spoken[0]).toMatch(/[\u0900-\u097F]/);
 });
 
 test('ask: without an on-device recogniser, Speak says to type', async () => {

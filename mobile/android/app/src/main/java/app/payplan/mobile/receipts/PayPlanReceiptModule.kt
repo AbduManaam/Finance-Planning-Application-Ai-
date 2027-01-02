@@ -15,6 +15,9 @@ import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ExecutorService
@@ -65,10 +68,12 @@ class PayPlanReceiptModule(
                         }
                     }
 
-                    PICK_REQUEST -> {
+                    PICK_REQUEST, SCAN_REQUEST -> {
                         val promise = picking ?: return
                         picking = null
-                        val uri = data?.data
+                        val uri = if (requestCode == SCAN_REQUEST) {
+                            runCatching { GmsDocumentScanningResult.fromActivityResultIntent(data)?.pages?.firstOrNull()?.imageUri }.getOrNull()
+                        } else data?.data
                         if (resultCode != Activity.RESULT_OK || uri == null) {
                             promise.resolve("")
                             return
@@ -116,6 +121,35 @@ class PayPlanReceiptModule(
                 tempFile.delete()
                 promise.reject(UNAVAILABLE, t.message ?: "could not open camera", t)
             }
+        }
+    }
+
+    override fun scanDocument(promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            val activity = context.currentActivity
+            if (activity == null || capturing != null || picking != null) {
+                promise.reject(UNAVAILABLE, "scanner busy")
+                return@runOnUiThread
+            }
+            picking = promise
+            fun fail() {
+                if (picking !== promise) return
+                picking = null
+                promise.reject(UNAVAILABLE, "scanner unavailable")
+            }
+            try {
+                val options = GmsDocumentScannerOptions.Builder()
+                    .setGalleryImportAllowed(true).setPageLimit(1)
+                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL).build()
+                GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
+                    .addOnSuccessListener { sender ->
+                        if (picking !== promise) return@addOnSuccessListener
+                        try {
+                            activity.startIntentSenderForResult(sender, SCAN_REQUEST, null, 0, 0, 0)
+                        } catch (_: Exception) { fail() }
+                    }.addOnFailureListener { fail() }.addOnCanceledListener { fail() }
+            } catch (_: Exception) { fail() }
         }
     }
 
@@ -195,10 +229,12 @@ class PayPlanReceiptModule(
             .put("fileSizeBytes", fileSizeBytes)
             .put("width", width)
             .put("height", height)
+            .put("draft", draft)
             .toString()
 
     private companion object {
         const val CAPTURE_REQUEST = 4_800
+        const val SCAN_REQUEST = 4_802
         const val PICK_REQUEST = 4_801
         const val PERMISSION_DENIED = "permission_denied"
         const val UNAVAILABLE = "unavailable"

@@ -622,6 +622,31 @@ test('home: the Settings button shows only when Settings is wired', async () => 
   expect(onSettings).toHaveBeenCalled();
 });
 
+test('home: asks for name when unset and greets user by saved profile name', async () => {
+  const { tree, fake } = await render(<HomeScreen />, arjunWithPlan());
+  expect(text(tree)).toContain('Hello');
+  await press(tree, 'home-ask-name');
+  await act(async () => {
+    tree.root
+      .findByProps({ testID: 'profile-name-input' })
+      .props.onChangeText(' Amina ');
+  });
+  await press(tree, 'profile-name-save');
+  expect(fake.state.profile?.displayName).toBe('Amina');
+  expect(text(tree)).toContain('Hello, Amina');
+
+  // Re-open via header Profile icon and clear name cleanly back to null.
+  await press(tree, 'open-profile');
+  await act(async () => {
+    tree.root
+      .findByProps({ testID: 'profile-name-input' })
+      .props.onChangeText('   ');
+  });
+  await press(tree, 'profile-name-save');
+  expect(fake.state.profile?.displayName ?? null).toBeNull();
+  expect(text(tree)).toContain('Hello');
+});
+
 test('home: skipped steps show as a Finish setup list (FR-79)', async () => {
   const none = await render(
     <HomeScreen onFinish={jest.fn()} />,

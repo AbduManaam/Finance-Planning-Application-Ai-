@@ -100,6 +100,13 @@ export function LanguageScreen({
         selected={language === 'ml'}
         onPress={() => choose('ml')}
       />
+      <ChoiceRow
+        testID="lang-hi"
+        label={s.language.hiNative}
+        detail={s.language.hi}
+        selected={language === 'hi'}
+        onPress={() => choose('hi')}
+      />
       {onboarding.failed ? (
         <AppText variant="bodyMedium" color="error">
           {s.common.somethingWrong}

@@ -197,7 +197,7 @@ export function CalendarScreen({
               key={`${ev.kind}-${ev.date}-${ev.name}-${i}`}
               label={ev.name}
               detail={`${ev.date} · ${
-                ev.kind === 'payday' ? t.salaryEvent : s.mint.billsScreen.title
+                ev.kind === 'payday' ? t.salaryEvent : s.calendar.bill
               }`}
               amount={formatRupees(ev.amountPaise)}
               icon={ev.kind === 'payday' ? 'wallet' : 'calendar'}
@@ -206,6 +206,16 @@ export function CalendarScreen({
           ))
         )}
       </Card>
+
+      {grid.events.some(ev => ev.kind === 'bill') ? (
+        <AppText
+          testID="calendar-due-status-note"
+          variant="labelMedium"
+          color="onSurfaceVariant"
+        >
+          {s.calendar.dueStatusNote}
+        </AppText>
+      ) : null}
 
       {onAlerts ? (
         <Button

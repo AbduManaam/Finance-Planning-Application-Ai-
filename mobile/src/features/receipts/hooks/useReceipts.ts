@@ -20,9 +20,11 @@ import {
   type StoreArea,
 } from '../../../core/store';
 
-export type { Receipt } from '../../../core/store';
+export type { Receipt, ReceiptDetails, ReceiptLine } from '../../../core/store';
 
 export type ReceiptUiProblem =
+  | 'invalidDetails'
+  | 'scanUnavailable'
   | 'cameraDenied'
   | 'unavailable'
   | 'titleRequired'
@@ -48,6 +50,7 @@ export interface ReceiptsDeps {
 }
 
 export interface SaveReceiptDraft {
+  details?: NewReceipt['details'];
   spendId?: number | null;
   title: string;
   merchant?: string | null;
@@ -151,48 +154,67 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
     };
   }, [tier, query, loadList, subscribe]);
 
-  const captureFromCamera = useCallback(async () => {
+  const mounted = useRef(true);
+  const active = useRef(false);
+  const unsaved = useRef<CapturedReceiptFile | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (unsaved.current && !active.current) {
+        device.deleteFile(unsaved.current.filePath).catch(() => false);
+        unsaved.current = null;
+      }
+    };
+  }, [device]);
+
+  const acquire = async (
+    source: 'scanDocument' | 'capturePhoto' | 'pickPhoto',
+  ) => {
+    if (active.current || unsaved.current) return;
+    active.current = true;
     setBusy(true);
     setProblem(null);
     try {
-      const file = await device.capturePhoto();
+      const file = await device[source]?.();
       if (file) {
+        if (!mounted.current) {
+          await device.deleteFile(file.filePath);
+          return;
+        }
+        unsaved.current = file;
         setPendingFile(file);
       }
     } catch (e) {
       setProblem(
-        e instanceof ReceiptCameraDenied ? 'cameraDenied' : 'unavailable',
+        e instanceof ReceiptCameraDenied
+          ? 'cameraDenied'
+          : source === 'scanDocument'
+          ? 'scanUnavailable'
+          : 'unavailable',
       );
     } finally {
+      active.current = false;
       setBusy(false);
     }
-  }, [device]);
-
-  const pickFromGallery = useCallback(async () => {
-    setBusy(true);
-    setProblem(null);
-    try {
-      const file = await device.pickPhoto();
-      if (file) {
-        setPendingFile(file);
-      }
-    } catch {
-      setProblem('unavailable');
-    } finally {
-      setBusy(false);
-    }
-  }, [device]);
+  };
+  const scanDocument = () => acquire('scanDocument');
+  const captureFromCamera = () => acquire('capturePhoto');
+  const pickFromGallery = () => acquire('pickPhoto');
 
   const discardPending = useCallback(async () => {
+    if (active.current) return;
     if (pendingFile) {
-      await device.deleteFile(pendingFile.filePath).catch(() => false);
+      unsaved.current = null;
       setPendingFile(null);
+      await device.deleteFile(pendingFile.filePath).catch(() => false);
     }
     setProblem(null);
   }, [pendingFile, device]);
 
   const saveDraft = useCallback(
     async (draft: SaveReceiptDraft): Promise<boolean> => {
+      if (active.current || !unsaved.current) return false;
       if (!pendingFile) {
         setProblem('unavailable');
         return false;
@@ -210,7 +232,9 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
       setBusy(true);
       setProblem(null);
       try {
+        active.current = true;
         const res = await repo.saveReceipt({
+          details: draft.details,
           spendId: draft.spendId ?? initialSpendId ?? null,
           title,
           merchant: draft.merchant?.trim() || null,
@@ -229,6 +253,7 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
           );
           return false;
         }
+        unsaved.current = null;
         setPendingFile(null);
         await loadList(query);
         return true;
@@ -236,10 +261,15 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
         setProblem('saveFailed');
         return false;
       } finally {
+        active.current = false;
+        if (!mounted.current && unsaved.current) {
+          device.deleteFile(unsaved.current.filePath).catch(() => false);
+          unsaved.current = null;
+        }
         setBusy(false);
       }
     },
-    [pendingFile, initialSpendId, repo, loadList, query],
+    [device, pendingFile, initialSpendId, repo, loadList, query],
   );
 
   const shareItem = useCallback(
@@ -289,6 +319,7 @@ export function useReceipts(deps: ReceiptsDeps = {}, initialSpendId?: number) {
     problem,
     setProblem,
     busy,
+    scanDocument,
     captureFromCamera,
     pickFromGallery,
     discardPending,

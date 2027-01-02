@@ -84,12 +84,31 @@ class SpeechRecognitionSupportTest {
     }
 
     @Test
-    fun `Malayalam selection uses Malayalam alternatives or asks for a retry`() {
-        val candidates = listOf("chaya 30", "ചായ 30 രൂപ")
-        assertEquals("ചായ 30 രൂപ", SpeechRecognitionSupport.chooseTranscript(candidates, "ml"))
-        assertEquals(null, SpeechRecognitionSupport.chooseTranscript(listOf("chaya 30"), "ml"))
-        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(candidates, "en"))
+    fun `Malayalam and Hindi selection prefer native script alternatives and preserve Manglish or Hinglish fallback`() {
+        val mlCandidates = listOf("chaya 30", "ചായ 30 രൂപ")
+        assertEquals("ചായ 30 രൂപ", SpeechRecognitionSupport.chooseTranscript(mlCandidates, "ml"))
+        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(listOf("chaya 30"), "ml"))
+
+        val hiCandidates = listOf("chai 30", "चाय 30 रुपये")
+        assertEquals("चाय 30 रुपये", SpeechRecognitionSupport.chooseTranscript(hiCandidates, "hi"))
+        assertEquals("chai 30", SpeechRecognitionSupport.chooseTranscript(listOf("chai 30"), "auto-hi"))
+
+        assertEquals("chaya 30", SpeechRecognitionSupport.chooseTranscript(mlCandidates, "en"))
         assertEquals("ചായ", SpeechRecognitionSupport.chooseTranscript(listOf("ചായ"), "auto-en"))
         assertEquals("ml-IN", SpeechRecognitionSupport.locale("auto-ml").toLanguageTag())
+        assertEquals("hi-IN", SpeechRecognitionSupport.locale("auto-hi").toLanguageTag())
+        assertEquals("hi-IN", SpeechRecognitionSupport.locale("hi").toLanguageTag())
+        assertEquals("en-IN", SpeechRecognitionSupport.locale("auto").toLanguageTag())
+    }
+
+    @Test
+    fun `preferStandard routes auto and regional modes to standard recognizer while keeping explicit en offline-first`() {
+        assertFalse(SpeechRecognitionSupport.preferStandard("en"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("auto"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("auto-en"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("auto-ml"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("auto-hi"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("ml"))
+        assertTrue(SpeechRecognitionSupport.preferStandard("hi"))
     }
 }

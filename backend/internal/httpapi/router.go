@@ -31,6 +31,9 @@ type MigrationChecker interface {
 // Dependencies holds the explicitly injected module registrars and probes.
 type Dependencies struct {
 	Identity       RouteRegistrar
+	Admin          RouteRegistrar
+	AdminLimiter   RateLimiter
+	Updates        http.HandlerFunc
 	Database       ReadinessChecker
 	Migrations     MigrationChecker
 	Redis          ReadinessChecker
@@ -80,10 +83,20 @@ func NewRouter(deps Dependencies) http.Handler {
 		v1.Use(cors(deps.AllowedOrigins))
 		v1.Use(rateLimit(deps.Limiter, deps.TrustedProxies))
 		v1.Use(limitBody(deps.MaxBodyBytes))
+		if deps.Updates != nil {
+			v1.Get("/updates", deps.Updates)
+		}
 		if deps.Identity != nil {
 			deps.Identity.MountRoutes(v1)
 		}
 	})
+	if deps.Admin != nil {
+		r.Route("/admin/v1", func(a chi.Router) {
+			a.Use(rateLimit(deps.AdminLimiter, deps.TrustedProxies))
+			a.Use(limitBody(4096))
+			deps.Admin.MountRoutes(a)
+		})
+	}
 	return r
 }
 

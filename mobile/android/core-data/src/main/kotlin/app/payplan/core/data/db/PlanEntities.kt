@@ -207,6 +207,29 @@ interface GoalContributionDao {
     @Query("SELECT * FROM goal_contributions ORDER BY recordedAtEpochMs DESC, id DESC LIMIT :limit")
     suspend fun recentAll(limit: Int): List<GoalContributionEntity>
 
+    @Query(
+        "SELECT * FROM goal_contributions WHERE goalId = :goalId AND " +
+            "(recordedAtEpochMs < :beforeMs OR (recordedAtEpochMs = :beforeMs AND id < :beforeId)) " +
+            "ORDER BY recordedAtEpochMs DESC, id DESC LIMIT :limit",
+    )
+    suspend fun forGoalBefore(
+        goalId: Long,
+        beforeMs: Long,
+        beforeId: Long,
+        limit: Int,
+    ): List<GoalContributionEntity>
+
+    @Query(
+        "SELECT * FROM goal_contributions WHERE " +
+            "(recordedAtEpochMs < :beforeMs OR (recordedAtEpochMs = :beforeMs AND id < :beforeId)) " +
+            "ORDER BY recordedAtEpochMs DESC, id DESC LIMIT :limit",
+    )
+    suspend fun recentAllBefore(
+        beforeMs: Long,
+        beforeId: Long,
+        limit: Int,
+    ): List<GoalContributionEntity>
+
     @Query("SELECT * FROM goal_contributions WHERE id = :id")
     suspend fun byId(id: Long): GoalContributionEntity?
 

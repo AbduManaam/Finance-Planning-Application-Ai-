@@ -30,6 +30,7 @@ data class ReceiptEntity(
     val fileSizeBytes: Long,
     val capturedOnEpochDay: Long,
     val createdAtEpochMs: Long,
+    val detailsJson: String? = null,
 )
 
 @Dao

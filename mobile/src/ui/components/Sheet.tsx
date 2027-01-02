@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,7 +22,10 @@ export interface SheetProps {
   footer?: React.ReactNode;
 }
 
-/** A bottom sheet over a dimmed screen. Tapping outside closes it. */
+const DISMISS_DY = 72;
+const DISMISS_VY = 0.55;
+
+/** A bottom sheet over a dimmed screen. Pull header down or tap outside to close. */
 export function Sheet({
   visible,
   title,
@@ -31,6 +36,53 @@ export function Sheet({
 }: SheetProps): React.JSX.Element {
   const colors = useColors();
   const s = useStrings();
+  const translateY = useRef(new Animated.Value(0)).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (visible) {
+      translateY.setValue(0);
+    }
+  }, [visible, translateY]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_evt, g) =>
+          g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_evt, g) => {
+          translateY.setValue(Math.max(0, g.dy));
+        },
+        onPanResponderRelease: (_evt, g) => {
+          if (g.dy > DISMISS_DY || g.vy > DISMISS_VY) {
+            Animated.timing(translateY, {
+              toValue: 360,
+              duration: 160,
+              useNativeDriver: true,
+            }).start(() => {
+              onCloseRef.current();
+            });
+          } else {
+            Animated.spring(translateY, {
+              toValue: 0,
+              useNativeDriver: true,
+              bounciness: 4,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(translateY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 4,
+          }).start();
+        },
+      }),
+    [translateY],
+  );
+
   return (
     <Modal
       visible={visible}
@@ -44,18 +96,31 @@ export function Sheet({
           style={[styles.fill, styles.scrim]}
           onPress={onClose}
         />
-        <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-          <View
-            style={[styles.handle, { backgroundColor: colors.surfaceVariant }]}
-          />
-          <AppText variant="titleLarge" accessibilityRole="header">
-            {title}
-          </AppText>
-          {subtitle ? (
-            <AppText variant="bodyMedium" color="onSurfaceVariant">
-              {subtitle}
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.surface,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <View style={styles.dragHeader} {...panResponder.panHandlers}>
+            <View
+              style={[
+                styles.handle,
+                { backgroundColor: colors.surfaceVariant },
+              ]}
+            />
+            <AppText variant="titleLarge" accessibilityRole="header">
+              {title}
             </AppText>
-          ) : null}
+            {subtitle ? (
+              <AppText variant="bodyMedium" color="onSurfaceVariant">
+                {subtitle}
+              </AppText>
+            ) : null}
+          </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.body}
@@ -63,7 +128,7 @@ export function Sheet({
             {children}
           </ScrollView>
           {footer}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -80,9 +145,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     maxHeight: '88%',
   },
+  dragHeader: { gap: spacing.xs, paddingBottom: spacing.xs },
   handle: {
     alignSelf: 'center',
-    width: 40,
+    width: 44,
     height: 4,
     borderRadius: 2,
     marginBottom: spacing.sm,

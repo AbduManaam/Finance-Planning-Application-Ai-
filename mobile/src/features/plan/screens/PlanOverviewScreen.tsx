@@ -32,6 +32,7 @@ export interface PlanOverviewScreenProps {
   onNotifications?: () => void;
   onMore?: () => void;
   onNavHome?: () => void;
+  onScanPay?: () => void;
   onNavAsk?: () => void;
   onNavGoals?: () => void;
 }
@@ -48,6 +49,7 @@ export function PlanOverviewScreen({
   onNotifications,
   onMore,
   onNavHome,
+  onScanPay,
   onNavAsk,
   onNavGoals,
 }: PlanOverviewScreenProps): React.JSX.Element {
@@ -95,6 +97,8 @@ export function PlanOverviewScreen({
             active="plan"
             onHome={onNavHome}
             onPlan={() => {}}
+            onScanPay={onScanPay}
+            scanPayLabel={s.scanPay.open}
             onAsk={onNavAsk}
             onGoals={onNavGoals}
             labels={{

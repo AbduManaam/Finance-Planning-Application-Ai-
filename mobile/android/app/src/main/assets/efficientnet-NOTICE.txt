@@ -1,0 +1,4 @@
+EfficientNet-Lite0, quantized, TensorFlow Authors, Apache 2.0.
+https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/image_classification/android/efficientnet_lite0_int8_2.tflite
+SHA256 aa03e4017f54fd5c743bd397b0a3e136fab0942f9c7cd715064a31ca3e4fc996
+See efficientnet-LICENSE.txt.

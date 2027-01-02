@@ -10,15 +10,19 @@ import { AppMark, AppText, Button, Screen, spacing } from '../../../ui';
  */
 export function LockScreen({
   onUnlock,
+  autoPrompt = true,
 }: {
   onUnlock: () => void;
+  autoPrompt?: boolean;
 }): React.JSX.Element {
   const s = useStrings();
   useEffect(() => {
-    onUnlock();
-    // Ask once per showing; later asks come from the button.
+    if (autoPrompt) {
+      onUnlock();
+    }
+    // Ask once when active and gated; later asks come from the button.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autoPrompt]);
   return (
     <Screen
       testID="lock-screen"

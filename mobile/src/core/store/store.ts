@@ -87,6 +87,8 @@ export class PayPlanStore {
     this.run<null>('profile.setOnboardingStep', { step });
   setNoFixedCosts = (none: boolean) =>
     this.run<null>('profile.setNoFixedCosts', { none });
+  setDisplayName = (displayName: string | null) =>
+    this.run<null>('profile.setDisplayName', { displayName });
 
   // Incomes, fixed costs and goals
   incomes = (): Promise<IncomeSource[]> => this.run('inputs.incomes');
@@ -114,10 +116,14 @@ export class PayPlanStore {
   goalContributions = (
     goalId?: number,
     limit?: number,
+    cursor?: { beforeEpochMs: number; beforeId: number },
   ): Promise<GoalContribution[]> =>
     this.run('goals.contributions', {
       ...(goalId !== undefined ? { goalId } : {}),
       ...(limit !== undefined ? { limit } : {}),
+      ...(cursor !== undefined
+        ? { beforeEpochMs: cursor.beforeEpochMs, beforeId: cursor.beforeId }
+        : {}),
     });
   currentCycleGoalSaved = (
     goalId?: number,
@@ -207,8 +213,16 @@ export class PayPlanStore {
     });
   cycleSnapshot = (): Promise<BalanceSnapshot | null> =>
     this.run('cycle.snapshot');
-  cycleSnapshots = (limit = 50): Promise<BalanceSnapshot[]> =>
-    this.run('cycle.snapshots', { limit });
+  cycleSnapshots = (
+    limit = 50,
+    cursor?: { beforeEpochMs: number; beforeId: number },
+  ): Promise<BalanceSnapshot[]> =>
+    this.run('cycle.snapshots', {
+      limit,
+      ...(cursor !== undefined
+        ? { beforeEpochMs: cursor.beforeEpochMs, beforeId: cursor.beforeId }
+        : {}),
+    });
   saveBalanceSnapshot = (
     snapshot: NewBalanceSnapshot,
   ): Promise<BalanceSnapshot> =>
@@ -285,7 +299,18 @@ export class PayPlanStore {
     this.run('scan.start', start as unknown as Json);
   scanConfirm = (id: number, paid: boolean): Promise<ScanPayment> =>
     this.run('scan.confirm', { id, paid });
-  scanPayments = (): Promise<ScanPayment[]> => this.run('scan.recent');
+  scanPayments = (
+    limit?: number,
+    cursor?: { beforeEpochMs: number; beforeId: number },
+  ): Promise<ScanPayment[]> =>
+    limit === undefined && cursor === undefined
+      ? this.run('scan.recent')
+      : this.run('scan.recent', {
+          ...(limit !== undefined ? { limit } : {}),
+          ...(cursor !== undefined
+            ? { beforeEpochMs: cursor.beforeEpochMs, beforeId: cursor.beforeId }
+            : {}),
+        });
 
   // Account wipe / DPDP deletion (FR-5)
   deleteAllData = (): Promise<boolean> => this.run('account.deleteAll');

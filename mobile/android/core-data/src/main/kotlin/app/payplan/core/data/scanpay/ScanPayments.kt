@@ -45,7 +45,7 @@ data class ScanStart(
                 bucketName = bucketName,
                 bucketKind = bucketKind,
                 category = category,
-                spentOn = LocalDate.EPOCH,
+                spentOn = LocalDate.ofEpochDay(0),
             ).validate().toMutableList()
         if ((payeeName?.length ?: 0) > Spend.MAX_NAME && SpendProblem.TextTooLong !in problems) {
             problems += SpendProblem.TextTooLong
@@ -92,6 +92,13 @@ interface ScanPayments {
 
     /** The latest hand-offs, newest first. */
     suspend fun recent(): List<ScanPayment>
+
+    /** Bounded keyset page of hand-offs, newest first. */
+    suspend fun recentBefore(
+        limit: Int = 50,
+        beforeEpochMs: Long? = null,
+        beforeId: Long? = null,
+    ): List<ScanPayment> = emptyList()
 }
 
 class LocalScanPayments(
@@ -170,6 +177,22 @@ class LocalScanPayments(
     }
 
     override suspend fun recent(): List<ScanPayment> = database().scanPaymentDao().recent(LIST_LIMIT).map { it.toModel() }
+
+    override suspend fun recentBefore(
+        limit: Int,
+        beforeEpochMs: Long?,
+        beforeId: Long?,
+    ): List<ScanPayment> {
+        val bounded = limit.coerceIn(1, LIST_LIMIT)
+        val dao = database().scanPaymentDao()
+        val rows =
+            if (beforeEpochMs != null && beforeId != null) {
+                dao.recentBefore(beforeEpochMs, beforeId, bounded)
+            } else {
+                dao.recent(bounded)
+            }
+        return rows.map { it.toModel() }
+    }
 
     companion object {
         const val LIST_LIMIT = 50

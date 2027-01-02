@@ -12,9 +12,10 @@ import app.payplan.core.data.sms.SmsInstrument
 import app.payplan.core.data.sms.SmsKind
 import app.payplan.core.data.sms.SmsStatus
 import app.payplan.core.data.sms.SmsTxn
+import app.payplan.mobile.updates.UpdateStore
 import app.payplan.sms.Direction
 import app.payplan.sms.Sms
-import app.payplan.sms.SmsParser
+import app.payplan.sms.SmsExtensions
 import app.payplan.sms.SmsResult
 import app.payplan.sms.TxnKind
 import app.payplan.sms.SmsInstrument as ParserInstrument
@@ -27,7 +28,7 @@ import java.time.Clock
  */
 class SmsCapture(
     private val inbox: SmsInbox,
-    private val parser: SmsParser = SmsParser(),
+    private val parser: SmsExtensions = SmsExtensions(),
 ) {
     /** Records each SMS and returns the new items that wait for the user. */
     suspend fun capture(messages: List<Sms>): List<SmsTxn> {
@@ -45,7 +46,7 @@ class SmsCapture(
             try {
                 val holder = DatabaseHolder(context)
                 holder.get()
-                SmsCapture(LocalSmsInbox({ holder.get() }, Clock.systemDefaultZone()))
+                SmsCapture(LocalSmsInbox({ holder.get() }, Clock.systemDefaultZone()), UpdateStore(context).parser())
             } catch (e: DatabaseKeyUnavailable) {
                 null
             }

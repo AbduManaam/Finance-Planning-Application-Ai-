@@ -114,6 +114,7 @@ internal fun Profile.toJson(): JSONObject =
         .put("noFixedCosts", noFixedCosts)
         .put("planPerSource", planPerSource)
         .put("font", font)
+        .put("displayName", displayName.orNull())
 
 internal fun IncomeSource.toJson(): JSONObject =
     JSONObject()
@@ -449,6 +450,7 @@ internal fun CashWalletData.toJson(zone: ZoneId): JSONObject =
 /** Stored bill/receipt metadata (FR-106, M13). */
 internal fun Receipt.toJson(): JSONObject =
     JSONObject()
+        .put("details", detailsJson?.let { JSONObject(it) } ?: JSONObject.NULL)
         .put("id", id)
         .put("spendId", spendId ?: JSONObject.NULL)
         .put("title", title)
@@ -464,6 +466,7 @@ internal fun Receipt.toJson(): JSONObject =
 
 internal fun JSONObject.toNewReceipt(): NewReceipt =
     NewReceipt(
+        detailsJson = if (isNull("details")) null else requiredObject("details").reviewedDetails(),
         spendId = optionalLong("spendId"),
         title = requiredString("title"),
         merchant = optionalString("merchant"),
@@ -495,3 +498,38 @@ internal fun ageBand(value: String?): AgeBand? = value?.let { key(it, "age band"
 internal fun occupation(value: String?): Occupation? = value?.let { key(it, "occupation", Occupation::fromKey) }
 
 internal fun <T> List<T>.toJsonArray(toJson: (T) -> JSONObject): JSONArray = JSONArray().also { a -> forEach { a.put(toJson(it)) } }
+
+// Only reviewed fields may cross into encrypted storage.
+internal fun JSONObject.reviewedDetails(): String {
+    fun checkField(valid: Boolean) {
+        if (!valid) throw BadRequest("invalid receipt details")
+    }
+    checkField(requiredInt("version") == 1)
+    val date = optionalString("date")
+    if (date != null) checkField(date.length == 10 && runCatching { java.time.LocalDate.parse(date) }.isSuccess)
+    val barcode = optionalString("barcode")
+    if (barcode != null) checkField(barcode.matches(Regex("[0-9]{8}|[0-9]{12,13}")))
+    val result = JSONObject().put("version", 1).put("date", date ?: JSONObject.NULL)
+        .put("barcode", barcode ?: JSONObject.NULL)
+    for ((key, limit) in listOf("items" to 100, "taxes" to 12)) {
+        val entries = optJSONArray(key) ?: throw BadRequest("missing receipt rows")
+        checkField(entries.length() <= limit)
+        val rows = JSONArray()
+        for (i in 0 until entries.length()) {
+            val row = entries.optJSONObject(i) ?: throw BadRequest("invalid receipt row")
+            val name = row.requiredString("name").trim()
+            checkField(name.length in 1..80)
+            val qty = row.optionalString("quantity")
+            if (qty != null) checkField(qty.matches(Regex("[0-9]{1,5}([.][0-9]{1,3})?")) && qty.any { it in '1'..'9' })
+            val clean = JSONObject().put("name", name).put("quantity", qty ?: JSONObject.NULL)
+            for (field in listOf("unitPricePaise", "totalPricePaise")) {
+                val amount = row.optionalLong(field)
+                if (amount != null) checkField(amount in 0..999_999_999_999_999L)
+                clean.put(field, amount ?: JSONObject.NULL)
+            }
+            rows.put(clean)
+        }
+        result.put(key, rows)
+    }
+    return result.toString()
+}

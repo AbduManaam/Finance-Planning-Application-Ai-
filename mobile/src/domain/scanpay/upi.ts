@@ -25,24 +25,58 @@ export const MAX_PAYEE_NAME = 40;
 
 const PREFIX = 'upi://pay?';
 
-/** Splits `a=1&b=2` into decoded pairs; null if any part cannot be decoded. */
+const VPA_RE =
+  /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i;
+
+const CRITICAL_KEYS = new Set([
+  'pa',
+  'am',
+  'cu',
+  'pn',
+  'mc',
+  'tr',
+  'tn',
+  'mam',
+  'mode',
+  'orgid',
+  'sign',
+  'url',
+  'tid',
+]);
+
+function isValidVpa(pa: string): boolean {
+  return pa.length <= 254 && !pa.includes('..') && VPA_RE.test(pa);
+}
+
+/**
+ * Splits `a=1&b=2` into decoded pairs; null if malformed, any critical key is
+ * percent-encoded, or any critical key appears more than once (case/encoding insensitive).
+ */
 function params(query: string): [string, string][] | null {
   const out: [string, string][] = [];
+  const seenCritical = new Set<string>();
   for (const part of query.split('&')) {
     if (part === '') {
       continue;
     }
     const at = part.indexOf('=');
-    const k = at < 0 ? part : part.slice(0, at);
+    const rawKey = at < 0 ? part : part.slice(0, at);
     const v = at < 0 ? '' : part.slice(at + 1);
+    let k: string;
+    let decodedVal: string;
     try {
-      out.push([
-        decodeURIComponent(k).toLowerCase(),
-        decodeURIComponent(v.replace(/\+/g, ' ')),
-      ]);
+      k = decodeURIComponent(rawKey).toLowerCase();
+      decodedVal = decodeURIComponent(v.replace(/\+/g, ' '));
     } catch {
       return null;
     }
+    if (CRITICAL_KEYS.has(k)) {
+      if (rawKey.includes('%') || seenCritical.has(k)) {
+        return null;
+      }
+      seenCritical.add(k);
+    }
+    out.push([k, decodedVal]);
   }
   return out;
 }
@@ -69,8 +103,8 @@ export function paiseToUpiAmount(paise: number): string {
 
 /**
  * Reads a scanned QR. Null when it is not a UPI payment QR PayPlan can hand
- * on: not `upi://pay`, no payee address, a broken or zero amount, or a
- * mandate or collect link.
+ * on: not `upi://pay`, URL fragment present, duplicate/encoded critical params,
+ * malformed payee address, unsupported currency other than INR, or broken/zero amount.
  */
 export function parseUpiQr(text: string): UpiQr | null {
   // Some printed QRs carry plain spaces (pn=Fresh Mart): encode them, as
@@ -79,6 +113,8 @@ export function parseUpiQr(text: string): UpiQr | null {
   if (
     raw.length > MAX_UPI_LINK ||
     raw.toLowerCase().slice(0, PREFIX.length) !== PREFIX ||
+    raw.includes('#') ||
+    raw.includes('?', PREFIX.length) ||
     // eslint-disable-next-line no-control-regex
     /[\s\u0000-\u001f\u007f]/.test(raw)
   ) {
@@ -89,8 +125,12 @@ export function parseUpiQr(text: string): UpiQr | null {
     return null;
   }
   const get = (k: string) => pairs.find(([key]) => key === k)?.[1];
-  const pa = get('pa');
-  if (pa === undefined || !/^[^@\s]+@[^@\s]+$/.test(pa)) {
+  const pa = get('pa')?.trim();
+  if (pa === undefined || !isValidVpa(pa)) {
+    return null;
+  }
+  const cu = get('cu');
+  if (cu !== undefined && cu.trim().toUpperCase() !== 'INR') {
     return null;
   }
   const am = get('am');
@@ -110,27 +150,64 @@ export function parseUpiQr(text: string): UpiQr | null {
   };
 }
 
+/** Extracts the unique, validated UPI ID (`pa`) from a valid `upi://pay?...` link (in-memory only). */
+export function upiPayeeAddress(raw: string): string | null {
+  const parsed = parseUpiQr(raw);
+  if (parsed === null) {
+    return null;
+  }
+  const pairs = params(parsed.raw.slice(PREFIX.length));
+  const pa = pairs?.find(([k]) => k === 'pa')?.[1]?.trim();
+  return pa && isValidVpa(pa) ? pa : null;
+}
+
 /**
  * The link to open the UPI app with. A QR that fixes the amount is passed on
  * exactly as scanned (a merchant's signed QR must not change); otherwise the
- * typed amount and the currency are added. Null when the amount is not a
- * positive whole number of paise, does not match a fixed one, or the link
- * would be too long.
+ * typed amount and the currency are added and re-validated so confirmation and
+ * handoff always match.
  */
 export function upiPayLink(qr: UpiQr, amountPaise: number): string | null {
   if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) {
     return null;
   }
-  if (qr.amountPaise !== null) {
-    return qr.amountPaise === amountPaise ? qr.raw : null;
+  const parsedOriginal = parseUpiQr(qr.raw);
+  if (parsedOriginal === null) {
+    return null;
   }
-  const pairs = params(qr.raw.slice(PREFIX.length)) ?? [];
+  const originalPa = upiPayeeAddress(parsedOriginal.raw);
+  if (originalPa === null) {
+    return null;
+  }
+  if (parsedOriginal.amountPaise !== null) {
+    return parsedOriginal.amountPaise === amountPaise &&
+      qr.amountPaise === amountPaise
+      ? parsedOriginal.raw
+      : null;
+  }
+  if (qr.amountPaise !== null) {
+    return null;
+  }
+  const pairs = params(parsedOriginal.raw.slice(PREFIX.length)) ?? [];
   const hasCurrency = pairs.some(([k]) => k === 'cu');
-  // Drop an empty `am=` so the amount appears once.
-  const base = qr.raw.replace(/([?&])am=(?=&|$)&?/i, '$1').replace(/&$/, '');
+  // Drop a single empty `am=` so the amount appears once.
+  const base = parsedOriginal.raw
+    .replace(/([?&])am=(?=&|$)&?/i, '$1')
+    .replace(/&$/, '');
   const join = base.endsWith('?') ? '' : '&';
   const link = `${base}${join}am=${paiseToUpiAmount(amountPaise)}${
     hasCurrency ? '' : '&cu=INR'
   }`;
-  return link.length > MAX_UPI_LINK ? null : link;
+  if (link.length > MAX_UPI_LINK) {
+    return null;
+  }
+  const validated = parseUpiQr(link);
+  if (
+    validated === null ||
+    validated.amountPaise !== amountPaise ||
+    upiPayeeAddress(validated.raw) !== originalPa
+  ) {
+    return null;
+  }
+  return link;
 }

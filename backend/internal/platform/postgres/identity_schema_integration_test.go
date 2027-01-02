@@ -101,7 +101,7 @@ func openMigratedIdentitySchema(t *testing.T) (*postgres.Pool, string) {
 	if err != nil {
 		t.Fatalf("initial Up failed: %v", err)
 	}
-	if len(res.Applied) != 1 || res.Applied[0].Version != 1 {
+	if len(res.Applied) != 4 || res.Applied[3].Version != 4 || res.Applied[2].Version != 3 || res.Applied[0].Version != 1 || res.Applied[1].Version != 2 {
 		t.Fatalf("unexpected initial Up result: %+v", res)
 	}
 	return pool, schemaName
@@ -111,7 +111,7 @@ func TestIntegrationIdentitySchemaFreshRepeatedAndMetadata(t *testing.T) {
 	pool, schemaName := openMigratedIdentitySchema(t)
 	ctx := context.Background()
 
-	// Repeated migration execution must skip 0001_identity.sql cleanly.
+	// Repeated migration execution must skip all applied migrations cleanly.
 	mig, err := postgres.NewMigrator(pool, migrations.FS)
 	if err != nil {
 		t.Fatal(err)
@@ -120,16 +120,17 @@ func TestIntegrationIdentitySchemaFreshRepeatedAndMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("repeated Up failed: %v", err)
 	}
-	if len(res2.Applied) != 0 || res2.Skipped != 1 {
-		t.Fatalf("expected 0 applied / 1 skipped on repeat, got %+v", res2)
+	if len(res2.Applied) != 0 || res2.Skipped != 4 {
+		t.Fatalf("expected 0 applied / 4 skipped on repeat, got %+v", res2)
 	}
 	if err := mig.VerifyReady(ctx); err != nil {
 		t.Fatalf("VerifyReady failed: %v", err)
 	}
 
-	// Verify all 9 core tables + schema_migrations exist in the isolated schema.
+	// Verify identity and admin tables + schema_migrations exist in the isolated schema.
 	expectedTables := []string{
 		"schema_migrations",
+		"admin_accounts", "admin_sessions", "admin_audit", "support_tickets", "admin_content",
 		"users",
 		"user_credentials",
 		"oauth_identities",

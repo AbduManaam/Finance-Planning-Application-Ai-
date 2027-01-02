@@ -22,6 +22,16 @@ type apiError struct {
 func (e *apiError) Error() string { return e.code }
 
 var (
+	// ErrAdminConflict signals that the target state changed during an operation.
+	ErrAdminConflict = &apiError{status: http.StatusConflict, code: "ADMIN_STATE_CHANGED"}
+	// ErrAdminInput indicates invalid administrative input.
+	ErrAdminInput = &apiError{status: http.StatusUnprocessableEntity, code: "ADMIN_INVALID_INPUT"}
+	// ErrAdminMissing indicates that the requested resource was not found.
+	ErrAdminMissing = &apiError{status: http.StatusNotFound, code: "ADMIN_NOT_FOUND"}
+	// ErrAdminDenied covers both boundary failures and insufficient role.
+	ErrAdminDenied = &apiError{status: http.StatusForbidden, code: "ADMIN_DENIED"}
+	// ErrAdminUnavailable never exposes storage or key details.
+	ErrAdminUnavailable = errUnavailable
 	// ErrInvalidAction hides which verification proof or binding failed.
 	ErrInvalidAction = &apiError{status: http.StatusBadRequest, code: "INVALID_OR_EXPIRED_TOKEN"}
 	// ErrUnchangedPassword requires a replacement before recovering a password account.

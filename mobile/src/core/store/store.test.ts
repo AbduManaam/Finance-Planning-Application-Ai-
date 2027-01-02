@@ -1,4 +1,5 @@
 import { PayPlanStore, StoreError, StoreTransport } from './store';
+import { fakeStoreTransport } from '../../test/fakeStore';
 
 /** Records the request and answers with a fixed envelope. */
 function answering(envelope: unknown) {
@@ -357,4 +358,49 @@ test('available-money snapshot methods send expected bridge requests (Task 06)',
   expect(snapCalls[2].request).toEqual({ billItemId: 9, settledSpendId: 12 });
   expect(snapCalls[3].request).toEqual({ id: 12, snapshotId: 2 });
   expect(clrCalls[0]).toEqual({ method: 'cycle.clearSnapshot', request: {} });
+});
+
+test('setDisplayName normalizes, supports Malayalam/Unicode, preserves other profile settings, and keeps backward compatibility when omitted', async () => {
+  const { store, calls } = answering({ result: null });
+  await store.setDisplayName('  Arjun Menon  ');
+  await store.setDisplayName(null);
+  expect(calls).toEqual([
+    {
+      method: 'profile.setDisplayName',
+      request: { displayName: '  Arjun Menon  ' },
+    },
+    { method: 'profile.setDisplayName', request: { displayName: null } },
+  ]);
+
+  const fake = new PayPlanStore(
+    fakeStoreTransport({
+      profile: {
+        language: 'ml',
+        persona: 'buddy',
+        dailyFloorPaise: 30_000,
+        appLockEnabled: true,
+        ageBand: '25_34',
+        occupation: 'salaried',
+        onboardingStep: 'done',
+        noFixedCosts: false,
+        planPerSource: true,
+        font: 'inter',
+      },
+    }).transport,
+  );
+
+  const initial = await fake.profile();
+  expect(initial?.displayName).toBeUndefined();
+  await fake.setDisplayName('  അർജുൻ കെ പി ✨  ');
+  const updated = await fake.profile();
+  expect(updated?.displayName).toBe('അർജുൻ കെ പി ✨');
+  expect(updated?.language).toBe('ml');
+  expect(updated?.font).toBe('inter');
+  expect(updated?.dailyFloorPaise).toBe(30_000);
+
+  await fake.setDisplayName('A'.repeat(75));
+  expect((await fake.profile())?.displayName?.length).toBe(60);
+
+  await fake.setDisplayName('   ');
+  expect((await fake.profile())?.displayName).toBeNull();
 });

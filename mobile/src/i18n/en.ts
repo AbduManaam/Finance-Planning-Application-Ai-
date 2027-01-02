@@ -183,6 +183,8 @@ export const en = {
     enNative: 'English',
     ml: 'Malayalam',
     mlNative: 'മലയാളം',
+    hi: 'Hindi',
+    hiNative: 'हिन्दी',
   },
 
   font: {
@@ -541,6 +543,15 @@ export const en = {
   },
   goalCheck: {
     title: 'Goal date check',
+    onTrackBadge: 'On track',
+    needsMoreBadge: (gap: string) => `+${gap}/mo needed`,
+    floorBadge: 'Daily floor',
+    thisPlanLabel: 'Current plan',
+    neededLabel: (target: string) => `Needed · ${target}`,
+    perMonth: (amount: string) => `${amount}/mo`,
+    readyNote: (ready: string) => `Ready by ${ready}`,
+    dailyNote: (daily: string) => `${daily}/day safe`,
+    noStandardNote: 'No standard split reaches this date.',
     onTrack: (goal: string, target: string, ready: string) =>
       `${goal} is on track for ${target} (ready by ${ready}).`,
     shortStandard: (
@@ -847,6 +858,8 @@ export const en = {
     listeningHint: 'Ask a question about your plan.',
     voiceFailed: 'Voice is not available on this phone. Please type.',
     readAloud: 'Read aloud',
+    templatesTitle: 'Question templates',
+    templatesButton: 'Templates',
     chips: {
       wait: 'Wait',
       buy: 'Buy anyway',
@@ -947,6 +960,14 @@ export const en = {
     },
     shareText: (month: string, percent: number) =>
       `My ${month} with PayPlan: I spent ${percent}% of my spending plan.`,
+    goalsRecorded: (recorded: string, planned: string, missed: string) =>
+      `Recorded toward goals this cycle: ${recorded} of ${planned} planned (${missed} missed)`,
+    goalsRecordedExact: (recorded: string, planned: string) =>
+      `Recorded toward goals this cycle: ${recorded} of ${planned} planned`,
+    historyQualifiedSalary:
+      'Used the salary confirmed for this cycle; fixed costs use your current saved list because past bill edits are not stored separately.',
+    historyQualifiedCurrent:
+      'Past income and fixed-cost history is not stored per cycle, so plan amounts use your current income and fixed-cost settings.',
     alreadyClosed: 'This month is already closed.',
     none: 'No month has ended yet.',
     failed: 'The review could not be worked out. Please try again.',
@@ -963,10 +984,23 @@ export const en = {
     next: 'Next month',
     payday: 'Payday',
     bill: 'Bill due',
+    nextUp: (label: string, date: string, amount: string, kindLabel: string) =>
+      `Next: ${label} · ${amount} (${date} · ${kindLabel})`,
+    dueStatusNote: 'Scheduled due dates — mark paid when you settle a bill.',
     empty: 'No bills or paydays scheduled this month.',
   },
   home: {
     hello: 'Hello',
+    helloName: (name: string) => `Hello, ${name}`,
+    profile: 'Profile',
+    askNamePrompt: 'Add your name',
+    profileTitle: 'Your profile',
+    nameLabel: 'Your name',
+    namePlaceholder: 'Enter your name',
+    saveName: 'Save name',
+    ageLabel: 'Age band',
+    occupationLabel: 'Occupation',
+    notSet: 'Not set',
     dashboard: 'Home',
     planTab: 'Plan',
     goalsTab: 'Goals',
@@ -984,7 +1018,9 @@ export const en = {
     voiceSpeakNow: 'Speak now…',
     voiceDone: 'Use what I said',
     voiceMissed: 'Didn’t catch that. Try again, or add it by typing.',
-    voiceExample: 'Try “Spent 200 on tea” or “ചായയ്ക്ക് 30 രൂപ”.',
+    voiceAuto: 'Auto',
+    voiceExample:
+      'Try “Spent 200 on tea”, “ചായയ്ക്ക് 30 രൂപ”, or “चाय 30 रुपये”.',
     voiceErrors: {
       language:
         'Your phone could not recognise the language. Check speech settings or type the spend.',
@@ -1150,6 +1186,7 @@ export const en = {
     yourGoals: 'Your goals',
     settings: 'Settings',
     failed: 'Your plan could not be loaded. Please try again.',
+    retry: 'Try again',
     finishSetup: 'Finish setup',
     setupItems: {
       about_you: 'Tell us about you',
@@ -1176,14 +1213,25 @@ export const en = {
       'This permanently deletes your local plan, expenses, saved receipt photos, reminders and settings. Copies you shared, original gallery photos and any online account remain. This cannot be undone.',
     confirmErase: 'Erase permanently',
     exportFailed: 'Could not open the share sheet. Please try again.',
+    exportIncomplete:
+      'This export could not load all saved records, so sharing was stopped to avoid an incomplete file.',
     eraseFailed:
       'Some data may remain. Retry erasing before using the app again.',
   },
   settings: {
     title: 'Settings',
     open: 'Settings',
+    appearance: 'Appearance',
+    themes: {
+      system: 'System',
+      light: 'Light',
+      dark: 'Dark',
+    },
     language: 'Language',
     font: 'Font',
+    setupSection: 'Plan & onboarding setup',
+    setupBody: 'Income, fixed costs, goals, floor & font',
+    setupSubtitle: 'Update what you entered during onboarding in one place.',
     planSection: 'Your plan',
     incomes: 'Income',
     incomesBody: 'Add, edit or remove your salary and other income.',
@@ -1201,9 +1249,12 @@ export const en = {
     dailyFloorReset: 'Use default (₹200)',
     dailyFloorSave: 'Save floor',
     dailyFloorInvalid: 'Enter 0 or a valid rupee amount.',
+    securitySection: 'Privacy & security',
     appLock: 'App lock',
     appLockBody:
       'Ask for your fingerprint, face or phone PIN when PayPlan opens.',
+    appLockPrivacyNote:
+      'Also blocks screenshots and Recent Apps previews automatically while App lock is on.',
     noScreenLock: 'Set a screen lock on your phone first.',
     needsScreenLockBody:
       "App lock uses your phone's own fingerprint, face or PIN. Set a screen lock in your phone's settings, then come back and turn on App lock.",
@@ -1395,6 +1446,11 @@ export const en = {
       'PayPlan never sees your UPI PIN and never moves money. You pay in your UPI app.',
     scan: 'Scan a UPI QR',
     fromGallery: 'Choose QR from gallery',
+    upiId: (id: string) => `UPI ID: ${id}`,
+    copyUpiId: 'Copy UPI ID',
+    copiedUpiId: 'UPI ID copied',
+    directFallback:
+      'If your UPI app declined this link for security reasons, copy the UPI ID and pay directly inside GPay, PhonePe, or Paytm, then return here to confirm.',
     openSettings: 'Open phone settings',
     problems: {
       not_upi: 'This QR is not a UPI payment code. Try the shop’s UPI QR.',
@@ -1453,6 +1509,38 @@ export const en = {
       'Scan a QR, check it against your plan, then pay in your own UPI app. Your free plan keeps everything else.',
   },
   receipts: {
+    scan: 'Scan bill',
+    recognition: {
+      partial:
+        'Some fields were read. Check them and fill in any missing details.',
+      ocrUnavailable:
+        'Text recognition is unavailable. Connect once to download the model, then retry.',
+      labelUnavailable:
+        'The product model is unavailable. Try again after the initial download.',
+      noText:
+        'No readable text or confident product match. Try a closer photo in good light.',
+      unstructured:
+        'Text was detected, but the bill layout or product was unclear. Try cropping the bill or enter details manually.',
+      product:
+        'Check the suggested product and category. Add the price manually.',
+      receipt:
+        'Check the suggested bill details against the photo before saving.',
+    },
+    scanInfo:
+      'Use the scanner to crop a bill, or take a product photo below. First use may need a model download.',
+    billDate: 'Bill date (YYYY-MM-DD)',
+    barcode: 'Product barcode',
+    tax: 'Tax or charge',
+    quantity: 'Quantity',
+    unit: 'Unit price (₹)',
+    lineTotal: 'Line total (₹)',
+    removeLine: 'Remove row',
+    addItem: 'Add item',
+    addTax: 'Add tax',
+    manual: 'Enter the details manually. Recognition may be unavailable.',
+    review: 'Check the suggestions against the photo before saving.',
+    mismatch: 'Totals disagree. Verify the amount against the original bill.',
+    upiFound: 'UPI code detected. No payment will be made.',
     open: 'Bills & receipts',
     title: 'Bills & receipts',
     intro:
@@ -1484,6 +1572,9 @@ export const en = {
         'Camera permission was denied. Turn on Camera access or pick a photo from your gallery.',
       unavailable: 'Could not open camera or read the selected photo.',
       titleRequired: 'Add a short title for this bill.',
+      invalidDetails:
+        'Check the date, barcode, row names, quantities and prices.',
+      scanUnavailable: 'Scanner unavailable. Use the camera or gallery below.',
       invalidWarranty: 'Enter warranty date as YYYY-MM-DD.',
       invalidAmount: 'Enter a valid amount in rupees.',
       deleteFailed: 'Could not confirm removal of the receipt and its photo.',
@@ -1511,6 +1602,9 @@ export const en = {
       `${diff} less than last month (−${pct}%)`,
     savingsRate: (pct: number) =>
       `Setting aside ${pct}% of monthly income for goals`,
+    currentPartialNote: (start: string, end: string) => `${start} – ${end}`,
+    noPrevCycleNote: 'First tracked cycle',
+    forecastRange: (from: string, to: string) => `${from} – ${to}`,
     categoriesTitle: 'By category',
     noCategories: 'Add a spend to see category trends.',
     recurringTitle: 'Recurring & subscriptions',
@@ -1981,6 +2075,8 @@ export const en = {
         'Add the widget from Android’s home-screen widget picker. App lock hides the amount when locked.',
       refresh: 'Refresh widget snapshot',
       refreshed: 'Widget snapshot updated.',
+      lockedHidden: 'Hidden while App Lock is enabled.',
+      unavailableHidden: 'Open your active plan to publish today’s figure.',
     },
     lockScreen: {
       title: 'App lock',

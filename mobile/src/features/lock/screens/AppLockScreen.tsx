@@ -76,7 +76,11 @@ export function AppLockScreen({
         <MintToggle
           testID="app-lock-toggle"
           label={t.toggleLabel}
-          detail={t.toggleDetail}
+          detail={
+            enabled
+              ? `${t.toggleDetail} ${s.settings.appLockPrivacyNote}`
+              : t.toggleDetail
+          }
           value={enabled}
           disabled={busy}
           onValueChange={toggle}

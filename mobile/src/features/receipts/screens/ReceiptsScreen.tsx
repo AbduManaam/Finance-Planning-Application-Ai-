@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import {
+  DetailsEditor,
+  editDetails,
+  SavedDetails,
+  validateDetails,
+} from './ReceiptDetails';
+import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useStrings } from '../../../i18n';
 import {
@@ -78,6 +84,21 @@ export function ReceiptsScreen({
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const [form, setForm] = useState(() => editDetails());
+  const file = receipts.pendingFile;
+  const draft = file?.draft;
+  useEffect(() => {
+    if (!file) return;
+    setForm(editDetails(draft));
+    setTitle(prefillTitle || draft?.title || '');
+    setMerchant(draft?.merchant ?? '');
+    const amount = prefillAmountPaise ?? draft?.totalPaise;
+    setAmountInput(amount == null ? '' : paiseToInput(amount));
+    setCategory(prefillCategory ?? draft?.category ?? null);
+    setNote('');
+    setWarranty('');
+  }, [file, draft, prefillTitle, prefillAmountPaise, prefillCategory]);
+
   if (receipts.tier === 'loading') {
     return <Screen testID="receipts" onBack={onBack} />;
   }
@@ -107,7 +128,13 @@ export function ReceiptsScreen({
       }
       amountPaise = parsed;
     }
+    const details = validateDetails(form);
+    if (details === false) {
+      receipts.setProblem('invalidDetails');
+      return;
+    }
     const ok = await receipts.saveDraft({
+      details,
       spendId,
       title,
       merchant,
@@ -140,6 +167,15 @@ export function ReceiptsScreen({
           {s.receipts.linkedToSpend}
         </AppText>
       ) : null}
+      <Button
+        testID="receipt-scan"
+        label={s.receipts.scan}
+        disabled={receipts.busy}
+        onPress={receipts.scanDocument}
+      />
+      <AppText variant="bodyMedium" color="onSurfaceVariant">
+        {s.receipts.scanInfo}
+      </AppText>
       <View style={styles.actions}>
         <Button
           testID="receipt-camera"
@@ -162,7 +198,8 @@ export function ReceiptsScreen({
       ) : null}
       <TextField
         testID="receipt-search"
-        label={s.receipts.searchPlaceholder}
+        leftIcon="search"
+        placeholder={s.receipts.searchPlaceholder}
         value={receipts.query}
         onChangeText={receipts.setQuery}
       />
@@ -244,6 +281,24 @@ export function ReceiptsScreen({
             resizeMode="contain"
           />
         ) : null}
+        <AppText variant="bodyMedium" testID="receipt-recognition">
+          {draft?.status
+            ? s.receipts.recognition[draft.status]
+            : !draft || draft.kind === 'unknown'
+            ? s.receipts.manual
+            : s.receipts.review}
+        </AppText>
+        {draft?.mismatch ||
+        (prefillAmountPaise != null &&
+          draft?.totalPaise != null &&
+          draft.totalPaise !== prefillAmountPaise) ? (
+          <AppText testID="receipt-mismatch" color="error" variant="bodyMedium">
+            {s.receipts.mismatch}
+          </AppText>
+        ) : null}
+        {draft?.upiDetected ? (
+          <AppText variant="bodyMedium">{s.receipts.upiFound}</AppText>
+        ) : null}
         <TextField
           testID="receipt-title-input"
           label={s.receipts.itemTitle}
@@ -291,6 +346,7 @@ export function ReceiptsScreen({
           onChangeText={setNote}
           maxLength={140}
         />
+        <DetailsEditor form={form} onChange={setForm} />
         {receipts.problem ? (
           <AppText
             testID="receipt-form-problem"
@@ -331,6 +387,9 @@ export function ReceiptsScreen({
                 .filter(Boolean)
                 .join(' · ')}
             </AppText>
+            {selected.details ? (
+              <SavedDetails details={selected.details} />
+            ) : null}
             {selected.warrantyUntil ? (
               <AppText variant="bodyLarge" color="primary">
                 {s.receipts.warrantyLabel(selected.warrantyUntil)}

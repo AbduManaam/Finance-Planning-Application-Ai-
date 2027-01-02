@@ -72,13 +72,25 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// No network requests unless the build explicitly supplies a PayPlan API origin.
+def updateOrigin = providers.environmentVariable("PAYPLAN_API_BASE_URL").orElse("").get().trim().replaceAll('/+$', '')
+if (updateOrigin && !(updateOrigin ==~ /https:\/\/[a-zA-Z0-9.-]+(:[0-9]{1,5})?/)) {
+    updateOrigin = ""
+}
+
 android {
+    buildFeatures { buildConfig true }
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "app.payplan.mobile"
+    androidResources { noCompress += ["tflite"] }
+    // Optional local public photos for device tests. Never packaged in the app.
+    sourceSets.androidTest.assets.srcDir(layout.buildDirectory.dir("scanner-fixtures").get().asFile)
     defaultConfig {
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "UPDATES_ORIGIN", groovy.json.JsonOutput.toJson(updateOrigin)
         applicationId project.property("payplan.applicationId")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
@@ -140,6 +152,7 @@ androidComponents {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // The Go money engine (gomobile AAR), built by `make engine-aar` (ADR-0004).
     implementation("app.payplan:payplan-engine:1.0.0")
     implementation(project(":core-data"))
@@ -161,6 +174,13 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
     implementation("androidx.camera:camera-view:${cameraxVersion}")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Recognition models are delivered separately by Google Play services.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
+    implementation("com.google.android.gms:play-services-mlkit-image-labeling-custom:16.0.0-beta5")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${rootProject.ext.coroutinesVersion}")
     // Android's org.json is a stub in JVM unit tests; this is the real one.
