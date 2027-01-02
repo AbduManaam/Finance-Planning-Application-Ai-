@@ -2,12 +2,13 @@ package admin
 
 import (
 	"encoding/json"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestOperationPermissions(t *testing.T) {

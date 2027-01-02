@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
 	"payplan/backend/internal/httpapi"
 	"payplan/backend/internal/platform/password"
 )
@@ -47,6 +48,7 @@ type event struct {
 	Outcome string     `json:"outcome"`
 }
 
+// MountRoutes registers the administrative routes and their access checks.
 func (m *Module) MountRoutes(r chi.Router) {
 	r.Use(m.boundary)
 	for _, action := range []string{"overview", "health", "tickets", "requests", "content", "flags"} {
@@ -264,7 +266,9 @@ func (m *Module) authorize(action string) http.HandlerFunc {
 				response, target, err = operate(ctx, tx, id, action, input)
 				outcome := "success"
 				if err != nil {
-					if err != httpapi.ErrAdminInput && err != httpapi.ErrAdminConflict && err != httpapi.ErrAdminMissing {
+					// Only exact business denials may commit an audit entry. Wrapped failures must roll back.
+					denials := []error{httpapi.ErrAdminInput, httpapi.ErrAdminConflict, httpapi.ErrAdminMissing}
+					if !slices.Contains(denials, err) {
 						return err
 					}
 					denial, outcome = err, "denied"

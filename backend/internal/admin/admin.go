@@ -22,10 +22,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/hotp"
+
 	"payplan/backend/internal/httpapi"
 	"payplan/backend/internal/platform/password"
 )
 
+// Module holds the dependencies for the administrative API.
 type Module struct {
 	db       *pgxpool.Pool
 	origin   string
@@ -131,6 +133,7 @@ func matchStep(secret, code string, now time.Time) int64 {
 	return -1
 }
 
+// Enrollment supplies the credentials and role for offline administrator provisioning.
 type Enrollment struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
@@ -164,7 +167,7 @@ func (m *Module) Provision(ctx context.Context, e Enrollment) error {
 		return err
 	}
 	id := uuid.New()
-	encrypted := m.box.Seal(nil, nil, []byte(e.Secret), id[:])
+	encrypted := m.box.Seal(nil, nil, []byte(e.Secret), id[:]) // #nosec G407 -- NewGCMWithRandomNonce requires nil and generates a fresh nonce internally.
 	return pgx.BeginFunc(ctx, m.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, "INSERT INTO admin_accounts(id,email,role,password_phc,totp_ciphertext,last_step) VALUES ($1,$2,$3,$4,$5,$6)", id, email, e.Role, phc, encrypted, step)
 		if err != nil {

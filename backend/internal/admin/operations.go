@@ -11,9 +11,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"payplan/backend/internal/httpapi"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"payplan/backend/internal/httpapi"
 )
 
 type command struct {

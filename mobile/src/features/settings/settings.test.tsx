@@ -250,7 +250,8 @@ test('Settings exposes Income, Fixed costs and Goal rows', async () => {
   expect(onIncomes).toHaveBeenCalledTimes(1);
   expect(onFixedCosts).toHaveBeenCalledTimes(1);
   expect(onGoals).toHaveBeenCalledTimes(1);
-});
+  // The first full Settings render loads native UI mocks on cold CI workers.
+}, 20_000);
 
 test('daily spend floor saves and resets to default ₹200 (FR-18)', async () => {
   const { deps, calls } = fakes({ available: true, passes: true });

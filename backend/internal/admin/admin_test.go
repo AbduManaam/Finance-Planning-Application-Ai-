@@ -15,14 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/pquerna/otp/totp"
 	"payplan/backend/internal/config"
 	"payplan/backend/internal/httpapi"
 	"payplan/backend/internal/platform/postgres"
 	"payplan/backend/internal/platform/redis"
 	"payplan/backend/migrations"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pquerna/otp/totp"
 )
 
 const origin = "https://admin.example.test"
@@ -193,7 +194,11 @@ func TestAdminLifecycle(t *testing.T) {
 		t.Fatal("runtime can change roles")
 	}
 	login := func(pass, otp string) string {
-		b, _ := json.Marshal(loginRequest{Email: e.Email, Password: pass, Code: otp})
+		t.Helper()
+		b, err := json.Marshal(map[string]string{"email": e.Email, "password": pass, "code": otp})
+		if err != nil {
+			t.Fatal(err)
+		}
 		return string(b)
 	}
 	expect(call("login", login(e.Password, e.Code), nil, nil), 401)
